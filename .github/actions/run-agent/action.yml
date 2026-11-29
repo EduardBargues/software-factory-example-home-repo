@@ -86,12 +86,32 @@ runs:
         AGENT_ALLOWED: ${{ inputs.allowed-tools }}
         AGENT_DISALLOWED: ${{ inputs.disallowed-tools }}
         AGENT_PERM: ${{ inputs.permission-mode }}
+        OIDC_AUDIENCE: https://api.anthropic.com
       run: |
         # Drop errexit (`+e`) so a non-zero `claude -p` reaches the diagnostic block
         # below instead of aborting the step silently; keep nounset + pipefail.
         set +e -uo pipefail
         # Precedence foot-gun: a static credential (even empty) shadows federation.
         unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN || true
+        # Keep the OIDC token fresh. A GitHub-issued identity token expires ~5 min
+        # after issuance, but a long run re-exchanges it later (observed: jwt_expired
+        # ~14 min in). The SDK re-reads ANTHROPIC_IDENTITY_TOKEN_FILE on each exchange,
+        # so re-mint it in the background (same audience as the initial mint) with an
+        # atomic rename, so the SDK never reads a half-written file.
+        refresh_oidc() {
+          while true; do
+            sleep 180
+            tmp="$(mktemp)"
+            if curl -sS -H "Authorization: Bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
+                 "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${OIDC_AUDIENCE}" \
+                 | jq -r '.value' > "$tmp" && [ -s "$tmp" ]; then
+              mv "$tmp" "$ANTHROPIC_IDENTITY_TOKEN_FILE"
+            else
+              rm -f "$tmp"
+            fi
+          done
+        }
+        refresh_oidc & refresher_pid=$!
         # Capture stdout/stderr to files (not a swallowing $()) so a failure is
         # visible in the logs instead of a black box. Drop `set -e` for the call
         # and handle the exit code ourselves.
@@ -103,6 +123,7 @@ runs:
           --disallowedTools "$AGENT_DISALLOWED" \
           --output-format text >"$out" 2>"$err"
         rc=$?
+        kill "$refresher_pid" 2>/dev/null || true  # stop the OIDC refresher
         if [ "$rc" -ne 0 ]; then
           # Surface what claude emitted, redacting any short-lived token.
           redact='s/sk-ant-[A-Za-z0-9_-]*/<redacted>/g'
