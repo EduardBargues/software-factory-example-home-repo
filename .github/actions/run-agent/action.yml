@@ -87,7 +87,9 @@ runs:
         AGENT_DISALLOWED: ${{ inputs.disallowed-tools }}
         AGENT_PERM: ${{ inputs.permission-mode }}
       run: |
-        set -uo pipefail
+        # Drop errexit (`+e`) so a non-zero `claude -p` reaches the diagnostic block
+        # below instead of aborting the step silently; keep nounset + pipefail.
+        set +e -uo pipefail
         # Precedence foot-gun: a static credential (even empty) shadows federation.
         unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN || true
         # Capture stdout/stderr to files (not a swallowing $()) so a failure is
