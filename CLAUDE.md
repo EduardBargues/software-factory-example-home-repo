@@ -9,6 +9,7 @@ Read these before proposing changes, and use their terms exactly:
 - [`docs/adr/`](docs/adr/) — system-wide Architecture Decision Records.
 - [`docs/factory/SPEC.md`](docs/factory/SPEC.md) — the multi-repo design and scaffolding plan.
 - [`docs/factory/NEW-REPO-CHECKLIST.md`](docs/factory/NEW-REPO-CHECKLIST.md) — how to stand up a new factory child repo (labels, secrets, WIF, smoke test).
+- [`docs/factory/ticket-sizing.md`](docs/factory/ticket-sizing.md) — how small a ticket should be (one behaviour; simplest-first). Used when creating tickets (grilling, wayfinder, to-tickets) and enforced at the explore gate.
 
 ## Navigation pointers
 
