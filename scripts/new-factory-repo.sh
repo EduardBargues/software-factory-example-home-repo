@@ -326,9 +326,18 @@ gen "CODING_STANDARDS.md" <<'EOF'
 Conventions the factory enforces — some as automated **checks**, the rest by the **review**
 brake (for what no check can express). Grown and pruned via `/retro`.
 
+## Architecture — ports & adapters
+
+- **One technology per adapter.** Technology-specific code (an HTTP client, a cloud SDK, a CLI) lives in its own `src/<pkg>/adapters/<tech>.py` and speaks only that technology. *(Where adapters exist, enforce independence + inward imports with import-linter.)*
+- **Adapters are pure functions over primitives** — a client/token + plain values in, plain values out; no injected callables or ports, no held state, no side effect beyond the one vendor call.
+- **The domain orchestrates; the entry point wires.** Cross-adapter logic lives in a use-case; the entry point owns the I/O wiring. The domain reaches a vendor only *through* an adapter, never a vendor SDK directly for behaviour. Prefer a maintained library over a CLI subprocess unless the adapter records why.
+
+A structural violation of the above is a **blocking** review finding, not a deferrable nicety.
+
 ## Testing
 
 - **The test DSL speaks the domain** — the `given`/`when`/`then` helpers in [`tests/dsl.py`](tests/dsl.py) read in [`GLOSSARY.md`](GLOSSARY.md) vocabulary, conjugated by role: **given** future, **when** present, **then** past. *(The mechanical rules — `test_when_` naming, given/when/then usage, assert-only-via-`then`, mocks via pytest-mock — are enforced by `scripts/check_test_conventions.py` and ruff.)*
+- **Tests are domain scenarios** — assert what the system *does*: mock the adapters (the I/O boundary) and check the behaviour. Never assert adapter mechanics, never test an internal helper in isolation, and put conditions that always co-occur under a single `given`.
 EOF
 
 run mkdir -p "$DEST_DIR/docs/adr"
