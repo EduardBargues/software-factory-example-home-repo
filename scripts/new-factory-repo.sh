@@ -149,6 +149,7 @@ dev = [
     "pip-audit>=2.7",
     "pre-commit>=3.8",
     "pytest-mock>=3.0",
+    "vulture>=2.11",
 ]
 
 # Resolve from public PyPI, overriding any token-gated global index. Integrity is
@@ -180,7 +181,15 @@ select = ["E", "F", "I", "UP", "B", "SIM", "PL", "RUF", "TID"]
 [tool.mypy]
 python_version = "3.12"
 strict = true
-files = ["src", "tests"]
+files = ["src", "tests", "scripts"]
+
+# Dead-code check (retro #21): ruff catches unused imports/vars but not unused
+# functions/methods. Scans scripts too, so helper usage counts.
+[tool.vulture]
+paths = ["src", "tests", "scripts"]
+min_confidence = 60
+# Mock attributes assigned in tests (set, never read) — not real dead code.
+ignore_names = ["return_value", "side_effect"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -333,6 +342,11 @@ brake (for what no check can express). Grown and pruned via `/retro`.
 - **The domain orchestrates; the entry point wires.** Cross-adapter logic lives in a use-case; the entry point owns the I/O wiring. The domain reaches a vendor only *through* an adapter, never a vendor SDK directly for behaviour. Prefer a maintained library over a CLI subprocess unless the adapter records why.
 
 A structural violation of the above is a **blocking** review finding, not a deferrable nicety.
+
+## Domain modeling
+
+- **Code vocabulary matches [`GLOSSARY.md`](GLOSSARY.md).** One name per concept — no synonyms; coin or rename a term in both places together.
+- **Model a real-world link as one cohesive type.** A thing that joins several systems is one dataclass holding all its parts, not a dict keyed by one part with the rest scattered.
 
 ## Testing
 
