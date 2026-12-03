@@ -226,10 +226,10 @@ branch = true
 show_missing = true
 precision = 2
 # Overall-coverage baseline (the "coverage of main" number), raised UP only by the
-# local pre-push hook (scripts/bump_coverage_baseline.sh) as coverage improves — so
-# only a merge updates main. Starts at 0 for a scaffold (a 100% baseline on one line
-# would force 100% on the first real code); the ratchet starts once there are >=10
-# statements, capped at the 90% diff-cover patch bar.
+# local commit hook (scripts/bump_coverage_baseline.sh) as coverage improves — so only
+# a merge updates main. Starts at 0 for a scaffold (a 100% baseline on one line would
+# force 100% on the first real code); the ratchet starts once there are >=10 statements,
+# capped at the 90% diff-cover patch bar.
 fail_under = 0
 EOF
 subst "$DEST_DIR/pyproject.toml"
@@ -349,19 +349,19 @@ Part of a multi-repo software factory — see the hub:
 
 ## Brakes
 
-Deterministic checks run via pre-commit and the `brakes` CI check (which runs both
-hook stages). Fast checks run at **commit**, slow ones at **push**:
+Deterministic checks run via pre-commit (every brake at `git commit`) and the `brakes`
+CI check:
 
-- **Commit stage:** `ruff` (+`ANN`/`N`/`DTZ`/`C90`/`LOG`/`T20`), `ruff-format`,
-  `gitleaks`, `bandit`, `vulture` (dead code), `actionlint`, `zizmor` (workflow
-  security), `shellcheck`, `check-toml`/`check-json`, file-size + test conventions.
-- **Push stage:** `mypy --strict`, `pytest` (+coverage), `diff-cover` (90% coverage
-  of changed lines), `pip-audit`.
+- `ruff` (+`ANN`/`N`/`DTZ`/`C90`/`LOG`/`T20`), `ruff-format`, `gitleaks`, `bandit`,
+  `vulture` (dead code), `actionlint`, `zizmor` (workflow security), `shellcheck`,
+  `check-toml`/`check-json`, file-size + test conventions.
+- `mypy --strict`, `pytest` (+coverage), `diff-cover` (90% coverage of changed lines),
+  `pip-audit`.
 
 **Coverage ratchet:** `fail_under` in `pyproject.toml` is the overall-coverage floor;
-the local pre-push hook raises it when coverage improves (and blocks a drop), so the
-bump rides the PR and only a merge updates `main`. CI enforces the floor and patch
-bar but never edits files.
+the local commit hook raises it when coverage improves (and `pytest` blocks a drop), so
+the bump rides the PR and only a merge updates `main`. The ratchet no-ops under `CI=true`,
+so CI enforces the floor + patch bar but never edits files.
 EOF
 subst "$DEST_DIR/README.md"
 
