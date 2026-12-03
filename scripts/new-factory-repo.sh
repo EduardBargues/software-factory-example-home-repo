@@ -86,11 +86,13 @@ GENERIC=(
   ".github/workflows/agent-implement.yml"
   ".github/workflows/agent-review.yml"
   ".github/workflows/ci.yml"
+  ".github/zizmor.yml"
   ".config/pip/pip.conf"
   "scripts/dev-setup.sh"
   "scripts/mint-factory-pat.sh"
   "scripts/check_file_size.py"
   "scripts/check_test_conventions.py"
+  "scripts/bump_coverage_baseline.sh"
   ".pre-commit-config.yaml"
   ".editorconfig"
   ".gitattributes"
@@ -150,6 +152,7 @@ dev = [
     "pre-commit>=3.8",
     "pytest-mock>=3.0",
     "vulture>=2.11",
+    "diff-cover>=11",
 ]
 
 # Resolve from public PyPI, overriding any token-gated global index. Integrity is
@@ -173,7 +176,18 @@ target-version = "py312"
 src = ["src", "tests"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B", "SIM", "PL", "RUF", "TID"]
+# ANN = annotations must be *present* (mypy strict checks they're sound, not that they
+# exist); N = naming; DTZ = timezone-aware datetimes; C90 = complexity gate; LOG =
+# logging-call correctness; T20 = no stray print. S is omitted on purpose — bandit
+# already runs the same checks standalone, so enabling it here would double-report.
+select = ["E", "F", "I", "UP", "B", "SIM", "PL", "RUF", "TID", "ANN", "N", "DTZ", "C90", "LOG", "T20"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.per-file-ignores]
+"scripts/*" = ["T201"]  # scripts are CLIs; print is their output channel
+"tests/*" = ["ANN"]     # test functions carry no annotations by convention
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "unittest.mock".msg = "Create mocks with the pytest-mock `mocker` fixture; type hints via pytest_mock.MockType."
@@ -182,6 +196,14 @@ select = ["E", "F", "I", "UP", "B", "SIM", "PL", "RUF", "TID"]
 python_version = "3.12"
 strict = true
 files = ["src", "tests", "scripts"]
+# Beyond strict (retro: maximal typing): close every avenue `Any` leaks in, and flag
+# typos in this config block itself. A repo that wires a decorator framework (whose
+# decorators are typed with Any) relaxes these for its entry point with a per-module
+# [[tool.mypy.overrides]] — the domain stays strict.
+disallow_any_explicit = true
+disallow_any_decorated = true
+disallow_any_unimported = true
+warn_unused_configs = true
 
 # Dead-code check (retro #21): ruff catches unused imports/vars but not unused
 # functions/methods. Scans scripts too, so helper usage counts.
@@ -193,10 +215,22 @@ ignore_names = ["return_value", "side_effect"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "--cov=@@PKG@@ --cov-report=term-missing"
+# xml report feeds the diff-cover patch-coverage hook.
+addopts = "--cov=@@PKG@@ --cov-report=term-missing --cov-report=xml"
+
+[tool.coverage.run]
+# Branch coverage makes the metric stricter, so the ratchet means more.
+branch = true
 
 [tool.coverage.report]
 show_missing = true
+precision = 2
+# Overall-coverage baseline (the "coverage of main" number), raised UP only by the
+# local pre-push hook (scripts/bump_coverage_baseline.sh) as coverage improves — so
+# only a merge updates main. Starts at 0 for a scaffold (a 100% baseline on one line
+# would force 100% on the first real code); the ratchet starts once there are >=10
+# statements, capped at the 90% diff-cover patch bar.
+fail_under = 0
 EOF
 subst "$DEST_DIR/pyproject.toml"
 
@@ -315,8 +349,19 @@ Part of a multi-repo software factory — see the hub:
 
 ## Brakes
 
-`ruff`, `mypy --strict`, `pytest` (+coverage), plus `gitleaks` / `bandit` /
-`pip-audit` / `actionlint`, run via pre-commit and the `brakes` CI check.
+Deterministic checks run via pre-commit and the `brakes` CI check (which runs both
+hook stages). Fast checks run at **commit**, slow ones at **push**:
+
+- **Commit stage:** `ruff` (+`ANN`/`N`/`DTZ`/`C90`/`LOG`/`T20`), `ruff-format`,
+  `gitleaks`, `bandit`, `vulture` (dead code), `actionlint`, `zizmor` (workflow
+  security), `shellcheck`, `check-toml`/`check-json`, file-size + test conventions.
+- **Push stage:** `mypy --strict`, `pytest` (+coverage), `diff-cover` (90% coverage
+  of changed lines), `pip-audit`.
+
+**Coverage ratchet:** `fail_under` in `pyproject.toml` is the overall-coverage floor;
+the local pre-push hook raises it when coverage improves (and blocks a drop), so the
+bump rides the PR and only a merge updates `main`. CI enforces the floor and patch
+bar but never edits files.
 EOF
 subst "$DEST_DIR/README.md"
 
