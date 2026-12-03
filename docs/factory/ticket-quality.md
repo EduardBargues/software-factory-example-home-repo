@@ -25,11 +25,27 @@ It is one of three **altitudes** — keep them distinct, and don't demand one's 
 
 ## Size — one behaviour, one seam, one PR
 
-- **behaviour** — one thing the system does. If the title needs **"and"** or **"+"**, it is two
-  tickets.
+- **behaviour** — one thing the system does, stateable as a **single user-facing verb**. If you can
+  only describe it as a chain ("poll *and* resolve *and* open *and* register"), each link is a
+  candidate behaviour.
 - **seam** — one place the change lives. Touching several layers (adapter + domain + entry point)
   for *separate* reasons is a split signal.
 - **PR** — implementable and reviewable in a single pass; a handful of files, not a sprawl.
+
+### Too-big signals
+
+Split when any of these fire:
+
+- **A sequence in the title or what-to-build** — `and`, `+`, `→`, `then`, `/`, or verbs joined by
+  commas. A title that reads as a pipeline (`poll → open`) *is* a pipeline of behaviours.
+- **The single-verb test fails** — you can't state it as one verb without a chain of steps.
+- **It introduces a new long-lived mechanism** — a background thread, daemon, scheduler, or queue —
+  *and* uses it. That is two tickets: build the mechanism, then the behaviour that rides it.
+- **It mixes in the robustness/scale layer** (see Simplest first, below).
+
+**Split-first, not size-last.** Don't ask "can I call this one PR?" — propose the smallest sensible
+split *first*, then keep it one ticket only if every piece would be too trivial to stand alone.
+Default to splitting; justify *not* splitting.
 
 ### Simplest first
 
