@@ -1,0 +1,84 @@
+# Ticket quality
+
+A good **ticket** is one a run can act on without re-grilling. This is the single standard for
+ticket quality — **shape, size, anatomy, and readiness**. The ticket-creators (grilling →
+[`to-spec`](../../.claude/skills/to-spec/SKILL.md), [`wayfinder`](../../.claude/skills/wayfinder/SKILL.md),
+[`to-tickets`](../../.claude/skills/to-tickets/SKILL.md)) author to it; the **explore** gate enforces
+it, bouncing or splitting a ticket back to a human before implement runs.
+
+> "Ticket", not "issue": a ticket is the unit of work (see [`GLOSSARY.md`](../../GLOSSARY.md)); an
+> "issue" is the GitHub object it happens to live in.
+
+## Shape — a tracer bullet
+
+A build ticket cuts a **narrow but complete path through every layer** — a vertical slice that is
+demoable or verifiable on its own. Not a horizontal slice of one layer ("all the schema", "all the
+wiring").
+
+It is one of three **altitudes** — keep them distinct, and don't demand one's detail of another:
+
+- **spec** ([`to-spec`](../../.claude/skills/to-spec/SKILL.md)) — the high-fidelity plan *upstream* of
+  tickets (problem, user stories, decisions).
+- **ticket** (this doc) — one tracer-bullet behaviour; what **explore** and **implement** consume.
+- **map / epic** ([`wayfinder`](../../.claude/skills/wayfinder/SKILL.md)) — a low-res index of a large
+  effort, decomposed into tickets wired with blocking edges.
+
+## Size — one behaviour, one seam, one PR
+
+- **behaviour** — one thing the system does. If the title needs **"and"** or **"+"**, it is two
+  tickets.
+- **seam** — one place the change lives. Touching several layers (adapter + domain + entry point)
+  for *separate* reasons is a split signal.
+- **PR** — implementable and reviewable in a single pass; a handful of files, not a sprawl.
+
+### Simplest first
+
+Build the simplest thing that works; defer the **robustness/scale layer** to its own ticket.
+Concurrency, deduplication, timeouts, caching, retries, performance tuning — none of these belong in
+the ticket that first makes a behaviour work.
+
+> Grill-bot **#6** bundled the Claude turn **and** a concurrency guard (executor, per-thread lock,
+> event dedup). The guard was torn back out into **#18** mid-implementation. The turn should have been
+> the ticket; concurrency its follow-up.
+
+When a ticket is too big, split it: name the behaviours, give each its own ticket, and wire
+**blocking edges** so they land in order. Prefer several small tickets with dependencies over one fat
+ticket.
+
+## Anatomy — the parts
+
+Every build ticket has:
+
+- **Title** — one behaviour (needs "and"/"+" → two tickets).
+- **What to build** — the end-to-end behaviour from the user's view, *not* a layer-by-layer plan.
+- **Acceptance criteria** — verifiable checkboxes; done vs not-done is unambiguous.
+- **Out of scope** — what's deferred, *explicitly* the robustness/scale layer that simplest-first holds back.
+- **Blocked by** — native `blocked-by` edges, or "None".
+
+Two rules across all of it:
+
+- **Domain language** — glossary terms, one word per concept, no synonyms (see [`GLOSSARY.md`](../../GLOSSARY.md)).
+- **No file paths or code** — they go stale. The one exception is a prototype-sourced decision snippet
+  (state machine, schema, type shape) inlined with a one-line note that it came from a prototype.
+
+A **frontier** ticket (about to be built) additionally carries a short **Design / decisions** section:
+the settled choices a run must honour.
+
+## Readiness — a ladder judged at the explore gate
+
+The anatomy is fixed; *how much is filled* scales with where the ticket sits. The rungs name positions
+in the existing label flow — they are **not** new labels.
+
+| Rung | Marker on the issue | Must have |
+|------|---------------------|-----------|
+| **drafted** | *no `agent:*` label* | Title + What to build + rough Out-of-scope — enough to understand and triage |
+| **ready-to-explore** | **`agent:explore`** | clear enough for explore to reach a verdict; Blocked-by set |
+| **ready-to-implement** | **`agent:implement`** (via explore's **`easy-call`**) | acceptance criteria verifiable, decisions settled, Design present where it matters |
+
+A **thin, not-yet-its-turn** ticket is a legitimate `drafted` ticket, not a defect — refine it when it
+reaches the frontier.
+
+A ticket that fails the bar is **not rejected**. Explore returns **`needs-a-human`**, and the repair
+path is a **grilling**: `agent:grill-with-docs` → `grilling:active` → `grilled` →
+[`to-spec`](../../.claude/skills/to-spec/SKILL.md) → fresh tickets. The standard and the grilling that
+produces a good ticket are one system.
