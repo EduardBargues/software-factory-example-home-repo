@@ -221,6 +221,11 @@ addopts = "--cov=@@PKG@@ --cov-report=term-missing --cov-report=xml"
 [tool.coverage.run]
 # Branch coverage makes the metric stricter, so the ratchet means more.
 branch = true
+# Omit only the composition root. The entry point wires I/O (clients, threads, env) and
+# holds no business logic — the logic it wires is covered by the scenarios. Adapters are
+# NEVER omitted: tests mock the external dependency, so the adapters run for real and are
+# covered indirectly (CODING_STANDARDS: "mock the dependency, not our own code").
+omit = ["src/@@PKG@@/__main__.py"]
 
 [tool.coverage.report]
 show_missing = true
@@ -396,7 +401,8 @@ A structural violation of the above is a **blocking** review finding, not a defe
 ## Testing
 
 - **The test DSL speaks the domain** — the `given`/`when`/`then` helpers in [`tests/dsl.py`](tests/dsl.py) read in [`GLOSSARY.md`](GLOSSARY.md) vocabulary, conjugated by role: **given** future, **when** present, **then** past. *(The mechanical rules — `test_when_` naming, given/when/then usage, assert-only-via-`then`, mocks via pytest-mock — are enforced by `scripts/check_test_conventions.py` and ruff.)*
-- **Tests are domain scenarios** — assert what the system *does*: mock the adapters (the I/O boundary) and check the behaviour. Never assert adapter mechanics, never test an internal helper in isolation, and put conditions that always co-occur under a single `given`.
+- **Tests are domain scenarios** — assert what the system *does*. Never test an internal helper in isolation, and put conditions that always co-occur under a single `given`.
+- **Mock the dependency, not our own code** *(hard factory rule)* — mock only the **external dependencies** our code calls (the SDK, subprocess, HTTP client), **never our own adapter functions**. The adapters then run for real and are covered **indirectly** by the scenarios; there are **no dedicated adapter tests**. Mocking an adapter function hides its bugs and leaves it uncovered. Coverage omits only the composition root (`__main__`), never the adapters.
 EOF
 
 run mkdir -p "$DEST_DIR/docs/adr"
