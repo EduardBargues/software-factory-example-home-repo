@@ -9,6 +9,8 @@ Canonical, repo-independent vocabulary for the factory. Shared across every repo
 - **Pointer** — a one-line reference in the home repo's `CLAUDE.md` to a child repo: name, purpose, local path, and a clone-from-remote fallback. Not a submodule. _Avoid: link, reference._
 - **Shared skill** — a first-party skill authored once in the home repo's `.claude/skills/` and consumed by every repo. _Avoid: global skill._
 - **Skills pin** — the home-repo ref (tag/SHA) a child repo locks to in its `skills-lock.json`; bumped via PR.
+- **Task prompt** — the instruction text for a **task** (explore, implement, review), authored once in the **home repo** and consumed by every **child repo** of a given **stack**. Delivered like a **shared skill** (pulled at the pinned ref). Repo-specific context is never inlined into it — that stays in each repo's `CLAUDE.md`/**coding standard**, which the prompt points at, so one stack's task prompts serve many repos. _Avoid: agent prompt, system prompt, inline prompt._
+- **Stack** — the toolchain family a **child repo** belongs to (`python`, `terraform`); it selects which **task prompt** set the repo uses. Carries type-level concerns baked into the prompt (brakes, test conventions, code smells, safety constraints such as Terraform's "no `terraform apply`"); repo-level specifics live in that repo's own docs. _Avoid: repo type, profile, flavor, language._
 - **Progressive disclosure** — the scaling tactic of grouping pointers by area into separate files once a flat list grows too large (~20–40+ repos). Not needed yet.
 
 ## Factory structure
