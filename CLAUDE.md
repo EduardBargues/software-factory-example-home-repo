@@ -23,9 +23,9 @@ The repos this setup touches. Each is expected as a sibling directory; **clone f
 
 First-party skills in `.claude/skills/` are the single source of truth for the whole setup. Child repos load them at CI time by checking out this repo at a pinned ref (see [`docs/adr/0002-skills-runtime-checkout.md`](docs/adr/0002-skills-runtime-checkout.md)); interactive sessions here use them directly. Any `course-*` skills stay git-ignored.
 
-## Local runner
+## Local factory
 
-The local factory runner **engine** lives in [`sandcastle/`](sandcastle/) — hub-owned, pulled by each child at `@v0` into `~/.factory/sandcastle/<ref>/`, the local analogue of shared skills ([`docs/adr/0009-local-runner-hub-pull-at-ref.md`](docs/adr/0009-local-runner-hub-pull-at-ref.md)). A developer runs it in any child (macOS) with a single command, `./.sandcastle/start.sh`. See [`sandcastle/README.md`](sandcastle/README.md).
+The local factory **engine** lives in [`sandcastle/`](sandcastle/) — hub-owned, pulled by each child at `@v0` into `~/.factory/sandcastle/<ref>/`, the local analogue of shared skills ([`docs/adr/0009-local-runner-hub-pull-at-ref.md`](docs/adr/0009-local-runner-hub-pull-at-ref.md)). A developer runs it in any child (macOS) with a single command, `./.sandcastle/start.sh`. See [`sandcastle/README.md`](sandcastle/README.md).
 
 ## Working agreement
 
