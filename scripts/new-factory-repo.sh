@@ -115,6 +115,21 @@ if [ -f "$REF_DIR/docs/agents/issue-tracker.md" ]; then
   fi
 fi
 
+# --- 0a. seed the local sandcastle runner (hub-pulled; home-repo #28) ---
+# The child carries only the THIN SEED + per-repo config; the runner engine is pulled from the
+# hub at @v0 into ~/.factory/sandcastle/<ref>/ on first use (local analogue of load-shared-skills).
+# The seed template is hub-owned, so a seed fix propagates to new repos from one place.
+echo "==> 0a. Seed the local sandcastle runner (.sandcastle/ — pulls the engine from the hub)"
+if [ -d "$HUB_DIR/sandcastle/seed" ]; then
+  run mkdir -p "$DEST_DIR/.sandcastle"
+  run cp -pR "$HUB_DIR/sandcastle/seed/." "$DEST_DIR/.sandcastle/"
+  echo "  seed  .sandcastle/ (sandcastle.mjs, .env.example, .gitignore, README.md)"
+  echo "  NOTE  .sandcastle/explore.prompt.md is NOT seeded — the prompt is the T4 #52 seam"
+  echo "        (hub-owned per-stack prompts); add one until that lands."
+else
+  echo "  skip (hub seed template missing): sandcastle/seed/"
+fi
+
 # --- 0b. generate clean per-repo files ---
 echo "==> 0b. Generate per-repo files"
 gen() { echo "  gen   $1"; $DRY_RUN && return 0; mkdir -p "$DEST_DIR/$(dirname "$1")"; cat >"$DEST_DIR/$1"; }

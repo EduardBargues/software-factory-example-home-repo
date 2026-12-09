@@ -1,0 +1,12 @@
+# The sandbox credential — NEVER commit (holds CLAUDE_CODE_OAUTH_TOKEN / ANTHROPIC_API_KEY).
+# Copy .env.example -> .env and fill it in locally; source it from your secret manager.
+.env
+# ...but DO track the template (a repo-root .gitignore's `.env.*` would otherwise hide it).
+!.env.example
+
+# Sandcastle's per-run artifacts, created under .sandcastle/ by @ai-hero/sandcastle.
+# The engine + its node_modules now live in the shared cache (~/.factory/sandcastle/<ref>/),
+# NOT here — the child carries only the seed, the prompt, and your .env.
+worktrees/
+patches/
+logs/
