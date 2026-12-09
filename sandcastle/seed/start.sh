@@ -45,6 +45,9 @@ done
 
 printf '%s%sLocal software factory — setup & launch%s\n' "$B" "$C" "$Z"
 
+# The runner sandboxes the agent with macOS Seatbelt, so it runs on macOS only.
+[ "$(uname -s)" = "Darwin" ] || die "The local factory runner uses the macOS Seatbelt sandbox — it runs on macOS only (you're on $(uname -s))."
+
 # --- 1. tools --------------------------------------------------------------------------------
 step "1/4  Checking tools"
 

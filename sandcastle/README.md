@@ -1,6 +1,6 @@
-# `sandcastle/` — hub-owned local factory runner engine
+# `sandcastle/` — hub-owned local factory engine
 
-The **single source of truth** for the factory's local runner. It runs a factory **task**
+The **single source of truth** for the local factory. It runs a factory **task**
 (today: **explore**) on a developer's machine via
 [`@ai-hero/sandcastle`](https://github.com/mattpocock/sandcastle)'s native macOS **Seatbelt**
 sandbox — **coexisting** with the cloud runner, not replacing it. Piloted on grill-bot
