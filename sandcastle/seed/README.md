@@ -1,11 +1,15 @@
 # `.sandcastle/` — local factory runner (seed)
 
 This repo runs the factory's **explore** task locally, in `@ai-hero/sandcastle`'s macOS
-**Seatbelt** sandbox, **coexisting** with the cloud runner. The runner **engine** is **not**
-here — it lives once in the hub and is *pulled* at a moving tag (`@v0`) into a shared per-ref
-cache (`~/.factory/sandcastle/<ref>/`) the first time you run it. See the hub's
+**Seatbelt** sandbox, **coexisting** with the cloud runner. Almost nothing lives here: the
+runner **engine** *and* the **onboarding** are **pulled** from the hub at a moving tag (`@v0`)
+into a shared per-ref cache (`~/.factory/sandcastle/<ref>/`) the first time you run it. This
+repo carries only a ~30-line bash **seed** (`start.sh`) plus your per-dev credential — the
+super-thin shape decided in
+[ADR-0010](https://github.com/EduardBargues/software-factory-example-home-repo/blob/main/docs/adr/0010-local-factory-super-thin-seed.md).
+See the hub's
 [`sandcastle/README.md`](https://github.com/EduardBargues/software-factory-example-home-repo/blob/main/sandcastle/README.md)
-for how the pull-at-ref rail works (home-repo #28; grill-bot wayfinder T2 #54).
+for how the pull-at-ref rail works (home-repo #28/#36; grill-bot wayfinder T2 #54).
 
 ## Start it — one command
 
@@ -13,28 +17,33 @@ for how the pull-at-ref rail works (home-repo #28; grill-bot wayfinder T2 #54).
 ./.sandcastle/start.sh
 ```
 
-That's the whole setup. `start.sh` checks your tools (`git`, Node ≥ 20.12, `gh`), walks you
-through the one-time sandbox credential, makes sure the runner is in place, and starts the
+That's the whole setup. `start.sh` is the **seed**: it does the irreducible preflight (macOS,
+`git`, Node ≥ 20.12), pulls the engine from the hub at `@v0`, and hands off to the pulled
+**entrypoint**, which walks you through the one-time credential and `gh` auth, then starts the
 poller. It's safe to re-run any time — every step is a no-op once it's done. Pass `--once` for a
 single pass, or `--setup` to set up without launching.
 
 What lives here (the thin, stable parts):
 
-- **`start.sh`** — the one-command launcher (setup + run). Start here.
-- **`sandcastle.mjs`** — the seed. Knows the hub + ref, pulls the engine, delegates. Don't fork it.
-- **`explore.prompt.md`** — this repo's explore prompt *(a seam owned by T4 #52; hub-sourced later)*.
-- **`.env`** — your sandbox credential, **gitignored**, **per-dev** (written by `start.sh`). Never shared.
+- **`start.sh`** — the ~30-line bash **seed**: preflight → pull the engine at `@v0` → hand off.
+  The onboarding and the engine are **pulled**, not copied, so they can't drift. Don't fork it.
+- **`.env`** — your sandbox credential, **gitignored**, **per-dev** (written on first run). Never shared.
+
+*(The explore prompt is still carried per-repo as `explore.prompt.md` until it moves to the hub in
+[#37](https://github.com/EduardBargues/software-factory-example-home-repo/issues/37); after that this repo carries only `{ start.sh, .env, .gitignore }`.)*
 
 ## Or drive it manually
 
-```bash
-node .sandcastle/sandcastle.mjs explore <issue-number>                    # DRY RUN: prints the verdict, posts nothing
-node .sandcastle/sandcastle.mjs explore <issue-number> --post             # also comments AND applies sf:local + verdict:* labels
-node .sandcastle/sandcastle.mjs explore <issue-number> --repo owner/name  # cross-repo
+Everything goes through the one seed; it passes your arguments to the engine:
 
-node .sandcastle/sandcastle.mjs poll                      # watch this repo every 60s; Ctrl-C to stop
-node .sandcastle/sandcastle.mjs poll --interval 120       # poll every 120s
-node .sandcastle/sandcastle.mjs poll --once               # single pass (testing / a cron tick), then exit
+```bash
+./.sandcastle/start.sh explore <issue-number>                    # DRY RUN: prints the verdict, posts nothing
+./.sandcastle/start.sh explore <issue-number> --post             # also comments AND applies sf:local + verdict:* labels
+./.sandcastle/start.sh explore <issue-number> --repo owner/name  # cross-repo
+
+./.sandcastle/start.sh poll                      # watch this repo every 60s; Ctrl-C to stop
+./.sandcastle/start.sh poll --interval 120       # poll every 120s
+./.sandcastle/start.sh poll --once               # single pass (testing / a cron tick), then exit
 ```
 
 - Default `explore` is a **dry run** so a human reviews the AI verdict before it posts.
