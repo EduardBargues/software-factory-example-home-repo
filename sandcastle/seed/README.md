@@ -7,22 +7,25 @@ cache (`~/.factory/sandcastle/<ref>/`) the first time you run it. See the hub's
 [`sandcastle/README.md`](https://github.com/EduardBargues/software-factory-example-home-repo/blob/main/sandcastle/README.md)
 for how the pull-at-ref rail works (home-repo #28; grill-bot wayfinder T2 #54).
 
-What lives here (the thin, stable parts):
-
-- **`sandcastle.mjs`** — the seed. Knows the hub + ref, pulls the engine, delegates. Don't fork it.
-- **`explore.prompt.md`** — this repo's explore prompt *(a seam owned by T4 #52; hub-sourced later)*.
-- **`.env`** — your sandbox credential, **gitignored**, **per-dev** (copy `.env.example`). Never shared.
-
-## Setup (once)
+## Start it — one command
 
 ```bash
-cp .sandcastle/.env.example .sandcastle/.env   # then put your token in it (see Auth below)
+./.sandcastle/start.sh
 ```
 
-No `npm install` here — the engine's dependencies are installed once in the shared cache by
-the pull step.
+That's the whole setup. `start.sh` checks your tools (`git`, Node ≥ 20.12, `gh`), walks you
+through the one-time sandbox credential, makes sure the runner is in place, and starts the
+poller. It's safe to re-run any time — every step is a no-op once it's done. Pass `--once` for a
+single pass, or `--setup` to set up without launching.
 
-## Run it
+What lives here (the thin, stable parts):
+
+- **`start.sh`** — the one-command launcher (setup + run). Start here.
+- **`sandcastle.mjs`** — the seed. Knows the hub + ref, pulls the engine, delegates. Don't fork it.
+- **`explore.prompt.md`** — this repo's explore prompt *(a seam owned by T4 #52; hub-sourced later)*.
+- **`.env`** — your sandbox credential, **gitignored**, **per-dev** (written by `start.sh`). Never shared.
+
+## Or drive it manually
 
 ```bash
 node .sandcastle/sandcastle.mjs explore <issue-number>                    # DRY RUN: prints the verdict, posts nothing

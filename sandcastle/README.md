@@ -35,8 +35,18 @@ child repo                         the seed pulls …          shared per-ref ca
 
 ## How a child invokes it
 
-Through its seed — see the child's `.sandcastle/README.md`. The seed sets two env vars the
-engine reads, so the engine is repo-agnostic:
+**The easy path for a developer** — one command, zero prior knowledge, from the child repo:
+
+```bash
+./.sandcastle/start.sh        # checks tools + credential, installs what's missing, starts the poller
+```
+
+`start.sh` (seeded alongside `sandcastle.mjs`) is the onboarding wrapper: it verifies `git` /
+Node ≥ 20.12 / `gh`, walks the one-time sandbox credential, self-heals the seed from the hub if
+missing, then launches `poll`. Idempotent — safe to re-run. `--once` / `--setup` supported.
+
+Under the hood it goes through the seed. The seed sets two env vars the engine reads, so the
+engine is repo-agnostic:
 
 | env | meaning | default |
 |-----|---------|---------|

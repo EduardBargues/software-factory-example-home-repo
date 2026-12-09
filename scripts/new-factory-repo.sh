@@ -123,7 +123,8 @@ echo "==> 0a. Seed the local sandcastle runner (.sandcastle/ — pulls the engin
 if [ -d "$HUB_DIR/sandcastle/seed" ]; then
   run mkdir -p "$DEST_DIR/.sandcastle"
   run cp -pR "$HUB_DIR/sandcastle/seed/." "$DEST_DIR/.sandcastle/"
-  echo "  seed  .sandcastle/ (sandcastle.mjs, .env.example, .gitignore, README.md)"
+  echo "  seed  .sandcastle/ (start.sh, sandcastle.mjs, .env.example, .gitignore, README.md)"
+  echo "        -> a dev runs the local factory with a single command: ./.sandcastle/start.sh"
   echo "  NOTE  .sandcastle/explore.prompt.md is NOT seeded — the prompt is the T4 #52 seam"
   echo "        (hub-owned per-stack prompts); add one until that lands."
 else
