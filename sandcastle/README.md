@@ -22,12 +22,19 @@ entrypoint (`onboard.mjs`).
 ```
 child repo                      the seed pulls …          shared per-ref cache
 .sandcastle/start.sh      ──  git fetch hub @v0  ──▶  ~/.factory/sandcastle/v0/
-.sandcastle/.env  (per-dev)                            └ sandcastle/  (this dir)
-                                                          ├ onboard.mjs      entrypoint: onboard + dispatch
-                                                          ├ bootstrap.mjs    npm ci once
-                                                          ├ run-explore.mjs   the engines
-                                                          └ poll-explore.mjs
+.sandcastle/.env  (per-dev)                            ├ sandcastle/  (this dir)
+                                                       │  ├ onboard.mjs      entrypoint: onboard + dispatch
+                                                       │  ├ bootstrap.mjs    npm ci once
+                                                       │  ├ run-explore.mjs   the engines
+                                                       │  └ poll-explore.mjs
+                                                       └ prompts/python/explore.prompt.md   hub-owned, pulled (not copied)
 ```
+
+The **explore prompt is pulled too**, not carried per-repo (ADR-0007 / ADR-0010, home-repo #37):
+it lives once in the hub at `prompts/<stack>/explore.prompt.md` (`stack` **hardcoded to `python`**
+for now) and rides the same `@v0` pull as the engine, which reads it from the cache relative to
+its own dir. A child repo therefore carries no `explore.prompt.md`. Reading `stack` from
+`factory-lock.json` and adding `prompts/terraform/…` stays [T4 #52](https://github.com/EduardBargues/software-factory-example-grill-bot/issues/52).
 
 - **Pinned at a moving tag `@v0`**, never raw `main` and never a SHA lockfile (grill-bot T2
   decision 2). `@v0` gives *auto-latest with no child-side bump* while keeping a **release
@@ -59,8 +66,8 @@ The seed sets two env vars the engine reads, so the engine is repo-agnostic:
 | env | meaning | default |
 |-----|---------|---------|
 | `SANDCASTLE_TARGET_REPO` | the repo to run the task on (git root) | `cwd` |
-| `SANDCASTLE_CONFIG_DIR`  | the child's `.sandcastle/` — holds `.env` + the prompt | `<target>/.sandcastle` |
-| `SANDCASTLE_PROMPT`      | explicit prompt file (the [T4 #52](https://github.com/EduardBargues/software-factory-example-grill-bot/issues/52) seam) | `<config>/explore.prompt.md` |
+| `SANDCASTLE_CONFIG_DIR`  | the child's `.sandcastle/` — holds the per-dev `.env` | `<target>/.sandcastle` |
+| `SANDCASTLE_PROMPT`      | explicit prompt-file override, **test-only** — the prompt is normally pulled from the hub (above) | *(the pulled `prompts/python/explore.prompt.md`)* |
 
 After onboarding, `onboard.mjs` delegates to the internal dispatcher `bootstrap.mjs` (`npm ci`
 once per lockfile, then task → runner). A developer never calls these directly — the seed does;
