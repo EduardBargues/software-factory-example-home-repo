@@ -14,6 +14,13 @@
 # It never commits and never prints your token. Re-run it any time.
 set -euo pipefail
 
+# Offline help: answer -h/--help from this file's own header, with NO network pull (the engine's
+# own --help needs the pull; this keeps the one-liner usable before anything is fetched). Printing
+# the header — not a second copy — keeps help drift-free.
+case "${1:-}" in
+  -h|--help) sed -n '2,14p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+esac
+
 # Hub location + ref (overridable only for testing a ref before it is released to @v0).
 HUB_REPO="${FACTORY_HUB_REPO:-https://github.com/EduardBargues/software-factory-example-home-repo.git}"
 HUB_REF="${FACTORY_HUB_REF:-v0}"
