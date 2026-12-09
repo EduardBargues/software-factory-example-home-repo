@@ -29,8 +29,10 @@ What lives here (the thin, stable parts):
   The onboarding and the engine are **pulled**, not copied, so they can't drift. Don't fork it.
 - **`.env`** — your sandbox credential, **gitignored**, **per-dev** (written on first run). Never shared.
 
-*(The explore prompt is still carried per-repo as `explore.prompt.md` until it moves to the hub in
-[#37](https://github.com/EduardBargues/software-factory-example-home-repo/issues/37); after that this repo carries only `{ start.sh, .env, .gitignore }`.)*
+*(The explore prompt is **hub-owned and pulled**, not carried here: it lives once in the hub at
+`prompts/python/explore.prompt.md` and rides the same `@v0` pull as the engine
+([home-repo #37](https://github.com/EduardBargues/software-factory-example-home-repo/issues/37); ADR-0007 / ADR-0010).
+The super-thin footprint is `{ start.sh, .env, .gitignore }`.)*
 
 ## Or drive it manually
 

@@ -28,8 +28,14 @@
 //
 // Target & config come from the environment (set by the seed), so the engine is repo-agnostic:
 //   SANDCASTLE_TARGET_REPO  the child repo to explore (git root; default: cwd)
-//   SANDCASTLE_CONFIG_DIR   the child's .sandcastle/ — holds .env + the prompt (default: <target>/.sandcastle)
-//   SANDCASTLE_PROMPT       explicit prompt file (default: <config>/explore.prompt.md) — the T4 #52 seam
+//   SANDCASTLE_CONFIG_DIR   the child's .sandcastle/ — holds the per-dev .env (default: <target>/.sandcastle)
+//   SANDCASTLE_PROMPT       explicit prompt file override (test-only seam; no default) — see below
+//
+// The explore PROMPT is hub-owned and PULLED, not carried per-repo (ADR-0007 / ADR-0010, #37):
+// it lives in the same checkout as this engine at <cache>/prompts/<stack>/explore.prompt.md, so
+// the engine resolves it relative to its own dir (../prompts/<stack>/explore.prompt.md). `stack`
+// is HARDCODED to "python" for now; reading it from factory-lock.json and adding
+// prompts/terraform/… stays T4 #52. SANDCASTLE_PROMPT remains only as an explicit test override.
 //
 // Auth: the Seatbelt sandbox gets a FRESH $HOME and can't reach the host Keychain, so the
 // subscription login does NOT carry in. Pass a token via env instead (sandcastle's documented
@@ -41,17 +47,24 @@ import { run, claudeCode } from "@ai-hero/sandcastle";
 import { seatbelt } from "@ai-hero/sandcastle/sandboxes/seatbelt";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const MODEL = "claude-haiku-4-5-20251001"; // mirrors the cloud explore task exactly
+const STACK = "python"; // hardcoded for now (ADR-0010); T4 #52 reads it from factory-lock.json
+
+const HERE = dirname(fileURLToPath(import.meta.url)); // the engine dir inside the per-ref cache
 
 // The target repo and its config come from the seed via the environment (see header). The
 // engine runs from the shared cache, so it can NOT derive the repo from its own location.
 const REPO_ROOT = resolve(process.env.SANDCASTLE_TARGET_REPO ?? process.cwd());
 const CONFIG_DIR = resolve(process.env.SANDCASTLE_CONFIG_DIR ?? join(REPO_ROOT, ".sandcastle"));
-// Where the prompt comes from is owned by T4 #52 (hub per-stack prompts); the engine just
-// reads a file. Default to the child's .sandcastle/explore.prompt.md; override via env.
-const PROMPT_FILE = resolve(process.env.SANDCASTLE_PROMPT ?? join(CONFIG_DIR, "explore.prompt.md"));
+// The prompt is PULLED with the engine (hub-owned, ADR-0007 / ADR-0010 #37): it sits in the same
+// checkout at <cache>/prompts/<stack>/explore.prompt.md, so resolve it relative to this engine
+// dir — NOT the child repo. SANDCASTLE_PROMPT stays only as an explicit test-only override.
+const PROMPT_FILE = resolve(
+  process.env.SANDCASTLE_PROMPT ?? join(HERE, "..", "prompts", STACK, "explore.prompt.md"),
+);
 
 // Load the child's gitignored .sandcastle/.env if present (sandcastle convention), so the
 // credential can live in a file instead of on the command line. Absent → rely on the env.
