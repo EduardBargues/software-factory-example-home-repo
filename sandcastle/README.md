@@ -10,18 +10,23 @@ generalised here by [#28](https://github.com/EduardBargues/software-factory-exam
 
 ## Pull-at-ref — the local analogue of `load-shared-skills`
 
-The engine lives **once, here**. Each child repo carries only a thin **seed**
-(`.sandcastle/sandcastle.mjs`) plus per-repo config; it *pulls* this engine at run time — the
-local mirror of how a child's CI pulls shared skills at a pinned ref (ADR-0002) and shared
-workflows at a moving tag (ADR-0003). A fix here lands **once** and every child inherits it.
+The engine **and the onboarding** live **once, here**. Each child repo carries only a ~30-line
+bash **seed** (`.sandcastle/start.sh`) plus per-repo config; the seed does the irreducible
+preflight (macOS, `git`, Node — you can't check "is Node installed?" from inside Node), then
+*pulls* this engine at run time — the local mirror of how a child's CI pulls shared skills at a
+pinned ref (ADR-0002) and shared workflows at a moving tag (ADR-0003). A fix here — engine **or
+onboarding** — lands **once** and every child inherits it. ADR-0010 dissolved the old
+`sandcastle.mjs`: its pull logic folded into the bash seed, its delegation into the engine
+entrypoint (`onboard.mjs`).
 
 ```
-child repo                         the seed pulls …          shared per-ref cache
-.sandcastle/sandcastle.mjs  ──  git fetch hub @v0  ──▶  ~/.factory/sandcastle/v0/
-.sandcastle/explore.prompt.md                             └ sandcastle/  (this dir)
-.sandcastle/.env  (per-dev)                                  ├ bootstrap.mjs   npm ci once
-                                                             ├ run-explore.mjs  the engines
-                                                             └ poll-explore.mjs
+child repo                      the seed pulls …          shared per-ref cache
+.sandcastle/start.sh      ──  git fetch hub @v0  ──▶  ~/.factory/sandcastle/v0/
+.sandcastle/.env  (per-dev)                            └ sandcastle/  (this dir)
+                                                          ├ onboard.mjs      entrypoint: onboard + dispatch
+                                                          ├ bootstrap.mjs    npm ci once
+                                                          ├ run-explore.mjs   the engines
+                                                          └ poll-explore.mjs
 ```
 
 - **Pinned at a moving tag `@v0`**, never raw `main` and never a SHA lockfile (grill-bot T2
@@ -38,15 +43,18 @@ child repo                         the seed pulls …          shared per-ref ca
 **The easy path for a developer** — one command, zero prior knowledge, from the child repo:
 
 ```bash
-./.sandcastle/start.sh        # checks tools + credential, installs what's missing, starts the poller
+./.sandcastle/start.sh        # preflight → pull the engine → onboard → start the poller
 ```
 
-`start.sh` (seeded alongside `sandcastle.mjs`) is the onboarding wrapper: it verifies `git` /
-Node ≥ 20.12 / `gh`, walks the one-time sandbox credential, self-heals the seed from the hub if
-missing, then launches `poll`. Idempotent — safe to re-run. `--once` / `--setup` supported.
+`start.sh` **is** the seed (ADR-0010): it does the irreducible bash preflight (macOS, `git`,
+Node ≥ 20.12), pulls the engine at `@v0` into the per-ref cache, and `exec`s the pulled
+entrypoint `onboard.mjs`. The entrypoint does the **onboarding** — `gh` present + authenticated,
+the one-time sandbox credential (`claude setup-token` → `CLAUDE_CODE_OAUTH_TOKEN`, or an
+`ANTHROPIC_API_KEY` fallback, written to `.sandcastle/.env` `chmod 600`), and the "apply these
+labels" hint — then dispatches the task. Idempotent — safe to re-run. `--setup` stops after
+onboarding; `--once` / `--interval` / `--repo` pass through to `poll`.
 
-Under the hood it goes through the seed. The seed sets two env vars the engine reads, so the
-engine is repo-agnostic:
+The seed sets two env vars the engine reads, so the engine is repo-agnostic:
 
 | env | meaning | default |
 |-----|---------|---------|
@@ -54,11 +62,14 @@ engine is repo-agnostic:
 | `SANDCASTLE_CONFIG_DIR`  | the child's `.sandcastle/` — holds `.env` + the prompt | `<target>/.sandcastle` |
 | `SANDCASTLE_PROMPT`      | explicit prompt file (the [T4 #52](https://github.com/EduardBargues/software-factory-example-grill-bot/issues/52) seam) | `<config>/explore.prompt.md` |
 
-The dispatcher maps a task to its engine:
+After onboarding, `onboard.mjs` delegates to the internal dispatcher `bootstrap.mjs` (`npm ci`
+once per lockfile, then task → runner). A developer never calls these directly — the seed does;
+they map a task to its engine:
 
 ```bash
-node bootstrap.mjs explore <issue-number> [--post] [--repo owner/name]
-node bootstrap.mjs poll    [--interval 60] [--once] [--repo owner/name]
+# via the seed:  ./.sandcastle/start.sh <task> [args]   (onboard.mjs → bootstrap.mjs → runner)
+explore <issue-number> [--post] [--repo owner/name]      # → run-explore.mjs
+poll    [--interval 60] [--once] [--repo owner/name]      # → poll-explore.mjs   (the default task)
 ```
 
 - **`explore`** → `run-explore.mjs`. Default is a **dry run** (prints the verdict, posts
