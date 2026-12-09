@@ -19,3 +19,5 @@ The instruction text that drives each **task** — the explore / implement / rev
 - **Scope.** Explore migrates first (it has a live local consumer and the latent double-copy); implement/review adopt the same path when their local runners are built. The pattern is decided for all three now.
 
 See the wayfinder decision: software-factory-example-grill-bot#52 (T4 · Single source of truth for the three factory prompts).
+
+> **Update ([ADR-0010](0010-local-factory-super-thin-seed.md)):** the local factory now **pulls** its `explore` prompt from `prompts/python/explore.prompt.md` with `stack` **hardcoded to `python`**, realizing the *pull* half of this ADR. T4's remaining build therefore shrinks to: read `stack` from `factory-lock.json`, add `prompts/terraform/…`, and do the `skills-lock.json`→`factory-lock.json` rename (the privileged `load-shared-skills` change).

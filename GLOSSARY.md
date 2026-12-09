@@ -24,6 +24,13 @@ Canonical, repo-independent vocabulary for the factory. Shared across every repo
 - **Observability platform** — where runs' logs/traces are seen. Here: GitHub Actions run logs + the `/retro` task.
 - **Harness** — the coding agent/model a run drives. Here: **Claude Code**, behind a single swappable agent definition imported by every task.
 
+## Local factory
+
+- **Local factory** — running the factory's **tasks** on a developer's own machine (in a macOS Seatbelt sandbox), **coexisting** with the cloud. Its code is **pulled** from the home repo, not copied (ADR-0009, ADR-0010). _Avoid: local runner, local SF._
+- **Local factory engine** — the local factory's code (the explore/poll runners, their bootstrap and dependencies), authored once in the home repo's `sandcastle/` and pulled at `@v0`; never committed to a child repo. _Avoid: local runner, runner (that's the cloud VM)._
+- **Local factory seed** — the one irreducible part a child repo carries: it verifies prerequisites, pulls the **engine** into the **per-ref cache**, and delegates. Kept as thin and stable as possible so the pulled parts carry the churn (ADR-0010). _Avoid: bootstrap, stub._
+- **Local factory per-ref cache** — the per-version working copy at `~/.factory/sandcastle/<ref>/`, cloned and installed once and reused across repos and poll ticks. _Avoid: cache._
+
 ## Work units
 
 - **Task** — a kind of work the factory performs, defined once and run many times (a GitHub Actions workflow): explore, implement, review, deploy. _Avoid: job, workflow (in prose), action._
