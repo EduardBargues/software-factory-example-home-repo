@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-09
+- **Refined by:** [ADR-0010](0010-local-factory-super-thin-seed.md) (the seed is pushed thinner still; onboarding + prompt move into the pulled engine)
 
 ## Situation
 
