@@ -1,0 +1,51 @@
+# `.sandcastle/` — local factory runner (seed)
+
+This repo runs the factory's **explore** task locally, in `@ai-hero/sandcastle`'s macOS
+**Seatbelt** sandbox, **coexisting** with the cloud runner. The runner **engine** is **not**
+here — it lives once in the hub and is *pulled* at a moving tag (`@v0`) into a shared per-ref
+cache (`~/.factory/sandcastle/<ref>/`) the first time you run it. See the hub's
+[`sandcastle/README.md`](https://github.com/EduardBargues/software-factory-example-home-repo/blob/main/sandcastle/README.md)
+for how the pull-at-ref rail works (home-repo #28; grill-bot wayfinder T2 #54).
+
+What lives here (the thin, stable parts):
+
+- **`sandcastle.mjs`** — the seed. Knows the hub + ref, pulls the engine, delegates. Don't fork it.
+- **`explore.prompt.md`** — this repo's explore prompt *(a seam owned by T4 #52; hub-sourced later)*.
+- **`.env`** — your sandbox credential, **gitignored**, **per-dev** (copy `.env.example`). Never shared.
+
+## Setup (once)
+
+```bash
+cp .sandcastle/.env.example .sandcastle/.env   # then put your token in it (see Auth below)
+```
+
+No `npm install` here — the engine's dependencies are installed once in the shared cache by
+the pull step.
+
+## Run it
+
+```bash
+node .sandcastle/sandcastle.mjs explore <issue-number>                    # DRY RUN: prints the verdict, posts nothing
+node .sandcastle/sandcastle.mjs explore <issue-number> --post             # also comments AND applies sf:local + verdict:* labels
+node .sandcastle/sandcastle.mjs explore <issue-number> --repo owner/name  # cross-repo
+
+node .sandcastle/sandcastle.mjs poll                      # watch this repo every 60s; Ctrl-C to stop
+node .sandcastle/sandcastle.mjs poll --interval 120       # poll every 120s
+node .sandcastle/sandcastle.mjs poll --once               # single pass (testing / a cron tick), then exit
+```
+
+- Default `explore` is a **dry run** so a human reviews the AI verdict before it posts.
+- `--post` applies the owner/provenance label `sf:local` + the matching `verdict:*` label. It
+  **never** applies `agent:implement` (coexistence — that would trip the cloud implementer).
+- The **poller** reacts to a human applying `sf:local` + `agent:explore` (route a ticket here
+  by applying `sf:local`); dedup is the `verdict:*` label; blocked tickets are skipped silently.
+
+## Auth — a token in the environment, not your Keychain
+
+The Seatbelt sandbox gets a fresh `$HOME` and can't read your macOS Keychain, so your `claude`
+login doesn't carry in. Put **one** of these in `.sandcastle/.env` (gitignored; `chmod 600`):
+
+- **`CLAUDE_CODE_OAUTH_TOKEN`** — subscription; generate with `claude setup-token`.
+- **`ANTHROPIC_API_KEY`** — API billing.
+
+Source it from your secret manager — **never hardcode or commit it**.

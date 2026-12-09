@@ -11,6 +11,10 @@
 credentials
 aws.json
 
+# Local sandcastle engine deps — npm-installed into the per-ref cache
+# (~/.factory/sandcastle/<ref>/), never committed; this guards an in-place exercise of the engine.
+sandcastle/node_modules/
+
 # OS / editor
 .DS_Store
 *.swp
