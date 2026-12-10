@@ -28,6 +28,7 @@
 //   node onboard.mjs --setup         # onboard only; don't run
 //   node onboard.mjs explore <n> …   # onboard, then `explore <n>`    (dry run unless --post)
 //   node onboard.mjs implement <n> … # onboard, then `implement <n>`  (dry run unless --post)
+//   node onboard.mjs review <pr> …   # onboard, then `review <pr>`    (dry run unless --post)
 //   node onboard.mjs poll …          # onboard, then `poll` with the given flags
 //
 // Target & config come from the seed via the environment (so the engine is repo-agnostic):
@@ -48,7 +49,7 @@ const ENV_FILE = join(CONFIG_DIR, ".env");
 
 // Known tasks (mirror bootstrap.mjs). A leading positional naming one selects it; otherwise the
 // default is `poll` — "start the factory" — with the remaining flags passed straight through.
-const TASKS = new Set(["explore", "implement", "poll"]);
+const TASKS = new Set(["explore", "implement", "review", "poll"]);
 
 // --- tiny stderr UI (plain if not a TTY). Onboarding chatter goes to STDERR so it never mixes
 //     with the task's stdout (run-explore prints the VERDICT to stdout). -----------------------
@@ -73,11 +74,13 @@ function parse(argv) {
     else if (a === "-h" || a === "--help") {
       say(
         "Local software factory — onboard & run.\n\n" +
-          "  ./.sandcastle/start.sh            set up (idempotent) and start the poller\n" +
-          "  ./.sandcastle/start.sh --once     one pass and exit (flags pass through to poll)\n" +
+          "  ./.sandcastle/start.sh            set up (idempotent) and start the poller (review > implement > explore)\n" +
+          "  ./.sandcastle/start.sh --once     one tick (at most one unit of work) and exit\n" +
+          "  ./.sandcastle/start.sh --dry-run --once   show what the poller WOULD run; runs nothing\n" +
           "  ./.sandcastle/start.sh --setup    set up only; don't start the poller\n" +
           "  ./.sandcastle/start.sh explore N  explore issue N (dry run; --post to comment)\n" +
-          "  ./.sandcastle/start.sh implement N  implement issue N (dry run; --post to open a draft PR)\n",
+          "  ./.sandcastle/start.sh implement N  implement issue N (dry run; --post to open a draft PR)\n" +
+          "  ./.sandcastle/start.sh review N   review PR N (dry run; --post to comment + mark ready)\n",
       );
       process.exit(0);
     } else rest.push(a);
@@ -190,8 +193,9 @@ function onboardCredential() {
 function printLabelsHelp() {
   say(
     `\n${B("You're set up.")} To give the factory work:\n` +
-      `  In a GitHub issue, apply the labels  ${B("sf:local")}  +  ${B("agent:explore")}.\n` +
-      "  The poller finds it, explores it in the sandbox, and posts a verdict comment.\n" +
+      `  In a GitHub issue, apply  ${B("sf:local")}  +  ${B("agent:explore")}  (verdict comment) or\n` +
+      `  ${B("sf:local")}  +  ${B("agent:implement")}  (draft PR, then auto-reviewed → ready for your merge).\n` +
+      "  The poller picks it up, runs it in the sandbox, and posts back. It never merges.\n" +
       `  (${B("sf:local")} also makes the cloud runner skip it — no double runs.)\n`,
   );
 }

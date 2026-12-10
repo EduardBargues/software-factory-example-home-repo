@@ -19,7 +19,7 @@
 //     task = explore    ->  run-explore.mjs
 //     task = implement  ->  run-implement.mjs
 //     task = review     ->  run-review.mjs
-//     task = poll       ->  poll-explore.mjs
+//     task = poll       ->  poll.mjs  (the unified orchestrator loop, #70)
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -34,7 +34,7 @@ const TASKS = {
   explore: "run-explore.mjs",
   implement: "run-implement.mjs",
   review: "run-review.mjs",
-  poll: "poll-explore.mjs",
+  poll: "poll.mjs",
 };
 
 const [task, ...rest] = process.argv.slice(2);
