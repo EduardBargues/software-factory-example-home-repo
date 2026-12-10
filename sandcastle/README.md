@@ -1,7 +1,7 @@
 # `sandcastle/` — hub-owned local factory engine
 
 The **single source of truth** for the local factory. It runs a factory **task**
-(today: **explore** — read-only — and **implement** — write-back) on a developer's machine via
+(**explore** — read-only — plus **implement** and **review** — write-back) on a developer's machine via
 [`@ai-hero/sandcastle`](https://github.com/mattpocock/sandcastle)'s native macOS **Seatbelt**
 sandbox — **coexisting** with the cloud runner, not replacing it. Piloted on grill-bot
 (wayfinder [#49](https://github.com/EduardBargues/software-factory-example-grill-bot/issues/49)),
@@ -27,8 +27,9 @@ child repo                      the seed pulls …          shared per-ref cache
                                                        │  ├ bootstrap.mjs    npm ci once
                                                        │  ├ run-explore.mjs    the engines
                                                        │  ├ run-implement.mjs
+                                                       │  ├ run-review.mjs
                                                        │  └ poll-explore.mjs
-                                                       └ prompts/python/{explore,implement}.prompt.md   hub-owned, pulled (not copied)
+                                                       └ prompts/python/{explore,implement,review}.prompt.md   hub-owned, pulled (not copied)
 ```
 
 The **task prompts are pulled too**, not carried per-repo (ADR-0007 / ADR-0010, home-repo #37):
@@ -71,7 +72,7 @@ The seed sets two env vars the engine reads, so the engine is repo-agnostic:
 | `SANDCASTLE_TARGET_REPO` | the repo to run the task on (git root) | `cwd` |
 | `SANDCASTLE_CONFIG_DIR`  | the child's `.sandcastle/` — holds the per-dev `.env` | `<target>/.sandcastle` |
 | `SANDCASTLE_PROMPT`      | explicit prompt-file override, **test-only** — the prompt is normally pulled from the hub (above) | *(the pulled `prompts/python/explore.prompt.md`)* |
-| `SANDCASTLE_<TASK>_MODEL` | override the agent model **per task** (`SANDCASTLE_EXPLORE_MODEL`, `SANDCASTLE_IMPLEMENT_MODEL`) | *per-task default — explore `claude-haiku-4-5`, implement `claude-opus-4-8` (see below)* |
+| `SANDCASTLE_<TASK>_MODEL` | override the agent model **per task** (`SANDCASTLE_EXPLORE_MODEL`, `SANDCASTLE_IMPLEMENT_MODEL`, `SANDCASTLE_REVIEW_MODEL`) | *per-task default — explore `claude-haiku-4-5`, implement/review `claude-opus-4-8` (see below)* |
 
 After onboarding, `onboard.mjs` delegates to the internal dispatcher `bootstrap.mjs` (`npm ci`
 once per lockfile, then task → runner). A developer never calls these directly — the seed does;
@@ -81,6 +82,7 @@ they map a task to its engine:
 # via the seed:  ./.sandcastle/start.sh <task> [args]   (onboard.mjs → bootstrap.mjs → runner)
 explore   <issue-number> [--post] [--repo owner/name]    # → run-explore.mjs
 implement <issue-number> [--post] [--repo owner/name]    # → run-implement.mjs
+review    <pr-number>    [--post] [--repo owner/name]    # → run-review.mjs
 poll      [--interval 60] [--once] [--repo owner/name]    # → poll-explore.mjs   (the default task)
 ```
 
@@ -100,6 +102,17 @@ poll      [--interval 60] [--once] [--repo owner/name]    # → poll-explore.mjs
   no PR / applies no labels — prints the plan); `--post` performs the write-back. It stops at a
   **draft PR** — never auto-ready, never auto-merge (the two human gates stay intact). The
   `sf:local` label on the PR is what makes the cloud `agent-review` gate skip it (T11 #66).
+- **`review`** → `run-review.mjs`. Reviews an **existing PR** (argument is a **PR number**, not an
+  issue): the host checks out the PR's **own head branch** into an isolated worktree and stages the
+  PR **diff** + the originating **spec** as files (`.factory/diff.patch`, `.factory/spec.md` — found
+  via the PR's `closingIssuesReferences`), so the sandbox reads them with **no network**. The agent
+  **reviews + commits fixes through the brakes _inside_ the sandbox** (same write mode / toolchain /
+  hook as implement); then **deterministic host-side steps** push fixes **only if any were made**
+  (the cloud `HEAD != BASE_SHA` guard), post the review comment, and mark the PR **ready**
+  (draft→ready). Dev's own `gh` auth; `software-factory` commit author. Default is a **dry run**
+  (agent runs + commits fixes to the local branch, but pushes nothing / posts nothing / leaves the PR
+  as-is — prints the plan); `--post` performs the write-back. It stops at a **ready PR** — never
+  auto-merge (the human merge gate stays intact).
 - **`poll`** → `poll-explore.mjs`. Outbound `gh` poll (no inbound exposure; not a webhook /
   self-hosted runner). Each tick it finds open `sf:local` + `agent:explore` issues with no
   `verdict:*` and runs explore (auto-posting). Dedup = the `verdict:*` label; blocked issues
@@ -150,6 +163,18 @@ Each runner mirrors its child-repo cloud workflow, changing only *where* it runs
   installs under `core.hooksPath` (the inherited `.git/hooks/pre-commit` is unusable in Seatbelt — it
   execs the dev's host-Python hook, which the sandbox kills with "signal 6"). `sf:local` is stamped on
   the PR so the cloud review gate skips it.
+- **review** ← `.github/workflows/agent-review.yml`: model **`claude-opus-4-8`** locally (same
+  subscription-economics divergence as implement; cloud uses `claude-sonnet-4-6`;
+  `SANDCASTLE_REVIEW_MODEL` overrides), `--permission-mode acceptEdits`, allowed
+  `Read Grep Glob Edit Write Bash`, disallowed `WebFetch WebSearch`, inputs `.factory/diff.patch`
+  (PR diff vs `main`) + `.factory/spec.md` (the linked issue/spec, via `closingIssuesReferences`),
+  commit author `software-factory <…>`, output = the review summary posted as a PR comment, the PR
+  marked **ready**. Same deliberate **divergences** as implement (ADR-0008): brakes **inside** the
+  sandbox via the `core.hooksPath` hook; push/comment/ready with the **dev's `gh` auth** (vs
+  `FACTORY_PAT`). Unlike implement, review acts on the PR's **own head branch** (not a fresh one) and
+  pushes fixes **only if the agent made any** (the `HEAD != BASE_SHA` guard). It stops at a **ready
+  PR** — never auto-merge.
 
-Isolation (both): a fresh named-branch git worktree (under the target repo's
-`.sandcastle/worktrees/`), never the live working dir.
+Isolation (all three): a fresh named-branch git worktree (under the target repo's
+`.sandcastle/worktrees/`), never the live working dir — implement/explore on a fresh per-issue
+branch, review on the PR's own head branch.
