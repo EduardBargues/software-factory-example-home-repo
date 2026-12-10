@@ -146,7 +146,10 @@ Each runner mirrors its child-repo cloud workflow, changing only *where* it runs
   with the agent's final message as the PR body. The deliberate **divergences** from cloud
   (ADR-0008): branch `sandcastle-implement/issue-N` (vs cloud `agent/implement/issue-N`); push/PR
   with the **dev's `gh` auth** (vs `FACTORY_PAT`); the brakes run **inside** the sandbox (vs on the
-  cloud VM). `sf:local` is stamped on the PR so the cloud review gate skips it.
+  cloud VM) but on the **same gate** — the agent's own `git commit`, via a pre-commit hook the runner
+  installs under `core.hooksPath` (the inherited `.git/hooks/pre-commit` is unusable in Seatbelt — it
+  execs the dev's host-Python hook, which the sandbox kills with "signal 6"). `sf:local` is stamped on
+  the PR so the cloud review gate skips it.
 
 Isolation (both): a fresh named-branch git worktree (under the target repo's
 `.sandcastle/worktrees/`), never the live working dir.
