@@ -16,8 +16,9 @@
 //
 // Usage (invoked by the seed, not by hand):
 //   node bootstrap.mjs <task> [task args…]
-//     task = explore  ->  run-explore.mjs
-//     task = poll     ->  poll-explore.mjs
+//     task = explore    ->  run-explore.mjs
+//     task = implement  ->  run-implement.mjs
+//     task = poll       ->  poll-explore.mjs
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -27,10 +28,11 @@ import { fileURLToPath } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url)); // the engine dir inside the cache
 
-// task -> engine file. Explore ships today; implement/review join when their runners land
-// (grill-bot #67/#68), riding this same rail.
+// task -> engine file. Explore + implement ship today; review joins when its runner lands
+// (grill-bot #68), riding this same rail.
 const TASKS = {
   explore: "run-explore.mjs",
+  implement: "run-implement.mjs",
   poll: "poll-explore.mjs",
 };
 

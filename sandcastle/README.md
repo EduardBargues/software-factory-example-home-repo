@@ -1,7 +1,7 @@
 # `sandcastle/` — hub-owned local factory engine
 
 The **single source of truth** for the local factory. It runs a factory **task**
-(today: **explore**) on a developer's machine via
+(today: **explore** — read-only — and **implement** — write-back) on a developer's machine via
 [`@ai-hero/sandcastle`](https://github.com/mattpocock/sandcastle)'s native macOS **Seatbelt**
 sandbox — **coexisting** with the cloud runner, not replacing it. Piloted on grill-bot
 (wayfinder [#49](https://github.com/EduardBargues/software-factory-example-grill-bot/issues/49)),
@@ -25,16 +25,19 @@ child repo                      the seed pulls …          shared per-ref cache
 .sandcastle/.env  (per-dev)                            ├ sandcastle/  (this dir)
                                                        │  ├ onboard.mjs      entrypoint: onboard + dispatch
                                                        │  ├ bootstrap.mjs    npm ci once
-                                                       │  ├ run-explore.mjs   the engines
+                                                       │  ├ run-explore.mjs    the engines
+                                                       │  ├ run-implement.mjs
                                                        │  └ poll-explore.mjs
-                                                       └ prompts/python/explore.prompt.md   hub-owned, pulled (not copied)
+                                                       └ prompts/python/{explore,implement}.prompt.md   hub-owned, pulled (not copied)
 ```
 
-The **explore prompt is pulled too**, not carried per-repo (ADR-0007 / ADR-0010, home-repo #37):
-it lives once in the hub at `prompts/<stack>/explore.prompt.md` (`stack` **hardcoded to `python`**
-for now) and rides the same `@v0` pull as the engine, which reads it from the cache relative to
-its own dir. A child repo therefore carries no `explore.prompt.md`. Reading `stack` from
-`factory-lock.json` and adding `prompts/terraform/…` stays [T4 #52](https://github.com/EduardBargues/software-factory-example-grill-bot/issues/52).
+The **task prompts are pulled too**, not carried per-repo (ADR-0007 / ADR-0010, home-repo #37):
+they live once in the hub at `prompts/<stack>/<task>.prompt.md` (`stack` **hardcoded to `python`**
+for now) and ride the same `@v0` pull as the engine, which reads them from the cache relative to
+its own dir. A child repo therefore carries no prompt files. The stack-specific toolchain + brake
+instructions (e.g. `uv sync`, commit-through-hooks) live **in the per-stack prompt**, which is what
+keeps the engines stack-agnostic. Reading `stack` from `factory-lock.json` and adding
+`prompts/terraform/…` stays [T4 #52](https://github.com/EduardBargues/software-factory-example-grill-bot/issues/52).
 
 - **Pinned at a moving tag `@v0`**, never raw `main` and never a SHA lockfile (grill-bot T2
   decision 2). `@v0` gives *auto-latest with no child-side bump* while keeping a **release
@@ -68,6 +71,7 @@ The seed sets two env vars the engine reads, so the engine is repo-agnostic:
 | `SANDCASTLE_TARGET_REPO` | the repo to run the task on (git root) | `cwd` |
 | `SANDCASTLE_CONFIG_DIR`  | the child's `.sandcastle/` — holds the per-dev `.env` | `<target>/.sandcastle` |
 | `SANDCASTLE_PROMPT`      | explicit prompt-file override, **test-only** — the prompt is normally pulled from the hub (above) | *(the pulled `prompts/python/explore.prompt.md`)* |
+| `SANDCASTLE_<TASK>_MODEL` | override the agent model **per task** (`SANDCASTLE_EXPLORE_MODEL`, `SANDCASTLE_IMPLEMENT_MODEL`) | *per-task default — explore `claude-haiku-4-5`, implement `claude-opus-4-8` (see below)* |
 
 After onboarding, `onboard.mjs` delegates to the internal dispatcher `bootstrap.mjs` (`npm ci`
 once per lockfile, then task → runner). A developer never calls these directly — the seed does;
@@ -75,8 +79,9 @@ they map a task to its engine:
 
 ```bash
 # via the seed:  ./.sandcastle/start.sh <task> [args]   (onboard.mjs → bootstrap.mjs → runner)
-explore <issue-number> [--post] [--repo owner/name]      # → run-explore.mjs
-poll    [--interval 60] [--once] [--repo owner/name]      # → poll-explore.mjs   (the default task)
+explore   <issue-number> [--post] [--repo owner/name]    # → run-explore.mjs
+implement <issue-number> [--post] [--repo owner/name]    # → run-implement.mjs
+poll      [--interval 60] [--once] [--repo owner/name]    # → poll-explore.mjs   (the default task)
 ```
 
 - **`explore`** → `run-explore.mjs`. Default is a **dry run** (prints the verdict, posts
@@ -84,6 +89,17 @@ poll    [--interval 60] [--once] [--repo owner/name]      # → poll-explore.mjs
   the owner/provenance label `sf:local` plus the matching `verdict:*` label (swap-don't-stack).
   It **never** applies `agent:implement` — that would trip the live cloud implementer
   (coexistence, T3 #51).
+- **`implement`** → `run-implement.mjs`. Builds a ticket in **write mode** and opens a **draft PR**,
+  split across the Seatbelt boundary at the line of code execution (**ADR-0008**): the agent
+  **edits + commits through the pre-commit brakes _inside_ the sandbox** (contained, parity with
+  cloud's VM); then **deterministic host-side steps** (no agent code) push the per-issue feature
+  branch `sandcastle-implement/issue-N`, open/reuse a `--draft --base main` PR (idempotent via
+  `gh pr list --head`), and stamp `sf:local` + `agent:review` **on the PR**. Push/PR use the
+  **developer's own `gh` auth** (not `FACTORY_PAT`); the commit **author** is the `software-factory`
+  bot. Default is a **dry run** (agent runs + commits to a local branch, but pushes nothing / opens
+  no PR / applies no labels — prints the plan); `--post` performs the write-back. It stops at a
+  **draft PR** — never auto-ready, never auto-merge (the two human gates stay intact). The
+  `sf:local` label on the PR is what makes the cloud `agent-review` gate skip it (T11 #66).
 - **`poll`** → `poll-explore.mjs`. Outbound `gh` poll (no inbound exposure; not a webhook /
   self-hosted runner). Each tick it finds open `sf:local` + `agent:explore` issues with no
   `verdict:*` and runs explore (auto-posting). Dedup = the `verdict:*` label; blocked issues
@@ -111,11 +127,29 @@ bare name **`sandcastle`** — that is an unrelated, abandoned 2013 package that
 Name collision; verify the scope. This is why the engine (and its lockfile) is pulled from a
 reviewed, tagged ref.
 
-## Faithful to the cloud explore task
+## Faithful to the cloud tasks
 
-Mirrors each child's `.github/workflows/agent-explore.yml`: model `claude-haiku-4-5-20251001`,
-`--permission-mode plan`, allowed `Read Grep Glob`, disallowed
-`Bash Edit Write WebFetch WebSearch NotebookEdit`, input `.factory/ticket.md`
-(`# Ticket #<n>` / `## Title` / `## Body`), output posted as an issue comment plus `sf:local`
-+ `verdict:*` labels. Isolation: a fresh named-branch git worktree (under the target repo's
+Each runner mirrors its child-repo cloud workflow, changing only *where* it runs:
+
+- **explore** ← `.github/workflows/agent-explore.yml`: model `claude-haiku-4-5-20251001`,
+  `--permission-mode plan`, allowed `Read Grep Glob`, disallowed
+  `Bash Edit Write WebFetch WebSearch NotebookEdit`, input `.factory/ticket.md`
+  (`# Ticket #<n>` / `## Title` / `## Body`), output posted as an issue comment plus `sf:local`
+  + `verdict:*` labels.
+- **implement** ← `.github/workflows/agent-implement.yml`: model **`claude-opus-4-8`** locally
+  (a deliberate divergence — cloud uses `claude-sonnet-4-6`; the local runner authenticates with a
+  Claude **subscription**, gated by usage windows rather than per-token price, so the stronger model
+  is the economical choice and needs fewer turns to land a brakes-green commit; `SANDCASTLE_IMPLEMENT_MODEL`
+  overrides), `--permission-mode acceptEdits`, allowed `Read Grep Glob Edit Write Bash`, disallowed
+  `WebFetch WebSearch`, same `.factory/ticket.md` input, commit author
+  `software-factory <software-factory@users.noreply.github.com>`, output = a draft PR on `main`
+  with the agent's final message as the PR body. The deliberate **divergences** from cloud
+  (ADR-0008): branch `sandcastle-implement/issue-N` (vs cloud `agent/implement/issue-N`); push/PR
+  with the **dev's `gh` auth** (vs `FACTORY_PAT`); the brakes run **inside** the sandbox (vs on the
+  cloud VM) but on the **same gate** — the agent's own `git commit`, via a pre-commit hook the runner
+  installs under `core.hooksPath` (the inherited `.git/hooks/pre-commit` is unusable in Seatbelt — it
+  execs the dev's host-Python hook, which the sandbox kills with "signal 6"). `sf:local` is stamped on
+  the PR so the cloud review gate skips it.
+
+Isolation (both): a fresh named-branch git worktree (under the target repo's
 `.sandcastle/worktrees/`), never the live working dir.

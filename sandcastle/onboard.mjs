@@ -27,6 +27,7 @@
 //   node onboard.mjs --once          # onboard, then `poll --once`    (flags pass through to poll)
 //   node onboard.mjs --setup         # onboard only; don't run
 //   node onboard.mjs explore <n> …   # onboard, then `explore <n>`    (dry run unless --post)
+//   node onboard.mjs implement <n> … # onboard, then `implement <n>`  (dry run unless --post)
 //   node onboard.mjs poll …          # onboard, then `poll` with the given flags
 //
 // Target & config come from the seed via the environment (so the engine is repo-agnostic):
@@ -47,7 +48,7 @@ const ENV_FILE = join(CONFIG_DIR, ".env");
 
 // Known tasks (mirror bootstrap.mjs). A leading positional naming one selects it; otherwise the
 // default is `poll` — "start the factory" — with the remaining flags passed straight through.
-const TASKS = new Set(["explore", "poll"]);
+const TASKS = new Set(["explore", "implement", "poll"]);
 
 // --- tiny stderr UI (plain if not a TTY). Onboarding chatter goes to STDERR so it never mixes
 //     with the task's stdout (run-explore prints the VERDICT to stdout). -----------------------
@@ -75,7 +76,8 @@ function parse(argv) {
           "  ./.sandcastle/start.sh            set up (idempotent) and start the poller\n" +
           "  ./.sandcastle/start.sh --once     one pass and exit (flags pass through to poll)\n" +
           "  ./.sandcastle/start.sh --setup    set up only; don't start the poller\n" +
-          "  ./.sandcastle/start.sh explore N  explore issue N (dry run; --post to comment)\n",
+          "  ./.sandcastle/start.sh explore N  explore issue N (dry run; --post to comment)\n" +
+          "  ./.sandcastle/start.sh implement N  implement issue N (dry run; --post to open a draft PR)\n",
       );
       process.exit(0);
     } else rest.push(a);

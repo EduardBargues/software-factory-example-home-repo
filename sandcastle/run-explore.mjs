@@ -50,7 +50,10 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const MODEL = "claude-haiku-4-5-20251001"; // mirrors the cloud explore task exactly
+// Per-action model (SANDCASTLE_<TASK>_MODEL): explore is read-only verdict work, so it stays on the
+// cheap/fast haiku (mirrors the cloud explore task); implement/review run on opus. Override with
+// SANDCASTLE_EXPLORE_MODEL to pin any model.
+const MODEL = process.env.SANDCASTLE_EXPLORE_MODEL ?? "claude-haiku-4-5-20251001";
 const STACK = "python"; // hardcoded for now (ADR-0010); T4 #52 reads it from factory-lock.json
 
 const HERE = dirname(fileURLToPath(import.meta.url)); // the engine dir inside the per-ref cache
