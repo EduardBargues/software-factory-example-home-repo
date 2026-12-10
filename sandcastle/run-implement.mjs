@@ -62,10 +62,10 @@
 import { run, claudeCode } from "@ai-hero/sandcastle";
 import { seatbelt } from "@ai-hero/sandcastle/sandboxes/seatbelt";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 
 // Local implement defaults to OPUS — a DELIBERATE divergence from the cloud task (claude-sonnet-4-6).
 // The local factory runs on a developer's Claude SUBSCRIPTION (CLAUDE_CODE_OAUTH_TOKEN), gated by
@@ -79,14 +79,53 @@ import { tmpdir } from "node:os";
 const MODEL = process.env.SANDCASTLE_IMPLEMENT_MODEL ?? "claude-opus-4-8";
 const STACK = "python"; // hardcoded for now (ADR-0010); T4 #52 reads it from factory-lock.json
 
-// Deterministic toolchain provisioning, run INSIDE the sandbox BEFORE the agent starts (sandcastle
+// maxTurns caps the agentic loop (one turn = one model step + its tool round); hitting it force-stops
+// the agent mid-feature. Default is generous because implement does far more than explore (edit, run
+// the brakes, FIX what they flag, commit, write the PR body). Overridable via SANDCASTLE_IMPLEMENT_MAX_TURNS
+// so the factory-tuning loop can sweep the cap (40, 65, 90…) with no code edit.
+const MAX_TURNS = Number(process.env.SANDCASTLE_IMPLEMENT_MAX_TURNS ?? 250);
+
+// Deterministic toolchain provisioning, run INSIDE the sandbox BEFORE the agent (sandcastle
 // `onSandboxReady` sandbox hook — contained per ADR-0008, since `uv` executes code). This is the
 // "deterministic heavy burden done before the model" (retro of the early Sonnet runs): without it the
 // agent burns turns improvising `uv sync` / venv creation / `uv python install` in the fresh worktree,
-// inconsistently and sometimes getting lost. It mirrors the cloud implement workflow's "Sync deps and
-// warm the pre-commit hooks" step and the repo's own scripts/dev-setup.sh. Stack-specific for now
-// (STACK hardcoded to python); T4 #52 makes it stack-dispatched alongside the prompt.
-const SETUP_COMMAND = "uv sync --locked && uv run pre-commit install --install-hooks";
+// inconsistently and sometimes getting lost.
+//
+// It is a BLOCKING pre-agent step: sandcastle runs it to completion and only then starts the agent, so
+// by the agent's FIRST turn — long before its first `git commit` — `.venv` exists and every brake env is
+// warm. If it fails (non-zero) the whole run ABORTS here, before the agent (fail-closed): we never reach
+// a commit with a half-built venv. It mirrors the cloud implement workflow's "Sync deps and warm the
+// pre-commit hooks" step and the repo's own scripts/dev-setup.sh. Stack-specific for now (STACK
+// hardcoded to python); T4 #52 makes it stack-dispatched alongside the prompt.
+//
+// It also installs the BRAKE GATE as a real git pre-commit hook, so the agent commits THROUGH the brakes
+// exactly as in cloud. The naive route — `pre-commit install` writing .git/hooks/pre-commit — is blocked:
+// git worktrees share the common .git/hooks, which sandcastle force-protects READ-ONLY (an agent that
+// could write there would have a host-code-execution escape). The fix is to NOT write .git/hooks at all,
+// but point git at a hook in a WRITABLE, git-ignored dir via core.hooksPath (see GIT_CONFIG_* env below):
+//   · `install-hooks` warms every brake's ENVIRONMENT in PRE_COMMIT_HOME (writes no git hook);
+//   · we drop a one-line hook at .factory/hooks/pre-commit that execs `uv run pre-commit run` — the
+//     worktree's own uv/.venv, which works in-sandbox (the repo's shared .git/hooks/pre-commit, if the dev
+//     ran `pre-commit install` on their checkout, is pinned to the HOST python that seatbelt KILLS — it
+//     "died of signal 6" in testing). Pointing core.hooksPath here BYPASSES that broken inherited hook
+//     (core.hooksPath replaces the hooks dir wholesale) AND installs ours.
+// This is deterministic provisioning of the exact workaround the agent otherwise reinvents by hand,
+// burning turns — same brakes, same .pre-commit-config.yaml, same commit-through-the-hook as cloud.
+// Warming the envs here, off the model's clock and into the persistent factory cache, keeps the hook fast.
+const SETUP_COMMAND = [
+  "uv sync --locked",
+  "uv run pre-commit install-hooks",
+  'HOOKS_DIR="$(git rev-parse --show-toplevel)/.factory/hooks"',
+  'mkdir -p "$HOOKS_DIR"',
+  `printf '%s\\n' '#!/usr/bin/env bash' 'exec uv run pre-commit run' > "$HOOKS_DIR/pre-commit"`,
+  'chmod +x "$HOOKS_DIR/pre-commit"',
+  // Point the sandbox's git at our hook. --global writes the FRESH sandbox $HOME/.gitconfig (writable,
+  // sandbox-only — the host push/PR git is a separate process with a clean env), with an ABSOLUTE path so
+  // it resolves from any cwd. This replaces the hooks dir for every `git commit` the agent makes, so our
+  // brake hook runs and the broken inherited .git/hooks/pre-commit never does. (The commit AUTHOR identity
+  // still comes from GIT_AUTHOR_*/GIT_COMMITTER_* env, which outrank config — untouched.)
+  'git config --global core.hooksPath "$HOOKS_DIR"',
+].join(" && ");
 
 // Uniform with cloud: the commit AUTHOR is the software-factory bot, not the developer. sandcastle
 // copies the HOST git identity into the sandbox, so we override it with GIT_AUTHOR_*/GIT_COMMITTER_*
@@ -150,6 +189,19 @@ function git(args) {
   });
 }
 
+// Non-throwing git: trimmed stdout on success, null on any non-zero exit (stderr suppressed). For
+// probing state (does a ref exist?) where a miss is expected, not an error.
+function gitTry(args) {
+  try {
+    return execFileSync("git", ["-C", REPO_ROOT, ...args], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+  } catch {
+    return null;
+  }
+}
+
 const { issue, post, repo } = parseArgs(process.argv.slice(2));
 const repoArgs = repo ? ["--repo", repo] : [];
 const BRANCH = `sandcastle-implement/issue-${issue}`;
@@ -199,6 +251,87 @@ if (!haveToken) {
 console.error(
   `[implement] issue #${number} — sandcastle Seatbelt sandbox, model ${MODEL}, branch ${BRANCH}…`,
 );
+
+// uv's project discovery walks UP from the worktree (sandcastle places it at
+// <repo>/.sandcastle/worktrees/<branch>/) and READS every ancestor pyproject.toml, looking for a
+// [tool.uv.workspace] table. The nearest one is the target repo's own <repo>/pyproject.toml — which
+// sits OUTSIDE the sandbox (ADR-0008 keeps the live working dir + the gitignored .env out of reach).
+// Seatbelt allows metadata/stat everywhere but denies CONTENT reads outside the mounted roots, so the
+// walk's open() of that file fails (EPERM) and aborts uv with exit 2 — breaking BOTH the setup hook
+// below AND every commit-time `uv run` brake (mypy, pytest, import-linter, …). Grant a READ-ONLY view
+// of just that one file: it is tracked and non-secret, byte-identical to the worktree's own copy, so
+// nothing new crosses the boundary — it only lets the walk complete and see there is no workspace, so
+// uv treats the worktree as the standalone project it is. (Verified: uv reads ONLY the ancestor
+// pyproject.toml during the walk — not its .python-version/uv.lock, which it takes from the project.)
+const ROOT_PYPROJECT = join(REPO_ROOT, "pyproject.toml");
+// seatbelt mounts appear in-place (sandboxPath must equal hostPath), so pass both.
+const uvWalkMounts = existsSync(ROOT_PYPROJECT)
+  ? [{ hostPath: ROOT_PYPROJECT, sandboxPath: ROOT_PYPROJECT, readonly: true }]
+  : [];
+
+// Persistent, factory-owned toolchain caches, mounted read-WRITE at STABLE paths under ~/.factory so the
+// pre-commit brake ENVIRONMENTS survive across runs — this is what makes the provisioning (above) and the
+// commit-time brake hook fast instead of a 6-15 min cold rebuild every run. The sandbox gets a FRESH $HOME
+// each run, so without stable caches every run re-downloads Python, re-syncs deps, and REBUILDS all brake
+// envs. The subtle trap we hit: a pre-commit Python hook env is pinned to the ABSOLUTE PATH of the Python
+// that built it; left in the ephemeral $HOME that path changes each run, the env reads "unhealthy", and
+// pre-commit rebuilds it — defeating the cache. Pinning uv's Python install dir to a stable factory path
+// keeps those envs valid, so `install-hooks` and the commit hook reuse them warm. These caches are consumed ONLY
+// by future sandboxes (never the host, never the dev's own ~/.cache) — a poisoned cache can only affect
+// later factory runs, which stays inside ADR-0008's containment. PIP_INDEX_URL pins public PyPI: pre-commit
+// builds its Python hook envs with pip, and a corporate host pip config can point at a token-gated index
+// (401 in the sandbox, which carries no token) — this mirrors grill-bot's own uv.lock PyPI override.
+const FACTORY = join(homedir(), ".factory");
+const UV_PYTHON_DIR = join(FACTORY, "sandcastle-uv-python");
+const UV_CACHE_DIR = join(FACTORY, "sandcastle-uv-cache");
+const PRE_COMMIT_HOME = join(FACTORY, "sandcastle-precommit");
+// A writable temp dir for the sandbox shell. Seatbelt denies /tmp, so zsh cannot create its heredoc
+// temp file (TMPPREFIX defaults to /tmp/zsh*) and ANY `<<EOF` dies with "operation not permitted" —
+// which makes the agent's natural multi-line `git commit -m "$(cat <<'EOF' … )"` fail. Point TMPDIR and
+// zsh's TMPPREFIX at a mounted, writable factory dir so heredocs (and any temp-file command) just work.
+const SANDBOX_TMP = join(FACTORY, "sandcastle-tmp");
+for (const d of [UV_PYTHON_DIR, UV_CACHE_DIR, PRE_COMMIT_HOME, SANDBOX_TMP]) mkdirSync(d, { recursive: true });
+Object.assign(authEnv, {
+  UV_PYTHON_INSTALL_DIR: UV_PYTHON_DIR,
+  UV_CACHE_DIR,
+  PRE_COMMIT_HOME,
+  PIP_INDEX_URL: "https://pypi.org/simple",
+  TMPDIR: SANDBOX_TMP,
+  TMPPREFIX: join(SANDBOX_TMP, "zsh"),
+});
+// Identity mounts (seatbelt requires sandboxPath === hostPath); read-write so the caches populate.
+const mounts = [
+  ...uvWalkMounts,
+  { hostPath: UV_PYTHON_DIR, sandboxPath: UV_PYTHON_DIR, readonly: false },
+  { hostPath: UV_CACHE_DIR, sandboxPath: UV_CACHE_DIR, readonly: false },
+  { hostPath: PRE_COMMIT_HOME, sandboxPath: PRE_COMMIT_HOME, readonly: false },
+  { hostPath: SANDBOX_TMP, sandboxPath: SANDBOX_TMP, readonly: false },
+];
+
+// Guarantee a fresh base. sandcastle's branch strategy REUSES refs/heads/<BRANCH> when it already
+// exists and silently IGNORES any base ref — so a leftover scratch branch from an earlier run for the
+// same issue (a dry-run never pushed, or a crashed run) would pile this run onto stale commits, or
+// no-op on already-"done" work, instead of re-implementing from HEAD. Delete the local scratch branch
+// first. Scoped to the exact scratch name and local-only — it never touches the remote or a real
+// branch. `worktree prune` clears admin entries for worktrees whose dirs are already gone, so a normal
+// left-behind branch deletes cleanly; a branch still held by a LIVE worktree (a crashed run a human
+// hasn't cleaned up) fails fast with guidance rather than silently reusing it.
+git(["worktree", "prune"]);
+if (gitTry(["rev-parse", "--verify", "--quiet", `refs/heads/${BRANCH}`]) !== null) {
+  try {
+    git(["branch", "-D", BRANCH]);
+    console.error(`[implement] removed stale local scratch branch ${BRANCH} from a previous run.`);
+  } catch {
+    console.error(
+      `[implement] scratch branch ${BRANCH} is checked out in a leftover worktree from an earlier ` +
+        `run. Inspect and remove it, then re-run:\n` +
+        `    git -C "${REPO_ROOT}" worktree list\n` +
+        `    git -C "${REPO_ROOT}" worktree remove --force <path>`,
+    );
+    process.exit(1);
+  }
+}
+
 // maxTurns is generous: implement does far more than explore (edit several files, run the brakes,
 // FIX what they flag, then commit + write the PR body), so a low cap starves a real feature
 // mid-flight. The cloud bounds this task by a 30-min wall-clock; here it is bounded by maxTurns plus
@@ -208,13 +341,13 @@ try {
   result = await run({
     agent: claudeCode(MODEL, {
       permissionMode: "acceptEdits",
-      maxTurns: 250,
+      maxTurns: MAX_TURNS,
       extraArgs: [
         "--allowedTools", "Read Grep Glob Edit Write Bash",
         "--disallowedTools", "WebFetch WebSearch",
       ],
     }),
-    sandbox: seatbelt({ env: authEnv }),
+    sandbox: seatbelt({ env: authEnv, mounts }),
     cwd: REPO_ROOT,
     branchStrategy: { type: "branch", branch: BRANCH },
     copyToWorktree: [".factory/ticket.md"],

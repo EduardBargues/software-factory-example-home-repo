@@ -8,12 +8,17 @@ Rules:
 - Make the SMALLEST change that correctly implements the ticket. Match the surrounding code's conventions.
 - Use the `GLOSSARY.md` terms exactly. Focus on a correct first draft — the review task enforces
   `CODING_STANDARDS.md`, so do not spend effort polishing to it.
-- The toolchain is ALREADY provisioned: the runner ran `uv sync` and installed the pre-commit hooks
-  before you started, so the project venv (`.venv`) and the git hook are ready. Go straight to the
-  change — do not create venvs or install packages. Commit your work THROUGH the pre-commit hook:
-  stage your files and `git commit`.
-  The hook runs the brakes (ruff, mypy, pytest, gitleaks, bandit, pip-audit). If a brake fails, fix the
-  problem and commit again. NEVER use `--no-verify`, and never disable, skip, or edit the hooks.
+- The toolchain is ALREADY provisioned: before you started, the runner ran `uv sync` and warmed every
+  brake's environment, so the project venv (`.venv`) and all brake tools are ready. Go straight to the
+  change — do not create venvs or install packages.
+- A git pre-commit hook runs the brakes automatically on every `git commit`: it runs the same brakes as
+  cloud (ruff, ruff-format, mypy, pytest, import-linter, vulture, bandit, gitleaks, diff-cover, pip-audit)
+  on your staged files and BLOCKS the commit if any fail, showing you the output. It is already installed
+  and working — just stage your files (`git add <paths>`) and `git commit`. If the hook blocks you, read
+  the output and fix the real problem; when a brake auto-fixed files (ruff `--fix`, formatters), `git add`
+  the changes and commit again. Never bypass the hook (no `--no-verify`, do not touch `core.hooksPath`),
+  disable, skip, or edit the brakes. The hook is the source of truth — stage and `git commit`, and let it
+  run the brakes on exactly what you staged.
 - You MUST NOT create or modify anything under `.github/`, `.pre-commit-config.yaml`, `.config/`, or
   `CODING_STANDARDS.md` — you cannot weaken the factory's own brakes or standards.
 - Do NOT `git push` or open a pull request — the runner does that on the host, outside the sandbox.
