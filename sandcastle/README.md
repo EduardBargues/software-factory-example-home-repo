@@ -28,7 +28,7 @@ child repo                      the seed pulls …          shared per-ref cache
                                                        │  ├ run-explore.mjs    the engines
                                                        │  ├ run-implement.mjs
                                                        │  ├ run-review.mjs
-                                                       │  └ poll-explore.mjs
+                                                       │  └ poll.mjs         the unified orchestrator loop
                                                        └ prompts/python/{explore,implement,review}.prompt.md   hub-owned, pulled (not copied)
 ```
 
@@ -83,7 +83,7 @@ they map a task to its engine:
 explore   <issue-number> [--post] [--repo owner/name]    # → run-explore.mjs
 implement <issue-number> [--post] [--repo owner/name]    # → run-implement.mjs
 review    <pr-number>    [--post] [--repo owner/name]    # → run-review.mjs
-poll      [--interval 60] [--once] [--repo owner/name]    # → poll-explore.mjs   (the default task)
+poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.mjs   (the default task)
 ```
 
 - **`explore`** → `run-explore.mjs`. Default is a **dry run** (prints the verdict, posts
@@ -113,10 +113,29 @@ poll      [--interval 60] [--once] [--repo owner/name]    # → poll-explore.mjs
   (agent runs + commits fixes to the local branch, but pushes nothing / posts nothing / leaves the PR
   as-is — prints the plan); `--post` performs the write-back. It stops at a **ready PR** — never
   auto-merge (the human merge gate stays intact).
-- **`poll`** → `poll-explore.mjs`. Outbound `gh` poll (no inbound exposure; not a webhook /
-  self-hosted runner). Each tick it finds open `sf:local` + `agent:explore` issues with no
-  `verdict:*` and runs explore (auto-posting). Dedup = the `verdict:*` label; blocked issues
-  (open dependency blockers, ADR-0004) are skipped silently and self-heal once blockers close.
+- **`poll`** → `poll.mjs` — the **unified local orchestrator loop** (grill-bot T7 #56 → #70;
+  supersedes the explore-only `poll-explore.mjs`). Outbound `gh` poll (no inbound exposure; not a
+  webhook / self-hosted runner), foreground, Ctrl-C to stop. Each tick builds **one priority-ordered
+  candidate list** across the three stages and runs **one unit of work**, re-polling immediately
+  while work remains (drain) and sleeping `--interval` (60s) only when idle:
+
+  | priority | stage | candidate | dedup marker | runs |
+  |---|---|---|---|---|
+  | 1 | review | open **draft** PR, `sf:local` + `agent:review` | draft→ready (`gh pr ready`) | `run-review.mjs <pr> --post` |
+  | 2 | implement | open issue, `sf:local` + `agent:implement`, **no open PR** on `sandcastle-implement/issue-N` | the PR's existence | `run-implement.mjs <n> --post` |
+  | 3 | explore | open issue, `sf:local` + `agent:explore`, no `verdict:*` | the `verdict:*` label | `run-explore.mjs <n> --post` |
+
+  Oldest first within a stage. An **in-memory attempted-set** is a second guard, so a failed or
+  unparseable run can't re-fire every tick (restart to retry). Explore/implement issues with open
+  dependency blockers (ADR-0004) are **skipped silently** and self-heal once blockers close; review
+  PRs have no blocker pre-check. Every tick prints a **heartbeat**
+  (`[poll 14:03:07] 0 PRs to review · 0 to implement · 0 to explore`) so idle ≠ silent.
+  **Authority boundary (ADR-0008):** the loop applies **no labels** and **never merges** — the only
+  hop that advances on its own is implement→review (the implement runner stamps `agent:review` on
+  its draft PR). The human gates stay **entry** (you apply `sf:local` + a stage trigger) and
+  **merge**. `--once` = one tick (at most one unit); `--dry-run` queries and prints the ordered plan
+  plus the unit it **would** run, never starting a runner (read-only — safe against a live repo).
+  Selection logic is unit-tested: `npm test` in this dir (built-in `node:test`, no deps).
 
 ## Auth — a token in the environment, not your Keychain
 
