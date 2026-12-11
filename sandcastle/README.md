@@ -96,7 +96,7 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   template (Request → Where → Blast radius → Door → Size → Readiness → Risks → one `VERDICT:` line).
   Narration or sub-agent output outside the JSON is ignored by construction. An **invalid report
   posts nothing and applies no label** (fail closed); the errors are logged — retry with `explore <n> --post` or by restarting the loop.
-- Every runner calls `gh` through `gh.mjs`: a bounded retry (2s/5s/10s) on transient network
+- Every runner (and the `poll` loop) calls `gh` through `gh.mjs`: a bounded retry (2s/5s/10s) on transient network
   failures. Creates (`issue comment`, `pr comment`, `pr create`) retry **only** when the request
   never reached GitHub (DNS/connect/TLS handshake), so a retry can never post twice.
 - **`implement`** → `run-implement.mjs`. Builds a ticket in **write mode** and opens a **draft PR**,
@@ -120,7 +120,13 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   (draft→ready). Dev's own `gh` auth; `software-factory` commit author. Default is a **dry run**
   (agent runs + commits fixes to the local branch, but pushes nothing / posts nothing / leaves the PR
   as-is — prints the plan); `--post` performs the write-back. It stops at a **ready PR** — never
-  auto-merge (the human merge gate stays intact).
+  auto-merge (the human merge gate stays intact). Like explore, the agent returns a **```json review
+  report**; `review-report.mjs` validates it — shape, plus **consistency**: any `blocking` finding or
+  unmet spec criterion ⇒ `changes-required`, and the listed `fixes` must match the fix commits the
+  runner actually observed — then renders the PR comment from one fixed template (Standards → Spec
+  ✅/❌ → Fixes applied → Judgment calls → Verdict). Validation runs **before any write**: an invalid
+  report pushes nothing, posts nothing, and leaves the PR draft (fail closed). Explore and review
+  share `report-core.mjs` (last-json-block parsing, text/path checks, rendering helpers).
 - **`poll`** → `poll.mjs` — the **unified local orchestrator loop** (grill-bot T7 #56 → #70;
   supersedes the explore-only `poll-explore.mjs`). Outbound `gh` poll (no inbound exposure; not a
   webhook / self-hosted runner), foreground, Ctrl-C to stop. Each tick builds **one priority-ordered
@@ -195,7 +201,7 @@ Each runner mirrors its child-repo cloud workflow, changing only *where* it runs
   `SANDCASTLE_REVIEW_MODEL` overrides), `--permission-mode acceptEdits`, allowed
   `Read Grep Glob Edit Write Bash`, disallowed `WebFetch WebSearch`, inputs `.factory/diff.patch`
   (PR diff vs `main`) + `.factory/spec.md` (the linked issue/spec, via `closingIssuesReferences`),
-  commit author `software-factory <…>`, output = the review summary posted as a PR comment, the PR
+  commit author `software-factory <…>`, output = the validated review report rendered as a PR comment, the PR
   marked **ready**. Same deliberate **divergences** as implement (ADR-0008): brakes **inside** the
   sandbox via the `core.hooksPath` hook; push/comment/ready with the **dev's `gh` auth** (vs
   `FACTORY_PAT`). Unlike implement, review acts on the PR's **own head branch** (not a fresh one) and

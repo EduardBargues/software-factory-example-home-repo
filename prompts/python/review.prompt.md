@@ -43,10 +43,37 @@ Committing your fixes:
   host, outside the sandbox. Leave your fix commit(s) on the current branch with a clean working tree.
 - Do not stage `.factory/` (it is a scratch dir and is git-ignored).
 
-End with a concise review summary in markdown, under two headings — **Standards** and **Spec** — each
-with its findings (or "clean"). Then a one-line **verdict**: if any blocking finding (B) exists, the
-verdict must say changes are required and name it — never call such a PR "good as-is". Close with a
-short bulleted list of remaining judgment calls / risks for the human. Output only that review summary
-as your final message.
+Your final answer is STRUCTURED DATA, not prose. The runner validates it and renders the PR comment
+itself — you never write the comment. End your reply with EXACTLY ONE fenced ```json block, matching
+this shape (every field required; paths repo-relative like `src/x.py:10-20`, never absolute, never
+`~`; plain one-line strings ≤300 chars, no markdown headings, no HTML):
+
+```json
+{
+  "standards": { "findings": [{ "kind": "fixed | blocking | judgment", "path": "src/x.py:10", "note": "…" }] },
+  "spec":      { "criteria": [{ "criterion": "an acceptance criterion from the spec", "met": true, "evidence": "how the diff meets it, or what is missing" }] },
+  "fixes":     [{ "path": "src/x.py", "note": "what you changed and committed" }],
+  "risks":     ["remaining judgment calls / risks for the human"],
+  "verdict":   { "value": "good-as-is | fixed | changes-required", "reason": "one line" }
+}
+```
+
+How to fill it:
+- **standards.findings** — one entry per finding (empty list = clean): `fixed` for an A fix you
+  committed, `blocking` for a B finding, `judgment` for a C call. `path` may be null for a
+  cross-cutting note. At most 10.
+- **spec.criteria** — one entry per acceptance criterion in the spec (at least one, at most 15);
+  `met: false` when the diff does not satisfy it.
+- **fixes** — every fix you committed on this branch (empty list if you committed nothing). It must
+  match your commits exactly: the runner checks it against the branch.
+- **risks** — at most 5.
+- **verdict.value**:
+  - `changes-required` — REQUIRED whenever there is any `blocking` finding or any `met: false`
+    criterion (and only then); name it in `reason`.
+  - `fixed` — no blocking finding, every criterion met, and you committed fixes.
+  - `good-as-is` — no blocking finding, every criterion met, no fixes.
+
+Anything outside the json block is ignored, and an invalid block means NOTHING is pushed or posted —
+so get the shape exactly right.
 
 Do not output secrets, tokens, or anything that looks sensitive.
