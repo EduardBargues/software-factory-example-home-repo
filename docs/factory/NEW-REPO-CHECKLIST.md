@@ -45,6 +45,13 @@ done
 Tip: copy exact colors/descriptions from an existing repo —
 `gh label list --repo <owner>/<existing> --json name,color,description`.
 
+For the **local factory** (`sf:local`/`sf:github` owner axis + `verdict:*`), use the one shared
+definition — idempotent, a second run is a no-op:
+
+```bash
+scripts/provision-local-factory-labels.sh <owner>/<name>     # --dry-run to preview
+```
+
 ## 3. Secrets
 
 ```bash
