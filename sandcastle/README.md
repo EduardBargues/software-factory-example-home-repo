@@ -151,6 +151,15 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   plus the unit it **would** run, never starting a runner (read-only — safe against a live repo).
   Selection logic is unit-tested: `npm test` in this dir (built-in `node:test`, no deps).
 
+## End-to-end QA
+
+[`scripts/e2e-local-factory.sh <workdir>`](../scripts/e2e-local-factory.sh) walks one fresh
+ticket through the real loop: no labels → explore → (human gate) → implement → review → ready PR,
+asserting each stage against GitHub state. It creates the ticket from a template in
+[`scripts/e2e-tickets/`](../scripts/e2e-tickets/) (the file name is the child repo), clones into
+`<workdir>`, and cleans up **only** what it created: closes its PR, deletes its ticket and clone.
+Run it after moving `v0`.
+
 ## Auth — a token in the environment, not your Keychain
 
 The Seatbelt sandbox gets a fresh `$HOME` and **cannot reach the host macOS Keychain**, so an
