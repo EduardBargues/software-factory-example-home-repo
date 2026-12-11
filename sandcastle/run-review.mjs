@@ -66,6 +66,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { homedir, tmpdir } from "node:os";
+import { gh } from "./gh.mjs";
 
 // Local review defaults to OPUS — a DELIBERATE divergence from the cloud task (claude-sonnet-4-6),
 // for the same reason as implement: the local factory runs on a developer's Claude SUBSCRIPTION
@@ -145,9 +146,6 @@ function parseArgs(argv) {
   return out;
 }
 
-function gh(args) {
-  return execFileSync("gh", args, { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
-}
 
 // Host-side git in the target repo. The push uses the developer's own `gh` credentials via gh's
 // git-credential helper (NOT FACTORY_PAT) — we clear any inherited helpers first, then add gh's, so
@@ -420,7 +418,7 @@ const bodyDir = join(tmpdir(), "sandcastle-review");
 mkdirSync(bodyDir, { recursive: true });
 const bodyFile = join(bodyDir, `review-${number}.md`);
 writeFileSync(bodyFile, commentBody, "utf8");
-gh(["pr", "comment", pr, ...repoArgs, "--body-file", bodyFile]);
+gh(["pr", "comment", pr, ...repoArgs, "--body-file", bodyFile], { create: true });
 gh(["pr", "ready", pr, ...repoArgs]);
 console.error(
   `[review] posted review on PR #${number} and marked it ready. ` +
