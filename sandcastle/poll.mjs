@@ -53,6 +53,7 @@
 import { execFileSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { gh } from "./gh.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url)); // the cache dir — the runners sit beside it
 
@@ -155,9 +156,6 @@ function parseArgs(argv) {
   return out;
 }
 
-function gh(args) {
-  return execFileSync("gh", args, { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
-}
 
 function ts() {
   return new Date().toTimeString().slice(0, 8);

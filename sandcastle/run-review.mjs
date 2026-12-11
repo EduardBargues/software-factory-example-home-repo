@@ -67,6 +67,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { homedir, tmpdir } from "node:os";
 import { gh } from "./gh.mjs";
+import { buildReviewReport } from "./review-report.mjs";
 
 // Local review defaults to OPUS — a DELIBERATE divergence from the cloud task (claude-sonnet-4-6),
 // for the same reason as implement: the local factory runs on a developer's Claude SUBSCRIPTION
@@ -344,9 +345,8 @@ try {
   process.exit(1);
 }
 
-// The agent's final message is the review summary (the prompt ends by emitting it). sandcastle
-// extracts any fix commits back onto refs/heads/<headRefName> in the host repo.
-const summary = (result.stdout ?? "").trim();
+// The agent ends with a ```json review report (review-report.mjs). sandcastle extracts any fix commits
+// back onto refs/heads/<headRefName> in the host repo.
 const commits = result.commits ?? [];
 
 // 5. Clean-tree guard (mirror the cloud "Verify a clean tree" step): a review that edited but did not
@@ -359,20 +359,25 @@ if (result.preservedWorktreePath) {
   );
   process.exit(1);
 }
-if (!summary) {
-  console.error("[review] the agent produced an empty review summary — aborting, nothing posted.");
-  process.exit(1);
-}
-
 // Fixes to push? Compare the post-run branch tip to the PR head we started from (the cloud
 // HEAD != BASE_SHA guard). commits.length is the direct signal; cross-check the SHA.
 const newHead = gitTry(["rev-parse", headRefName]);
 const fixesMade = commits.length > 0 || (newHead !== null && newHead !== headSha);
 
+// Validate the report — shape, consistency, AND against what we observed (fixesMade) — BEFORE any
+// write. Fail closed: an invalid report pushes nothing, posts nothing, and leaves the PR draft.
+const report = buildReviewReport(result.stdout ?? "", { repoRoot: REPO_ROOT, home: homedir(), fixesMade });
+if (!report.ok) {
+  console.error(`[review] PR #${number}: the agent's review report is INVALID — nothing pushed, no comment, PR left as-is:`);
+  for (const e of report.errors) console.error(`  - ${e}`);
+  if (fixesMade) console.error(`  (its fix commit(s) stay on the LOCAL branch ${headRefName} only — not pushed.)`);
+  process.exit(1);
+}
+
 // 6. Print the plan for review (always). The PR comment body mirrors the cloud workflow.
 const commentBody =
   "## Automated review (agent:review)\n\n" +
-  `${summary}\n\n` +
+  `${report.body}\n\n` +
   "---\n" +
   (fixesMade
     ? "Fixes are committed on the branch and went through the pre-commit brakes inside the Seatbelt sandbox. "

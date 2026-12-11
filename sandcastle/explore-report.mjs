@@ -8,6 +8,8 @@
 //                                             └─ invalid → post NOTHING, apply no label, log errors
 // Anything outside the JSON block (narration, sub-agent output) is ignored by construction.
 
+import { bullets, inline, makeChecker, parseLastJsonBlock } from "./report-core.mjs";
+
 export const VERDICTS = ["easy-call", "needs-a-human", "blocked"];
 const LEVELS = ["small", "medium", "large"];
 const DOORS = ["one-way", "two-way"];
@@ -15,93 +17,50 @@ const DOORS = ["one-way", "two-way"];
 // Caps keep the comment a short report for the human gate — a transcript can't fit through them.
 const MAX = { request: 500, note: 300, item: 300, where: 10, list: 5, prs: 5 };
 
-// A repo-relative path, optional :line or :start-end. No leading "/", "~", or "..".
-const PATH_RE = /^(?!\/)(?!~)(?!.*(?:^|\/)\.\.(?:\/|$))[A-Za-z0-9_.\-/]+(?::\d+(?:-\d+)?)?$/;
-// Anything that would leak the developer's machine into a public comment.
-const HOST_LEAK_RE = /(?:^|[\s`'"(])(?:\/Users\/|\/home\/|\/private\/|\/var\/folders\/|~\/)|\.sandcastle\/worktrees/;
-const HTML_RE = /<\/?[A-Za-z!][^>]*>/;
-
 /** The last fenced ```json block in the agent's stdout, parsed — or an error. */
-export function parseReportJson(raw) {
-  const blocks = [...String(raw ?? "").matchAll(/```json[ \t]*\r?\n([\s\S]*?)\r?\n[ \t]*```/g)];
-  if (!blocks.length) return { error: "no ```json block in the agent output" };
-  try {
-    return { data: JSON.parse(blocks[blocks.length - 1][1]) };
-  } catch (e) {
-    return { error: `the last \`\`\`json block is not valid JSON (${e.message})` };
-  }
-}
+export const parseReportJson = parseLastJsonBlock;
 
 /** Validate the report object. Returns a list of human-readable errors ([] = valid). */
-export function validateReport(r, { repoRoot, home } = {}) {
-  const errors = [];
-  const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
-  if (!isObj(r)) return ["the report must be a JSON object"];
-
-  const str = (path, v, max) => {
-    if (typeof v !== "string" || !v.trim()) return errors.push(`${path}: required non-empty string`);
-    if (v.length > max) errors.push(`${path}: ${v.length} chars, max ${max}`);
-    if (HTML_RE.test(v)) errors.push(`${path}: HTML/tags are not allowed`);
-    if (HOST_LEAK_RE.test(v)) errors.push(`${path}: contains a local/absolute path`);
-    for (const p of [repoRoot, home].filter(Boolean)) {
-      if (v.includes(p)) errors.push(`${path}: contains a local/absolute path`);
-    }
-  };
-  const oneOf = (path, v, allowed) => {
-    if (!allowed.includes(v)) errors.push(`${path}: must be one of ${allowed.join(" | ")}`);
-  };
-  const list = (path, v, min, max, each) => {
-    if (!Array.isArray(v)) return errors.push(`${path}: required array`);
-    if (v.length < min || v.length > max) errors.push(`${path}: ${v.length} items, allowed ${min}–${max}`);
-    v.forEach((x, i) => each(`${path}[${i}]`, x));
-  };
-  const obj = (path, v, fn) => (isObj(v) ? fn(v) : errors.push(`${path}: required object`));
-
-  const known = ["request", "where", "blast_radius", "door", "size", "readiness", "risks", "verdict"];
-  for (const k of Object.keys(r)) if (!known.includes(k)) errors.push(`${k}: unknown field`);
-
-  str("request", r.request, MAX.request);
-  list("where", r.where, 1, MAX.where, (p, w) =>
-    obj(p, w, (o) => {
-      if (typeof o.path !== "string" || !PATH_RE.test(o.path)) {
-        errors.push(`${p}.path: must be repo-relative like src/x.py or src/x.py:10-20`);
-      }
-      str(`${p}.note`, o.note, MAX.note);
+export function validateReport(r, opts = {}) {
+  if (r === null || typeof r !== "object" || Array.isArray(r)) return ["the report must be a JSON object"];
+  const c = makeChecker(opts);
+  c.known(r, ["request", "where", "blast_radius", "door", "size", "readiness", "risks", "verdict"]);
+  c.str("request", r.request, MAX.request);
+  c.list("where", r.where, 1, MAX.where, (p, w) =>
+    c.obj(p, w, (o) => {
+      c.path(`${p}.path`, o.path);
+      c.str(`${p}.note`, o.note, MAX.note);
     }),
   );
-  obj("blast_radius", r.blast_radius, (o) => {
-    oneOf("blast_radius.level", o.level, LEVELS);
-    str("blast_radius.note", o.note, MAX.note);
+  c.obj("blast_radius", r.blast_radius, (o) => {
+    c.oneOf("blast_radius.level", o.level, LEVELS);
+    c.str("blast_radius.note", o.note, MAX.note);
   });
-  obj("door", r.door, (o) => {
-    oneOf("door.type", o.type, DOORS);
-    str("door.note", o.note, MAX.note);
+  c.obj("door", r.door, (o) => {
+    c.oneOf("door.type", o.type, DOORS);
+    c.str("door.note", o.note, MAX.note);
   });
-  obj("size", r.size, (o) => {
-    if (!Number.isInteger(o.prs) || o.prs < 1 || o.prs > MAX.prs) errors.push(`size.prs: integer 1–${MAX.prs}`);
-    str("size.note", o.note, MAX.note);
+  c.obj("size", r.size, (o) => {
+    if (!Number.isInteger(o.prs) || o.prs < 1 || o.prs > MAX.prs) c.errors.push(`size.prs: integer 1–${MAX.prs}`);
+    c.str("size.note", o.note, MAX.note);
   });
-  obj("readiness", r.readiness, (o) => {
-    if (typeof o.ready !== "boolean") errors.push("readiness.ready: required boolean");
-    list("readiness.gaps", o.gaps, 0, MAX.list, (p, g) => str(p, g, MAX.item));
+  c.obj("readiness", r.readiness, (o) => {
+    c.bool("readiness.ready", o.ready);
+    c.list("readiness.gaps", o.gaps, 0, MAX.list, (p, g) => c.str(p, g, MAX.item));
     if (o.ready === false && Array.isArray(o.gaps) && o.gaps.length === 0) {
-      errors.push("readiness.gaps: a not-ready ticket must name at least one gap");
+      c.errors.push("readiness.gaps: a not-ready ticket must name at least one gap");
     }
   });
-  list("risks", r.risks, 0, MAX.list, (p, x) => str(p, x, MAX.item));
-  obj("verdict", r.verdict, (o) => {
-    oneOf("verdict.value", o.value, VERDICTS);
-    str("verdict.reason", o.reason, MAX.note);
+  c.list("risks", r.risks, 0, MAX.list, (p, x) => c.str(p, x, MAX.item));
+  c.obj("verdict", r.verdict, (o) => {
+    c.oneOf("verdict.value", o.value, VERDICTS);
+    c.str("verdict.reason", o.reason, MAX.note);
   });
   if (r.verdict?.value === "easy-call" && r.readiness?.ready === false) {
-    errors.push("verdict.value: easy-call contradicts readiness.ready=false");
+    c.errors.push("verdict.value: easy-call contradicts readiness.ready=false");
   }
-  return errors;
+  return c.errors;
 }
-
-// One line, and an @mention can't notify anyone (zero-width space after "@").
-const inline = (s) => s.replace(/\s+/g, " ").trim().replace(/@(?=[A-Za-z0-9-])/g, "@​");
-const bullets = (items, none = "None.") => (items.length ? items.map((x) => `- ${inline(x)}`).join("\n") : none);
 
 /** Render a VALID report into the one fixed comment template. */
 export function renderReport(r) {
@@ -136,7 +95,7 @@ export function renderReport(r) {
  * Agent stdout → { ok: true, comment, verdict } or { ok: false, errors }. Pure and deterministic.
  */
 export function buildExploreReport(raw, opts = {}) {
-  const parsed = parseReportJson(raw);
+  const parsed = parseLastJsonBlock(raw);
   if (parsed.error) return { ok: false, errors: [parsed.error] };
   const errors = validateReport(parsed.data, opts);
   if (errors.length) return { ok: false, errors };

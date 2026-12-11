@@ -130,7 +130,7 @@ test("rendering neutralises structure-breaking input: newlines collapsed, @menti
   r.risks = ["needs @team-x to decide"];
   const out = renderReport(r);
   assert.ok(!out.includes("\n## Injected"), "a newline in a field must not create a heading");
-  assert.ok(out.includes("@​someone") && out.includes("@​team-x"));
+  assert.ok(out.includes("@\u200bsomeone") && out.includes("@\u200bteam-x"));
   const html = valid();
   html.risks = ["<details>hidden</details>"];
   assert.ok(validateReport(html, OPTS).includes("risks[0]: HTML/tags are not allowed"));
