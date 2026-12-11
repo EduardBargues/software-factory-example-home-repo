@@ -90,7 +90,11 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   nothing) so a human reviews the AI verdict first. `--post` comments the verdict and applies
   the owner/provenance label `sf:local` plus the matching `verdict:*` label (swap-don't-stack).
   It **never** applies `agent:implement` — that would trip the live cloud implementer
-  (coexistence, T3 #51).
+  (coexistence, T3 #51). What is printed and posted is **only the report** — from the last
+  **Request** heading through the final `VERDICT:` line — never the agent's working transcript,
+  and host paths are made repo-relative (`~` for home) so no local username/layout reaches GitHub.
+  This is enforced deterministically in `explore-report.mjs` (tested on a real leaked run), not
+  left to the prompt.
 - **`implement`** → `run-implement.mjs`. Builds a ticket in **write mode** and opens a **draft PR**,
   split across the Seatbelt boundary at the line of code execution (**ADR-0008**): the agent
   **edits + commits through the pre-commit brakes _inside_ the sandbox** (contained, parity with
