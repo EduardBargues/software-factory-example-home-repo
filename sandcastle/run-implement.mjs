@@ -66,6 +66,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { homedir, tmpdir } from "node:os";
+import { gh } from "./gh.mjs";
 
 // Local implement defaults to OPUS — a DELIBERATE divergence from the cloud task (claude-sonnet-4-6).
 // The local factory runs on a developer's Claude SUBSCRIPTION (CLAUDE_CODE_OAUTH_TOKEN), gated by
@@ -175,9 +176,6 @@ function parseArgs(argv) {
   return out;
 }
 
-function gh(args) {
-  return execFileSync("gh", args, { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
-}
 
 // Host-side git in the target repo. The push uses the developer's own `gh` credentials via gh's
 // git-credential helper (NOT FACTORY_PAT) — we clear any inherited helpers first, then add gh's, so
@@ -445,7 +443,7 @@ if (prUrl) {
     "pr", "create", ...repoArgs,
     "--draft", "--base", "main", "--head", BRANCH,
     "--title", prTitle, "--body-file", bodyFile,
-  ]).trim();
+  ], { create: true }).trim();
   console.error(`[implement] opened draft PR: ${prUrl}`);
 }
 

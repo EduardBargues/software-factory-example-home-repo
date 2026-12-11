@@ -24,7 +24,8 @@
 //   allowed tools    Read Grep Glob
 //   disallowed tools Bash Edit Write WebFetch WebSearch NotebookEdit
 //   input            .factory/ticket.md = "# Ticket #<n>" / "## Title" / "## Body"
-//   output           the whole agent response, posted as an issue comment
+//   output           a fenced ```json report, validated + rendered by explore-report.mjs into the
+//                    ONE fixed comment template (the agent never writes the comment itself)
 //
 // Target & config come from the environment (set by the seed), so the engine is repo-agnostic:
 //   SANDCASTLE_TARGET_REPO  the child repo to explore (git root; default: cwd)
@@ -45,12 +46,12 @@
 
 import { run, claudeCode } from "@ai-hero/sandcastle";
 import { seatbelt } from "@ai-hero/sandcastle/sandboxes/seatbelt";
-import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { homedir } from "node:os";
-import { extractExploreReport, verdictValue } from "./explore-report.mjs";
+import { buildExploreReport, VERDICTS } from "./explore-report.mjs";
+import { gh } from "./gh.mjs";
 
 // Per-action model (SANDCASTLE_<TASK>_MODEL): explore is read-only verdict work, so it stays on the
 // cheap/fast haiku (mirrors the cloud explore task); implement/review run on opus. Override with
@@ -96,10 +97,6 @@ function parseArgs(argv) {
     process.exit(2);
   }
   return out;
-}
-
-function gh(args) {
-  return execFileSync("gh", args, { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
 }
 
 const { issue, post, repo } = parseArgs(process.argv.slice(2));
@@ -156,50 +153,43 @@ const result = await run({
   maxIterations: 1,
 });
 
-// Post ONLY the report, never the agent's working transcript (deterministic — see
-// explore-report.mjs): from the last Request heading through the final VERDICT line, with host
-// paths made repo-relative / home-relative so nothing local (username, layout) reaches GitHub.
-const verdict = extractExploreReport(result.stdout ?? "", { repoRoot: REPO_ROOT, home: homedir() });
-if (!verdict) {
-  console.error("[explore] empty verdict — aborting, nothing posted.");
+// The agent returns a ```json report; it is validated and RENDERED into the one fixed template
+// (explore-report.mjs). Fail CLOSED: an invalid report posts nothing and applies no label —
+// the developer sees exactly why, and re-labels to retry.
+const report = buildExploreReport(result.stdout ?? "", { repoRoot: REPO_ROOT, home: homedir() });
+if (!report.ok) {
+  console.error(`[explore] issue #${number}: the agent's report is INVALID — nothing posted, no label applied:`);
+  for (const e of report.errors) console.error(`  - ${e}`);
   process.exit(1);
 }
-
-// Parse the final verdict value robustly (T5 #53): last `VERDICT: <value>` match wins.
-const value = verdictValue(verdict);
+const value = report.verdict;
 
 // 4. Print for review (always). With --post, also comment AND apply labels.
 //    NEVER apply the agent:implement label here — coexistence rule (T3 #51).
-console.log(`\n===== VERDICT (issue #${number}) =====\n`);
-console.log(verdict);
+console.log(`\n===== REPORT (issue #${number}) =====\n`);
+console.log(report.comment);
 console.log("\n======================================\n");
 
 if (post) {
   const footer = "\n\n<sub>— local sandcastle explore runner (coexisting pilot)</sub>";
-  gh(["issue", "comment", issue, ...repoArgs, "--body", verdict + footer]);
+  gh(["issue", "comment", issue, ...repoArgs, "--body", report.comment + footer], { create: true });
 
   // Labels are a SIGNAL for humans, never a trigger (T3/T5): owner=provenance + verdict.
-  if (value) {
-    // Provenance (T3 owner axis): this verdict came from the local runner.
-    gh(["issue", "edit", issue, ...repoArgs, "--add-label", "sf:local"]);
-    // Verdict label — swap, don't stack: drop any stale verdict:* first.
-    for (const v of ["easy-call", "needs-a-human", "blocked"]) {
-      if (v === value) continue;
-      try {
-        gh(["issue", "edit", issue, ...repoArgs, "--remove-label", `verdict:${v}`]);
-      } catch {
-        /* label not present on the issue — nothing to remove */
-      }
+  // Provenance (T3 owner axis): this verdict came from the local runner.
+  gh(["issue", "edit", issue, ...repoArgs, "--add-label", "sf:local"]);
+  // Verdict label — swap, don't stack: drop any stale verdict:* first.
+  for (const v of VERDICTS) {
+    if (v === value) continue;
+    try {
+      gh(["issue", "edit", issue, ...repoArgs, "--remove-label", `verdict:${v}`]);
+    } catch {
+      /* label not present on the issue — nothing to remove */
     }
-    gh(["issue", "edit", issue, ...repoArgs, "--add-label", `verdict:${value}`]);
-    console.error(
-      `[explore] posted comment + labels (sf:local, verdict:${value}) to #${number}. (agent:implement NOT applied)`,
-    );
-  } else {
-    console.error(
-      `[explore] posted comment to #${number}, but could not parse a VERDICT value — no verdict label applied.`,
-    );
   }
+  gh(["issue", "edit", issue, ...repoArgs, "--add-label", `verdict:${value}`]);
+  console.error(
+    `[explore] posted comment + labels (sf:local, verdict:${value}) to #${number}. (agent:implement NOT applied)`,
+  );
 } else {
   console.error("[explore] dry run — nothing posted. Re-run with --post to comment.");
 }

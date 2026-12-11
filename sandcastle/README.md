@@ -90,11 +90,15 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   nothing) so a human reviews the AI verdict first. `--post` comments the verdict and applies
   the owner/provenance label `sf:local` plus the matching `verdict:*` label (swap-don't-stack).
   It **never** applies `agent:implement` — that would trip the live cloud implementer
-  (coexistence, T3 #51). What is printed and posted is **only the report** — from the last
-  **Request** heading through the final `VERDICT:` line — never the agent's working transcript,
-  and host paths are made repo-relative (`~` for home) so no local username/layout reaches GitHub.
-  This is enforced deterministically in `explore-report.mjs` (tested on a real leaked run), not
-  left to the prompt.
+  (coexistence, T3 #51). The agent returns **structured data** — one fenced ```json report — and
+  `explore-report.mjs` validates it deterministically (required fields, enums, length caps,
+  repo-relative paths only, no host paths or HTML) and **renders the comment itself** from one fixed
+  template (Request → Where → Blast radius → Door → Size → Readiness → Risks → one `VERDICT:` line).
+  Narration or sub-agent output outside the JSON is ignored by construction. An **invalid report
+  posts nothing and applies no label** (fail closed); the errors are logged — retry with `explore <n> --post` or by restarting the loop.
+- Every runner calls `gh` through `gh.mjs`: a bounded retry (2s/5s/10s) on transient network
+  failures. Creates (`issue comment`, `pr comment`, `pr create`) retry **only** when the request
+  never reached GitHub (DNS/connect/TLS handshake), so a retry can never post twice.
 - **`implement`** → `run-implement.mjs`. Builds a ticket in **write mode** and opens a **draft PR**,
   split across the Seatbelt boundary at the line of code execution (**ADR-0008**): the agent
   **edits + commits through the pre-commit brakes _inside_ the sandbox** (contained, parity with
