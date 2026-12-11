@@ -457,6 +457,8 @@ for l in agent:explore agent:implement agent:review agent:rebase; do
   [ -n "$color" ] || { color="ededed"; desc="factory: $l"; }
   run gh label create "$l" --repo "$OWNER/$NAME" --color "$color" --description "$desc" --force
 done
+# Local-factory owner + verdict labels (sf:*, verdict:*) — from the one shared definition (#38).
+run "$SCRIPT_DIR/provision-local-factory-labels.sh" "$OWNER/$NAME"
 
 # --- 6 + manual steps ---
 cat <<EOF
