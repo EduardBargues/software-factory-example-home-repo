@@ -49,6 +49,8 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { homedir } from "node:os";
+import { extractExploreReport, verdictValue } from "./explore-report.mjs";
 
 // Per-action model (SANDCASTLE_<TASK>_MODEL): explore is read-only verdict work, so it stays on the
 // cheap/fast haiku (mirrors the cloud explore task); implement/review run on opus. Override with
@@ -154,17 +156,17 @@ const result = await run({
   maxIterations: 1,
 });
 
-const verdict = (result.stdout ?? "").trim();
+// Post ONLY the report, never the agent's working transcript (deterministic — see
+// explore-report.mjs): from the last Request heading through the final VERDICT line, with host
+// paths made repo-relative / home-relative so nothing local (username, layout) reaches GitHub.
+const verdict = extractExploreReport(result.stdout ?? "", { repoRoot: REPO_ROOT, home: homedir() });
 if (!verdict) {
   console.error("[explore] empty verdict — aborting, nothing posted.");
   process.exit(1);
 }
 
-// Parse the final verdict value robustly (T5 #53): the agent may wrap it in backticks or leak
-// a preamble before the Request heading (seen with haiku), so scan for every `VERDICT: <value>`
-// match and take the last one.
-const vmatches = [...verdict.matchAll(/VERDICT:\s*(easy-call|needs-a-human|blocked)/gi)];
-const value = vmatches.length ? vmatches[vmatches.length - 1][1].toLowerCase() : null;
+// Parse the final verdict value robustly (T5 #53): last `VERDICT: <value>` match wins.
+const value = verdictValue(verdict);
 
 // 4. Print for review (always). With --post, also comment AND apply labels.
 //    NEVER apply the agent:implement label here — coexistence rule (T3 #51).
