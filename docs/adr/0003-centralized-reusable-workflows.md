@@ -56,3 +56,11 @@ the same problem the home-repo pattern already solves for *skills and docs*.
   `secrets: inherit` work as in the per-repo versions.
 - With only two children today the payoff is modest; it compounds as repos are added —
   which is the explicit direction of this setup.
+
+> **Update ([#29](https://github.com/EduardBargues/software-factory-example-home-repo/issues/29), reaffirmed):**
+> pulling the shared CI and skills from raw `main` was reconsidered and **rejected**; both pins
+> stay as decided here and in ADR-0002. The "no manual bump" goal is already met for CI by the
+> moving `@v0` tag. Raw `main` would let any hub push (or a compromised hub) silently rewrite every
+> child's privileged CI, and it gives no reproducibility. The skills ref keeps its tighter SHA or
+> point-tag pin, because skills aren't covered by the workflow compatibility contract. The local
+> runner made the same choice (`@v0`, never `main`) in ADR-0009.
