@@ -71,6 +71,7 @@ EXEMPT_DIRECTIVES = (
     "gitleaks:allow",
     "@ts-expect-error",
     "SPDX licence headers",
+    "# vN after a SHA-pinned uses:",
 )
 
 

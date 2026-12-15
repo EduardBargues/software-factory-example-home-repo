@@ -2,6 +2,8 @@ import pytest
 
 from tests.dsl import Scenario, given, then, when
 
+SHA = "11d5960a326750d5838078e36cf38b85af677262"
+
 CASES = [
     ("shell quoted heredoc", "a.sh", "cat <<'EOF'\n# not\nEOF\n# real\n", [4]),
     ("shell unquoted heredoc", "a.sh", "cat <<EOF\n# not $X\nEOF\n", []),
@@ -34,6 +36,17 @@ CASES = [
     ("yaml script block", "a.yml", "script: |\n  // real\n  const a = '// no';\n", [2]),
     ("yaml folded run", "a.yml", "run: >-\n  echo # real\n", [2]),
     ("yaml empty run block", "a.yml", "run: |\n# real\n", [2]),
+    (
+        "yaml version after a sha pin",
+        "w.yml",
+        f"steps:\n  - uses: actions/checkout@{SHA} # v4\n    uses: a/b/c@{SHA}  #v1.2.3\n",
+        [],
+    ),
+    ("yaml version after a tag pin", "w.yml", "- uses: actions/checkout@v4 # v4\n", [1]),
+    ("yaml sha pin with prose", "w.yml", f"- uses: a/b@{SHA} # v4 pinned for X\n", [1]),
+    ("yaml sha pin with a non-version", "w.yml", f"- uses: a/b@{SHA} # latest\n", [1]),
+    ("yaml version off a uses line", "w.yml", "image: x # v4\n", [1]),
+    ("yaml sha pin in a run block", "w.yml", f"run: |\n  echo uses: a/b@{SHA} # v4\n", [2]),
     ("toml quoted", "a.toml", "a = \"x # y\"\nb = 'x # y'\nc = 1 # real\n", [3]),
     ("toml multi-line string", "a.toml", 'a = """\n# not\n"""\n# real\n', [4]),
     ("js strings", "a.mjs", "const a = \"// no\", b = '/* no */';\n// real\n", [2]),
