@@ -88,7 +88,7 @@ const MAX_TURNS = Number(process.env.SANDCASTLE_REVIEW_MAX_TURNS ?? 250);
 // (sandcastle `onSandboxReady` hook — contained per ADR-0008). IDENTICAL to run-implement.ts: review
 // commits fixes through the exact same pre-commit brakes, so it needs the exact same warm venv + the
 // core.hooksPath hook that replaces the unusable inherited .git/hooks/pre-commit (host-Python, which
-// seatbelt kills — "died of signal 6"). See run-implement.ts for the full rationale; keep the two in
+// seatbelt kills — "died of signal 6"). See ADR-0008 and ADR-0012 for the rationale; keep the two in
 // sync (T4 #52 will lift this shared setup into one stack-dispatched place).
 const SETUP_COMMAND = [
   "uv sync --locked",
@@ -292,14 +292,14 @@ if (!haveToken) {
 
 // 4. Run review in a Seatbelt sandbox, in an isolated worktree on the PR's own HEAD branch, in write
 //    mode so fixes commit THROUGH the brakes inside the sandbox. Same toolchain/cache/TMPDIR plumbing
-//    as implement (see run-implement.ts for the full rationale behind each mount and env var).
+//    as implement (see ADR-0012 for the rationale behind each mount and env var).
 console.error(
   `[review] PR #${number} — sandcastle Seatbelt sandbox, model ${MODEL}, branch ${headRefName}…`,
 );
 
 // uv's project discovery walks UP from the worktree and reads every ancestor pyproject.toml; the
 // nearest is the target repo's own, which sits OUTSIDE the sandbox. Grant a READ-ONLY view of just
-// that one tracked, non-secret file so the walk completes (identical to run-implement.ts).
+// that one tracked, non-secret file so the walk completes (ADR-0012).
 const ROOT_PYPROJECT = join(REPO_ROOT, "pyproject.toml");
 const uvWalkMounts = existsSync(ROOT_PYPROJECT)
   ? [{ hostPath: ROOT_PYPROJECT, sandboxPath: ROOT_PYPROJECT, readonly: true }]
@@ -307,7 +307,7 @@ const uvWalkMounts = existsSync(ROOT_PYPROJECT)
 
 // Persistent, factory-owned toolchain caches at STABLE paths under ~/.factory so the brake
 // environments survive across runs (a fresh sandbox $HOME each run would otherwise cold-rebuild
-// them). Shared with implement — same factory, same warm caches. See run-implement.ts for the full
+// them). Shared with implement — same factory, same warm caches. See ADR-0012 for the full
 // rationale (the Python-env absolute-path trap, the PIP_INDEX_URL pin, the Seatbelt /tmp heredoc fix).
 const FACTORY = join(homedir(), ".factory");
 const UV_PYTHON_DIR = join(FACTORY, "sandcastle-uv-python");

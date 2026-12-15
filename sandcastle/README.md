@@ -73,6 +73,7 @@ The seed sets two env vars the engine reads, so the engine is repo-agnostic:
 | `SANDCASTLE_CONFIG_DIR`  | the child's `.sandcastle/` — holds the per-dev `.env` | `<target>/.sandcastle` |
 | `SANDCASTLE_PROMPT`      | explicit prompt-file override, **test-only** — the prompt is normally pulled from the hub (above) | *(the pulled `prompts/python/explore.prompt.md`)* |
 | `SANDCASTLE_<TASK>_MODEL` | override the agent model **per task** (`SANDCASTLE_EXPLORE_MODEL`, `SANDCASTLE_IMPLEMENT_MODEL`, `SANDCASTLE_REVIEW_MODEL`) | *per-task default — explore `claude-haiku-4-5`, implement/review `claude-opus-4-8` (see below)* |
+| `SANDCASTLE_IMPLEMENT_MAX_TURNS` | cap the implement agent's loop (one turn = one model step + its tool round); hitting it force-stops the agent mid-feature, so the default is generous because implement edits, runs the brakes, fixes what they flag, commits and writes the PR body. The run is also bounded by sandcastle's 10-minute idle timeout (cloud bounds it by a 30-minute wall-clock), and the cap can be swept without a code edit | `250` |
 
 After onboarding, `onboard.ts` delegates to the internal dispatcher `bootstrap.ts` (`npm ci`
 once per lockfile, then task → runner). A developer never calls these directly — the seed does;
@@ -208,7 +209,8 @@ Each runner mirrors its child-repo cloud workflow, changing only *where* it runs
 - **implement** ← `.github/workflows/agent-implement.yml`: model **`claude-opus-4-8`** locally
   (a deliberate divergence — cloud uses `claude-sonnet-4-6`; the local runner authenticates with a
   Claude **subscription**, gated by usage windows rather than per-token price, so the stronger model
-  is the economical choice and needs fewer turns to land a brakes-green commit; `SANDCASTLE_IMPLEMENT_MODEL`
+  is the economical choice and needs fewer turns to land a brakes-green commit; opus draws harder on the
+  same subscription windows a developer uses for interactive Claude Code; `SANDCASTLE_IMPLEMENT_MODEL`
   overrides), `--permission-mode acceptEdits`, allowed `Read Grep Glob Edit Write Bash`, disallowed
   `WebFetch WebSearch`, same `.factory/ticket.md` input, commit author
   `software-factory <software-factory@users.noreply.github.com>`, output = a draft PR on `main`
