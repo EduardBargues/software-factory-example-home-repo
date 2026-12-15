@@ -5,7 +5,7 @@ Canonical, repo-independent vocabulary for the factory. Shared across every repo
 ## Home-repo pattern
 
 - **Home repo** — the hub repository (`software-factory-example-home-repo`) holding shared skills, shared docs/vocabulary, versioned agent config, and pointers to the child repos. Where humans launch *interactive* cross-repo agent sessions. Runs **automated checks** on its own code (pre-commit and CI), but no factory pipeline. _Avoid: meta-repo, root repo._
-- **Child repo** — a repository the home repo points at (`…-python`, `…-terraform`); keeps its own code, history, CI, and issue tracker. _Avoid: spoke, sub-repo._
+- **Child repo** — a repository the home repo points at (`…-grill-bot`, `…-terraform`); keeps its own code, history, CI, and issue tracker. _Avoid: spoke, sub-repo._
 - **Pointer** — a one-line reference in the home repo's `CLAUDE.md` to a child repo: name, purpose, local path, and a clone-from-remote fallback. Not a submodule. _Avoid: link, reference._
 - **Shared check** — an automated check authored once in the home repo for a stack (or for every stack) and pulled by child repos at a pinned ref; never copied. _Avoid: lint script, hook script._
 - **Shared skill** — a first-party skill authored once in the home repo's `.claude/skills/` and consumed by every repo. _Avoid: global skill._

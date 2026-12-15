@@ -1,0 +1,122 @@
+# Factory Runbook
+
+How to **operate and debug** the factory pipeline in any child repo. To stand a new child up (labels, secrets, WIF, the PAT), see [`NEW-REPO-CHECKLIST.md`](NEW-REPO-CHECKLIST.md). For the multi-repo design, see [`SPEC.md`](SPEC.md). A child's own docs cover only what is specific to it; `-terraform` keeps its own runbook.
+
+> The factory is **built by hand**. The agent tasks must never edit `.github/`, `.pre-commit-config.yaml`, or `.config/`, so every change in this runbook is a hand-authored PR through branch protection.
+
+---
+
+## 1. The automated flow
+
+```
+issue opened by a collaborator
+        │  auto-label  (checks author is triage+)         [optional]
+        ▼
+  agent:explore ──► read-only verdict comment
+        │  on VERDICT: easy-call                          [optional auto-advance]
+        ▼
+  agent:implement ──► builds, commits through the brakes, opens a DRAFT PR
+        │  after the PR opens
+        ▼
+  agent:review ──► fixes what is safe, marks the PR READY
+        │
+        ▼
+     HUMAN MERGES
+```
+
+| Stage | Workflow | Trigger | Hands off by |
+|---|---|---|---|
+| entry gate | `auto-label.yml` | `issues: opened` | adds `agent:explore` (if the author is triage+) |
+| explore | `agent-explore.yml` | `issues: labeled` | adds `agent:implement` on `easy-call` |
+| implement | `agent-implement.yml` | `issues: labeled` | opens a draft PR (`Closes #N`), adds `agent:review` |
+| review | `agent-review.yml` | `pull_request: labeled` | marks the PR ready |
+| merge | — | human | — |
+
+The two steps marked optional are **trust-ladder** rungs, and each child chooses them. Where they are off, a person applies `agent:explore` and, after reading the verdict, `agent:implement`. `-terraform` has both on; grill-bot has both off.
+
+- Only `easy-call` advances. `needs-a-human` and `blocked` stop at the explore comment.
+- Explore skips a ticket with open blockers and says so in a comment. Re-apply `agent:explore` once they close.
+- A ticket labelled `sf:local` belongs to the **local factory**, so the cloud tasks skip it silently (see [`sandcastle/README.md`](../../sandcastle/README.md)).
+- Labels accumulate as an **audit trail**; they are never removed.
+- **Human merge is the final gate.** Auto-merge is off.
+
+---
+
+## 2. Components
+
+- **Workflows**: the stages above, plus `ci.yml` (the `brakes` job) and `morning-rebase.yml`, in `.github/workflows/`.
+- **`run-agent`**: the single swappable agent harness, pulled from the hub at `@v0` (`EduardBargues/software-factory-example-home-repo/.github/actions/run-agent@v0`). Every task invokes Claude through it, so changing the model, CLI, or auth is a one-file change in the hub. It runs the Claude Code CLI headless (`claude -p`).
+- **Shared skills**: loaded at run time by the hub's `load-shared-skills@v0` action (ADR-0002).
+- **Brakes**: the child's `pre-commit` hooks, which are its stack's linters, type checker, tests and security scanners plus the hub's **Shared checks**. The agents commit **through** the hook, and the PR's own `brakes` CI job re-runs them as the required status check.
+- **Branch protection on `main`**: PR-only, `enforce_admins`, required check `brakes`, `delete_branch_on_merge`.
+
+---
+
+## 3. Authentication & tokens
+
+Two keyless or scoped token mechanisms, worth knowing when debugging a run. Setting them up is in [`NEW-REPO-CHECKLIST.md`](NEW-REPO-CHECKLIST.md).
+
+- **Claude auth (OIDC → Anthropic WIF).** No long-lived Claude key is stored. Per run, GitHub mints a short-lived OIDC token (audience `https://api.anthropic.com`). `run-agent` writes it to a file and the CLI exchanges it, through a WIF **federation rule**, for a short-lived Claude token. The rule must match the repo's **immutable** subject `repo:<owner>@<owner_id>/<repo>@<repo_id>:*`: numeric ids, not names, and the trailing `:*` covers both branch- and PR-triggered subjects. A mismatch shows `outcome: failure, reason: match_subject_prefix` in the Anthropic activity log.
+- **FACTORY_PAT (cascade writes).** The built-in `GITHUB_TOKEN` can't trigger downstream workflows or make its PRs run CI. So the stage hand-offs (apply the next label, push, open the PR) use a fine-grained, single-repo PAT. The PAT owner is a collaborator, so the next stage's `Authorize the labeler` check passes. Write-mode checkouts use `persist-credentials: false`, so no token sits in `.git/config` for the agent to read; the PAT is injected only at the push and label steps. Mint or rotate it with the child's `scripts/mint-factory-pat.sh`.
+
+---
+
+## 4. Operating it
+
+- **Start work**: open an issue, or apply `agent:explore` to an existing one.
+- **Override a stage**: apply `agent:implement` or `agent:review` by hand to run that stage directly, e.g. after a `needs-a-human` verdict you judge safe.
+- **Re-run a stage**: remove, then re-add its label. Re-adding a label that is already there fires no event.
+- **Rebase a PR now**: add `agent:rebase` to the PR. The scheduled job rebases all open PRs each morning.
+- **Merge**: review marks the PR ready, and you merge.
+
+---
+
+## 5. Debugging
+
+**Where to look first:** the repo's **Actions** tab, in the failing workflow's run. On failure, `run-agent` prints the CLI's stdout and stderr in collapsed groups with short-lived tokens redacted.
+
+**Reproduce an agent locally:** run the same `claude -p "<prompt>" --model … --permission-mode … --allowedTools … --disallowedTools …` the task uses. For auth, set the four `ANTHROPIC_*` identifiers and point `ANTHROPIC_IDENTITY_TOKEN_FILE` at a token file. **Unset** `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` first: even empty, they shadow federation.
+
+**Anthropic auth logs** (console) show denied exchanges with a reason. They are the fastest way to diagnose a WIF problem.
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| Auth log: `match_subject_prefix` denied | the WIF subject pattern doesn't match the OIDC `sub` | set it to `repo:<owner>@<owner_id>/<repo>@<repo_id>:*` (numeric ids, trailing `:*`) |
+| `Claude Code is not installed on this repository` | the Claude GitHub App action was used | use the raw `claude -p` CLI through `run-agent` |
+| `easy-call` verdict doesn't auto-advance | auto-advance is off in this child, or the verdict line is malformed | apply `agent:implement` by hand; check the verdict comment |
+| `pip` / `pip-audit` / pre-commit install 401 | a token-gated private index in the machine's pip config | `PIP_CONFIG_FILE` points at public PyPI (`.config/pip/pip.conf`) |
+| a stage silently didn't run | `GITHUB_TOKEN` applied the label instead of `FACTORY_PAT` | apply triggering labels with `FACTORY_PAT` |
+| a stage silently didn't run on a ticket | the ticket carries `sf:local` | the local factory owns it; remove `sf:local` to hand it to the cloud |
+
+---
+
+## 6. Improving the factory (the retro loop)
+
+The factory improves by turning each miss into a durable guardrail. Don't just fix the one case: move the rule down to the cheapest brake so it can't recur.
+
+**When to run it.** After a run gets something wrong that the brakes didn't catch, or after a human reviewer catches something the review run missed.
+
+**Run `/retro`.** It is a human-invoked shared skill. Point it at the run's Actions logs or the merged PR. It audits the agent's environment and proposes improvements: navigation, automated checks, coding standards, steering files, tool economy, no-ops and information access.
+
+**Route each finding to the cheapest layer:**
+
+| Finding | Route |
+|---|---|
+| Mechanical (a fixed pattern, a banned API, an import shape) | A **check**: a lint rule, a test, or a custom script. *Prefer this.* A check every child needs becomes a hub **Shared check**. |
+| Genuinely fuzzy (cross-file consistency, "matches the style") | A **coding standard**: a short line in `CODING_STANDARDS.md`. |
+| A specific bug | A **regression guard**: a test, committed with the fix. |
+| Process (about the workflow, not the diff) | The spec or the config, not `CODING_STANDARDS.md`. |
+| A no-op or a duplicate | **Delete** it. |
+
+**Separate the fix from the guardrail.** Fix the bug in the feature PR, and build the guardrail in its own PR.
+
+**Roll out a new lint rule with the ratchet.** A new check often flags old code. Add the rule with a **lint baseline**, then let the **lint rule ratchet** fix one file per run until the baseline is empty.
+
+**Who owns what.** The implementer writes a first draft. The review run enforces `CODING_STANDARDS.md`. `/retro` output, lint rules and hooks live in `.github/` and config, so a human builds them: the agents can't weaken their own brakes.
+
+---
+
+## 7. Known limitations
+
+- **No factory-wide concurrency cap.** A single shared `concurrency` group is *not* used: GitHub keeps only one *pending* run per group and cancels earlier pending ones, which would silently **drop** queued factory work. Per-item groups dedupe same-issue and same-PR runs. A hard cost cap needs a runner limit or an external queue, not Actions concurrency.
+- **Auto-merge is off.** A human merges every PR.
