@@ -2,3 +2,11 @@ rules:
   adhoc-packages:
     ignore:
       - action.yml:57
+  unpinned-uses:
+    config:
+      policies:
+        "EduardBargues/software-factory-example-home-repo/*": ref-pin
+        "*": hash-pin
+  self-repository:
+    ignore:
+      - comment-ratchet-caller.yml
