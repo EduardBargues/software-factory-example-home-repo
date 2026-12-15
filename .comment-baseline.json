@@ -15,7 +15,6 @@
     "sandcastle/report-core.ts": 11,
     "sandcastle/review-report.test.ts": 1,
     "sandcastle/review-report.ts": 14,
-    "sandcastle/run-explore.ts": 76,
     "sandcastle/seed/.env.example": 9,
     "sandcastle/seed/.gitignore": 6,
     "sandcastle/seed/start.sh": 26,
