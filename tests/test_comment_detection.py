@@ -84,7 +84,7 @@ def test_when_a_directive_is_not_on_the_list(scenario: Scenario, comment: str) -
     then.the_baseline_counted(scenario, counts={"a.py": 1})
 
 
-def test_when_a_python_script_has_no_extension(scenario: Scenario) -> None:
+def test_when_a_script_has_no_extension(scenario: Scenario) -> None:
     given.a_repo_with(
         scenario,
         files={
@@ -94,7 +94,7 @@ def test_when_a_python_script_has_no_extension(scenario: Scenario) -> None:
         },
     )
     when.the_ban_is_adopted(scenario)
-    then.the_baseline_counted(scenario, counts={"tool": 1})
+    then.the_baseline_counted(scenario, counts={"tool": 1, "run": 1, "run.sh": 1})
 
 
 def test_when_python_cannot_be_parsed(scenario: Scenario) -> None:

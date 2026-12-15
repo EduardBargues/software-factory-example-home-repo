@@ -5,8 +5,41 @@ import tokenize
 from dataclasses import dataclass
 from pathlib import Path
 
+from checks.common import lexed_comments
+
 PYTHON_SUFFIXES = frozenset({".py", ".pyi"})
 PYTHON_SHEBANG = re.compile(rb"^#!.*\bpython[0-9.]*\b")
+LANGUAGE_BY_SHEBANG = (
+    (re.compile(rb"^#!.*\b(?:ba|z|da|k)?sh\b"), "shell"),
+    (re.compile(rb"^#!.*\bnode\b"), "javascript"),
+)
+
+LANGUAGE_BY_SUFFIX = {
+    ".sh": "shell",
+    ".bash": "shell",
+    ".yml": "yaml",
+    ".yaml": "yaml",
+    ".toml": "toml",
+    ".js": "javascript",
+    ".mjs": "javascript",
+    ".cjs": "javascript",
+    ".ts": "typescript",
+    ".mts": "typescript",
+    ".cts": "typescript",
+    ".tf": "hcl",
+    ".tfvars": "hcl",
+    ".hcl": "hcl",
+    ".conf": "ini",
+    ".cfg": "ini",
+    ".ini": "ini",
+}
+LANGUAGE_BY_NAME = {
+    ".editorconfig": "ini",
+    ".gitignore": "hash-lines",
+    ".dockerignore": "hash-lines",
+    ".gitattributes": "hash-lines",
+    ".env": "hash-lines",
+}
 
 DIRECTIVES = (
     re.compile(r"noqa(?::\s*[A-Z]+[0-9]+(?:\s*,\s*[A-Z]+[0-9]+)*)?"),
@@ -52,7 +85,11 @@ class DetectionError(Exception):
 
 
 def is_directive(text: str) -> bool:
-    segments = [segment.strip() for segment in text.split("#")]
+    if text.startswith("/*"):
+        parts = [text.removeprefix("/*").removesuffix("*/")]
+    else:
+        parts = text.split("//" if text.startswith("//") else "#")
+    segments = [segment.strip() for segment in parts]
     segments = [segment for segment in segments if segment]
     return bool(segments) and all(
         any(pattern.fullmatch(segment) for pattern in DIRECTIVES) for segment in segments
@@ -93,8 +130,35 @@ def python_comments(source: bytes) -> list[Comment]:
     return sorted(found)
 
 
+def language_of(path: Path, source: bytes) -> str | None:
+    if is_python(path, source):
+        return "python"
+    name = ".env" if path.name.startswith(".env.") else path.name
+    if name in LANGUAGE_BY_NAME:
+        return LANGUAGE_BY_NAME[name]
+    if path.suffix:
+        return LANGUAGE_BY_SUFFIX.get(path.suffix)
+    return next(
+        (language for shebang, language in LANGUAGE_BY_SHEBANG if shebang.match(source)), None
+    )
+
+
 def comments_in(path: Path) -> list[Comment]:
     source = path.read_bytes()
-    if not is_python(path, source):
+    language = language_of(path, source)
+    if language is None:
         return []
-    return python_comments(source)
+    if language == "python":
+        return python_comments(source)
+    try:
+        text = source.decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise DetectionError(str(error)) from error
+    found = lexed_comments.comments(language, text)
+    return sorted(
+        Comment(line, first_line(comment)) for line, comment in found if not is_directive(comment)
+    )
+
+
+def first_line(comment: str) -> str:
+    return next((line.strip() for line in comment.splitlines() if line.strip()), comment)
