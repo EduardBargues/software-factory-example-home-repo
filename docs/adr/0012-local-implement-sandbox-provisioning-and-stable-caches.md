@@ -1,0 +1,19 @@
+# Local implement sandbox: provision before the agent, mount stable caches and one ancestor file
+
+**Status:** accepted
+
+The local implement and review runners run the agent inside a Seatbelt sandbox with a fresh `$HOME` and no read access outside the mounted roots (ADR-0008). Three decisions keep the pre-commit brakes working there and fast.
+
+- **Provision the toolchain in an `onSandboxReady` hook, before the agent.** The hook runs `uv sync --locked`, warms every brake environment with `pre-commit install-hooks` and installs the `core.hooksPath` brake hook (ADR-0008). Sandcastle runs it to completion before the agent starts, so by the agent's first turn `.venv` exists and every brake environment is warm. A non-zero exit aborts the run before the agent (fail-closed): the agent never commits against a half-built venv. It mirrors the cloud "Sync deps and warm the pre-commit hooks" step. The alternative, letting the agent improvise `uv sync` and venv creation, burned turns and sometimes got the agent lost (seen in the early Sonnet runs). `git config --global` writes the sandbox's fresh `$HOME/.gitconfig` only; the host push/PR git is a separate process with a clean environment. The hook's path is absolute so it resolves from any working directory. The commit author still comes from `GIT_AUTHOR_*`/`GIT_COMMITTER_*`, which outrank config.
+- **Mount stable, factory-owned caches read-write under `~/.factory`.** uv's Python install dir, uv's cache, `PRE_COMMIT_HOME` and a temp dir live at fixed paths, because a fresh `$HOME` each run would re-download Python, re-sync deps and rebuild every brake environment (6-15 minutes cold). The trap that forces a pinned Python dir: a pre-commit Python hook environment is pinned to the absolute path of the Python that built it, so when that path changes each run the environment reads "unhealthy" and pre-commit rebuilds it, defeating the cache. Only future sandboxes consume these caches, never the host or the developer's own `~/.cache`, so a poisoned cache can only affect later factory runs, which stays inside ADR-0008's containment. `PIP_INDEX_URL` pins public PyPI because pre-commit builds its Python hook environments with pip, and a corporate host pip config can point at a token-gated index that returns 401 in a sandbox carrying no token. The setup hook gets a 15-minute timeout to cover a cold run.
+- **Mount the target repo's `pyproject.toml` read-only.** The worktree sits at `<repo>/.sandcastle/worktrees/<branch>/`, and uv's project discovery walks up from it reading every ancestor `pyproject.toml` looking for a `[tool.uv.workspace]` table. The nearest ancestor is the target repo's own, which is outside the sandbox. Seatbelt allows metadata everywhere but denies content reads outside the mounted roots, so the open fails with EPERM and uv exits 2, breaking both the setup hook and every commit-time `uv run` brake. The file is tracked, non-secret and byte-identical to the worktree's copy, so a read-only mount of just that file lets the walk finish without crossing the boundary anywhere new. Seatbelt mounts appear in place, so `sandboxPath` must equal `hostPath`. uv reads only the ancestor `pyproject.toml` during the walk, not its `.python-version` or `uv.lock`.
+
+## Considered options
+
+- **Mount the whole target repo read-only (rejected).** It would also make the gitignored `.env` and the live working directory reachable, which ADR-0008 keeps out of the sandbox.
+- **Ephemeral caches in the sandbox `$HOME` (rejected).** Every run pays the full cold rebuild, and the absolute-path trap invalidates the hook environments anyway.
+
+## Consequences
+
+- The runners hardcode the `python` stack and uv; dispatching on the stack is tracked in #100.
+- `run-review.ts` carries an identical copy of this setup and the same mounts, and must stay in sync with `run-implement.ts` until the setup is lifted into one place.
