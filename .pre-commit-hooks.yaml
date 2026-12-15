@@ -5,3 +5,20 @@
   pass_filenames: false
   always_run: true
   args: [--baseline=.comment-baseline.json]
+- id: check-file-size
+  name: file-size cap
+  entry: check-file-size
+  language: python
+  types: [text]
+- id: check-test-conventions
+  name: test conventions (given/when/then + assert via then)
+  entry: check-test-conventions
+  language: python
+  types: [python]
+  files: ^tests/
+- id: bump-coverage-baseline
+  name: coverage baseline (ratchet fail_under up)
+  entry: bump-coverage-baseline
+  language: python
+  pass_filenames: false
+  always_run: true
