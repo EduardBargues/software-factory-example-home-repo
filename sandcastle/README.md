@@ -182,6 +182,11 @@ engine tests run as hub pre-commit hooks and in the hub's CI. TypeScript and `@t
 dev dependencies: `bootstrap.ts` installs with `npm ci --omit=dev`, so no run ships the
 type checker. To work on the engine, run `npm ci` in `sandcastle/` first so the hooks find `tsc`.
 
+Oxlint lints the engine with its default rules, and any warning fails the hook. Biome only
+formats it (`biome.json` at the hub root: spaces, line width 100, Biome's linter off). Both run as
+hub pre-commit hooks and in CI. Their `language: node` hooks need a recent npm: npm 11.12 fails
+with `EALLOWGIT` (pre-commit/pre-commit#3758), so upgrade npm if you see that error.
+
 ## ⚠️ Dependency note (supply-chain)
 
 The package is **`@ai-hero/sandcastle`** (Matt Pocock's "AI Hero" org; repo
