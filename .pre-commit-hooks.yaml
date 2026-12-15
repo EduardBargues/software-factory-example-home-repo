@@ -1,0 +1,7 @@
+- id: check-comments
+  name: check comments
+  entry: check-comments
+  language: python
+  pass_filenames: false
+  always_run: true
+  args: [--baseline=.comment-baseline.json]
