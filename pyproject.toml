@@ -3,7 +3,9 @@ name = "factory-checks"
 version = "0.0.0"
 description = "Shared checks for the software factory, run by every repo from pre-commit at a pinned hub ref."
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "pygments==2.21.0",
+]
 
 [project.scripts]
 check-comments = "checks.common.check_comments:main"
@@ -15,6 +17,7 @@ dev = [
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
     "pre-commit>=4.7.0",
+    "types-pygments==2.21.0.20261122",
 ]
 
 [[tool.uv.index]]

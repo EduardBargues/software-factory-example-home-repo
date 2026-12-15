@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from checks.common.check_comments import main
+from checks.common.comment_detection import comments_in
 
 BASELINE = ".comment-baseline.json"
 CLEARED_ENV = ("CI", "GITHUB_BASE_REF", "COMMENT_BASELINE_BASE")
@@ -73,6 +74,11 @@ class Scenario:
 class _Given:
     def a_repo_with(self, scenario: Scenario, *, files: dict[str, str]) -> None:
         scenario.write(files)
+        scenario.commit()
+
+    def a_repo_with_bytes(self, scenario: Scenario, *, files: dict[str, bytes]) -> None:
+        for name, data in files.items():
+            Path(name).write_bytes(data)
         scenario.commit()
 
     def an_adopted_repo_with(self, scenario: Scenario, *, files: dict[str, str]) -> None:
@@ -147,6 +153,10 @@ class _Then:
 
     def the_baseline_counted(self, scenario: Scenario, *, counts: dict[str, int]) -> None:
         assert scenario.baseline() == counts
+
+    def the_comments_were_on(self, scenario: Scenario, *, path: str, lines: list[int]) -> None:
+        found = comments_in(Path(path))
+        assert [comment.line for comment in found] == lines, found
 
     def the_next_commit_passed(self, scenario: Scenario) -> None:
         scenario.git("add", "-A")
