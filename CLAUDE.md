@@ -8,6 +8,7 @@ Read these before proposing changes, and use their terms exactly:
 - [`GLOSSARY-MAP.md`](GLOSSARY-MAP.md) — index of all three repos' glossaries and how they relate.
 - [`docs/adr/`](docs/adr/) — system-wide Architecture Decision Records.
 - [`docs/factory/SPEC.md`](docs/factory/SPEC.md) — the multi-repo design and scaffolding plan.
+- [`docs/factory/RUNBOOK.md`](docs/factory/RUNBOOK.md) — how to operate and debug a child repo's factory pipeline.
 - [`docs/factory/NEW-REPO-CHECKLIST.md`](docs/factory/NEW-REPO-CHECKLIST.md) — how to stand up a new factory child repo (labels, secrets, WIF, smoke test).
 - [`docs/factory/ticket-quality.md`](docs/factory/ticket-quality.md) — what a good **ticket** is: shape (tracer bullet), size (one behaviour; simplest-first), anatomy (the required parts), and the readiness ladder (drafted → ready-to-explore → ready-to-implement). Used when creating tickets (grilling, wayfinder, to-tickets) and enforced at the explore gate.
 
@@ -15,9 +16,8 @@ Read these before proposing changes, and use their terms exactly:
 
 The repos this setup touches. Each is expected as a sibling directory; **clone from the remote if missing**, and use a git **worktree** when several agents work the same repo at once. Read a child repo's own `CLAUDE.md` before changing it.
 
-- **App (`software-factory-example-python`)**: Python app + its factory pipeline; owns the persistent AWS deploy. Path: `../software-factory-example-python`. Clone from `https://github.com/EduardBargues/software-factory-example-python.git` if missing.
 - **Terraform (`software-factory-example-terraform`)**: Terraform module library; exposes one public `modules/public/app`; owns no persistent infra. Path: `../software-factory-example-terraform`. Clone from `https://github.com/EduardBargues/software-factory-example-terraform.git` if missing.
-- **Grill-bot (`software-factory-example-grill-bot`)**: Slack grilling bot — convenes a `needs-a-human` ticket in a Slack thread, then runs grill → to-spec → to-tickets back into the factory ([`docs/adr/0005-slack-grilling-escalation.md`](docs/adr/0005-slack-grilling-escalation.md)). Path: `../software-factory-example-grill-bot`. Clone from `https://github.com/EduardBargues/software-factory-example-grill-bot.git` if missing.
+- **Grill-bot (`software-factory-example-grill-bot`)**: the Python child, a Slack grilling bot — convenes a `needs-a-human` ticket in a Slack thread, then runs grill → to-spec → to-tickets back into the factory ([`docs/adr/0005-slack-grilling-escalation.md`](docs/adr/0005-slack-grilling-escalation.md)). Path: `../software-factory-example-grill-bot`. Clone from `https://github.com/EduardBargues/software-factory-example-grill-bot.git` if missing.
 
 ## Shared skills
 
