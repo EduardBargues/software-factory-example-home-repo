@@ -1,0 +1,30 @@
+name: brakes
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  PIP_CONFIG_FILE: ${{ github.workspace }}/.config/pip/pip.conf
+
+concurrency:
+  group: brakes-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  brakes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+
+      - name: Install pre-commit
+        run: python3 -m pip install --user pre-commit==4.7.0
+
+      - name: Run all brakes
+        run: python3 -m pre_commit run --all-files --show-diff-on-failure

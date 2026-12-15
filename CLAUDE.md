@@ -1,6 +1,6 @@
 # software-factory-example-home-repo
 
-The **home repo** for this software-factory setup: the hub holding shared skills, shared factory vocabulary, versioned agent config, and navigation pointers to the child repos. Run *interactive, cross-repo* agent sessions from here. This repo has **no CI**; the autonomous factory lives in each child repo.
+The **home repo** for this software-factory setup: the hub holding shared skills, shared factory vocabulary, versioned agent config, and navigation pointers to the child repos. Run *interactive, cross-repo* agent sessions from here. Its own pre-commit hooks and CI run the **automated checks** on hub code, but the autonomous factory (the explore→implement→review pipeline) lives in each child repo.
 
 Read these before proposing changes, and use their terms exactly:
 

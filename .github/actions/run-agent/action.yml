@@ -57,6 +57,7 @@ runs:
       run: npm install -g @anthropic-ai/claude-code@2.1.191
 
     - name: Mint a GitHub OIDC token for Anthropic
+      id: oidc
       shell: bash
       env:
         OIDC_AUDIENCE: https://api.anthropic.com
@@ -69,7 +70,7 @@ runs:
           "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${OIDC_AUDIENCE}" \
           | jq -r '.value' > "$tokfile"
         [ -s "$tokfile" ] || { echo "::error::failed to mint GitHub OIDC token"; exit 1; }
-        echo "ANTHROPIC_IDENTITY_TOKEN_FILE=$tokfile" >> "$GITHUB_ENV"
+        echo "token-file=$tokfile" >> "$GITHUB_OUTPUT"
 
     - id: agent
       shell: bash
@@ -77,6 +78,7 @@ runs:
         # With these set and no ANTHROPIC_API_KEY/ANTHROPIC_AUTH_TOKEN, the CLI
         # exchanges the OIDC token (ANTHROPIC_IDENTITY_TOKEN_FILE, exported above)
         # for a short-lived Claude token and refreshes it as needed.
+        ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ steps.oidc.outputs.token-file }}
         ANTHROPIC_FEDERATION_RULE_ID: ${{ inputs.federation-rule-id }}
         ANTHROPIC_ORGANIZATION_ID: ${{ inputs.organization-id }}
         ANTHROPIC_SERVICE_ACCOUNT_ID: ${{ inputs.service-account-id }}
