@@ -2,8 +2,8 @@
   "files": {
     ".github/actions/load-shared-skills/action.yml": 7,
     ".github/actions/run-agent/action.yml": 29,
-    ".github/workflows/auto-label.yml": 8,
-    ".github/workflows/morning-rebase.yml": 15,
+    ".github/workflows/auto-label.yml": 7,
+    ".github/workflows/morning-rebase.yml": 13,
     ".gitignore": 7,
     "sandcastle/bootstrap.ts": 29,
     "sandcastle/explore-report.test.ts": 2,

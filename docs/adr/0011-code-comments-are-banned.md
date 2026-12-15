@@ -11,6 +11,6 @@ Comments let agents keep hacky code alive: an **Excuse** next to a hack lets it 
 ## Consequences
 
 - **Where a Rationale goes** (the first that fits): an ADR when the decision is hard to reverse, surprising without context and the result of a real trade-off; then the code itself (a name, a type, or a test that pins the behaviour); then the commit message or PR body; otherwise it is deleted. When a comment fits several categories, the first match wins: Excuse > Rationale > Stale > Tautology. Every Excuse gets a `tech-debt` issue for its hack.
-- **The exemption list is closed:** tool directives (their own syntax only, so any prose after them counts) and licence/SPDX headers. Adding a directive takes a reviewed hub change with a test.
+- **The exemption list is closed:** tool directives (their own syntax only, so any prose after them counts), licence/SPDX headers, and the `# vN` version that ends a SHA-pinned `uses:` line, which Dependabot and zizmor read (#97). Adding a directive takes a reviewed hub change with a test.
 - **Children pin the hub hook at `rev: v0`** and accept pre-commit's mutable-ref warning. Each repo's setup refreshes the hook cache when `v0` moves.
 - **The baseline is exact.** The hook lowers it locally and fails once. CI never writes it. A count raised above the base commit's baseline fails.

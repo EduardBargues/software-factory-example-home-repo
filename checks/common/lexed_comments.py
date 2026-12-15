@@ -24,6 +24,9 @@ LEXERS: dict[str, type[Lexer]] = {
 HEREDOC_OPENER = re.compile(r"(?<!<)<<(-?)[ \t]*(['\"]?)\\?([A-Za-z_][A-Za-z0-9_]*)\2")
 EMBEDDED_BLOCK = re.compile(r"^(\s*(?:-\s+)?)(run|script):\s*[|>][-+0-9]*\s*(?:#.*)?$")
 EMBEDDED_LANGUAGE = {"run": "shell", "script": "javascript"}
+PINNED_USES_VERSION = re.compile(
+    r"^\s*(?:-\s+)?uses:\s*[\w.-]+/[\w./-]+@[0-9a-f]{40}\s+#\s*v\d+(?:\.\d+){0,2}\s*$"
+)
 
 type Found = tuple[int, str]
 
@@ -114,7 +117,12 @@ def embedded_blocks(source: str) -> Iterator[tuple[int, str, str]]:
 
 
 def yaml(source: str) -> list[Found]:
-    found = lexed("yaml", source)
+    lines = source.split("\n")
+    found = [
+        (line, text)
+        for line, text in lexed("yaml", source)
+        if not PINNED_USES_VERSION.match(lines[line - 1])
+    ]
     for offset, language, body in embedded_blocks(source):
         inner = shell(body) if language == "shell" else lexed(language, body)
         found.extend((offset + line, text) for line, text in inner)
