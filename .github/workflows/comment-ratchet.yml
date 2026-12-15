@@ -1,0 +1,180 @@
+name: comment-ratchet
+
+on:
+  workflow_call:
+    inputs:
+      model:
+        type: string
+        default: claude-sonnet-5-5
+      max-open-prs:
+        type: number
+        default: 2
+    secrets:
+      FACTORY_PAT:
+        required: true
+      ANTHROPIC_FEDERATION_RULE_ID:
+        required: true
+      ANTHROPIC_ORGANIZATION_ID:
+        required: true
+      ANTHROPIC_SERVICE_ACCOUNT_ID:
+        required: true
+      ANTHROPIC_WORKSPACE_ID:
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: comment-ratchet
+  cancel-in-progress: false
+
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+      issues: write
+      pull-requests: read
+    env:
+      PIP_CONFIG_FILE: ${{ github.workspace }}/.config/pip/pip.conf
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Pick the file
+        id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          MAX_OPEN: ${{ inputs.max-open-prs }}
+        run: |
+          set -euo pipefail
+          if [ ! -f .comment-baseline.json ]; then
+            echo "No .comment-baseline.json: adopt the ban with /delete-comment adopt first."
+            exit 0
+          fi
+          titles="$(gh pr list --repo "$REPO" --label comment-ratchet --state open --limit 100 --json title --jq '[.[].title]')"
+          open="$(jq 'length' <<<"$titles")"
+          if [ "$open" -ge "$MAX_OPEN" ]; then
+            echo "$open comment-ratchet PRs open (limit $MAX_OPEN). Nothing to do."
+            exit 0
+          fi
+          path="$(jq -r --argjson titles "$titles" '
+            ($titles | map(select(startswith("Sweep comments from ")) | ltrimstr("Sweep comments from "))) as $taken
+            | .files | to_entries
+            | map(select(.key as $k | $taken | index($k) | not))
+            | sort_by(-.value, .key)
+            | first.key // empty' .comment-baseline.json)"
+          if [ -z "$path" ]; then
+            echo "Every file in the baseline is swept or has an open sweep PR. Nothing to do."
+            exit 0
+          fi
+          echo "Sweeping $path"
+          echo "path=$path" >> "$GITHUB_OUTPUT"
+
+      - name: Set the commit identity
+        if: steps.pick.outputs.path != ''
+        run: |
+          git config user.name "software-factory"
+          git config user.email "software-factory@users.noreply.github.com"
+          echo "BASE_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+
+      - name: Load shared skills
+        if: steps.pick.outputs.path != '' && hashFiles('skills-lock.json') != ''
+        uses: EduardBargues/software-factory-example-home-repo/.github/actions/load-shared-skills@v0
+
+      - name: Install uv
+        if: steps.pick.outputs.path != ''
+        uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          python-version: "3.12"
+
+      - name: Install Node
+        if: steps.pick.outputs.path != ''
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v5
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      - name: Install the brakes
+        if: steps.pick.outputs.path != ''
+        run: |
+          set -euo pipefail
+          if [ -f uv.lock ]; then
+            uv sync --locked
+            echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+            export PATH="$PWD/.venv/bin:$PATH"
+          else
+            uv tool install pre-commit
+          fi
+          git ls-files '*package-lock.json' | while read -r lock; do
+            npm ci --prefix "$(dirname "$lock")"
+          done
+          pre-commit install --install-hooks
+
+      - name: Sweep
+        id: sweep
+        if: steps.pick.outputs.path != ''
+        uses: EduardBargues/software-factory-example-home-repo/.github/actions/run-agent@v0
+        env:
+          GH_TOKEN: ${{ github.token }}
+        with:
+          federation-rule-id: ${{ secrets.ANTHROPIC_FEDERATION_RULE_ID }}
+          organization-id: ${{ secrets.ANTHROPIC_ORGANIZATION_ID }}
+          service-account-id: ${{ secrets.ANTHROPIC_SERVICE_ACCOUNT_ID }}
+          workspace-id: ${{ secrets.ANTHROPIC_WORKSPACE_ID }}
+          model: ${{ inputs.model }}
+          permission-mode: acceptEdits
+          allowed-tools: Read Grep Glob Edit Write Bash
+          disallowed-tools: WebFetch WebSearch
+          prompt: /delete-comment sweep ${{ steps.pick.outputs.path }}
+
+      - name: Verify the sweep
+        id: verify
+        if: steps.pick.outputs.path != ''
+        env:
+          SWEPT: ${{ steps.pick.outputs.path }}
+        run: |
+          set -euo pipefail
+          branch="$(git branch --show-current)"
+          case "$branch" in
+            comment-ratchet/*) ;;
+            *) echo "::error::the sweep left HEAD on '$branch', not a comment-ratchet/ branch"; exit 1 ;;
+          esac
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "::error::the sweep left uncommitted changes"
+            git status --short
+            exit 1
+          fi
+          if [ "$(git rev-parse HEAD)" = "$BASE_SHA" ]; then
+            echo "::error::the sweep made no commit"
+            exit 1
+          fi
+          if jq -e --arg p "$SWEPT" '.files | has($p)' .comment-baseline.json >/dev/null; then
+            echo "::error::$SWEPT still has a baseline entry"
+            exit 1
+          fi
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+
+      - name: Push and open the PR
+        if: steps.pick.outputs.path != ''
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+          FACTORY_PAT: ${{ secrets.FACTORY_PAT }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ steps.verify.outputs.branch }}
+          SWEPT: ${{ steps.pick.outputs.path }}
+          BODY: ${{ steps.sweep.outputs.response }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          git push --force "https://x-access-token:${FACTORY_PAT}@github.com/${REPO}.git" "HEAD:refs/heads/${BRANCH}"
+          body="$(mktemp)"
+          printf '%s\n' "$BODY" > "$body"
+          gh pr create --repo "$REPO" --base "$DEFAULT_BRANCH" --head "$BRANCH" \
+            --title "Sweep comments from ${SWEPT}" --label comment-ratchet --body-file "$body"
