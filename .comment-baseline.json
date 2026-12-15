@@ -1,6 +1,5 @@
 {
   "files": {
-    ".claude/skills/wizard/template.sh": 47,
     ".github/actions/load-shared-skills/action.yml": 7,
     ".github/actions/run-agent/action.yml": 29,
     ".github/workflows/auto-label.yml": 8,
