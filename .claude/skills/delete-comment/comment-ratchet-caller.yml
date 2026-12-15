@@ -1,0 +1,25 @@
+name: comment-ratchet
+
+on:
+  schedule:
+    - cron: "0 7 * * *"
+  workflow_dispatch: {}
+  pull_request:
+    types: [closed]
+
+permissions:
+  contents: read
+
+jobs:
+  ratchet:
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.pull_request.merged &&
+      contains(github.event.pull_request.labels.*.name, 'comment-ratchet'))
+    uses: EduardBargues/software-factory-example-home-repo/.github/workflows/comment-ratchet.yml@v0
+    secrets:
+      FACTORY_PAT: ${{ secrets.FACTORY_PAT }}
+      ANTHROPIC_FEDERATION_RULE_ID: ${{ secrets.ANTHROPIC_FEDERATION_RULE_ID }}
+      ANTHROPIC_ORGANIZATION_ID: ${{ secrets.ANTHROPIC_ORGANIZATION_ID }}
+      ANTHROPIC_SERVICE_ACCOUNT_ID: ${{ secrets.ANTHROPIC_SERVICE_ACCOUNT_ID }}
+      ANTHROPIC_WORKSPACE_ID: ${{ secrets.ANTHROPIC_WORKSPACE_ID }}
