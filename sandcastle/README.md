@@ -17,18 +17,18 @@ preflight (macOS, `git`, Node — you can't check "is Node installed?" from insi
 pinned ref (ADR-0002) and shared workflows at a moving tag (ADR-0003). A fix here — engine **or
 onboarding** — lands **once** and every child inherits it. ADR-0010 dissolved the old
 `sandcastle.mjs`: its pull logic folded into the bash seed, its delegation into the engine
-entrypoint (`onboard.mjs`).
+entrypoint (`onboard.ts`).
 
 ```
 child repo                      the seed pulls …          shared per-ref cache
 .sandcastle/start.sh      ──  git fetch hub @v0  ──▶  ~/.factory/sandcastle/v0/
 .sandcastle/.env  (per-dev)                            ├ sandcastle/  (this dir)
-                                                       │  ├ onboard.mjs      entrypoint: onboard + dispatch
-                                                       │  ├ bootstrap.mjs    npm ci once
-                                                       │  ├ run-explore.mjs    the engines
-                                                       │  ├ run-implement.mjs
-                                                       │  ├ run-review.mjs
-                                                       │  └ poll.mjs         the unified orchestrator loop
+                                                       │  ├ onboard.ts      entrypoint: onboard + dispatch
+                                                       │  ├ bootstrap.ts    npm ci once
+                                                       │  ├ run-explore.ts    the engines
+                                                       │  ├ run-implement.ts
+                                                       │  ├ run-review.ts
+                                                       │  └ poll.ts         the unified orchestrator loop
                                                        └ prompts/python/{explore,implement,review}.prompt.md   hub-owned, pulled (not copied)
 ```
 
@@ -46,7 +46,7 @@ keeps the engines stack-agnostic. Reading `stack` from `factory-lock.json` and a
   **un-sandboxed on the host**, so the dependency tree must come from a **reviewed, tagged
   ref**. The pin is a `HUB_REF` constant in the seed — there is **no new lockfile** to bump.
 - **Per-ref cache** at `~/.factory/sandcastle/<ref>/`: cloned + `npm ci`'d **once**
-  (`bootstrap.mjs`, guarded by a lockfile-hash stamp), then reused across repos and across
+  (`bootstrap.ts`, guarded by a lockfile-hash stamp), then reused across repos and across
   poller ticks. Different refs never clash.
 
 ## How a child invokes it
@@ -58,8 +58,8 @@ keeps the engines stack-agnostic. Reading `stack` from `factory-lock.json` and a
 ```
 
 `start.sh` **is** the seed (ADR-0010): it does the irreducible bash preflight (macOS, `git`,
-Node ≥ 20.12), pulls the engine at `@v0` into the per-ref cache, and `exec`s the pulled
-entrypoint `onboard.mjs`. The entrypoint does the **onboarding** — `gh` present + authenticated,
+Node ≥ 24), pulls the engine at `@v0` into the per-ref cache, and `exec`s the pulled
+entrypoint `onboard.ts`. The entrypoint does the **onboarding** — `gh` present + authenticated,
 the one-time sandbox credential (`claude setup-token` → `CLAUDE_CODE_OAUTH_TOKEN`, or an
 `ANTHROPIC_API_KEY` fallback, written to `.sandcastle/.env` `chmod 600`), and the "apply these
 labels" hint — then dispatches the task. Idempotent — safe to re-run. `--setup` stops after
@@ -74,32 +74,32 @@ The seed sets two env vars the engine reads, so the engine is repo-agnostic:
 | `SANDCASTLE_PROMPT`      | explicit prompt-file override, **test-only** — the prompt is normally pulled from the hub (above) | *(the pulled `prompts/python/explore.prompt.md`)* |
 | `SANDCASTLE_<TASK>_MODEL` | override the agent model **per task** (`SANDCASTLE_EXPLORE_MODEL`, `SANDCASTLE_IMPLEMENT_MODEL`, `SANDCASTLE_REVIEW_MODEL`) | *per-task default — explore `claude-haiku-4-5`, implement/review `claude-opus-4-8` (see below)* |
 
-After onboarding, `onboard.mjs` delegates to the internal dispatcher `bootstrap.mjs` (`npm ci`
+After onboarding, `onboard.ts` delegates to the internal dispatcher `bootstrap.ts` (`npm ci`
 once per lockfile, then task → runner). A developer never calls these directly — the seed does;
 they map a task to its engine:
 
 ```bash
-# via the seed:  ./.sandcastle/start.sh <task> [args]   (onboard.mjs → bootstrap.mjs → runner)
-explore   <issue-number> [--post] [--repo owner/name]    # → run-explore.mjs
-implement <issue-number> [--post] [--repo owner/name]    # → run-implement.mjs
-review    <pr-number>    [--post] [--repo owner/name]    # → run-review.mjs
-poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.mjs   (the default task)
+# via the seed:  ./.sandcastle/start.sh <task> [args]   (onboard.ts → bootstrap.ts → runner)
+explore   <issue-number> [--post] [--repo owner/name]    # → run-explore.ts
+implement <issue-number> [--post] [--repo owner/name]    # → run-implement.ts
+review    <pr-number>    [--post] [--repo owner/name]    # → run-review.ts
+poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.ts   (the default task)
 ```
 
-- **`explore`** → `run-explore.mjs`. Default is a **dry run** (prints the verdict, posts
+- **`explore`** → `run-explore.ts`. Default is a **dry run** (prints the verdict, posts
   nothing) so a human reviews the AI verdict first. `--post` comments the verdict and applies
   the owner/provenance label `sf:local` plus the matching `verdict:*` label (swap-don't-stack).
   It **never** applies `agent:implement` — that would trip the live cloud implementer
   (coexistence, T3 #51). The agent returns **structured data** — one fenced ```json report — and
-  `explore-report.mjs` validates it deterministically (required fields, enums, length caps,
+  `explore-report.ts` validates it deterministically (required fields, enums, length caps,
   repo-relative paths only, no host paths or HTML) and **renders the comment itself** from one fixed
   template (Request → Where → Blast radius → Door → Size → Readiness → Risks → one `VERDICT:` line).
   Narration or sub-agent output outside the JSON is ignored by construction. An **invalid report
   posts nothing and applies no label** (fail closed); the errors are logged — retry with `explore <n> --post` or by restarting the loop.
-- Every runner (and the `poll` loop) calls `gh` through `gh.mjs`: a bounded retry (2s/5s/10s) on transient network
+- Every runner (and the `poll` loop) calls `gh` through `gh.ts`: a bounded retry (2s/5s/10s) on transient network
   failures. Creates (`issue comment`, `pr comment`, `pr create`) retry **only** when the request
   never reached GitHub (DNS/connect/TLS handshake), so a retry can never post twice.
-- **`implement`** → `run-implement.mjs`. Builds a ticket in **write mode** and opens a **draft PR**,
+- **`implement`** → `run-implement.ts`. Builds a ticket in **write mode** and opens a **draft PR**,
   split across the Seatbelt boundary at the line of code execution (**ADR-0008**): the agent
   **edits + commits through the pre-commit brakes _inside_ the sandbox** (contained, parity with
   cloud's VM); then **deterministic host-side steps** (no agent code) push the per-issue feature
@@ -110,7 +110,7 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   no PR / applies no labels — prints the plan); `--post` performs the write-back. It stops at a
   **draft PR** — never auto-ready, never auto-merge (the two human gates stay intact). The
   `sf:local` label on the PR is what makes the cloud `agent-review` gate skip it (T11 #66).
-- **`review`** → `run-review.mjs`. Reviews an **existing PR** (argument is a **PR number**, not an
+- **`review`** → `run-review.ts`. Reviews an **existing PR** (argument is a **PR number**, not an
   issue): the host checks out the PR's **own head branch** into an isolated worktree and stages the
   PR **diff** + the originating **spec** as files (`.factory/diff.patch`, `.factory/spec.md` — found
   via the PR's `closingIssuesReferences`), so the sandbox reads them with **no network**. The agent
@@ -121,13 +121,13 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   (agent runs + commits fixes to the local branch, but pushes nothing / posts nothing / leaves the PR
   as-is — prints the plan); `--post` performs the write-back. It stops at a **ready PR** — never
   auto-merge (the human merge gate stays intact). Like explore, the agent returns a **```json review
-  report**; `review-report.mjs` validates it — shape, plus **consistency**: any `blocking` finding or
+  report**; `review-report.ts` validates it — shape, plus **consistency**: any `blocking` finding or
   unmet spec criterion ⇒ `changes-required`, and the listed `fixes` must match the fix commits the
   runner actually observed — then renders the PR comment from one fixed template (Standards → Spec
   ✅/❌ → Fixes applied → Judgment calls → Verdict). Validation runs **before any write**: an invalid
   report pushes nothing, posts nothing, and leaves the PR draft (fail closed). Explore and review
-  share `report-core.mjs` (last-json-block parsing, text/path checks, rendering helpers).
-- **`poll`** → `poll.mjs` — the **unified local orchestrator loop** (grill-bot T7 #56 → #70;
+  share `report-core.ts` (last-json-block parsing, text/path checks, rendering helpers).
+- **`poll`** → `poll.ts` — the **unified local orchestrator loop** (grill-bot T7 #56 → #70;
   supersedes the explore-only `poll-explore.mjs`). Outbound `gh` poll (no inbound exposure; not a
   webhook / self-hosted runner), foreground, Ctrl-C to stop. Each tick builds **one priority-ordered
   candidate list** across the three stages and runs **one unit of work**, re-polling immediately
@@ -135,9 +135,9 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
 
   | priority | stage | candidate | dedup marker | runs |
   |---|---|---|---|---|
-  | 1 | review | open **draft** PR, `sf:local` + `agent:review` | draft→ready (`gh pr ready`) | `run-review.mjs <pr> --post` |
-  | 2 | implement | open issue, `sf:local` + `agent:implement`, **no open PR** on `sandcastle-implement/issue-N` | the PR's existence | `run-implement.mjs <n> --post` |
-  | 3 | explore | open issue, `sf:local` + `agent:explore`, no `verdict:*` | the `verdict:*` label | `run-explore.mjs <n> --post` |
+  | 1 | review | open **draft** PR, `sf:local` + `agent:review` | draft→ready (`gh pr ready`) | `run-review.ts <pr> --post` |
+  | 2 | implement | open issue, `sf:local` + `agent:implement`, **no open PR** on `sandcastle-implement/issue-N` | the PR's existence | `run-implement.ts <n> --post` |
+  | 3 | explore | open issue, `sf:local` + `agent:explore`, no `verdict:*` | the `verdict:*` label | `run-explore.ts <n> --post` |
 
   Oldest first within a stage. An **in-memory attempted-set** is a second guard, so a failed or
   unparseable run can't re-fire every tick (restart to retry). Explore/implement issues with open
@@ -172,6 +172,15 @@ via the environment instead (sandcastle's documented path), exactly one of:
 Put it in the child's `.sandcastle/.env` (gitignored; `chmod 600`) or export it in your shell.
 Source it from your secret manager — **never hardcode or commit it**. Credentials are
 **per-dev**; they are never shared or pulled from the hub.
+
+## TypeScript, run by Node directly
+
+The engine is TypeScript that Node ≥ 24 runs through its built-in type stripping, with no build
+step. So the code uses only erasable syntax (no `enum`, `namespace` or parameter properties),
+and relative imports name the `.ts` file. Strict `tsc` (`tsconfig.json`, no emit) and the
+engine tests run as hub pre-commit hooks and in the hub's CI. TypeScript and `@types/node` are
+dev dependencies: `bootstrap.ts` installs with `npm ci --omit=dev`, so no run ships the
+type checker. To work on the engine, run `npm ci` in `sandcastle/` first so the hooks find `tsc`.
 
 ## ⚠️ Dependency note (supply-chain)
 

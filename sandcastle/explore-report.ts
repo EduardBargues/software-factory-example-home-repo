@@ -8,11 +8,27 @@
 //                                             └─ invalid → post NOTHING, apply no label, log errors
 // Anything outside the JSON block (narration, sub-agent output) is ignored by construction.
 
-import { bullets, inline, makeChecker, parseLastJsonBlock } from "./report-core.mjs";
+import { bullets, inline, isObj, makeChecker, parseLastJsonBlock } from "./report-core.ts";
+import type { CheckerOptions } from "./report-core.ts";
 
-export const VERDICTS = ["easy-call", "needs-a-human", "blocked"];
-const LEVELS = ["small", "medium", "large"];
-const DOORS = ["one-way", "two-way"];
+export const VERDICTS = ["easy-call", "needs-a-human", "blocked"] as const;
+const LEVELS = ["small", "medium", "large"] as const;
+const DOORS = ["one-way", "two-way"] as const;
+
+export type Verdict = (typeof VERDICTS)[number];
+
+export type ExploreReport = {
+  request: string;
+  where: { path: string; note: string }[];
+  blast_radius: { level: (typeof LEVELS)[number]; note: string };
+  door: { type: (typeof DOORS)[number]; note: string };
+  size: { prs: number; note: string };
+  readiness: { ready: boolean; gaps: string[] };
+  risks: string[];
+  verdict: { value: Verdict; reason: string };
+};
+
+export type ExploreResult = { ok: true; comment: string; verdict: Verdict } | { ok: false; errors: string[] };
 
 // Caps keep the comment a short report for the human gate — a transcript can't fit through them.
 const MAX = { request: 500, note: 300, item: 300, where: 10, list: 5, prs: 5 };
@@ -21,8 +37,8 @@ const MAX = { request: 500, note: 300, item: 300, where: 10, list: 5, prs: 5 };
 export const parseReportJson = parseLastJsonBlock;
 
 /** Validate the report object. Returns a list of human-readable errors ([] = valid). */
-export function validateReport(r, opts = {}) {
-  if (r === null || typeof r !== "object" || Array.isArray(r)) return ["the report must be a JSON object"];
+export function validateReport(r: unknown, opts: CheckerOptions = {}): string[] {
+  if (!isObj(r)) return ["the report must be a JSON object"];
   const c = makeChecker(opts);
   c.known(r, ["request", "where", "blast_radius", "door", "size", "readiness", "risks", "verdict"]);
   c.str("request", r.request, MAX.request);
@@ -41,7 +57,7 @@ export function validateReport(r, opts = {}) {
     c.str("door.note", o.note, MAX.note);
   });
   c.obj("size", r.size, (o) => {
-    if (!Number.isInteger(o.prs) || o.prs < 1 || o.prs > MAX.prs) c.errors.push(`size.prs: integer 1–${MAX.prs}`);
+    if (typeof o.prs !== "number" || !Number.isInteger(o.prs) || o.prs < 1 || o.prs > MAX.prs) c.errors.push(`size.prs: integer 1–${MAX.prs}`);
     c.str("size.note", o.note, MAX.note);
   });
   c.obj("readiness", r.readiness, (o) => {
@@ -56,14 +72,14 @@ export function validateReport(r, opts = {}) {
     c.oneOf("verdict.value", o.value, VERDICTS);
     c.str("verdict.reason", o.reason, MAX.note);
   });
-  if (r.verdict?.value === "easy-call" && r.readiness?.ready === false) {
+  if (isObj(r.verdict) && r.verdict.value === "easy-call" && isObj(r.readiness) && r.readiness.ready === false) {
     c.errors.push("verdict.value: easy-call contradicts readiness.ready=false");
   }
   return c.errors;
 }
 
 /** Render a VALID report into the one fixed comment template. */
-export function renderReport(r) {
+export function renderReport(r: ExploreReport): string {
   return [
     "## Request",
     inline(r.request),
@@ -94,10 +110,11 @@ export function renderReport(r) {
 /**
  * Agent stdout → { ok: true, comment, verdict } or { ok: false, errors }. Pure and deterministic.
  */
-export function buildExploreReport(raw, opts = {}) {
+export function buildExploreReport(raw: unknown, opts: CheckerOptions = {}): ExploreResult {
   const parsed = parseLastJsonBlock(raw);
   if (parsed.error) return { ok: false, errors: [parsed.error] };
   const errors = validateReport(parsed.data, opts);
   if (errors.length) return { ok: false, errors };
-  return { ok: true, comment: renderReport(parsed.data), verdict: parsed.data.verdict.value };
+  const report = parsed.data as ExploreReport;
+  return { ok: true, comment: renderReport(report), verdict: report.verdict.value };
 }

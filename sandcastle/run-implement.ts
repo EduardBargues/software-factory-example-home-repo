@@ -3,7 +3,7 @@
 //
 // This is the ENGINE — it lives once in the hub and is PULLED at a moving tag (@v0) into a
 // shared per-ref cache (~/.factory/sandcastle/<ref>/) by each child's thin seed, the local
-// analogue of `load-shared-skills` (ADR-0002), exactly like run-explore.mjs. A fix here lands
+// analogue of `load-shared-skills` (ADR-0002), exactly like run-explore.ts. A fix here lands
 // once and every child inherits it at the pin. The child carries only the seed + per-repo config.
 //
 // Reproduces the cloud `agent-implement` write-back on the developer's machine, but split across
@@ -26,7 +26,7 @@
 // marks ready and never merges — the two human judgment gates (entry, merge) stay intact (ADR-0008).
 //
 // Usage (normally invoked via the child seed, not directly):
-//   node run-implement.mjs <issue-number> [--post] [--repo owner/name]
+//   node run-implement.ts <issue-number> [--post] [--repo owner/name]
 //
 // Default is a DRY RUN: the agent still runs and commits to a local feature branch, but the host
 // pushes NOTHING, opens NO PR, and applies NO labels — it prints what it WOULD do for human review.
@@ -50,11 +50,11 @@
 // The implement PROMPT is hub-owned and PULLED, not carried per-repo (ADR-0007 / ADR-0010): it
 // lives in the same checkout as this engine at <cache>/prompts/<stack>/implement.prompt.md, so the
 // engine resolves it relative to its own dir. `stack` is HARDCODED to "python" for now (as in
-// run-explore.mjs); reading it from factory-lock.json stays T4 #52. The stack-specific toolchain +
+// run-explore.ts); reading it from factory-lock.json stays T4 #52. The stack-specific toolchain +
 // brake instructions (uv sync, commit-through-hooks) live IN that per-stack prompt — not here — so
 // this engine stays stack-agnostic. SANDCASTLE_PROMPT remains only as an explicit test override.
 //
-// Auth: same as run-explore.mjs — the Seatbelt sandbox gets a FRESH $HOME and can't reach the host
+// Auth: same as run-explore.ts — the Seatbelt sandbox gets a FRESH $HOME and can't reach the host
 // Keychain, so pass a token via env (CLAUDE_CODE_OAUTH_TOKEN — subscription — or ANTHROPIC_API_KEY).
 // Read from the host env / the child's .sandcastle/.env, never hardcoded, never committed. The
 // host-side push/PR/label use the developer's own `gh` auth (checked by the onboarding entrypoint).
@@ -66,7 +66,8 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { homedir, tmpdir } from "node:os";
-import { gh } from "./gh.mjs";
+import { messageOf, preservedWorktreeOf } from "./errors.ts";
+import { gh } from "./gh.ts";
 
 // Local implement defaults to OPUS — a DELIBERATE divergence from the cloud task (claude-sonnet-4-6).
 // The local factory runs on a developer's Claude SUBSCRIPTION (CLAUDE_CODE_OAUTH_TOKEN), gated by
@@ -156,31 +157,32 @@ try {
   /* no .env file — fall back to the ambient environment */
 }
 
-function parseArgs(argv) {
-  const out = { post: false, repo: null, issue: null };
+function parseArgs(argv: string[]): { post: boolean; repo: string | null; issue: string } {
+  const out: { post: boolean; repo: string | null; issue: string | null } = { post: false, repo: null, issue: null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--post") out.post = true;
     else if (a === "--dry-run") out.post = false; // explicit affirmation of the default; a no-op
-    else if (a === "--repo") out.repo = argv[++i];
-    else if (/^\d+$/.test(a)) out.issue = a;
+    else if (a === "--repo") out.repo = argv[++i] ?? null;
+    else if (a !== undefined && /^\d+$/.test(a)) out.issue = a;
     else {
       console.error(`Unknown argument: ${a}`);
       process.exit(2);
     }
   }
-  if (!out.issue) {
-    console.error("Usage: node run-implement.mjs <issue-number> [--post] [--repo owner/name]");
+  const issue = out.issue;
+  if (!issue) {
+    console.error("Usage: node run-implement.ts <issue-number> [--post] [--repo owner/name]");
     process.exit(2);
   }
-  return out;
+  return { ...out, issue };
 }
 
 
 // Host-side git in the target repo. The push uses the developer's own `gh` credentials via gh's
 // git-credential helper (NOT FACTORY_PAT) — we clear any inherited helpers first, then add gh's, so
 // the push works whether or not the dev has run `gh auth setup-git`.
-function git(args) {
+function git(args: string[]): string {
   return execFileSync("git", ["-C", REPO_ROOT, ...args], {
     encoding: "utf8",
     maxBuffer: 16 * 1024 * 1024,
@@ -189,7 +191,7 @@ function git(args) {
 
 // Non-throwing git: trimmed stdout on success, null on any non-zero exit (stderr suppressed). For
 // probing state (does a ref exist?) where a miss is expected, not an error.
-function gitTry(args) {
+function gitTry(args: string[]): string | null {
   try {
     return execFileSync("git", ["-C", REPO_ROOT, ...args], {
       encoding: "utf8",
@@ -218,7 +220,7 @@ writeFileSync(join(REPO_ROOT, ".factory", "ticket.md"), ticket, "utf8");
 // 2b. Collect the sandbox credential from the host env (never hardcoded/committed) and force the
 //     commit identity to the software-factory bot. Forward only what is set — the sandbox gets a
 //     fresh $HOME, so without the token claude is "Not logged in".
-const authEnv = {
+const authEnv: Record<string, string> = {
   GIT_AUTHOR_NAME: BOT_NAME,
   GIT_AUTHOR_EMAIL: BOT_EMAIL,
   GIT_COMMITTER_NAME: BOT_NAME,
@@ -226,8 +228,9 @@ const authEnv = {
 };
 let haveToken = false;
 for (const k of ["CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"]) {
-  if (process.env[k]) {
-    authEnv[k] = process.env[k];
+  const v = process.env[k];
+  if (v) {
+    authEnv[k] = v;
     haveToken = true;
   }
 }
@@ -359,9 +362,9 @@ try {
   // sandcastle throws (e.g. AgentError) when the agent exits non-zero — it ran out of turns, hit an
   // error, or could not get the brakes green. The worktree is preserved so a human can inspect the
   // partial work. Report it cleanly instead of leaking a raw stack trace; push/PR/label never ran.
-  const where = err?.preservedWorktreePath;
+  const where = preservedWorktreeOf(err);
   console.error(
-    `[implement] the sandbox agent did not finish cleanly: ${String(err?.message ?? err).split("\n")[0]}`,
+    `[implement] the sandbox agent did not finish cleanly: ${messageOf(err).split("\n")[0]}`,
   );
   if (where) {
     console.error(

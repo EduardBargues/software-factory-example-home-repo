@@ -1,22 +1,22 @@
 // Deterministic tests for the gh retry wrapper. No network: exec/sleep are injected.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isRetryable, makeGh } from "./gh.mjs";
+import { isRetryable, makeGh } from "./gh.ts";
 
-const fail = (stderr) => Object.assign(new Error("Command failed: gh …"), { stderr });
+const fail = (stderr: string): Error => Object.assign(new Error("Command failed: gh …"), { stderr });
 const TLS = fail('Post "https://api.github.com/graphql": net/http: TLS handshake timeout\n');
 const H502 = fail("HTTP 502: Bad Gateway (https://api.github.com/graphql)\n");
 const H404 = fail("GraphQL: Could not resolve to an issue or pull request with the number of 9.\n");
 
-function harness(outcomes) {
-  const calls = [];
-  const sleeps = [];
+function harness(outcomes: (string | Error)[]) {
+  const calls: string[][] = [];
+  const sleeps: number[] = [];
   const gh = makeGh({
     exec: (args) => {
       calls.push(args);
       const o = outcomes[calls.length - 1];
       if (o instanceof Error) throw o;
-      return o;
+      return o ?? "";
     },
     sleep: (ms) => sleeps.push(ms),
     log: () => {},

@@ -2,7 +2,7 @@
 // Hub-owned UNIFIED local orchestrator loop (grill-bot wayfinder T7 #56 → build #70; ADR-0008).
 //
 // The ENGINE poller — lives once in the hub, pulled at @v0 into the per-ref cache next to the three
-// runners it composes (run-explore.mjs, run-implement.mjs, run-review.mjs). It SUPERSEDES the
+// runners it composes (run-explore.ts, run-implement.ts, run-review.ts). It SUPERSEDES the
 // explore-only poll-explore.mjs (T9 #60): one loop drives all three local stages. Like the cloud
 // orchestrator it is label-driven, but with NO inbound exposure (corporate-workstation posture): it
 // POLLS with outbound `gh` on an interval — not a webhook, not a self-hosted Actions runner.
@@ -10,11 +10,11 @@
 // Each tick it builds ONE priority-ordered candidate list across the stages and runs ONE unit of
 // work, then re-polls immediately (drain) — sleeping the interval only when nothing is runnable:
 //
-//   1. review    — open DRAFT PR      sf:local + agent:review   → run-review.mjs <pr> --post
+//   1. review    — open DRAFT PR      sf:local + agent:review   → run-review.ts <pr> --post
 //   2. implement — open issue         sf:local + agent:implement, NO open PR on
-//                                     sandcastle-implement/issue-N → run-implement.mjs <n> --post
+//                                     sandcastle-implement/issue-N → run-implement.ts <n> --post
 //   3. explore   — open issue         sf:local + agent:explore, no verdict:* label
-//                                                               → run-explore.mjs <n> --post
+//                                                               → run-explore.ts <n> --post
 //
 // Review-first limits work-in-progress (a fresh PR is reviewed before the next implement starts);
 // explore is lowest (read-only, inert, nothing downstream waits on it). Within a stage: oldest first.
@@ -35,7 +35,7 @@
 // on its draft PR. Human gates stay: ENTRY (a human applies sf:local + a stage trigger) and MERGE.
 //
 // Usage (normally invoked via the child seed: ./.sandcastle/start.sh [poll] [flags]):
-//   node poll.mjs [--repo owner/name] [--interval 60] [--once] [--dry-run]
+//   node poll.ts [--repo owner/name] [--interval 60] [--once] [--dry-run]
 //
 //   --interval  seconds to sleep when idle (default 60; gentle on gh rate limits).
 //   --once      run a single tick (at most ONE unit of work) and exit.
@@ -53,7 +53,8 @@
 import { execFileSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { gh } from "./gh.mjs";
+import { messageOf } from "./errors.ts";
+import { gh } from "./gh.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url)); // the cache dir — the runners sit beside it
 
@@ -62,13 +63,36 @@ export const VERDICT_PREFIX = "verdict:";
 export const IMPLEMENT_BRANCH_PREFIX = "sandcastle-implement/issue-";
 
 // Priority order = array order. `runner` is the sibling engine; `kind` is what the number names.
-export const STAGES = [
-  { stage: "review", trigger: "agent:review", kind: "pr", runner: "run-review.mjs", blockable: false },
-  { stage: "implement", trigger: "agent:implement", kind: "issue", runner: "run-implement.mjs", blockable: true },
-  { stage: "explore", trigger: "agent:explore", kind: "issue", runner: "run-explore.mjs", blockable: true },
+export type StageName = "review" | "implement" | "explore";
+
+export type Stage = {
+  stage: StageName;
+  trigger: string;
+  kind: "pr" | "issue";
+  runner: string;
+  blockable: boolean;
+};
+
+export type Candidate = { stage: StageName; kind: Stage["kind"]; number: number; title: string };
+export type Excluded = Candidate & { reason: string };
+
+type Label = { name: string };
+type Item = { number: number; title?: string };
+
+export type RawQuery = {
+  reviewPrs?: (Item & { isDraft?: boolean })[];
+  implementIssues?: (Item & { labels?: Label[] })[];
+  exploreIssues?: (Item & { labels?: Label[] })[];
+  openPrHeads?: string[];
+};
+
+export const STAGES: readonly Stage[] = [
+  { stage: "review", trigger: "agent:review", kind: "pr", runner: "run-review.ts", blockable: false },
+  { stage: "implement", trigger: "agent:implement", kind: "issue", runner: "run-implement.ts", blockable: true },
+  { stage: "explore", trigger: "agent:explore", kind: "issue", runner: "run-explore.ts", blockable: true },
 ];
 
-export const attemptKey = (c) => `${c.stage}:${c.number}`;
+export const attemptKey = (c: { stage: string; number: number }): string => `${c.stage}:${c.number}`;
 
 // PURE: raw gh query results → one priority-ordered candidate list (+ what was excluded and why).
 //   raw = { reviewPrs, implementIssues, exploreIssues, openPrHeads }
@@ -77,9 +101,12 @@ export const attemptKey = (c) => `${c.stage}:${c.number}`;
 //   exploreIssues:   [{ number, title, labels }]      (already sf:local + agent:explore, open)
 //   openPrHeads:     [headRefName, …]                 (every open PR's head branch)
 //   attempted:       Set of attemptKey()s already tried this process
-export function buildCandidates(raw, attempted = new Set()) {
+export function buildCandidates(
+  raw: RawQuery,
+  attempted: ReadonlySet<string> = new Set(),
+): { candidates: Candidate[]; excluded: Excluded[] } {
   const heads = new Set(raw.openPrHeads ?? []);
-  const byStage = {
+  const byStage: Record<StageName, (Item & { excluded: string | null })[]> = {
     review: (raw.reviewPrs ?? []).map((p) => ({
       ...p,
       excluded: p.isDraft ? null : "already ready (reviewed)",
@@ -96,12 +123,12 @@ export function buildCandidates(raw, attempted = new Set()) {
     })),
   };
 
-  const candidates = [];
-  const excluded = [];
+  const candidates: Candidate[] = [];
+  const excluded: Excluded[] = [];
   for (const s of STAGES) {
     const items = [...byStage[s.stage]].sort((a, b) => a.number - b.number); // oldest first
     for (const it of items) {
-      const c = { stage: s.stage, kind: s.kind, number: it.number, title: it.title ?? "" };
+      const c: Candidate = { stage: s.stage, kind: s.kind, number: it.number, title: it.title ?? "" };
       const reason = it.excluded ?? (attempted.has(attemptKey(c)) ? "already attempted this run" : null);
       if (reason) excluded.push({ ...c, reason });
       else candidates.push(c);
@@ -112,11 +139,14 @@ export function buildCandidates(raw, attempted = new Set()) {
 
 // PURE: walk the ordered candidates and pick the first runnable one. `blockersOf(c)` returns the
 // open-blocker count (only consulted for blockable stages, and only until a pick is found).
-export function pickNext(candidates, blockersOf) {
-  const skipped = [];
+export function pickNext(
+  candidates: readonly Candidate[],
+  blockersOf: (c: Candidate) => number,
+): { pick: Candidate | null; skipped: Excluded[] } {
+  const skipped: Excluded[] = [];
   for (const c of candidates) {
     const s = STAGES.find((x) => x.stage === c.stage);
-    if (s.blockable) {
+    if (s?.blockable) {
       const n = blockersOf(c);
       if (n > 0) {
         skipped.push({ ...c, reason: `blocked by ${n} open issue(s)` });
@@ -128,19 +158,21 @@ export function pickNext(candidates, blockersOf) {
   return { pick: null, skipped };
 }
 
-export function heartbeat(candidates) {
-  const n = (stage) => candidates.filter((c) => c.stage === stage).length;
+export function heartbeat(candidates: readonly Candidate[]): string {
+  const n = (stage: StageName): number => candidates.filter((c) => c.stage === stage).length;
   return `${n("review")} PRs to review · ${n("implement")} to implement · ${n("explore")} to explore`;
 }
 
 // ---------------------------------------------------------------------------------------------
 // Side-effecting shell — only runs when executed directly (keeps the pure parts importable/testable).
 
-function parseArgs(argv) {
-  const out = { repo: null, interval: 60, once: false, dryRun: false };
+type PollArgs = { repo: string | null; interval: number; once: boolean; dryRun: boolean };
+
+function parseArgs(argv: string[]): PollArgs {
+  const out: PollArgs = { repo: null, interval: 60, once: false, dryRun: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === "--repo") out.repo = argv[++i];
+    if (a === "--repo") out.repo = argv[++i] ?? null;
     else if (a === "--interval") out.interval = Number(argv[++i]);
     else if (a === "--once") out.once = true;
     else if (a === "--dry-run") out.dryRun = true;
@@ -157,13 +189,13 @@ function parseArgs(argv) {
 }
 
 
-function ts() {
+function ts(): string {
   return new Date().toTimeString().slice(0, 8);
 }
 
-const log = (s) => console.error(`[poll ${ts()}] ${s}`);
+const log = (s: string): void => console.error(`[poll ${ts()}] ${s}`);
 
-async function main() {
+async function main(): Promise<void> {
   const CONFIG_DIR = resolve(
     process.env.SANDCASTLE_CONFIG_DIR ??
       join(process.env.SANDCASTLE_TARGET_REPO ?? process.cwd(), ".sandcastle"),
@@ -190,7 +222,7 @@ async function main() {
     process.exit(3);
   }
 
-  const listIssues = (trigger) =>
+  const listIssues = (trigger: string): RawQuery["implementIssues"] =>
     JSON.parse(
       gh([
         "issue", "list", ...repoArgs, "--state", "open",
@@ -202,7 +234,7 @@ async function main() {
   // One query per surface per tick. openPrHeads is a single call covering every implement
   // candidate's "is there an open PR for sandcastle-implement/issue-N?" check (the runner's own
   // idempotent `gh pr list --head` guard, batched).
-  function query() {
+  function query(): RawQuery {
     return {
       reviewPrs: JSON.parse(
         gh([
@@ -215,12 +247,12 @@ async function main() {
       exploreIssues: listIssues("agent:explore"),
       openPrHeads: JSON.parse(
         gh(["pr", "list", ...repoArgs, "--state", "open", "--json", "headRefName", "--limit", "200"]),
-      ).map((p) => p.headRefName),
+      ).map((p: { headRefName: string }) => p.headRefName),
     };
   }
 
   // Mirror the cloud gate (ADR-0004): count open (possibly cross-repo) blockers.
-  function openBlockers(c) {
+  function openBlockers(c: Candidate): number {
     try {
       const raw = gh([
         "issue", "view", String(c.number), ...repoArgs,
@@ -233,15 +265,15 @@ async function main() {
     }
   }
 
-  const attempted = new Set(); // attemptKey()s tried this process lifetime — restart to retry
+  const attempted = new Set<string>(); // attemptKey()s tried this process lifetime — restart to retry
 
   // One tick. Returns "ran" (a unit ran → drain: re-poll now), "idle", or "error".
-  function tick() {
-    let raw;
+  function tick(): "ran" | "idle" | "error" {
+    let raw: RawQuery;
     try {
       raw = query();
     } catch (err) {
-      log(`could not query ${repo ?? "this repo"}: ${err.message}`);
+      log(`could not query ${repo ?? "this repo"}: ${messageOf(err)}`);
       return "error";
     }
     const { candidates, excluded } = buildCandidates(raw, attempted);
@@ -258,6 +290,7 @@ async function main() {
     if (!pick) return "idle";
 
     const s = STAGES.find((x) => x.stage === pick.stage);
+    if (!s) return "error";
     const args = [join(HERE, s.runner), String(pick.number), "--post", ...repoArgs];
     if (dryRun) {
       log(`WOULD RUN ${pick.stage} #${pick.number}: node ${s.runner} ${args.slice(1).join(" ")}`);
@@ -271,7 +304,7 @@ async function main() {
       execFileSync("node", args, { stdio: "inherit", env: process.env });
     } catch (err) {
       // Stays in the attempted-set so it can't loop; a human inspects the output above.
-      log(`${pick.stage} #${pick.number} failed: ${err.message}`);
+      log(`${pick.stage} #${pick.number} failed: ${messageOf(err)}`);
     }
     return "ran";
   }

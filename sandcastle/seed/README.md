@@ -18,7 +18,7 @@ for how the pull-at-ref rail works (home-repo #28/#36; grill-bot wayfinder T2 #5
 ```
 
 That's the whole setup. `start.sh` is the **seed**: it does the irreducible preflight (macOS,
-`git`, Node ≥ 20.12), pulls the engine from the hub at `@v0`, and hands off to the pulled
+`git`, Node ≥ 24), pulls the engine from the hub at `@v0`, and hands off to the pulled
 **entrypoint**, which walks you through the one-time credential and `gh` auth, then starts the
 poller. It's safe to re-run any time — every step is a no-op once it's done. Pass `--once` for a
 single pass, or `--setup` to set up without launching.

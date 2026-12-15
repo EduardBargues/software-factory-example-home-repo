@@ -15,32 +15,34 @@
 //      (SANDCASTLE_TARGET_REPO / SANDCASTLE_CONFIG_DIR, set by the seed).
 //
 // Usage (invoked by the seed, not by hand):
-//   node bootstrap.mjs <task> [task args…]
-//     task = explore    ->  run-explore.mjs
-//     task = implement  ->  run-implement.mjs
-//     task = review     ->  run-review.mjs
-//     task = poll       ->  poll.mjs  (the unified orchestrator loop, #70)
+//   node bootstrap.ts <task> [task args…]
+//     task = explore    ->  run-explore.ts
+//     task = implement  ->  run-implement.ts
+//     task = review     ->  run-review.ts
+//     task = poll       ->  poll.ts  (the unified orchestrator loop, #70)
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { exitStatusOf, messageOf } from "./errors.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url)); // the engine dir inside the cache
 
 // task -> engine file. Explore, implement, and review all ship today; each rides this same rail.
-const TASKS = {
-  explore: "run-explore.mjs",
-  implement: "run-implement.mjs",
-  review: "run-review.mjs",
-  poll: "poll.mjs",
+const TASKS: Record<string, string> = {
+  explore: "run-explore.ts",
+  implement: "run-implement.ts",
+  review: "run-review.ts",
+  poll: "poll.ts",
 };
 
 const [task, ...rest] = process.argv.slice(2);
-if (!task || !(task in TASKS)) {
+const engineFile = task !== undefined && Object.hasOwn(TASKS, task) ? TASKS[task] : undefined;
+if (engineFile === undefined) {
   console.error(
-    `Usage: node bootstrap.mjs <${Object.keys(TASKS).join("|")}> [args…]\n` +
+    `Usage: node bootstrap.ts <${Object.keys(TASKS).join("|")}> [args…]\n` +
       (task ? `Unknown task: ${task}` : "No task given."),
   );
   process.exit(2);
@@ -59,11 +61,11 @@ const stampPath = join(HERE, "node_modules", ".sandcastle-npm-ci-stamp");
 const fresh = existsSync(stampPath) && readFileSync(stampPath, "utf8").trim() === lockHash;
 
 if (!fresh) {
-  console.error("[bootstrap] installing engine dependencies (npm ci)…");
+  console.error("[bootstrap] installing engine dependencies (npm ci --omit=dev)…");
   try {
-    execFileSync("npm", ["ci"], { cwd: HERE, stdio: "inherit" });
+    execFileSync("npm", ["ci", "--omit=dev"], { cwd: HERE, stdio: "inherit" });
   } catch (err) {
-    console.error(`[bootstrap] npm ci failed: ${err.message}`);
+    console.error(`[bootstrap] npm ci failed: ${messageOf(err)}`);
     process.exit(1);
   }
   writeFileSync(stampPath, lockHash + "\n", "utf8"); // node_modules now exists (npm ci made it)
@@ -72,10 +74,10 @@ if (!fresh) {
 }
 
 // --- 2. Dispatch to the task engine ----------------------------------------------------------
-const engine = join(HERE, TASKS[task]);
+const engine = join(HERE, engineFile);
 try {
   execFileSync("node", [engine, ...rest], { stdio: "inherit", env: process.env });
 } catch (err) {
   // The engine already printed its own diagnostics; exit with its status.
-  process.exit(typeof err.status === "number" ? err.status : 1);
+  process.exit(exitStatusOf(err));
 }

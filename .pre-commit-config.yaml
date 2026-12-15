@@ -55,3 +55,15 @@ repos:
         types: [python]
         pass_filenames: false
         always_run: true
+      - id: tsc
+        name: tsc (strict, sandcastle engine)
+        entry: sandcastle/node_modules/.bin/tsc -p sandcastle
+        language: system
+        files: ^sandcastle/.*\.(ts|json)$
+        pass_filenames: false
+      - id: sandcastle-tests
+        name: node --test (sandcastle engine)
+        entry: npm --prefix sandcastle test
+        language: system
+        files: ^sandcastle/.*\.(ts|json)$
+        pass_filenames: false

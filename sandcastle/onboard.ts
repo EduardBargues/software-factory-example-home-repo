@@ -18,18 +18,18 @@
 //          fallback;
 //        · prints how to feed the factory work (the labels).
 //      Every step is idempotent — a no-op once satisfied, safe to re-run.
-//   2. DISPATCHES the task to the engine by delegating to the pulled `bootstrap.mjs` (which runs
+//   2. DISPATCHES the task to the engine by delegating to the pulled `bootstrap.ts` (which runs
 //      `npm ci` once per lockfile, then maps the task to its runner). `--setup` stops after
 //      onboarding without running.
 //
 // Usage (invoked by the seed, not by hand). The seed passes everything through:
-//   node onboard.mjs                 # onboard, then `poll`           (the default — "start the factory")
-//   node onboard.mjs --once          # onboard, then `poll --once`    (flags pass through to poll)
-//   node onboard.mjs --setup         # onboard only; don't run
-//   node onboard.mjs explore <n> …   # onboard, then `explore <n>`    (dry run unless --post)
-//   node onboard.mjs implement <n> … # onboard, then `implement <n>`  (dry run unless --post)
-//   node onboard.mjs review <pr> …   # onboard, then `review <pr>`    (dry run unless --post)
-//   node onboard.mjs poll …          # onboard, then `poll` with the given flags
+//   node onboard.ts                 # onboard, then `poll`           (the default — "start the factory")
+//   node onboard.ts --once          # onboard, then `poll --once`    (flags pass through to poll)
+//   node onboard.ts --setup         # onboard only; don't run
+//   node onboard.ts explore <n> …   # onboard, then `explore <n>`    (dry run unless --post)
+//   node onboard.ts implement <n> … # onboard, then `implement <n>`  (dry run unless --post)
+//   node onboard.ts review <pr> …   # onboard, then `review <pr>`    (dry run unless --post)
+//   node onboard.ts poll …          # onboard, then `poll` with the given flags
 //
 // Target & config come from the seed via the environment (so the engine is repo-agnostic):
 //   SANDCASTLE_TARGET_REPO  the child repo to act on (git root)
@@ -39,6 +39,8 @@ import { execFileSync } from "node:child_process";
 import { chmodSync, existsSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { exitStatusOf } from "./errors.ts";
+import { nodeVersionProblem } from "./node-version.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url)); // the engine dir inside the per-ref cache
 const CONFIG_DIR = resolve(
@@ -47,27 +49,30 @@ const CONFIG_DIR = resolve(
 );
 const ENV_FILE = join(CONFIG_DIR, ".env");
 
-// Known tasks (mirror bootstrap.mjs). A leading positional naming one selects it; otherwise the
+// Known tasks (mirror bootstrap.ts). A leading positional naming one selects it; otherwise the
 // default is `poll` — "start the factory" — with the remaining flags passed straight through.
 const TASKS = new Set(["explore", "implement", "review", "poll"]);
 
 // --- tiny stderr UI (plain if not a TTY). Onboarding chatter goes to STDERR so it never mixes
 //     with the task's stdout (run-explore prints the VERDICT to stdout). -----------------------
 const tty = process.stderr.isTTY;
-const c = (code, s) => (tty ? `\x1b[${code}m${s}\x1b[0m` : s);
-const B = (s) => c("1", s), G = (s) => c("32", s), Y = (s) => c("33", s), C = (s) => c("36", s);
-const step = (s) => process.stderr.write(`\n${C("==>")} ${B(s)}\n`);
-const ok = (s) => process.stderr.write(`  ${G("✓")} ${s}\n`);
-const warn = (s) => process.stderr.write(`  ${Y("!")} ${s}\n`);
-const say = (s) => process.stderr.write(`${s}\n`);
-function die(msg, code = 1) {
+const c = (code: string, s: string): string => (tty ? `\x1b[${code}m${s}\x1b[0m` : s);
+const B = (s: string): string => c("1", s);
+const G = (s: string): string => c("32", s);
+const Y = (s: string): string => c("33", s);
+const C = (s: string): string => c("36", s);
+const step = (s: string): boolean => process.stderr.write(`\n${C("==>")} ${B(s)}\n`);
+const ok = (s: string): boolean => process.stderr.write(`  ${G("✓")} ${s}\n`);
+const warn = (s: string): boolean => process.stderr.write(`  ${Y("!")} ${s}\n`);
+const say = (s: string): boolean => process.stderr.write(`${s}\n`);
+function die(msg: string, code = 1): never {
   process.stderr.write(`\n${c("31", "error:")} ${msg}\n`);
   process.exit(code);
 }
 
 // --- arg handling: pull out --setup / -h, decide the task, keep the rest for the runner -------
-function parse(argv) {
-  const rest = [];
+function parse(argv: string[]): { setupOnly: boolean; task: string; taskArgs: string[] } {
+  const rest: string[] = [];
   let setupOnly = false;
   for (const a of argv) {
     if (a === "--setup" || a === "--setup-only") setupOnly = true;
@@ -87,12 +92,16 @@ function parse(argv) {
   }
   // First remaining positional that names a task selects it; else default to poll.
   let task = "poll";
-  if (rest.length && TASKS.has(rest[0])) task = rest.shift();
+  const first = rest[0];
+  if (first !== undefined && TASKS.has(first)) {
+    task = first;
+    rest.shift();
+  }
   return { setupOnly, task, taskArgs: rest };
 }
 
 // --- a tool must be present; offer a Homebrew install, else print the manual step. Never silent.
-function ensureTool(cmd, formula, hint) {
+function ensureTool(cmd: string, formula: string, hint: string): void {
   try {
     execFileSync(cmd, ["--version"], { stdio: "ignore" });
     return;
@@ -119,7 +128,7 @@ function ensureTool(cmd, formula, hint) {
 
 // --- line-buffered prompts over the controlling TTY (/dev/tty), so they work even when stdin is
 //     piped. Hidden read for the token: no echo, so it is never shown or scrolled back. --------
-function readFromTty(hidden) {
+function readFromTty(hidden: boolean): string {
   // `read` from the shell handles the TTY, raw mode, and (with -s) echo suppression portably.
   const flags = hidden ? "-rs" : "-r";
   const out = execFileSync("bash", ["-c", `IFS= read ${flags} REPLY </dev/tty; printf %s "$REPLY"`], {
@@ -129,23 +138,23 @@ function readFromTty(hidden) {
   if (hidden) process.stderr.write("\n"); // -s swallows the trailing newline
   return out;
 }
-function askYesNo(prompt) {
+function askYesNo(prompt: string): boolean {
   process.stderr.write(`  ${Y("!")} ${prompt}`);
   return /^y/i.test(readFromTty(false).trim());
 }
-function askHidden(prompt) {
+function askHidden(prompt: string): string {
   process.stderr.write(prompt);
   return readFromTty(true);
 }
 
 // --- onboarding steps ------------------------------------------------------------------------
-function haveCredential() {
+function haveCredential(): boolean {
   return Boolean(process.env.CLAUDE_CODE_OAUTH_TOKEN || process.env.ANTHROPIC_API_KEY);
 }
 
-function onboardCredential() {
+function onboardCredential(): void {
   step("Sandbox credential");
-  // Load the per-dev .env (if any) so an already-saved token counts. Node >= 20.12 (the seed's
+  // Load the per-dev .env (if any) so an already-saved token counts. Node >= 24 (the seed's
   // floor) ships process.loadEnvFile.
   try {
     process.loadEnvFile(ENV_FILE);
@@ -190,7 +199,7 @@ function onboardCredential() {
   ok("Saved to .sandcastle/.env (chmod 600). It will never be committed.");
 }
 
-function printLabelsHelp() {
+function printLabelsHelp(): void {
   say(
     `\n${B("You're set up.")} To give the factory work:\n` +
       `  In a GitHub issue, apply  ${B("sf:local")}  +  ${B("agent:explore")}  (verdict comment) or\n` +
@@ -201,6 +210,9 @@ function printLabelsHelp() {
 }
 
 // --- main ------------------------------------------------------------------------------------
+const nodeProblem = nodeVersionProblem(process.version);
+if (nodeProblem) die(nodeProblem);
+
 const { setupOnly, task, taskArgs } = parse(process.argv.slice(2));
 
 say(`${B(C("Local software factory"))} — onboarding & launch`);
@@ -235,13 +247,13 @@ if (setupOnly) {
 
 // 4. dispatch: hand off to the pulled bootstrap (npm ci once, then task -> runner). SANDCASTLE_*
 //    is already in the environment (set by the seed) and inherited by the child.
-const bootstrap = join(HERE, "bootstrap.mjs");
+const bootstrap = join(HERE, "bootstrap.ts");
 if (!existsSync(bootstrap)) {
-  die(`the engine is missing bootstrap.mjs in ${HERE} — the cache is incomplete.`);
+  die(`the engine is missing bootstrap.ts in ${HERE} — the cache is incomplete.`);
 }
 step(task === "poll" ? "Starting the poller — Ctrl-C to stop" : `Running ${task}`);
 try {
   execFileSync("node", [bootstrap, task, ...taskArgs], { stdio: "inherit", env: process.env });
 } catch (err) {
-  process.exit(typeof err.status === "number" ? err.status : 1);
+  process.exit(exitStatusOf(err));
 }
