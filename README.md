@@ -1,6 +1,6 @@
 # software-factory-example-home-repo
 
-The **home repo** for a multi-repo software factory — the hub that holds shared agent steering and points at the child repos; you run *interactive, cross-repo* agent sessions from here. It has **no CI** of its own.
+The **home repo** for a multi-repo software factory — the hub that holds shared agent steering and points at the child repos; you run *interactive, cross-repo* agent sessions from here. It runs **automated checks** on its own code (pre-commit and CI); the factory pipeline lives in the child repos.
 
 ## What's here
 
