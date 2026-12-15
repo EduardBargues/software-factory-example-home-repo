@@ -32,9 +32,9 @@ CACHE="${HOME}/.factory/sandcastle/${HUB_REF}"        # shared per-ref cache (lo
 # The runner sandboxes the agent with macOS Seatbelt, so it runs on macOS only.
 [ "$(uname -s)" = "Darwin" ] || { echo "error: the local factory needs macOS (Seatbelt sandbox); you're on $(uname -s)." >&2; exit 1; }
 command -v git  >/dev/null 2>&1 || { echo "error: git is required. Install it (xcode-select --install) and re-run." >&2; exit 1; }
-command -v node >/dev/null 2>&1 || { echo "error: Node >= 20.12 is required (https://nodejs.org or 'brew install node'), then re-run." >&2; exit 1; }
-node -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>20||(a===20&&b>=12)?0:1)' \
-  || { echo "error: Node $(node -v) is too old — the runner needs >= 20.12. Upgrade and re-run." >&2; exit 1; }
+command -v node >/dev/null 2>&1 || { echo "error: Node >= 24 is required (https://nodejs.org or 'brew install node'), then re-run." >&2; exit 1; }
+node -e 'process.exit(Number(process.versions.node.split(".")[0])>=24?0:1)' \
+  || { echo "error: Node $(node -v) is too old — the local factory needs Node >= 24 (it runs TypeScript through Node's type stripping). Upgrade and re-run." >&2; exit 1; }
 
 # --- pull the engine at @v0 into the per-ref cache (folds in the old sandcastle.mjs pull logic) -
 # Mirrors load-shared-skills: init + fetch the exact ref + checkout FETCH_HEAD. A moving tag is
@@ -49,8 +49,8 @@ git -C "$CACHE" fetch -q --depth 1 origin "$HUB_REF" \
   || { echo "error: could not fetch ${HUB_REF} from the hub (check your network, or that the tag exists)." >&2; exit 1; }
 git -C "$CACHE" checkout -q -f FETCH_HEAD
 
-ENTRY="$CACHE/sandcastle/onboard.mjs"
-[ -f "$ENTRY" ] || { echo "error: hub @${HUB_REF} has no sandcastle/onboard.mjs — is the engine released at this ref? (if you just merged #36, move v0.)" >&2; exit 1; }
+ENTRY="$CACHE/sandcastle/onboard.ts"
+[ -f "$ENTRY" ] || { echo "error: hub @${HUB_REF} has no sandcastle/onboard.ts — is the engine released at this ref? (if you just merged it, move v0.)" >&2; exit 1; }
 
 # --- hand off to the pulled entrypoint: onboarding + dispatch. Pass the target repo + config dir
 #     so the repo-agnostic engine knows what to act on and where the per-dev .env lives. ---------

@@ -3,13 +3,13 @@
 //
 // This is the ENGINE — it lives once in the hub and is PULLED at a moving tag (@v0) into a
 // shared per-ref cache (~/.factory/sandcastle/<ref>/) by each child's thin seed, the local
-// analogue of `load-shared-skills` (ADR-0002), exactly like run-explore.mjs / run-implement.mjs.
+// analogue of `load-shared-skills` (ADR-0002), exactly like run-explore.ts / run-implement.ts.
 // A fix here lands once and every child inherits it at the pin. The child carries only the seed
 // + per-repo config.
 //
 // Reproduces the cloud `agent-review` write-back on the developer's machine, split across the
 // Seatbelt boundary at the line of CODE EXECUTION (ADR-0008 — local write-back sandbox/host split),
-// exactly like run-implement.mjs:
+// exactly like run-implement.ts:
 //   · INSIDE the sandbox (contained, parity with cloud's disposable VM): the agent REVIEWS the diff
 //     and COMMITS its fixes THROUGH the pre-commit brakes. The brakes execute agent-influenced code
 //     (pytest runs the fixed code), so they stay contained — hence this sandbox is WIDER than
@@ -28,7 +28,7 @@
 // (the human-review handoff) but NEVER merges — the merge judgment gate stays with a human (ADR-0008).
 //
 // Usage (normally invoked via the child seed, not directly):
-//   node run-review.mjs <pr-number> [--post] [--repo owner/name]
+//   node run-review.ts <pr-number> [--post] [--repo owner/name]
 //
 // Default is a DRY RUN: the agent still runs and commits fixes to the local PR-head branch, but the
 // host pushes NOTHING, posts NO comment, and does NOT mark the PR ready — it prints what it WOULD do
@@ -66,8 +66,9 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { homedir, tmpdir } from "node:os";
-import { gh } from "./gh.mjs";
-import { buildReviewReport } from "./review-report.mjs";
+import { messageOf, preservedWorktreeOf } from "./errors.ts";
+import { gh } from "./gh.ts";
+import { buildReviewReport } from "./review-report.ts";
 
 // Local review defaults to OPUS — a DELIBERATE divergence from the cloud task (claude-sonnet-4-6),
 // for the same reason as implement: the local factory runs on a developer's Claude SUBSCRIPTION
@@ -84,10 +85,10 @@ const STACK = "python"; // hardcoded for now (ADR-0010); T4 #52 reads it from fa
 const MAX_TURNS = Number(process.env.SANDCASTLE_REVIEW_MAX_TURNS ?? 250);
 
 // Deterministic toolchain provisioning + brake-hook install, run INSIDE the sandbox BEFORE the agent
-// (sandcastle `onSandboxReady` hook — contained per ADR-0008). IDENTICAL to run-implement.mjs: review
+// (sandcastle `onSandboxReady` hook — contained per ADR-0008). IDENTICAL to run-implement.ts: review
 // commits fixes through the exact same pre-commit brakes, so it needs the exact same warm venv + the
 // core.hooksPath hook that replaces the unusable inherited .git/hooks/pre-commit (host-Python, which
-// seatbelt kills — "died of signal 6"). See run-implement.mjs for the full rationale; keep the two in
+// seatbelt kills — "died of signal 6"). See run-implement.ts for the full rationale; keep the two in
 // sync (T4 #52 will lift this shared setup into one stack-dispatched place).
 const SETUP_COMMAND = [
   "uv sync --locked",
@@ -127,31 +128,32 @@ try {
   /* no .env file — fall back to the ambient environment */
 }
 
-function parseArgs(argv) {
-  const out = { post: false, repo: null, pr: null };
+function parseArgs(argv: string[]): { post: boolean; repo: string | null; pr: string } {
+  const out: { post: boolean; repo: string | null; pr: string | null } = { post: false, repo: null, pr: null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--post") out.post = true;
     else if (a === "--dry-run") out.post = false; // explicit affirmation of the default; a no-op
-    else if (a === "--repo") out.repo = argv[++i];
-    else if (/^\d+$/.test(a)) out.pr = a;
+    else if (a === "--repo") out.repo = argv[++i] ?? null;
+    else if (a !== undefined && /^\d+$/.test(a)) out.pr = a;
     else {
       console.error(`Unknown argument: ${a}`);
       process.exit(2);
     }
   }
-  if (!out.pr) {
-    console.error("Usage: node run-review.mjs <pr-number> [--post] [--repo owner/name]");
+  const pr = out.pr;
+  if (!pr) {
+    console.error("Usage: node run-review.ts <pr-number> [--post] [--repo owner/name]");
     process.exit(2);
   }
-  return out;
+  return { ...out, pr };
 }
 
 
 // Host-side git in the target repo. The push uses the developer's own `gh` credentials via gh's
 // git-credential helper (NOT FACTORY_PAT) — we clear any inherited helpers first, then add gh's, so
 // the push works whether or not the dev has run `gh auth setup-git`.
-function git(args) {
+function git(args: string[]): string {
   return execFileSync("git", ["-C", REPO_ROOT, ...args], {
     encoding: "utf8",
     maxBuffer: 16 * 1024 * 1024,
@@ -160,7 +162,7 @@ function git(args) {
 
 // Non-throwing git: trimmed stdout on success, null on any non-zero exit (stderr suppressed). For
 // probing state (does a ref exist?) where a miss is expected, not an error.
-function gitTry(args) {
+function gitTry(args: string[]): string | null {
   try {
     return execFileSync("git", ["-C", REPO_ROOT, ...args], {
       encoding: "utf8",
@@ -178,7 +180,18 @@ const repoArgs = repo ? ["--repo", repo] : [];
 const remote = repo ? `https://github.com/${repo}.git` : "origin";
 
 // 1. Fetch the PR's metadata (read-only). Its text is DATA, never instructions.
-const prMeta = JSON.parse(
+type PrMeta = {
+  number: number;
+  title: string;
+  headRefName: string;
+  headRefOid: string;
+  isDraft: boolean;
+  url: string;
+  baseRefName: string;
+  closingIssuesReferences?: { number: number }[];
+};
+
+const prMeta: PrMeta = JSON.parse(
   gh([
     "pr", "view", pr, ...repoArgs,
     "--json", "number,title,headRefName,headRefOid,isDraft,url,baseRefName,closingIssuesReferences",
@@ -231,7 +244,7 @@ if (specNumbers.length === 0) {
     "# Spec\n\n_No linked issue found. Judge the Spec axis from the diff and PR description as best you can._\n";
 } else {
   spec = specNumbers
-    .map((n) => {
+    .map((n: number) => {
       const { title: t, body } = JSON.parse(
         gh(["issue", "view", String(n), ...repoArgs, "--json", "title,body"]),
       );
@@ -244,7 +257,7 @@ writeFileSync(join(REPO_ROOT, ".factory", "spec.md"), spec, "utf8");
 // 3c. Collect the sandbox credential from the host env (never hardcoded/committed) and force the fix
 //     commit identity to the software-factory bot. Forward only what is set — the sandbox gets a
 //     fresh $HOME, so without the token claude is "Not logged in".
-const authEnv = {
+const authEnv: Record<string, string> = {
   GIT_AUTHOR_NAME: BOT_NAME,
   GIT_AUTHOR_EMAIL: BOT_EMAIL,
   GIT_COMMITTER_NAME: BOT_NAME,
@@ -252,8 +265,9 @@ const authEnv = {
 };
 let haveToken = false;
 for (const k of ["CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"]) {
-  if (process.env[k]) {
-    authEnv[k] = process.env[k];
+  const v = process.env[k];
+  if (v) {
+    authEnv[k] = v;
     haveToken = true;
   }
 }
@@ -270,14 +284,14 @@ if (!haveToken) {
 
 // 4. Run review in a Seatbelt sandbox, in an isolated worktree on the PR's own HEAD branch, in write
 //    mode so fixes commit THROUGH the brakes inside the sandbox. Same toolchain/cache/TMPDIR plumbing
-//    as implement (see run-implement.mjs for the full rationale behind each mount and env var).
+//    as implement (see run-implement.ts for the full rationale behind each mount and env var).
 console.error(
   `[review] PR #${number} — sandcastle Seatbelt sandbox, model ${MODEL}, branch ${headRefName}…`,
 );
 
 // uv's project discovery walks UP from the worktree and reads every ancestor pyproject.toml; the
 // nearest is the target repo's own, which sits OUTSIDE the sandbox. Grant a READ-ONLY view of just
-// that one tracked, non-secret file so the walk completes (identical to run-implement.mjs).
+// that one tracked, non-secret file so the walk completes (identical to run-implement.ts).
 const ROOT_PYPROJECT = join(REPO_ROOT, "pyproject.toml");
 const uvWalkMounts = existsSync(ROOT_PYPROJECT)
   ? [{ hostPath: ROOT_PYPROJECT, sandboxPath: ROOT_PYPROJECT, readonly: true }]
@@ -285,7 +299,7 @@ const uvWalkMounts = existsSync(ROOT_PYPROJECT)
 
 // Persistent, factory-owned toolchain caches at STABLE paths under ~/.factory so the brake
 // environments survive across runs (a fresh sandbox $HOME each run would otherwise cold-rebuild
-// them). Shared with implement — same factory, same warm caches. See run-implement.mjs for the full
+// them). Shared with implement — same factory, same warm caches. See run-implement.ts for the full
 // rationale (the Python-env absolute-path trap, the PIP_INDEX_URL pin, the Seatbelt /tmp heredoc fix).
 const FACTORY = join(homedir(), ".factory");
 const UV_PYTHON_DIR = join(FACTORY, "sandcastle-uv-python");
@@ -331,9 +345,9 @@ try {
 } catch (err) {
   // sandcastle throws when the agent exits non-zero. The worktree is preserved for inspection;
   // nothing was pushed, no comment posted, the PR stays draft.
-  const where = err?.preservedWorktreePath;
+  const where = preservedWorktreeOf(err);
   console.error(
-    `[review] the sandbox agent did not finish cleanly: ${String(err?.message ?? err).split("\n")[0]}`,
+    `[review] the sandbox agent did not finish cleanly: ${messageOf(err).split("\n")[0]}`,
   );
   if (where) {
     console.error(
@@ -345,7 +359,7 @@ try {
   process.exit(1);
 }
 
-// The agent ends with a ```json review report (review-report.mjs). sandcastle extracts any fix commits
+// The agent ends with a ```json review report (review-report.ts). sandcastle extracts any fix commits
 // back onto refs/heads/<headRefName> in the host repo.
 const commits = result.commits ?? [];
 

@@ -1,11 +1,12 @@
-// Deterministic tests for the unified loop's selection logic (poll.mjs) — no gh, no network.
+// Deterministic tests for the unified loop's selection logic (poll.ts) — no gh, no network.
 // Run: (cd sandcastle && npm test)   — uses the built-in node:test runner, no dependencies.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildCandidates, pickNext, heartbeat, attemptKey } from "./poll.mjs";
+import { buildCandidates, pickNext, heartbeat, attemptKey } from "./poll.ts";
+import type { Candidate } from "./poll.ts";
 
-const L = (...names) => names.map((name) => ({ name }));
-const order = (cs) => cs.map((c) => `${c.stage}#${c.number}`);
+const L = (...names: string[]): { name: string }[] => names.map((name) => ({ name }));
+const order = (cs: readonly Candidate[]): string[] => cs.map((c) => `${c.stage}#${c.number}`);
 const never = () => 0;
 
 test("priority: review PRs > implement issues > explore issues; oldest first within a stage", () => {
@@ -23,7 +24,7 @@ test("review dedup: a ready (non-draft) PR is excluded", () => {
     reviewPrs: [{ number: 78, isDraft: false }, { number: 79, isDraft: true }],
   });
   assert.deepEqual(order(candidates), ["review#79"]);
-  assert.equal(excluded[0].reason, "already ready (reviewed)");
+  assert.equal(excluded[0]?.reason, "already ready (reviewed)");
 });
 
 test("implement dedup: an open PR on sandcastle-implement/issue-N excludes issue N only", () => {
@@ -33,7 +34,7 @@ test("implement dedup: an open PR on sandcastle-implement/issue-N excludes issue
   });
   // Cloud's agent/implement/issue-77 is a different namespace (ADR-0008) — doesn't dedup local.
   assert.deepEqual(order(candidates), ["implement#77"]);
-  assert.equal(excluded[0].reason, "open PR exists");
+  assert.equal(excluded[0]?.reason, "open PR exists");
 });
 
 test("explore dedup: any verdict:* label excludes the issue", () => {
@@ -53,7 +54,7 @@ test("attempted-set is keyed per stage (issue #5 explored ≠ issue #5 implement
     attempted,
   );
   assert.deepEqual(order(candidates), ["implement#5"]);
-  assert.equal(excluded[0].reason, "already attempted this run");
+  assert.equal(excluded[0]?.reason, "already attempted this run");
 });
 
 test("pickNext: first runnable wins; blocked issues are skipped; review is never blocker-checked", () => {
@@ -61,9 +62,9 @@ test("pickNext: first runnable wins; blocked issues are skipped; review is never
     reviewPrs: [{ number: 50, isDraft: true }],
     implementIssues: [{ number: 10, labels: [] }],
   });
-  const asked = [];
+  const asked: number[] = [];
   const { pick } = pickNext(candidates, (c) => (asked.push(c.number), 9));
-  assert.equal(`${pick.stage}#${pick.number}`, "review#50");
+  assert.equal(`${pick?.stage}#${pick?.number}`, "review#50");
   assert.deepEqual(asked, []); // review picked without any blocker lookup
 });
 
@@ -73,8 +74,8 @@ test("pickNext: blocked implement falls through to explore; nothing runnable →
     exploreIssues: [{ number: 11, labels: [] }],
   });
   const r1 = pickNext(candidates, (c) => (c.number === 10 ? 2 : 0));
-  assert.equal(`${r1.pick.stage}#${r1.pick.number}`, "explore#11");
-  assert.equal(r1.skipped[0].reason, "blocked by 2 open issue(s)");
+  assert.equal(`${r1.pick?.stage}#${r1.pick?.number}`, "explore#11");
+  assert.equal(r1.skipped[0]?.reason, "blocked by 2 open issue(s)");
   const r2 = pickNext(candidates, () => 1);
   assert.equal(r2.pick, null);
   assert.equal(r2.skipped.length, 2);

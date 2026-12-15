@@ -22,26 +22,41 @@ const MAYBE_SENT_RE =
 
 export const DEFAULT_DELAYS_MS = [2000, 5000, 10000];
 
-const errText = (e) => `${e?.stderr ?? ""}\n${e?.message ?? ""}`;
+export type Gh = (args: string[], opts?: { create?: boolean }) => string;
+
+export type GhDeps = {
+  exec?: (args: string[]) => string;
+  sleep?: (ms: number) => unknown;
+  log?: (m: string) => void;
+  delays?: readonly number[];
+};
+
+const field = (e: unknown, key: "stderr" | "message"): string => {
+  if (e === null || typeof e !== "object" || !(key in e)) return "";
+  const v: unknown = (e as Record<string, unknown>)[key];
+  return v === null || v === undefined ? "" : String(v);
+};
+
+const errText = (e: unknown): string => `${field(e, "stderr")}\n${field(e, "message")}`;
 
 /** Whether a failed gh call may be retried. */
-export function isRetryable(err, { create = false } = {}) {
+export function isRetryable(err: unknown, { create = false }: { create?: boolean } = {}): boolean {
   const t = errText(err);
   if (NOT_SENT_RE.test(t)) return true;
   return !create && MAYBE_SENT_RE.test(t);
 }
 
-const sleepSync = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+const sleepSync = (ms: number): string => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
 /**
  * Factory: a `gh(args, opts)` with injectable exec/sleep/log (tests) — production uses `gh` below.
  */
 export function makeGh({
-  exec = (args) => execFileSync("gh", args, { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 }),
+  exec = (args: string[]) => execFileSync("gh", args, { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 }),
   sleep = sleepSync,
-  log = (m) => console.error(m),
+  log = (m: string) => console.error(m),
   delays = DEFAULT_DELAYS_MS,
-} = {}) {
+}: GhDeps = {}): Gh {
   return function gh(args, { create = false } = {}) {
     for (let attempt = 0; ; attempt++) {
       try {
@@ -49,8 +64,8 @@ export function makeGh({
       } catch (e) {
         if (attempt >= delays.length || !isRetryable(e, { create })) throw e;
         const first = errText(e).trim().split("\n")[0];
-        log(`[gh] transient failure on 'gh ${args.slice(0, 2).join(" ")}' (${first}) — retry ${attempt + 1}/${delays.length} in ${delays[attempt] / 1000}s`);
-        sleep(delays[attempt]);
+        log(`[gh] transient failure on 'gh ${args.slice(0, 2).join(" ")}' (${first}) — retry ${attempt + 1}/${delays.length} in ${(delays[attempt] ?? 0) / 1000}s`);
+        sleep(delays[attempt] ?? 0);
       }
     }
   };

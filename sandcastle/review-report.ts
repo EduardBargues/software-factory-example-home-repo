@@ -1,6 +1,6 @@
 // The review report: the agent returns STRUCTURED DATA (one fenced ```json block); the runner
 // validates it — including against what the runner itself observed (did fix commits happen?) — and
-// RENDERS the PR comment from one fixed template. Same pattern as explore-report.mjs.
+// RENDERS the PR comment from one fixed template. Same pattern as explore-report.ts.
 //
 // Why: free-text review summaries leaked the agent's working narration onto the PR (grill-bot
 // PR #85), and the rule "a blocking finding can never be called good-as-is" lived only in prompt
@@ -8,22 +8,39 @@
 //   raw stdout ──► last ```json block ──► validate (schema + consistency) ──► render ──► push/comment/ready
 //                                             └─ invalid → push NOTHING, post NOTHING, PR stays draft
 
-import { bullets, inline, makeChecker, parseLastJsonBlock } from "./report-core.mjs";
+import { bullets, inline, isObj, makeChecker, parseLastJsonBlock } from "./report-core.ts";
+import type { CheckerOptions } from "./report-core.ts";
 
-export const REVIEW_VERDICTS = ["good-as-is", "fixed", "changes-required"];
-const KINDS = ["blocking", "fixed", "judgment"];
+export const REVIEW_VERDICTS = ["good-as-is", "fixed", "changes-required"] as const;
+const KINDS = ["blocking", "fixed", "judgment"] as const;
+
+export type ReviewVerdict = (typeof REVIEW_VERDICTS)[number];
+
+export type ReviewReport = {
+  standards: { findings: { kind: (typeof KINDS)[number]; path?: string | null; note: string }[] };
+  spec: { criteria: { criterion: string; met: boolean; evidence: string }[] };
+  fixes: { path: string; note: string }[];
+  risks: string[];
+  verdict: { value: ReviewVerdict; reason: string };
+};
+
+export type ReviewOptions = CheckerOptions & { fixesMade?: boolean | undefined };
+
+export type ReviewResult = { ok: true; body: string; verdict: ReviewVerdict } | { ok: false; errors: string[] };
 const MAX = { note: 300, findings: 10, criteria: 15, fixes: 10, risks: 5 };
 
 /**
  * Validate the review object. `fixesMade` is the runner's OWN observation (fix commits exist), so the
  * report can't claim "no fixes" over real commits, or fixes that never happened.
  */
-export function validateReviewReport(r, { fixesMade, ...opts } = {}) {
-  if (r === null || typeof r !== "object" || Array.isArray(r)) return ["the report must be a JSON object"];
+export function validateReviewReport(r: unknown, { fixesMade, ...opts }: ReviewOptions = {}): string[] {
+  if (!isObj(r)) return ["the report must be a JSON object"];
   const c = makeChecker(opts);
   c.known(r, ["standards", "spec", "fixes", "verdict", "risks"]);
 
-  const pathOrNull = (p, v) => (v === null || v === undefined ? undefined : c.path(p, v));
+  const pathOrNull = (p: string, v: unknown): void => {
+    if (v !== null && v !== undefined) c.path(p, v);
+  };
   c.obj("standards", r.standards, (o) =>
     c.list("standards.findings", o.findings, 0, MAX.findings, (p, f) =>
       c.obj(p, f, (x) => {
@@ -56,11 +73,12 @@ export function validateReviewReport(r, { fixesMade, ...opts } = {}) {
   if (c.errors.length) return c.errors; // consistency checks need a well-shaped report
 
   // Consistency — the verdict must follow from the findings and from what actually happened.
-  const findings = r.standards.findings;
+  const report = r as ReviewReport;
+  const findings = report.standards.findings;
   const blocking = findings.some((f) => f.kind === "blocking");
-  const unmet = r.spec.criteria.some((k) => !k.met);
-  const hasFixes = r.fixes.length > 0;
-  const v = r.verdict.value;
+  const unmet = report.spec.criteria.some((k) => !k.met);
+  const hasFixes = report.fixes.length > 0;
+  const v = report.verdict.value;
   if ((blocking || unmet) && v !== "changes-required") {
     c.errors.push(
       `verdict.value: a blocking finding or an unmet criterion requires changes-required (got ${v})`,
@@ -84,10 +102,10 @@ export function validateReviewReport(r, { fixesMade, ...opts } = {}) {
   return c.errors;
 }
 
-const where = (path) => (path ? `\`${path}\` — ` : "");
+const where = (path: string | null | undefined): string => (path ? `\`${path}\` — ` : "");
 
 /** Render a VALID review into the one fixed PR-comment template (header/footer added by the runner). */
-export function renderReviewReport(r) {
+export function renderReviewReport(r: ReviewReport): string {
   const findings = r.standards.findings;
   return [
     "## Standards",
@@ -111,10 +129,11 @@ export function renderReviewReport(r) {
 }
 
 /** Agent stdout → { ok: true, body, verdict } or { ok: false, errors }. Pure and deterministic. */
-export function buildReviewReport(raw, opts = {}) {
+export function buildReviewReport(raw: unknown, opts: ReviewOptions = {}): ReviewResult {
   const parsed = parseLastJsonBlock(raw);
   if (parsed.error) return { ok: false, errors: [parsed.error] };
   const errors = validateReviewReport(parsed.data, opts);
   if (errors.length) return { ok: false, errors };
-  return { ok: true, body: renderReviewReport(parsed.data), verdict: parsed.data.verdict.value };
+  const report = parsed.data as ReviewReport;
+  return { ok: true, body: renderReviewReport(report), verdict: report.verdict.value };
 }

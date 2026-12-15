@@ -5,7 +5,7 @@
 // shared per-ref cache (~/.factory/sandcastle/<ref>/) by each child's thin seed, the local
 // analogue of `load-shared-skills` (ADR-0002). A fix here lands once and every child inherits
 // it at the pin. The child carries only the seed + per-repo config (.env, prompt); see the
-// seed (.sandcastle/sandcastle.mjs) and the dispatcher (bootstrap.mjs).
+// seed (.sandcastle/sandcastle.mjs) and the dispatcher (bootstrap.ts).
 //
 // Reproduces the cloud `agent-explore` behaviour on the developer's machine, changing only
 // WHERE it runs. It COEXISTS with the cloud runner: it posts a verdict comment and NEVER
@@ -13,7 +13,7 @@
 // wayfinder T3, coexistence discipline).
 //
 // Usage (normally invoked via the child seed, not directly):
-//   node run-explore.mjs <issue-number> [--post] [--repo owner/name]
+//   node run-explore.ts <issue-number> [--post] [--repo owner/name]
 //
 // Default is a DRY RUN: it prints the verdict to stdout for human review and posts nothing.
 // Pass --post to also comment on the issue (AI output reviewed first, by design).
@@ -24,7 +24,7 @@
 //   allowed tools    Read Grep Glob
 //   disallowed tools Bash Edit Write WebFetch WebSearch NotebookEdit
 //   input            .factory/ticket.md = "# Ticket #<n>" / "## Title" / "## Body"
-//   output           a fenced ```json report, validated + rendered by explore-report.mjs into the
+//   output           a fenced ```json report, validated + rendered by explore-report.ts into the
 //                    ONE fixed comment template (the agent never writes the comment itself)
 //
 // Target & config come from the environment (set by the seed), so the engine is repo-agnostic:
@@ -50,8 +50,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { homedir } from "node:os";
-import { buildExploreReport, VERDICTS } from "./explore-report.mjs";
-import { gh } from "./gh.mjs";
+import { buildExploreReport, VERDICTS } from "./explore-report.ts";
+import { gh } from "./gh.ts";
 
 // Per-action model (SANDCASTLE_<TASK>_MODEL): explore is read-only verdict work, so it stays on the
 // cheap/fast haiku (mirrors the cloud explore task); implement/review run on opus. Override with
@@ -80,23 +80,24 @@ try {
   /* no .env file — fall back to the ambient environment */
 }
 
-function parseArgs(argv) {
-  const out = { post: false, repo: null, issue: null };
+function parseArgs(argv: string[]): { post: boolean; repo: string | null; issue: string } {
+  const out: { post: boolean; repo: string | null; issue: string | null } = { post: false, repo: null, issue: null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--post") out.post = true;
-    else if (a === "--repo") out.repo = argv[++i];
-    else if (/^\d+$/.test(a)) out.issue = a;
+    else if (a === "--repo") out.repo = argv[++i] ?? null;
+    else if (a !== undefined && /^\d+$/.test(a)) out.issue = a;
     else {
       console.error(`Unknown argument: ${a}`);
       process.exit(2);
     }
   }
-  if (!out.issue) {
-    console.error("Usage: node run-explore.mjs <issue-number> [--post] [--repo owner/name]");
+  const issue = out.issue;
+  if (!issue) {
+    console.error("Usage: node run-explore.ts <issue-number> [--post] [--repo owner/name]");
     process.exit(2);
   }
-  return out;
+  return { ...out, issue };
 }
 
 const { issue, post, repo } = parseArgs(process.argv.slice(2));
@@ -117,9 +118,10 @@ writeFileSync(join(REPO_ROOT, ".factory", "ticket.md"), ticket, "utf8");
 //     the subscription OAuth token; fall back to an API key. Forward only what is set — the
 //     sandbox gets a fresh $HOME, so without this claude is "Not logged in" (the host
 //     Keychain login does not cross the sandbox boundary).
-const authEnv = {};
+const authEnv: Record<string, string> = {};
 for (const k of ["CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"]) {
-  if (process.env[k]) authEnv[k] = process.env[k];
+  const v = process.env[k];
+  if (v) authEnv[k] = v;
 }
 if (Object.keys(authEnv).length === 0) {
   console.error(
@@ -154,7 +156,7 @@ const result = await run({
 });
 
 // The agent returns a ```json report; it is validated and RENDERED into the one fixed template
-// (explore-report.mjs). Fail CLOSED: an invalid report posts nothing and applies no label —
+// (explore-report.ts). Fail CLOSED: an invalid report posts nothing and applies no label —
 // the developer sees exactly why, and re-labels to retry.
 const report = buildExploreReport(result.stdout ?? "", { repoRoot: REPO_ROOT, home: homedir() });
 if (!report.ok) {
