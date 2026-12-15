@@ -18,6 +18,16 @@ aws.json
 # (~/.factory/sandcastle/<ref>/), never committed; this guards an in-place exercise of the engine.
 sandcastle/node_modules/
 
+__pycache__/
+.venv/
+.coverage
+coverage.xml
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+build/
+
 # OS / editor
 .DS_Store
 *.swp

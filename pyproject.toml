@@ -1,0 +1,68 @@
+[project]
+name = "factory-checks"
+version = "0.0.0"
+description = "Shared checks for the software factory, run by every repo from pre-commit at a pinned hub ref."
+requires-python = ">=3.12"
+dependencies = []
+
+[project.scripts]
+check-comments = "checks.common.check_comments:main"
+
+[dependency-groups]
+dev = [
+    "ruff>=0.17.6",
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "pre-commit>=4.7.0",
+]
+
+[[tool.uv.index]]
+url = "https://pypi.org/simple"
+default = true
+
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["checks"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["."]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "PL", "RUF", "TID", "ANN", "N", "DTZ", "C90", "LOG", "T20"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.per-file-ignores]
+"checks/*" = ["T201"]
+"tests/*" = ["ANN"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"unittest.mock".msg = "Create mocks with the pytest-mock `mocker` fixture; type hints via pytest_mock.MockType."
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["checks", "tests"]
+disallow_any_explicit = true
+disallow_any_decorated = true
+disallow_any_unimported = true
+warn_unused_configs = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--cov=checks --cov-report=term-missing --cov-report=xml"
+
+[tool.coverage.run]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+precision = 2
+fail_under = 90
