@@ -3,7 +3,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { isRetryable, makeGh } from "./gh.ts";
 
-const fail = (stderr: string): Error => Object.assign(new Error("Command failed: gh …"), { stderr });
+const fail = (stderr: string): Error =>
+  Object.assign(new Error("Command failed: gh …"), { stderr });
 const TLS = fail('Post "https://api.github.com/graphql": net/http: TLS handshake timeout\n');
 const H502 = fail("HTTP 502: Bad Gateway (https://api.github.com/graphql)\n");
 const H404 = fail("GraphQL: Could not resolve to an issue or pull request with the number of 9.\n");
@@ -40,7 +41,10 @@ test("a create is retried when the request never left the machine (TLS handshake
 
 test("a create is NOT retried on a 502 (it may have been posted) — no duplicate comments", () => {
   const { gh, calls } = harness([H502, "url"]);
-  assert.throws(() => gh(["issue", "comment", "1", "--body", "x"], { create: true }), /Command failed/);
+  assert.throws(
+    () => gh(["issue", "comment", "1", "--body", "x"], { create: true }),
+    /Command failed/,
+  );
   assert.equal(calls.length, 1);
 });
 

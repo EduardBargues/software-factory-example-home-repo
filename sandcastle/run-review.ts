@@ -129,11 +129,16 @@ try {
 }
 
 function parseArgs(argv: string[]): { post: boolean; repo: string | null; pr: string } {
-  const out: { post: boolean; repo: string | null; pr: string | null } = { post: false, repo: null, pr: null };
+  const out: { post: boolean; repo: string | null; pr: string | null } = {
+    post: false,
+    repo: null,
+    pr: null,
+  };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--post") out.post = true;
-    else if (a === "--dry-run") out.post = false; // explicit affirmation of the default; a no-op
+    else if (a === "--dry-run")
+      out.post = false; // explicit affirmation of the default; a no-op
     else if (a === "--repo") out.repo = argv[++i] ?? null;
     else if (a !== undefined && /^\d+$/.test(a)) out.pr = a;
     else {
@@ -148,7 +153,6 @@ function parseArgs(argv: string[]): { post: boolean; repo: string | null; pr: st
   }
   return { ...out, pr };
 }
-
 
 // Host-side git in the target repo. The push uses the developer's own `gh` credentials via gh's
 // git-credential helper (NOT FACTORY_PAT) — we clear any inherited helpers first, then add gh's, so
@@ -193,8 +197,12 @@ type PrMeta = {
 
 const prMeta: PrMeta = JSON.parse(
   gh([
-    "pr", "view", pr, ...repoArgs,
-    "--json", "number,title,headRefName,headRefOid,isDraft,url,baseRefName,closingIssuesReferences",
+    "pr",
+    "view",
+    pr,
+    ...repoArgs,
+    "--json",
+    "number,title,headRefName,headRefOid,isDraft,url,baseRefName,closingIssuesReferences",
   ]),
 );
 const { number, title, headRefName, isDraft, url: prUrl, baseRefName } = prMeta;
@@ -306,7 +314,8 @@ const UV_PYTHON_DIR = join(FACTORY, "sandcastle-uv-python");
 const UV_CACHE_DIR = join(FACTORY, "sandcastle-uv-cache");
 const PRE_COMMIT_HOME = join(FACTORY, "sandcastle-precommit");
 const SANDBOX_TMP = join(FACTORY, "sandcastle-tmp");
-for (const d of [UV_PYTHON_DIR, UV_CACHE_DIR, PRE_COMMIT_HOME, SANDBOX_TMP]) mkdirSync(d, { recursive: true });
+for (const d of [UV_PYTHON_DIR, UV_CACHE_DIR, PRE_COMMIT_HOME, SANDBOX_TMP])
+  mkdirSync(d, { recursive: true });
 Object.assign(authEnv, {
   UV_PYTHON_INSTALL_DIR: UV_PYTHON_DIR,
   UV_CACHE_DIR,
@@ -330,8 +339,10 @@ try {
       permissionMode: "acceptEdits",
       maxTurns: MAX_TURNS,
       extraArgs: [
-        "--allowedTools", "Read Grep Glob Edit Write Bash",
-        "--disallowedTools", "WebFetch WebSearch",
+        "--allowedTools",
+        "Read Grep Glob Edit Write Bash",
+        "--disallowedTools",
+        "WebFetch WebSearch",
       ],
     }),
     sandbox: seatbelt({ env: authEnv, mounts }),
@@ -380,11 +391,20 @@ const fixesMade = commits.length > 0 || (newHead !== null && newHead !== headSha
 
 // Validate the report — shape, consistency, AND against what we observed (fixesMade) — BEFORE any
 // write. Fail closed: an invalid report pushes nothing, posts nothing, and leaves the PR draft.
-const report = buildReviewReport(result.stdout ?? "", { repoRoot: REPO_ROOT, home: homedir(), fixesMade });
+const report = buildReviewReport(result.stdout ?? "", {
+  repoRoot: REPO_ROOT,
+  home: homedir(),
+  fixesMade,
+});
 if (!report.ok) {
-  console.error(`[review] PR #${number}: the agent's review report is INVALID — nothing pushed, no comment, PR left as-is:`);
+  console.error(
+    `[review] PR #${number}: the agent's review report is INVALID — nothing pushed, no comment, PR left as-is:`,
+  );
   for (const e of report.errors) console.error(`  - ${e}`);
-  if (fixesMade) console.error(`  (its fix commit(s) stay on the LOCAL branch ${headRefName} only — not pushed.)`);
+  if (fixesMade)
+    console.error(
+      `  (its fix commit(s) stay on the LOCAL branch ${headRefName} only — not pushed.)`,
+    );
   process.exit(1);
 }
 
@@ -407,7 +427,9 @@ console.log(
     ? `Fixes:   ${commits.length} commit(s): ${commits.map((c) => c.sha.slice(0, 8)).join(", ")}  (author ${BOT_NAME})`
     : "Fixes:   none — clean review",
 );
-console.log(`Action:  post review comment, then mark ${isDraft ? "draft→ready" : "ready (already ready)"}`);
+console.log(
+  `Action:  post review comment, then mark ${isDraft ? "draft→ready" : "ready (already ready)"}`,
+);
 console.log(`\n----- review comment -----\n${commentBody}\n--------------------------\n`);
 
 if (!post) {
@@ -426,7 +448,13 @@ const CRED = ["-c", "credential.helper=", "-c", "credential.helper=!gh auth git-
 
 if (fixesMade) {
   console.error(`[review] pushing review fixes to ${headRefName} on ${remote} (dev gh auth)…`);
-  git([...CRED, "push", "--force-with-lease", remote, `refs/heads/${headRefName}:refs/heads/${headRefName}`]);
+  git([
+    ...CRED,
+    "push",
+    "--force-with-lease",
+    remote,
+    `refs/heads/${headRefName}:refs/heads/${headRefName}`,
+  ]);
 } else {
   console.error("[review] no fixes to push.");
 }

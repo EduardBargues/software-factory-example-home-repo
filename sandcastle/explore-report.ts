@@ -28,7 +28,9 @@ export type ExploreReport = {
   verdict: { value: Verdict; reason: string };
 };
 
-export type ExploreResult = { ok: true; comment: string; verdict: Verdict } | { ok: false; errors: string[] };
+export type ExploreResult =
+  | { ok: true; comment: string; verdict: Verdict }
+  | { ok: false; errors: string[] };
 
 // Caps keep the comment a short report for the human gate — a transcript can't fit through them.
 const MAX = { request: 500, note: 300, item: 300, where: 10, list: 5, prs: 5 };
@@ -57,7 +59,8 @@ export function validateReport(r: unknown, opts: CheckerOptions = {}): string[] 
     c.str("door.note", o.note, MAX.note);
   });
   c.obj("size", r.size, (o) => {
-    if (typeof o.prs !== "number" || !Number.isInteger(o.prs) || o.prs < 1 || o.prs > MAX.prs) c.errors.push(`size.prs: integer 1–${MAX.prs}`);
+    if (typeof o.prs !== "number" || !Number.isInteger(o.prs) || o.prs < 1 || o.prs > MAX.prs)
+      c.errors.push(`size.prs: integer 1–${MAX.prs}`);
     c.str("size.note", o.note, MAX.note);
   });
   c.obj("readiness", r.readiness, (o) => {
@@ -72,7 +75,12 @@ export function validateReport(r: unknown, opts: CheckerOptions = {}): string[] 
     c.oneOf("verdict.value", o.value, VERDICTS);
     c.str("verdict.reason", o.reason, MAX.note);
   });
-  if (isObj(r.verdict) && r.verdict.value === "easy-call" && isObj(r.readiness) && r.readiness.ready === false) {
+  if (
+    isObj(r.verdict) &&
+    r.verdict.value === "easy-call" &&
+    isObj(r.readiness) &&
+    r.readiness.ready === false
+  ) {
     c.errors.push("verdict.value: easy-call contradicts readiness.ready=false");
   }
   return c.errors;

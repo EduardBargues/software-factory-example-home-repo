@@ -81,7 +81,11 @@ try {
 }
 
 function parseArgs(argv: string[]): { post: boolean; repo: string | null; issue: string } {
-  const out: { post: boolean; repo: string | null; issue: string | null } = { post: false, repo: null, issue: null };
+  const out: { post: boolean; repo: string | null; issue: string | null } = {
+    post: false,
+    repo: null,
+    issue: null,
+  };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--post") out.post = true;
@@ -143,8 +147,10 @@ const result = await run({
     permissionMode: "plan",
     maxTurns: 40,
     extraArgs: [
-      "--allowedTools", "Read Grep Glob",
-      "--disallowedTools", "Bash Edit Write WebFetch WebSearch NotebookEdit",
+      "--allowedTools",
+      "Read Grep Glob",
+      "--disallowedTools",
+      "Bash Edit Write WebFetch WebSearch NotebookEdit",
     ],
   }),
   sandbox: seatbelt({ env: authEnv }),
@@ -160,7 +166,9 @@ const result = await run({
 // the developer sees exactly why, and re-labels to retry.
 const report = buildExploreReport(result.stdout ?? "", { repoRoot: REPO_ROOT, home: homedir() });
 if (!report.ok) {
-  console.error(`[explore] issue #${number}: the agent's report is INVALID — nothing posted, no label applied:`);
+  console.error(
+    `[explore] issue #${number}: the agent's report is INVALID — nothing posted, no label applied:`,
+  );
   for (const e of report.errors) console.error(`  - ${e}`);
   process.exit(1);
 }

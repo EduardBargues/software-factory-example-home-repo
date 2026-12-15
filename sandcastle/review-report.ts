@@ -26,14 +26,19 @@ export type ReviewReport = {
 
 export type ReviewOptions = CheckerOptions & { fixesMade?: boolean | undefined };
 
-export type ReviewResult = { ok: true; body: string; verdict: ReviewVerdict } | { ok: false; errors: string[] };
+export type ReviewResult =
+  | { ok: true; body: string; verdict: ReviewVerdict }
+  | { ok: false; errors: string[] };
 const MAX = { note: 300, findings: 10, criteria: 15, fixes: 10, risks: 5 };
 
 /**
  * Validate the review object. `fixesMade` is the runner's OWN observation (fix commits exist), so the
  * report can't claim "no fixes" over real commits, or fixes that never happened.
  */
-export function validateReviewReport(r: unknown, { fixesMade, ...opts }: ReviewOptions = {}): string[] {
+export function validateReviewReport(
+  r: unknown,
+  { fixesMade, ...opts }: ReviewOptions = {},
+): string[] {
   if (!isObj(r)) return ["the report must be a JSON object"];
   const c = makeChecker(opts);
   c.known(r, ["standards", "spec", "fixes", "verdict", "risks"]);
@@ -87,8 +92,10 @@ export function validateReviewReport(r: unknown, { fixesMade, ...opts }: ReviewO
   if (!blocking && !unmet && v === "changes-required") {
     c.errors.push("verdict.value: changes-required needs a blocking finding or an unmet criterion");
   }
-  if (v === "fixed" && !hasFixes) c.errors.push("verdict.value: fixed requires at least one entry in fixes");
-  if (v === "good-as-is" && hasFixes) c.errors.push("verdict.value: good-as-is contradicts a non-empty fixes list");
+  if (v === "fixed" && !hasFixes)
+    c.errors.push("verdict.value: fixed requires at least one entry in fixes");
+  if (v === "good-as-is" && hasFixes)
+    c.errors.push("verdict.value: good-as-is contradicts a non-empty fixes list");
   if (findings.some((f) => f.kind === "fixed") && !hasFixes) {
     c.errors.push("standards.findings: a 'fixed' finding requires an entry in fixes");
   }

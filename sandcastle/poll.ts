@@ -87,12 +87,31 @@ export type RawQuery = {
 };
 
 export const STAGES: readonly Stage[] = [
-  { stage: "review", trigger: "agent:review", kind: "pr", runner: "run-review.ts", blockable: false },
-  { stage: "implement", trigger: "agent:implement", kind: "issue", runner: "run-implement.ts", blockable: true },
-  { stage: "explore", trigger: "agent:explore", kind: "issue", runner: "run-explore.ts", blockable: true },
+  {
+    stage: "review",
+    trigger: "agent:review",
+    kind: "pr",
+    runner: "run-review.ts",
+    blockable: false,
+  },
+  {
+    stage: "implement",
+    trigger: "agent:implement",
+    kind: "issue",
+    runner: "run-implement.ts",
+    blockable: true,
+  },
+  {
+    stage: "explore",
+    trigger: "agent:explore",
+    kind: "issue",
+    runner: "run-explore.ts",
+    blockable: true,
+  },
 ];
 
-export const attemptKey = (c: { stage: string; number: number }): string => `${c.stage}:${c.number}`;
+export const attemptKey = (c: { stage: string; number: number }): string =>
+  `${c.stage}:${c.number}`;
 
 // PURE: raw gh query results → one priority-ordered candidate list (+ what was excluded and why).
 //   raw = { reviewPrs, implementIssues, exploreIssues, openPrHeads }
@@ -128,8 +147,14 @@ export function buildCandidates(
   for (const s of STAGES) {
     const items = [...byStage[s.stage]].sort((a, b) => a.number - b.number); // oldest first
     for (const it of items) {
-      const c: Candidate = { stage: s.stage, kind: s.kind, number: it.number, title: it.title ?? "" };
-      const reason = it.excluded ?? (attempted.has(attemptKey(c)) ? "already attempted this run" : null);
+      const c: Candidate = {
+        stage: s.stage,
+        kind: s.kind,
+        number: it.number,
+        title: it.title ?? "",
+      };
+      const reason =
+        it.excluded ?? (attempted.has(attemptKey(c)) ? "already attempted this run" : null);
       if (reason) excluded.push({ ...c, reason });
       else candidates.push(c);
     }
@@ -188,7 +213,6 @@ function parseArgs(argv: string[]): PollArgs {
   return out;
 }
 
-
 function ts(): string {
   return new Date().toTimeString().slice(0, 8);
 }
@@ -225,9 +249,19 @@ async function main(): Promise<void> {
   const listIssues = (trigger: string): RawQuery["implementIssues"] =>
     JSON.parse(
       gh([
-        "issue", "list", ...repoArgs, "--state", "open",
-        "--label", OWNER_LABEL, "--label", trigger, // two --label flags = AND
-        "--json", "number,title,labels", "--limit", "100",
+        "issue",
+        "list",
+        ...repoArgs,
+        "--state",
+        "open",
+        "--label",
+        OWNER_LABEL,
+        "--label",
+        trigger, // two --label flags = AND
+        "--json",
+        "number,title,labels",
+        "--limit",
+        "100",
       ]),
     );
 
@@ -238,15 +272,35 @@ async function main(): Promise<void> {
     return {
       reviewPrs: JSON.parse(
         gh([
-          "pr", "list", ...repoArgs, "--state", "open",
-          "--label", OWNER_LABEL, "--label", "agent:review",
-          "--json", "number,title,isDraft", "--limit", "100",
+          "pr",
+          "list",
+          ...repoArgs,
+          "--state",
+          "open",
+          "--label",
+          OWNER_LABEL,
+          "--label",
+          "agent:review",
+          "--json",
+          "number,title,isDraft",
+          "--limit",
+          "100",
         ]),
       ),
       implementIssues: listIssues("agent:implement"),
       exploreIssues: listIssues("agent:explore"),
       openPrHeads: JSON.parse(
-        gh(["pr", "list", ...repoArgs, "--state", "open", "--json", "headRefName", "--limit", "200"]),
+        gh([
+          "pr",
+          "list",
+          ...repoArgs,
+          "--state",
+          "open",
+          "--json",
+          "headRefName",
+          "--limit",
+          "200",
+        ]),
       ).map((p: { headRefName: string }) => p.headRefName),
     };
   }
@@ -255,9 +309,14 @@ async function main(): Promise<void> {
   function openBlockers(c: Candidate): number {
     try {
       const raw = gh([
-        "issue", "view", String(c.number), ...repoArgs,
-        "--json", "blockedBy",
-        "--jq", '[.blockedBy.nodes[] | select(.state=="OPEN")] | length',
+        "issue",
+        "view",
+        String(c.number),
+        ...repoArgs,
+        "--json",
+        "blockedBy",
+        "--jq",
+        '[.blockedBy.nodes[] | select(.state=="OPEN")] | length',
       ]);
       return parseInt(raw.trim(), 10) || 0;
     } catch {

@@ -10,8 +10,16 @@ const clean = (): ReviewReport => ({
   standards: { findings: [] },
   spec: {
     criteria: [
-      { criterion: "A repo listed twice detects each escalation once", met: true, evidence: "new duplicated-repo scenario" },
-      { criterion: "Distinct repos still detected in first-listed order", met: true, evidence: "order-preserving dedup; existing scenario green" },
+      {
+        criterion: "A repo listed twice detects each escalation once",
+        met: true,
+        evidence: "new duplicated-repo scenario",
+      },
+      {
+        criterion: "Distinct repos still detected in first-listed order",
+        met: true,
+        evidence: "order-preserving dedup; existing scenario green",
+      },
     ],
   },
   fixes: [],
@@ -24,22 +32,32 @@ function expectOk(r: ReviewResult): Extract<ReviewResult, { ok: true }> {
 }
 
 const fence = (o: unknown): string => "```json\n" + JSON.stringify(o, null, 2) + "\n```";
-const errs = (r: unknown, extra: ReviewOptions = {}): string[] => validateReviewReport(r, { ...OPTS, fixesMade: false, ...extra });
+const errs = (r: unknown, extra: ReviewOptions = {}): string[] =>
+  validateReviewReport(r, { ...OPTS, fixesMade: false, ...extra });
 
 test("the PR #85 shape: narration before the report is dropped; only the template is rendered", () => {
   const raw =
     "I'll start by reading the key inputs: the diff, the spec, and the standards.The diff is small." +
     "Let me confirm the tests pass before finalizing.The 4 tests pass (the coverage failure is only " +
-    "because I ran a single test file).\n" + fence(clean()) + "\nNo fixes were needed.";
+    "because I ran a single test file).\n" +
+    fence(clean()) +
+    "\nNo fixes were needed.";
   const r = expectOk(buildReviewReport(raw, { ...OPTS, fixesMade: false }));
   assert.equal(r.verdict, "good-as-is");
   assert.match(r.body, /^## Standards\nClean\.\n/);
-  for (const leak of ["I'll start", "Let me", "coverage failure"]) assert.ok(!r.body.includes(leak), leak);
+  for (const leak of ["I'll start", "Let me", "coverage failure"])
+    assert.ok(!r.body.includes(leak), leak);
 });
 
 test("renders the one fixed template", () => {
   const r = clean();
-  r.standards.findings = [{ kind: "judgment", path: "src/app/poll.py:14", note: "consider a set if order stops mattering" }];
+  r.standards.findings = [
+    {
+      kind: "judgment",
+      path: "src/app/poll.py:14",
+      note: "consider a set if order stops mattering",
+    },
+  ];
   assert.equal(
     renderReviewReport(r),
     [
@@ -75,16 +93,28 @@ test("an unmet spec criterion requires changes-required; changes-required needs 
   assert.ok(errs(r).some((e) => e.includes("requires changes-required")));
   const r2 = clean();
   r2.verdict = { value: "changes-required", reason: "?" };
-  assert.ok(errs(r2).includes("verdict.value: changes-required needs a blocking finding or an unmet criterion"));
+  assert.ok(
+    errs(r2).includes(
+      "verdict.value: changes-required needs a blocking finding or an unmet criterion",
+    ),
+  );
 });
 
 test("the report must match what the runner observed: fix commits ⇔ fixes listed", () => {
   const claimsNone = clean();
-  assert.ok(errs(claimsNone, { fixesMade: true }).includes("fixes: empty, but the agent committed fixes on the branch"));
+  assert.ok(
+    errs(claimsNone, { fixesMade: true }).includes(
+      "fixes: empty, but the agent committed fixes on the branch",
+    ),
+  );
   const claimsSome = clean();
   claimsSome.fixes = [{ path: "src/a.py", note: "renamed helper" }];
   claimsSome.verdict = { value: "fixed", reason: "one rename" };
-  assert.ok(errs(claimsSome, { fixesMade: false }).includes("fixes: lists fixes, but the agent committed nothing"));
+  assert.ok(
+    errs(claimsSome, { fixesMade: false }).includes(
+      "fixes: lists fixes, but the agent committed nothing",
+    ),
+  );
   assert.deepEqual(errs(claimsSome, { fixesMade: true }), []);
 });
 
@@ -94,7 +124,11 @@ test("verdict/fixes consistency: fixed needs fixes; good-as-is can't carry fixes
   assert.ok(errs(a).includes("verdict.value: fixed requires at least one entry in fixes"));
   const b = clean();
   b.fixes = [{ path: "src/a.py", note: "x" }];
-  assert.ok(errs(b, { fixesMade: true }).includes("verdict.value: good-as-is contradicts a non-empty fixes list"));
+  assert.ok(
+    errs(b, { fixesMade: true }).includes(
+      "verdict.value: good-as-is contradicts a non-empty fixes list",
+    ),
+  );
   const c = clean();
   c.standards.findings = [{ kind: "fixed", path: "src/a.py", note: "x" }];
   assert.ok(errs(c).includes("standards.findings: a 'fixed' finding requires an entry in fixes"));
@@ -104,20 +138,28 @@ test("shape rules: at least one spec criterion, enums, caps, repo-relative paths
   const r = {
     ...clean(),
     spec: { criteria: [] },
-    standards: { findings: [{ kind: "nit", path: "/Users/dev/code/child-repo/src/a.py", note: "x".repeat(301) }] },
+    standards: {
+      findings: [
+        { kind: "nit", path: "/Users/dev/code/child-repo/src/a.py", note: "x".repeat(301) },
+      ],
+    },
     risks: ["see ~/notes"],
   };
   const e = validateReviewReport(r, OPTS);
   assert.ok(e.includes("spec.criteria: 0 items, allowed 1–15"));
   assert.ok(e.includes("standards.findings[0].kind: must be one of blocking | fixed | judgment"));
-  assert.ok(e.includes("standards.findings[0].path: must be repo-relative like src/x.py or src/x.py:10-20"));
+  assert.ok(
+    e.includes("standards.findings[0].path: must be repo-relative like src/x.py or src/x.py:10-20"),
+  );
   assert.ok(e.includes("standards.findings[0].note: 301 chars, max 300"));
   assert.ok(e.includes("risks[0]: contains a local/absolute path"));
 });
 
 test("a finding may omit its path (a cross-cutting note)", () => {
   const r = clean();
-  r.standards.findings = [{ kind: "judgment", path: null, note: "naming could follow the glossary more closely" }];
+  r.standards.findings = [
+    { kind: "judgment", path: null, note: "naming could follow the glossary more closely" },
+  ];
   assert.deepEqual(errs(r), []);
   assert.match(renderReviewReport(r), /- \*\*judgment\*\* naming could follow/);
 });
