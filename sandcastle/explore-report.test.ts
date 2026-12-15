@@ -2,15 +2,24 @@
 // template. No network, no agent.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildExploreReport, parseReportJson, renderReport, validateReport } from "./explore-report.ts";
+import {
+  buildExploreReport,
+  parseReportJson,
+  renderReport,
+  validateReport,
+} from "./explore-report.ts";
 import type { ExploreReport, ExploreResult } from "./explore-report.ts";
 
 const OPTS = { repoRoot: "/Users/dev/code/child-repo", home: "/Users/dev" };
 
 const valid = (): ExploreReport => ({
-  request: "Poll each configured repo once, so a repo listed twice doesn't detect its escalations twice.",
+  request:
+    "Poll each configured repo once, so a repo listed twice doesn't detect its escalations twice.",
   where: [
-    { path: "src/app/use_cases/poll.py:14-21", note: "the poll pass iterates the repo list directly" },
+    {
+      path: "src/app/use_cases/poll.py:14-21",
+      note: "the poll pass iterates the repo list directly",
+    },
     { path: "tests/test_poll.py", note: "add one duplicated-repo scenario" },
   ],
   blast_radius: { level: "small", note: "one pure function; callers unchanged" },
@@ -89,13 +98,21 @@ test("no json block / invalid JSON → not ok, nothing to post", () => {
 });
 
 test("rejects missing fields, bad enums, unknown fields", () => {
-  const r: Record<string, unknown> = { ...valid(), extra: 1, door: { type: "revolving", note: "x" } };
+  const r: Record<string, unknown> = {
+    ...valid(),
+    extra: 1,
+    door: { type: "revolving", note: "x" },
+  };
   delete r.request;
   const errs = validateReport(r, OPTS);
   assert.ok(errs.includes("request: required non-empty string"));
   assert.ok(errs.includes("door.type: must be one of one-way | two-way"));
   assert.ok(errs.includes("extra: unknown field"));
-  assert.ok(validateReport({ ...valid(), verdict: { value: "maybe", reason: "x" } }).some((e) => e.startsWith("verdict.value")));
+  assert.ok(
+    validateReport({ ...valid(), verdict: { value: "maybe", reason: "x" } }).some((e) =>
+      e.startsWith("verdict.value"),
+    ),
+  );
 });
 
 test("rejects local/absolute paths anywhere, and non-repo-relative 'where' paths", () => {

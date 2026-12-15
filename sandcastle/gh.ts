@@ -46,13 +46,15 @@ export function isRetryable(err: unknown, { create = false }: { create?: boolean
   return !create && MAYBE_SENT_RE.test(t);
 }
 
-const sleepSync = (ms: number): string => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+const sleepSync = (ms: number): string =>
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
 /**
  * Factory: a `gh(args, opts)` with injectable exec/sleep/log (tests) — production uses `gh` below.
  */
 export function makeGh({
-  exec = (args: string[]) => execFileSync("gh", args, { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 }),
+  exec = (args: string[]) =>
+    execFileSync("gh", args, { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 }),
   sleep = sleepSync,
   log = (m: string) => console.error(m),
   delays = DEFAULT_DELAYS_MS,
@@ -64,7 +66,9 @@ export function makeGh({
       } catch (e) {
         if (attempt >= delays.length || !isRetryable(e, { create })) throw e;
         const first = errText(e).trim().split("\n")[0];
-        log(`[gh] transient failure on 'gh ${args.slice(0, 2).join(" ")}' (${first}) — retry ${attempt + 1}/${delays.length} in ${(delays[attempt] ?? 0) / 1000}s`);
+        log(
+          `[gh] transient failure on 'gh ${args.slice(0, 2).join(" ")}' (${first}) — retry ${attempt + 1}/${delays.length} in ${(delays[attempt] ?? 0) / 1000}s`,
+        );
         sleep(delays[attempt] ?? 0);
       }
     }

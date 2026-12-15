@@ -158,11 +158,16 @@ try {
 }
 
 function parseArgs(argv: string[]): { post: boolean; repo: string | null; issue: string } {
-  const out: { post: boolean; repo: string | null; issue: string | null } = { post: false, repo: null, issue: null };
+  const out: { post: boolean; repo: string | null; issue: string | null } = {
+    post: false,
+    repo: null,
+    issue: null,
+  };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--post") out.post = true;
-    else if (a === "--dry-run") out.post = false; // explicit affirmation of the default; a no-op
+    else if (a === "--dry-run")
+      out.post = false; // explicit affirmation of the default; a no-op
     else if (a === "--repo") out.repo = argv[++i] ?? null;
     else if (a !== undefined && /^\d+$/.test(a)) out.issue = a;
     else {
@@ -177,7 +182,6 @@ function parseArgs(argv: string[]): { post: boolean; repo: string | null; issue:
   }
   return { ...out, issue };
 }
-
 
 // Host-side git in the target repo. The push uses the developer's own `gh` credentials via gh's
 // git-credential helper (NOT FACTORY_PAT) — we clear any inherited helpers first, then add gh's, so
@@ -291,7 +295,8 @@ const PRE_COMMIT_HOME = join(FACTORY, "sandcastle-precommit");
 // which makes the agent's natural multi-line `git commit -m "$(cat <<'EOF' … )"` fail. Point TMPDIR and
 // zsh's TMPPREFIX at a mounted, writable factory dir so heredocs (and any temp-file command) just work.
 const SANDBOX_TMP = join(FACTORY, "sandcastle-tmp");
-for (const d of [UV_PYTHON_DIR, UV_CACHE_DIR, PRE_COMMIT_HOME, SANDBOX_TMP]) mkdirSync(d, { recursive: true });
+for (const d of [UV_PYTHON_DIR, UV_CACHE_DIR, PRE_COMMIT_HOME, SANDBOX_TMP])
+  mkdirSync(d, { recursive: true });
 Object.assign(authEnv, {
   UV_PYTHON_INSTALL_DIR: UV_PYTHON_DIR,
   UV_CACHE_DIR,
@@ -344,8 +349,10 @@ try {
       permissionMode: "acceptEdits",
       maxTurns: MAX_TURNS,
       extraArgs: [
-        "--allowedTools", "Read Grep Glob Edit Write Bash",
-        "--disallowedTools", "WebFetch WebSearch",
+        "--allowedTools",
+        "Read Grep Glob Edit Write Bash",
+        "--disallowedTools",
+        "WebFetch WebSearch",
       ],
     }),
     sandbox: seatbelt({ env: authEnv, mounts }),
@@ -406,7 +413,9 @@ const fullBody =
   "<sub>— local sandcastle implement runner (coexisting pilot)</sub>";
 
 console.log(`\n===== IMPLEMENT PLAN (issue #${number}) =====\n`);
-console.log(`Branch:  ${BRANCH}  (${commits.length} commit(s): ${commits.map((c) => c.sha.slice(0, 8)).join(", ")})`);
+console.log(
+  `Branch:  ${BRANCH}  (${commits.length} commit(s): ${commits.map((c) => c.sha.slice(0, 8)).join(", ")})`,
+);
 console.log(`Author:  ${BOT_NAME} <${BOT_EMAIL}>`);
 console.log(`PR:      draft, base main, title "${prTitle}"`);
 console.log(`Labels:  sf:local + agent:review  (on the PR)`);
@@ -427,12 +436,28 @@ const CRED = ["-c", "credential.helper=", "-c", "credential.helper=!gh auth git-
 const pushTarget = repo ? `https://github.com/${repo}.git` : "origin";
 
 console.error(`[implement] pushing ${BRANCH} to ${pushTarget} (dev gh auth)…`);
-git([...CRED, "push", "--force-with-lease", pushTarget, `refs/heads/${BRANCH}:refs/heads/${BRANCH}`]);
+git([
+  ...CRED,
+  "push",
+  "--force-with-lease",
+  pushTarget,
+  `refs/heads/${BRANCH}:refs/heads/${BRANCH}`,
+]);
 
 // Idempotency: reuse an open PR for this branch if one already exists (a re-run / re-label must
 // never open a second PR — the implement "done" signal is "an open PR exists for the branch").
 let prUrl = gh([
-  "pr", "list", ...repoArgs, "--head", BRANCH, "--state", "open", "--json", "url", "--jq", ".[0].url // \"\"",
+  "pr",
+  "list",
+  ...repoArgs,
+  "--head",
+  BRANCH,
+  "--state",
+  "open",
+  "--json",
+  "url",
+  "--jq",
+  '.[0].url // ""',
 ]).trim();
 
 if (prUrl) {
@@ -442,11 +467,23 @@ if (prUrl) {
   mkdirSync(bodyDir, { recursive: true });
   const bodyFile = join(bodyDir, `pr-${number}.md`);
   writeFileSync(bodyFile, fullBody, "utf8");
-  prUrl = gh([
-    "pr", "create", ...repoArgs,
-    "--draft", "--base", "main", "--head", BRANCH,
-    "--title", prTitle, "--body-file", bodyFile,
-  ], { create: true }).trim();
+  prUrl = gh(
+    [
+      "pr",
+      "create",
+      ...repoArgs,
+      "--draft",
+      "--base",
+      "main",
+      "--head",
+      BRANCH,
+      "--title",
+      prTitle,
+      "--body-file",
+      bodyFile,
+    ],
+    { create: true },
+  ).trim();
   console.error(`[implement] opened draft PR: ${prUrl}`);
 }
 

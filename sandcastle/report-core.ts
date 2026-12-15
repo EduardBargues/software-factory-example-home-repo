@@ -6,7 +6,8 @@
 // invalid report is never posted (each runner fails closed).
 
 // Anything that would leak the developer's machine into a public comment.
-const HOST_LEAK_RE = /(?:^|[\s`'"(])(?:\/Users\/|\/home\/|\/private\/|\/var\/folders\/|~\/)|\.sandcastle\/worktrees/;
+const HOST_LEAK_RE =
+  /(?:^|[\s`'"(])(?:\/Users\/|\/home\/|\/private\/|\/var\/folders\/|~\/)|\.sandcastle\/worktrees/;
 const HTML_RE = /<\/?[A-Za-z!][^>]*>/;
 // A repo-relative path, optional :line or :start-end. No leading "/", "~", or "..".
 export const PATH_RE = /^(?!\/)(?!~)(?!.*(?:^|\/)\.\.(?:\/|$))[A-Za-z0-9_.\-/]+(?::\d+(?:-\d+)?)?$/;
@@ -22,7 +23,13 @@ export type Checker = {
   oneOf(path: string, v: unknown, allowed: readonly string[]): void;
   bool(path: string, v: unknown): void;
   path(path: string, v: unknown): void;
-  list(path: string, v: unknown, min: number, max: number, each: (p: string, x: unknown) => void): void;
+  list(
+    path: string,
+    v: unknown,
+    min: number,
+    max: number,
+    each: (p: string, x: unknown) => void,
+  ): void;
   obj(path: string, v: unknown, fn: (o: Record<string, unknown>) => void): void;
   known(r: Record<string, unknown>, fields: readonly string[]): void;
 };
@@ -33,7 +40,9 @@ export function parseLastJsonBlock(raw: unknown): Parsed {
   try {
     return { data: JSON.parse(blocks.at(-1)?.[1] ?? "") as unknown };
   } catch (e) {
-    return { error: `the last \`\`\`json block is not valid JSON (${e instanceof Error ? e.message : String(e)})` };
+    return {
+      error: `the last \`\`\`json block is not valid JSON (${e instanceof Error ? e.message : String(e)})`,
+    };
   }
 }
 
@@ -60,7 +69,8 @@ export function makeChecker({ repoRoot, home }: CheckerOptions = {}): Checker {
       }
     },
     oneOf(path, v, allowed) {
-      if (typeof v !== "string" || !allowed.includes(v)) errors.push(`${path}: must be one of ${allowed.join(" | ")}`);
+      if (typeof v !== "string" || !allowed.includes(v))
+        errors.push(`${path}: must be one of ${allowed.join(" | ")}`);
     },
     bool(path, v) {
       if (typeof v !== "boolean") errors.push(`${path}: required boolean`);
@@ -75,7 +85,8 @@ export function makeChecker({ repoRoot, home }: CheckerOptions = {}): Checker {
         errors.push(`${path}: required array`);
         return;
       }
-      if (v.length < min || v.length > max) errors.push(`${path}: ${v.length} items, allowed ${min}–${max}`);
+      if (v.length < min || v.length > max)
+        errors.push(`${path}: ${v.length} items, allowed ${min}–${max}`);
       v.forEach((x: unknown, i) => each(`${path}[${i}]`, x));
     },
     obj(path, v, fn) {
@@ -90,6 +101,10 @@ export function makeChecker({ repoRoot, home }: CheckerOptions = {}): Checker {
 }
 
 // One line, and an @mention can't notify anyone (zero-width space after "@").
-export const inline = (s: string): string => s.replace(/\s+/g, " ").trim().replace(/@(?=[A-Za-z0-9-])/g, "@\u200b");
+export const inline = (s: string): string =>
+  s
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/@(?=[A-Za-z0-9-])/g, "@\u200b");
 export const bullets = (items: readonly string[], none = "None."): string =>
   items.length ? items.map((x) => `- ${inline(x)}`).join("\n") : none;

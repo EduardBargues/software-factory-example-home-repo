@@ -131,10 +131,14 @@ function ensureTool(cmd: string, formula: string, hint: string): void {
 function readFromTty(hidden: boolean): string {
   // `read` from the shell handles the TTY, raw mode, and (with -s) echo suppression portably.
   const flags = hidden ? "-rs" : "-r";
-  const out = execFileSync("bash", ["-c", `IFS= read ${flags} REPLY </dev/tty; printf %s "$REPLY"`], {
-    stdio: ["inherit", "pipe", "inherit"],
-    encoding: "utf8",
-  });
+  const out = execFileSync(
+    "bash",
+    ["-c", `IFS= read ${flags} REPLY </dev/tty; printf %s "$REPLY"`],
+    {
+      stdio: ["inherit", "pipe", "inherit"],
+      encoding: "utf8",
+    },
+  );
   if (hidden) process.stderr.write("\n"); // -s swallows the trailing newline
   return out;
 }
@@ -165,7 +169,9 @@ function onboardCredential(): void {
     ok("A sandbox credential is already set (shell env or .sandcastle/.env).");
     return;
   }
-  warn("No sandbox credential yet. The Seatbelt sandbox needs its own token (your Keychain can't cross in).");
+  warn(
+    "No sandbox credential yet. The Seatbelt sandbox needs its own token (your Keychain can't cross in).",
+  );
   let claude = false;
   try {
     execFileSync("claude", ["--version"], { stdio: "ignore" });
@@ -174,8 +180,12 @@ function onboardCredential(): void {
     /* claude CLI not installed */
   }
   if (claude) {
-    say("  Minting a subscription token now — follow the browser prompt, then copy the token it prints.");
-    say(`  (Prefer an API key? Press Ctrl-C, put ANTHROPIC_API_KEY in ${C(".sandcastle/.env")}, and re-run.)`);
+    say(
+      "  Minting a subscription token now — follow the browser prompt, then copy the token it prints.",
+    );
+    say(
+      `  (Prefer an API key? Press Ctrl-C, put ANTHROPIC_API_KEY in ${C(".sandcastle/.env")}, and re-run.)`,
+    );
     try {
       execFileSync("claude", ["setup-token"], { stdio: "inherit" });
     } catch {
@@ -183,7 +193,9 @@ function onboardCredential(): void {
     }
   } else {
     warn("The 'claude' CLI isn't installed, so I can't mint a token for you.");
-    say('  Get one with "claude setup-token" on a machine that has it, or use an Anthropic API key.');
+    say(
+      '  Get one with "claude setup-token" on a machine that has it, or use an Anthropic API key.',
+    );
   }
   const token = askHidden("  Paste the token (input hidden), or press Enter to abort: ").trim();
   if (!token) die("No token entered. Re-run when you have one.");

@@ -11,17 +11,32 @@ const never = () => 0;
 
 test("priority: review PRs > implement issues > explore issues; oldest first within a stage", () => {
   const { candidates } = buildCandidates({
-    reviewPrs: [{ number: 90, isDraft: true }, { number: 80, isDraft: true }],
-    implementIssues: [{ number: 12, labels: [] }, { number: 7, labels: [] }],
+    reviewPrs: [
+      { number: 90, isDraft: true },
+      { number: 80, isDraft: true },
+    ],
+    implementIssues: [
+      { number: 12, labels: [] },
+      { number: 7, labels: [] },
+    ],
     exploreIssues: [{ number: 3, labels: [] }],
     openPrHeads: [],
   });
-  assert.deepEqual(order(candidates), ["review#80", "review#90", "implement#7", "implement#12", "explore#3"]);
+  assert.deepEqual(order(candidates), [
+    "review#80",
+    "review#90",
+    "implement#7",
+    "implement#12",
+    "explore#3",
+  ]);
 });
 
 test("review dedup: a ready (non-draft) PR is excluded", () => {
   const { candidates, excluded } = buildCandidates({
-    reviewPrs: [{ number: 78, isDraft: false }, { number: 79, isDraft: true }],
+    reviewPrs: [
+      { number: 78, isDraft: false },
+      { number: 79, isDraft: true },
+    ],
   });
   assert.deepEqual(order(candidates), ["review#79"]);
   assert.equal(excluded[0]?.reason, "already ready (reviewed)");
@@ -29,7 +44,10 @@ test("review dedup: a ready (non-draft) PR is excluded", () => {
 
 test("implement dedup: an open PR on sandcastle-implement/issue-N excludes issue N only", () => {
   const { candidates, excluded } = buildCandidates({
-    implementIssues: [{ number: 76, labels: [] }, { number: 77, labels: [] }],
+    implementIssues: [
+      { number: 76, labels: [] },
+      { number: 77, labels: [] },
+    ],
     openPrHeads: ["sandcastle-implement/issue-76", "agent/implement/issue-77", "feature/x"],
   });
   // Cloud's agent/implement/issue-77 is a different namespace (ADR-0008) — doesn't dedup local.
@@ -85,7 +103,10 @@ test("pickNext: blocked implement falls through to explore; nothing runnable →
 test("heartbeat reports per-stage counts", () => {
   const { candidates } = buildCandidates({
     reviewPrs: [{ number: 1, isDraft: true }],
-    exploreIssues: [{ number: 2, labels: [] }, { number: 3, labels: [] }],
+    exploreIssues: [
+      { number: 2, labels: [] },
+      { number: 3, labels: [] },
+    ],
   });
   assert.equal(heartbeat(candidates), "1 PRs to review · 0 to implement · 2 to explore");
   assert.equal(heartbeat([]), "0 PRs to review · 0 to implement · 0 to explore");
