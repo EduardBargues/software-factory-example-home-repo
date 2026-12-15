@@ -1,0 +1,30 @@
+{
+  "files": {
+    ".claude/skills/wizard/template.sh": 47,
+    ".github/actions/load-shared-skills/action.yml": 7,
+    ".github/actions/run-agent/action.yml": 29,
+    ".github/workflows/auto-label.yml": 8,
+    ".github/workflows/morning-rebase.yml": 15,
+    ".gitignore": 7,
+    "sandcastle/bootstrap.ts": 29,
+    "sandcastle/explore-report.test.ts": 2,
+    "sandcastle/explore-report.ts": 14,
+    "sandcastle/gh.test.ts": 1,
+    "sandcastle/gh.ts": 16,
+    "sandcastle/onboard.ts": 62,
+    "sandcastle/poll.test.ts": 4,
+    "sandcastle/poll.ts": 84,
+    "sandcastle/report-core.ts": 11,
+    "sandcastle/review-report.test.ts": 1,
+    "sandcastle/review-report.ts": 14,
+    "sandcastle/run-explore.ts": 76,
+    "sandcastle/run-implement.ts": 191,
+    "sandcastle/run-review.ts": 137,
+    "sandcastle/seed/.env.example": 9,
+    "sandcastle/seed/.gitignore": 6,
+    "sandcastle/seed/start.sh": 26,
+    "scripts/e2e-local-factory.sh": 112,
+    "scripts/new-factory-repo.sh": 33,
+    "scripts/provision-local-factory-labels.sh": 20
+  }
+}

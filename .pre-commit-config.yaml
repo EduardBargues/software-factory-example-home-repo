@@ -55,6 +55,13 @@ repos:
 
   - repo: local
     hooks:
+      - id: check-comments
+        name: check comments (hub, working tree)
+        entry: uv run check-comments
+        language: system
+        args: [--baseline=.comment-baseline.json]
+        pass_filenames: false
+        always_run: true
       - id: mypy
         name: mypy (strict)
         entry: uv run mypy
