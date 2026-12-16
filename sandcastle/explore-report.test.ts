@@ -1,5 +1,3 @@
-// Deterministic tests for the explore report: parse the agent's JSON, validate, render the ONE
-// template. No network, no agent.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
