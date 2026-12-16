@@ -1,13 +1,3 @@
-// The explore report: the agent returns STRUCTURED DATA (one fenced ```json block), the runner
-// validates it deterministically and RENDERS the comment itself from one fixed template.
-//
-// Why: asking the model for markdown and then cleaning it up failed repeatedly — narration glued
-// onto the heading, sub-agent transcripts, host paths, a late "## Summary" after the verdict
-// (grill-bot #81, #83). Here the agent never writes the comment, so its shape can't drift:
-//   raw stdout ──► last ```json block ──► validate (schema below) ──► render ──► post + verdict label
-//                                             └─ invalid → post NOTHING, apply no label, log errors
-// Anything outside the JSON block (narration, sub-agent output) is ignored by construction.
-
 import { bullets, inline, isObj, makeChecker, parseLastJsonBlock } from "./report-core.ts";
 import type { CheckerOptions } from "./report-core.ts";
 
@@ -32,13 +22,10 @@ export type ExploreResult =
   | { ok: true; comment: string; verdict: Verdict }
   | { ok: false; errors: string[] };
 
-// Caps keep the comment a short report for the human gate — a transcript can't fit through them.
 const MAX = { request: 500, note: 300, item: 300, where: 10, list: 5, prs: 5 };
 
-/** The last fenced ```json block in the agent's stdout, parsed — or an error. */
 export const parseReportJson = parseLastJsonBlock;
 
-/** Validate the report object. Returns a list of human-readable errors ([] = valid). */
 export function validateReport(r: unknown, opts: CheckerOptions = {}): string[] {
   if (!isObj(r)) return ["the report must be a JSON object"];
   const c = makeChecker(opts);
@@ -86,7 +73,6 @@ export function validateReport(r: unknown, opts: CheckerOptions = {}): string[] 
   return c.errors;
 }
 
-/** Render a VALID report into the one fixed comment template. */
 export function renderReport(r: ExploreReport): string {
   return [
     "## Request",
@@ -115,9 +101,6 @@ export function renderReport(r: ExploreReport): string {
   ].join("\n");
 }
 
-/**
- * Agent stdout → { ok: true, comment, verdict } or { ok: false, errors }. Pure and deterministic.
- */
 export function buildExploreReport(raw: unknown, opts: CheckerOptions = {}): ExploreResult {
   const parsed = parseLastJsonBlock(raw);
   if (parsed.error) return { ok: false, errors: [parsed.error] };
