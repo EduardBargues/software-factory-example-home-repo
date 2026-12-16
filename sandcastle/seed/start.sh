@@ -30,6 +30,8 @@ mkdir -p "$CACHE"
 if [ ! -d "$CACHE/.git" ]; then
   git -C "$CACHE" init -q
   git -C "$CACHE" remote add origin "$HUB_REPO"
+else
+  git -C "$CACHE" remote set-url origin "$HUB_REPO"
 fi
 echo "[seed] pulling engine ${HUB_REPO}@${HUB_REF} -> ${CACHE}" >&2
 git -C "$CACHE" fetch -q --depth 1 origin "$HUB_REF" \
