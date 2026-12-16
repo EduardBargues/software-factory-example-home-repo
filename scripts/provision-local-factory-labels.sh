@@ -1,25 +1,7 @@
 #!/usr/bin/env bash
-# provision-local-factory-labels.sh — create the labels the LOCAL factory needs, idempotently.
-#
-# The ONE shared definition (home-repo #38) of the local factory's owner + verdict labels:
-#   owner axis (ADR-0006):  sf:local, sf:github
-#   verdict value (T5):     verdict:easy-call, verdict:needs-a-human, verdict:blocked
-# Called by scripts/new-factory-repo.sh (new repos) and setup-local-factory.sh (#39); run it by
-# hand to bring an existing repo up to date. Names/colors/descriptions are the ones piloted on
-# grill-bot (wayfinder T5 #53) — edit them HERE only.
-#
-# Idempotent: a missing label is created, a drifted one (color/description) is updated, a matching
-# one is left alone — so a second run makes no writes. The `agent:*` stage labels are NOT handled
-# here (new-factory-repo.sh mirrors those from the reference repo).
-#
-# Usage:
-#   scripts/provision-local-factory-labels.sh <owner/repo> [--dry-run]
-#
-# Auth: the caller's own `gh` login (needs write access to the repo's labels). No token handling.
 
 set -euo pipefail
 
-# name <TAB> color <TAB> description   — the single source of truth.
 LABELS="$(cat <<'EOF'
 sf:local	1d76db	Owner/provenance: handled by the local sandcastle runner (also marks its verdict)
 sf:github	8957e5	Owner/provenance: handled by the cloud runner (stamped by the run)
@@ -30,7 +12,16 @@ EOF
 )"
 
 die() { echo "error: $*" >&2; exit 1; }
-usage() { sed -n '2,18p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+usage() {
+  cat <<'USAGE'
+Usage:
+  scripts/provision-local-factory-labels.sh <owner/repo> [--dry-run]
+
+Creates the local factory's owner and verdict labels, updating drifted ones. Auth is the
+caller's own `gh` login (needs write access to the repo's labels).
+USAGE
+  exit "${1:-0}"
+}
 
 REPO=""
 DRY_RUN=false
@@ -43,11 +34,9 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ -n "$REPO" ] || usage 1
-# Validate the repo slug before passing it anywhere (owner/name, GitHub's allowed characters).
 [[ "$REPO" =~ ^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$ ]] || die "repo must be owner/name, got: $REPO"
 command -v gh >/dev/null || die "gh CLI not found"
 
-# Current labels as name<TAB>color<TAB>description (colors lowercased for comparison).
 existing="$(gh label list --repo "$REPO" --limit 500 --json name,color,description \
   --jq '.[] | [.name, (.color | ascii_downcase), .description] | @tsv')" \
   || die "could not list labels on $REPO (does it exist, and can your gh login see it?)"

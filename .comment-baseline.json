@@ -11,7 +11,6 @@
     "sandcastle/poll.test.ts": 4,
     "sandcastle/report-core.ts": 11,
     "sandcastle/review-report.test.ts": 1,
-    "sandcastle/review-report.ts": 14,
-    "scripts/provision-local-factory-labels.sh": 20
+    "sandcastle/review-report.ts": 14
   }
 }
