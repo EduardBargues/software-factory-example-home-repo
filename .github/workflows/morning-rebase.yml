@@ -1,11 +1,3 @@
-# morning-rebase (REUSABLE) — keep open PRs fresh.
-# Called by a child repo's thin caller on schedule / workflow_dispatch /
-# pull_request(labeled). The caller gates WHICH event runs it (and, for a label
-# run, that it's `agent:rebase`); this just does the rebase. Pure git — no agent.
-#
-# The push uses FACTORY_PAT (not GITHUB_TOKEN) so the rebased branch re-triggers
-# the PR's own CI. A conflict never force-merges: the run aborts that rebase,
-# leaves the branch untouched, and comments so a human rebases it by hand.
 name: morning-rebase
 
 on:
@@ -26,8 +18,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      # Defense-in-depth on a public repo: only a triage+ collaborator may trigger a
-      # label rebase. (GitHub already restricts who can label; we re-check.)
       - name: Authorize the labeler
         if: github.event_name == 'pull_request'
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
@@ -81,9 +71,6 @@ jobs:
             fi
 
             if git rebase "origin/$base"; then
-              # Push to an inline auth URL (persist-credentials is off), so a bare
-              # --force-with-lease has no remote-tracking ref and fails "(stale info)".
-              # Give the lease the value we just fetched so it stays safe over a URL push.
               exp="$(git rev-parse "origin/$head")"
               git push --force-with-lease="refs/heads/$head:$exp" "$auth" "HEAD:refs/heads/$head" \
                 && echo "rebased #$pr ($head onto $base)"
