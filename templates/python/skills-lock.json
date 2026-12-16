@@ -1,0 +1,6 @@
+{
+  "homeRepo": {
+    "repo": "@@OWNER@@/software-factory-example-home-repo",
+    "ref": "@@HUBREF@@"
+  }
+}

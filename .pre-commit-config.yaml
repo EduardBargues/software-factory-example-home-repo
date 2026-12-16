@@ -16,7 +16,9 @@ repos:
     hooks:
       - id: ruff-check
         args: [--fix]
+        exclude: ^templates/
       - id: ruff-format
+        exclude: ^templates/
 
   - repo: https://github.com/gitleaks/gitleaks
     rev: v8.30.1

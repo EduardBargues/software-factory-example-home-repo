@@ -1,0 +1,17 @@
+name: morning-rebase
+
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch: {}
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+jobs:
+  rebase:
+    if: github.event_name != 'pull_request' || github.event.label.name == 'agent:rebase'
+    uses: EduardBargues/software-factory-example-home-repo/.github/workflows/morning-rebase.yml@v0
+    secrets: inherit

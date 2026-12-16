@@ -1,0 +1,90 @@
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-toml
+      - id: check-json
+      - id: check-added-large-files
+      - id: check-merge-conflict
+      - id: detect-private-key
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+      - id: ruff-format
+
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
+
+  - repo: https://github.com/PyCQA/bandit
+    rev: 1.9.4
+    hooks:
+      - id: bandit
+        files: ^src/
+
+  - repo: https://github.com/rhysd/actionlint
+    rev: v1.7.12
+    hooks:
+      - id: actionlint
+
+  - repo: https://github.com/zizmorcore/zizmor-pre-commit
+    rev: v1.33.1
+    hooks:
+      - id: zizmor
+        args: [--offline]
+
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.11.0.1
+    hooks:
+      - id: shellcheck
+        args: [--severity=warning]
+
+  - repo: local
+    hooks:
+      - id: vulture
+        name: dead code (vulture)
+        entry: uv run vulture
+        language: system
+        pass_filenames: false
+        files: ^(src/|tests/|pyproject\.toml$)
+      - id: mypy
+        name: mypy (strict)
+        entry: uv run mypy
+        language: system
+        types: [python]
+        pass_filenames: false
+      - id: pytest
+        name: pytest (+coverage)
+        entry: uv run pytest
+        language: system
+        types: [python]
+        pass_filenames: false
+        always_run: true
+      - id: diff-cover
+        name: diff-cover (90% patch coverage vs origin/main)
+        entry: uv run diff-cover coverage.xml --compare-branch=origin/main --fail-under=90
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: pip-audit
+        name: pip-audit (dependency CVEs)
+        entry: uv run pip-audit
+        language: system
+        pass_filenames: false
+        always_run: true
+
+  - repo: https://github.com/EduardBargues/software-factory-example-home-repo
+    rev: v0
+    hooks:
+      - id: check-comments
+      - id: check-file-size
+        types: [python]
+      - id: check-test-conventions
+      - id: bump-coverage-baseline

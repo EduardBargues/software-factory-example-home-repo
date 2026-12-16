@@ -65,6 +65,13 @@ the one-time sandbox credential (`claude setup-token` → `CLAUDE_CODE_OAUTH_TOK
 labels" hint — then dispatches the task. Idempotent — safe to re-run. `--setup` stops after
 onboarding; `--once` / `--interval` / `--repo` pass through to `poll`.
 
+The seed reads two env vars of its own. Override them only to test a hub ref before it is released to `@v0`:
+
+| env | meaning | default |
+|-----|---------|---------|
+| `FACTORY_HUB_REPO` | the hub clone URL the seed pulls the engine from | the hub's GitHub URL |
+| `FACTORY_HUB_REF` | the hub ref the seed pulls (re-fetched every run, so a moved tag is picked up) | `v0` |
+
 The seed sets two env vars the engine reads, so the engine is repo-agnostic:
 
 | env | meaning | default |
