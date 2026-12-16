@@ -1,6 +1,5 @@
 {
   "files": {
-    ".github/workflows/auto-label.yml": 7,
     ".gitignore": 7,
     "sandcastle/explore-report.test.ts": 2,
     "sandcastle/gh.test.ts": 1,
