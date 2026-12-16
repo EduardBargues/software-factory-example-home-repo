@@ -1,6 +1,5 @@
 {
   "files": {
-    ".gitignore": 7,
     "sandcastle/explore-report.test.ts": 2,
     "sandcastle/gh.test.ts": 1,
     "sandcastle/poll.test.ts": 4,

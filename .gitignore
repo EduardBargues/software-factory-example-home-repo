@@ -1,21 +1,15 @@
-# Course skills (git-ignored; not committed)
 .claude/skills/course-*
 
-# Local, machine-specific Claude config — never committed
 .claude/settings.local.json
 
-# Agent git worktrees (Claude Code) — local checkouts, never committed
 .claude/worktrees/
 
-# Secrets — never commit (home repo holds no secrets by design)
 .env
 .env.*
 *.pem
 credentials
 aws.json
 
-# Local sandcastle engine deps — npm-installed into the per-ref cache
-# (~/.factory/sandcastle/<ref>/), never committed; this guards an in-place exercise of the engine.
 sandcastle/node_modules/
 sandcastle/.test-scratch/
 
@@ -29,7 +23,6 @@ coverage.xml
 *.egg-info/
 build/
 
-# OS / editor
 .DS_Store
 *.swp
 .idea/
