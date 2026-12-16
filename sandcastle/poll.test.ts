@@ -1,5 +1,3 @@
-// Deterministic tests for the unified loop's selection logic (poll.ts) — no gh, no network.
-// Run: (cd sandcastle && npm test)   — uses the built-in node:test runner, no dependencies.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildCandidates, pickNext, heartbeat, attemptKey } from "./poll.ts";
@@ -50,7 +48,6 @@ test("implement dedup: an open PR on sandcastle-implement/issue-N excludes issue
     ],
     openPrHeads: ["sandcastle-implement/issue-76", "agent/implement/issue-77", "feature/x"],
   });
-  // Cloud's agent/implement/issue-77 is a different namespace (ADR-0008) — doesn't dedup local.
   assert.deepEqual(order(candidates), ["implement#77"]);
   assert.equal(excluded[0]?.reason, "open PR exists");
 });
@@ -83,7 +80,7 @@ test("pickNext: first runnable wins; blocked issues are skipped; review is never
   const asked: number[] = [];
   const { pick } = pickNext(candidates, (c) => (asked.push(c.number), 9));
   assert.equal(`${pick?.stage}#${pick?.number}`, "review#50");
-  assert.deepEqual(asked, []); // review picked without any blocker lookup
+  assert.deepEqual(asked, []);
 });
 
 test("pickNext: blocked implement falls through to explore; nothing runnable → null", () => {
