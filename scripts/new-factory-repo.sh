@@ -1,21 +1,4 @@
 #!/usr/bin/env bash
-# new-factory-repo.sh — stand up a new factory child repo, mirroring an existing one.
-#
-# Automates docs/factory/NEW-REPO-CHECKLIST.md steps 0 (scaffold), 1 (branch
-# protection), 2 (labels), 6 (hub wiring hint). The steps that need a human —
-# 3 (secrets), 4 (Anthropic WIF), 5 (AWS OIDC) — are PRINTED at the end, not done.
-#
-# It copies the generic factory machinery verbatim from a reference child
-# (default: the Python app) and generates clean per-repo files, including a
-# minimal pyproject + a stub src/ and tests/ so the `brakes` check is green from
-# the first commit. Assumes the reference (and therefore the new child) is Python.
-#
-# Usage:
-#   scripts/new-factory-repo.sh <name> [--owner O] [--reference R] [--description "..."] [--dry-run]
-#
-# Example:
-#   scripts/new-factory-repo.sh software-factory-example-grill-bot \
-#     --description "Slack grilling bot for the software factory."
 
 set -euo pipefail
 
@@ -26,7 +9,19 @@ DRY_RUN=false
 NAME=""
 
 die() { echo "error: $*" >&2; exit 1; }
-usage() { sed -n '3,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+usage() {
+  cat <<'USAGE'
+Usage:
+  scripts/new-factory-repo.sh <name> [--owner O] [--reference R] [--description "..."] [--dry-run]
+
+Example:
+  scripts/new-factory-repo.sh software-factory-example-grill-bot \
+    --description "Slack grilling bot for the software factory."
+
+Assumes the reference (and therefore the new child) is Python.
+USAGE
+  exit "${1:-0}"
+}
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -47,10 +42,8 @@ HUB_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 PARENT_DIR="$(cd "$HUB_DIR/.." && pwd)"
 REF_DIR="$PARENT_DIR/$REFERENCE"
 DEST_DIR="$PARENT_DIR/$NAME"
-# Python package name: strip the common prefix, make it an identifier.
 PKG="$(printf '%s' "$NAME" | sed 's/^software-factory-example-//; s/[^a-zA-Z0-9]/_/g')"
 
-# --- preconditions ---
 command -v gh >/dev/null || die "gh CLI not found"
 command -v git >/dev/null || die "git not found"
 [ -d "$REF_DIR" ] || die "reference repo not found at $REF_DIR (clone it as a sibling)"
@@ -70,14 +63,12 @@ echo
 
 run() { if $DRY_RUN; then echo "+ $*"; else "$@"; fi; }
 
-# Substitute @@placeholders@@ in a generated file (pipe-delimited so / is safe).
 subst() {
   $DRY_RUN && return 0
   sed -e "s|@@NAME@@|$NAME|g" -e "s|@@PKG@@|$PKG|g" -e "s|@@OWNER@@|$OWNER|g" \
       -e "s|@@DESC@@|$DESCRIPTION|g" -e "s|@@HUBREF@@|$HUB_REF|g" "$1" >"$1.tmp" && mv "$1.tmp" "$1"
 }
 
-# --- 0. scaffold: copy generic machinery verbatim ---
 echo "==> 0. Scaffold (copy generic machinery from $REFERENCE)"
 GENERIC=(
   ".github/workflows/auto-label.yml"
@@ -106,7 +97,6 @@ for rel in "${GENERIC[@]}"; do
   run cp -p "$REF_DIR/$rel" "$DEST_DIR/$rel"
 done
 
-# docs/agents/issue-tracker.md — copy and repoint to the new repo.
 if [ -f "$REF_DIR/docs/agents/issue-tracker.md" ]; then
   echo "  copy  docs/agents/issue-tracker.md (repointed)"
   run mkdir -p "$DEST_DIR/docs/agents"
@@ -115,10 +105,6 @@ if [ -f "$REF_DIR/docs/agents/issue-tracker.md" ]; then
   fi
 fi
 
-# --- 0a. seed the local sandcastle runner (hub-pulled; home-repo #28) ---
-# The child carries only the THIN SEED + per-repo config; the runner engine is pulled from the
-# hub at @v0 into ~/.factory/sandcastle/<ref>/ on first use (local analogue of load-shared-skills).
-# The seed template is hub-owned, so a seed fix propagates to new repos from one place.
 echo "==> 0a. Seed the local sandcastle runner (.sandcastle/ — pulls the engine from the hub)"
 if [ -d "$HUB_DIR/sandcastle/seed" ]; then
   run mkdir -p "$DEST_DIR/.sandcastle"
@@ -131,7 +117,6 @@ else
   echo "  skip (hub seed template missing): sandcastle/seed/"
 fi
 
-# --- 0b. generate clean per-repo files ---
 echo "==> 0b. Generate per-repo files"
 gen() { echo "  gen   $1"; $DRY_RUN && return 0; mkdir -p "$DEST_DIR/$(dirname "$1")"; cat >"$DEST_DIR/$1"; }
 
@@ -260,7 +245,6 @@ gen "src/@@PKG@@/__init__.py" <<'EOF'
 
 __version__ = "0.0.0"
 EOF
-# gen() substitutes nothing; fix the package dir name and placeholders now.
 if ! $DRY_RUN; then
   mv "$DEST_DIR/src/@@PKG@@" "$DEST_DIR/src/$PKG"
   subst "$DEST_DIR/src/$PKG/__init__.py"
@@ -424,7 +408,6 @@ EOF
 run mkdir -p "$DEST_DIR/docs/adr"
 $DRY_RUN || : >"$DEST_DIR/docs/adr/.gitkeep"
 
-# --- 0c. lockfile + initial commit + create + push ---
 echo "==> 0c. Lockfile, commit, create, push"
 if command -v uv >/dev/null; then
   run bash -c "cd '$DEST_DIR' && uv lock"
@@ -434,7 +417,6 @@ fi
 run bash -c "cd '$DEST_DIR' && git init -q -b main && git add -A && git commit -q -m 'Scaffold factory child repo (new-factory-repo.sh)'"
 run gh repo create "$OWNER/$NAME" --public --source="$DEST_DIR" --remote=origin --push --description "$DESCRIPTION"
 
-# --- 1. branch protection ---
 echo "==> 1. Branch protection (require 'brakes' strict, PRs, enforce admins, no force-push/delete)"
 run gh api -X PUT "repos/$OWNER/$NAME/branches/main/protection" \
   --input - <<'EOF'
@@ -448,7 +430,6 @@ run gh api -X PUT "repos/$OWNER/$NAME/branches/main/protection" \
 }
 EOF
 
-# --- 2. labels (mirror the reference) ---
 echo "==> 2. Factory labels (mirrored from $REFERENCE)"
 for l in agent:explore agent:implement agent:review agent:rebase; do
   meta="$(gh label list --repo "$OWNER/$REFERENCE" --json name,color,description \
@@ -457,10 +438,8 @@ for l in agent:explore agent:implement agent:review agent:rebase; do
   [ -n "$color" ] || { color="ededed"; desc="factory: $l"; }
   run gh label create "$l" --repo "$OWNER/$NAME" --color "$color" --description "$desc" --force
 done
-# Local-factory owner + verdict labels (sf:*, verdict:*) — from the one shared definition (#38).
 run "$SCRIPT_DIR/provision-local-factory-labels.sh" "$OWNER/$NAME"
 
-# --- 6 + manual steps ---
 cat <<EOF
 
 ==> DONE (mechanical steps). Remaining — need a human:

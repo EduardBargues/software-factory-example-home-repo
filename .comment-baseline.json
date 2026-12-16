@@ -17,7 +17,6 @@
     "sandcastle/seed/.env.example": 9,
     "sandcastle/seed/.gitignore": 6,
     "sandcastle/seed/start.sh": 26,
-    "scripts/new-factory-repo.sh": 33,
     "scripts/provision-local-factory-labels.sh": 20
   }
 }
