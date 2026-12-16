@@ -8,7 +8,7 @@ on:
         default: claude-sonnet-5-5
       max-open-prs:
         type: number
-        default: 2
+        default: 1
     secrets:
       FACTORY_PAT:
         required: true
