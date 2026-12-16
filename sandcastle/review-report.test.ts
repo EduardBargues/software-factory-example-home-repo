@@ -1,4 +1,3 @@
-// Deterministic tests for the review report contract. No network, no agent.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildReviewReport, renderReviewReport, validateReviewReport } from "./review-report.ts";
