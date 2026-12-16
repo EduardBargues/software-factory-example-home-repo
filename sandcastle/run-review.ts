@@ -3,28 +3,19 @@
 import { run, claudeCode } from "@ai-hero/sandcastle";
 import { seatbelt } from "@ai-hero/sandcastle/sandboxes/seatbelt";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { homedir, tmpdir } from "node:os";
 import { messageOf, preservedWorktreeOf } from "./errors.ts";
 import { gh } from "./gh.ts";
+import { HUB_HOOKS_REF, SETUP_COMMAND, provisionSandbox } from "./sandbox-provisioning.ts";
 import { buildReviewReport } from "./review-report.ts";
 
 const MODEL = process.env.SANDCASTLE_REVIEW_MODEL ?? "claude-opus-4-8";
 const STACK = "python";
 
 const MAX_TURNS = Number(process.env.SANDCASTLE_REVIEW_MAX_TURNS ?? 250);
-
-const SETUP_COMMAND = [
-  "uv sync --locked",
-  "uv run pre-commit install-hooks",
-  'HOOKS_DIR="$(git rev-parse --show-toplevel)/.factory/hooks"',
-  'mkdir -p "$HOOKS_DIR"',
-  `printf '%s\\n' '#!/usr/bin/env bash' 'exec uv run pre-commit run' > "$HOOKS_DIR/pre-commit"`,
-  'chmod +x "$HOOKS_DIR/pre-commit"',
-  'git config --global core.hooksPath "$HOOKS_DIR"',
-].join(" && ");
 
 const BOT_NAME = "software-factory";
 const BOT_EMAIL = "software-factory@users.noreply.github.com";
@@ -182,33 +173,18 @@ console.error(
   `[review] PR #${number} — sandcastle Seatbelt sandbox, model ${MODEL}, branch ${headRefName}…`,
 );
 
-const ROOT_PYPROJECT = join(REPO_ROOT, "pyproject.toml");
-const uvWalkMounts = existsSync(ROOT_PYPROJECT)
-  ? [{ hostPath: ROOT_PYPROJECT, sandboxPath: ROOT_PYPROJECT, readonly: true }]
-  : [];
-
-const FACTORY = join(homedir(), ".factory");
-const UV_PYTHON_DIR = join(FACTORY, "sandcastle-uv-python");
-const UV_CACHE_DIR = join(FACTORY, "sandcastle-uv-cache");
-const PRE_COMMIT_HOME = join(FACTORY, "sandcastle-precommit");
-const SANDBOX_TMP = join(FACTORY, "sandcastle-tmp");
-for (const d of [UV_PYTHON_DIR, UV_CACHE_DIR, PRE_COMMIT_HOME, SANDBOX_TMP])
-  mkdirSync(d, { recursive: true });
-Object.assign(authEnv, {
-  UV_PYTHON_INSTALL_DIR: UV_PYTHON_DIR,
-  UV_CACHE_DIR,
-  PRE_COMMIT_HOME,
-  PIP_INDEX_URL: "https://pypi.org/simple",
-  TMPDIR: SANDBOX_TMP,
-  TMPPREFIX: join(SANDBOX_TMP, "zsh"),
-});
-const mounts = [
-  ...uvWalkMounts,
-  { hostPath: UV_PYTHON_DIR, sandboxPath: UV_PYTHON_DIR, readonly: false },
-  { hostPath: UV_CACHE_DIR, sandboxPath: UV_CACHE_DIR, readonly: false },
-  { hostPath: PRE_COMMIT_HOME, sandboxPath: PRE_COMMIT_HOME, readonly: false },
-  { hostPath: SANDBOX_TMP, sandboxPath: SANDBOX_TMP, readonly: false },
-];
+let provisioning;
+try {
+  provisioning = provisionSandbox(REPO_ROOT, HERE);
+} catch (err) {
+  console.error(`[review] could not resolve the hub's ${HUB_HOOKS_REF} tag: ${messageOf(err)}`);
+  process.exit(1);
+}
+console.error(
+  `[review] hub hooks ${HUB_HOOKS_REF} = ${provisioning.hubCommit.slice(0, 12)} (pre-commit cache keyed by it).`,
+);
+Object.assign(authEnv, provisioning.env);
+const mounts = provisioning.mounts;
 
 let result;
 try {

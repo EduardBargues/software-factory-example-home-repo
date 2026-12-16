@@ -1,0 +1,153 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  HUB_HOOKS_REF,
+  SETUP_COMMAND,
+  preCommitHomeFor,
+  provisionSandbox,
+  resolveHubRef,
+} from "./sandbox-provisioning.ts";
+
+function git(cwd: string, ...args: string[]): string {
+  return execFileSync(
+    "git",
+    [
+      "-C",
+      cwd,
+      "-c",
+      "user.name=test",
+      "-c",
+      "user.email=test@example.invalid",
+      "-c",
+      "commit.gpgsign=false",
+      "-c",
+      "tag.gpgsign=false",
+      ...args,
+    ],
+    { encoding: "utf8" },
+  ).trim();
+}
+
+function withScratch(fn: (dir: string) => void): void {
+  const root = join(dirname(fileURLToPath(import.meta.url)), ".test-scratch");
+  mkdirSync(root, { recursive: true });
+  const dir = mkdtempSync(join(root, "sandbox-provisioning-"));
+  try {
+    fn(dir);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+function fakeHub(dir: string): string {
+  const hub = join(dir, "hub");
+  mkdirSync(hub);
+  git(hub, "init", "-q");
+  git(hub, "commit", "-q", "--allow-empty", "-m", "first");
+  git(hub, "tag", HUB_HOOKS_REF);
+  return hub;
+}
+
+function fakeEngine(dir: string, hub: string): string {
+  const engine = join(dir, "cache");
+  mkdirSync(engine);
+  git(engine, "init", "-q");
+  git(engine, "remote", "add", "origin", hub);
+  return engine;
+}
+
+function moveTag(hub: string): void {
+  git(hub, "commit", "-q", "--allow-empty", "-m", "next");
+  git(hub, "tag", "-f", HUB_HOOKS_REF);
+}
+
+test("the hub ref resolves to the commit the tag points at", () => {
+  withScratch((dir) => {
+    const hub = fakeHub(dir);
+    assert.equal(resolveHubRef(hub, HUB_HOOKS_REF), git(hub, "rev-parse", "HEAD"));
+  });
+});
+
+test("a missing tag is an error naming the hub and the tag", () => {
+  withScratch((dir) => {
+    const hub = fakeHub(dir);
+    assert.throws(() => resolveHubRef(hub, "v9"), /has no tag v9/);
+  });
+});
+
+test("a tag that only shares a suffix with the wanted one is not taken for it", () => {
+  const lsRemote = () => "abc\trefs/tags/old/v0\n";
+  assert.throws(() => resolveHubRef("hub", "v0", lsRemote), /has no tag v0/);
+});
+
+test("without a v0 move the next run reuses the warm pre-commit cache", () => {
+  withScratch((dir) => {
+    const hub = fakeHub(dir);
+    const engine = fakeEngine(dir, hub);
+    const factory = join(dir, "factory");
+    const first = provisionSandbox(dir, engine, factory);
+    writeFileSync(join(first.env.PRE_COMMIT_HOME!, "db.db"), "warm");
+
+    const second = provisionSandbox(dir, engine, factory);
+
+    assert.equal(second.env.PRE_COMMIT_HOME, first.env.PRE_COMMIT_HOME);
+    assert.ok(existsSync(join(second.env.PRE_COMMIT_HOME!, "db.db")));
+  });
+});
+
+test("after v0 moves the next run gets an empty pre-commit cache and the old one is removed", () => {
+  withScratch((dir) => {
+    const hub = fakeHub(dir);
+    const engine = fakeEngine(dir, hub);
+    const factory = join(dir, "factory");
+    const before = provisionSandbox(dir, engine, factory);
+    writeFileSync(join(before.env.PRE_COMMIT_HOME!, "db.db"), "stale");
+
+    moveTag(hub);
+    const after = provisionSandbox(dir, engine, factory);
+
+    assert.notEqual(after.hubCommit, before.hubCommit);
+    assert.equal(after.hubCommit, git(hub, "rev-parse", "HEAD"));
+    assert.deepEqual(readdirSync(after.env.PRE_COMMIT_HOME!), []);
+    assert.equal(existsSync(before.env.PRE_COMMIT_HOME!), false);
+  });
+});
+
+test("a cache from before keying by hub commit is cleared on the first run", () => {
+  withScratch((dir) => {
+    const root = join(dir, "sandcastle-precommit");
+    mkdirSync(join(root, "repoabc123"), { recursive: true });
+    writeFileSync(join(root, "db.db"), "legacy");
+
+    preCommitHomeFor(root, "f00d");
+
+    assert.deepEqual(readdirSync(root), ["f00d"]);
+  });
+});
+
+test("the sandbox mounts its pre-commit cache read-write at the same path", () => {
+  withScratch((dir) => {
+    const hub = fakeHub(dir);
+    const { env, mounts } = provisionSandbox(dir, fakeEngine(dir, hub), join(dir, "factory"));
+    assert.ok(
+      mounts.some(
+        (m) => m.hostPath === env.PRE_COMMIT_HOME && m.sandboxPath === m.hostPath && !m.readonly,
+      ),
+    );
+  });
+});
+
+test("hook installs in the sandbox use the repo's pip config", () => {
+  assert.match(
+    SETUP_COMMAND,
+    /export PIP_CONFIG_FILE="\$TOP\/\.config\/pip\/pip\.conf" && uv sync/,
+  );
+  assert.match(
+    SETUP_COMMAND,
+    /'export PIP_CONFIG_FILE="\$\(git rev-parse --show-toplevel\)\/\.config\/pip\/pip\.conf"' 'exec uv run pre-commit run'/,
+  );
+});
