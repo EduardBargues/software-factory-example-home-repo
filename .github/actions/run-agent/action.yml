@@ -1,10 +1,3 @@
-# The factory's single swappable agent definition.
-# Every task invokes the harness through here, so changing the model, CLI, or
-# auth is a one-file change. v1 harness: the Claude Code CLI run headless
-# (`claude -p`), authenticated via GitHub OIDC -> Anthropic Workload Identity
-# Federation. No long-lived credential is stored anywhere: GitHub mints a
-# short-lived OIDC token per run, and the CLI exchanges it for a short-lived
-# Claude token scoped to this repo. The workflow must grant `id-token: write`.
 name: run-agent
 description: Run the factory's agent harness (claude -p) with a prompt and return its final text.
 
@@ -12,9 +5,6 @@ inputs:
   prompt:
     description: The task prompt for the agent (trusted; never interpolate untrusted issue text here).
     required: true
-  # Federation identifiers (NOT credentials): useless without a valid GitHub OIDC
-  # token from this repo. Passed from repo secrets only to keep the Anthropic org
-  # out of the public repo, not because possessing them grants access.
   federation-rule-id:
     description: Anthropic WIF federation rule id (fdrl_...).
     required: true
@@ -63,8 +53,6 @@ runs:
         OIDC_AUDIENCE: https://api.anthropic.com
       run: |
         set -euo pipefail
-        # Requires the job's `id-token: write` permission; the runner then provides
-        # the request token/url env vars used below.
         tokfile="$(mktemp)"
         curl -sS -H "Authorization: Bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
           "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${OIDC_AUDIENCE}" \
@@ -75,9 +63,6 @@ runs:
     - id: agent
       shell: bash
       env:
-        # With these set and no ANTHROPIC_API_KEY/ANTHROPIC_AUTH_TOKEN, the CLI
-        # exchanges the OIDC token (ANTHROPIC_IDENTITY_TOKEN_FILE, exported above)
-        # for a short-lived Claude token and refreshes it as needed.
         ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ steps.oidc.outputs.token-file }}
         ANTHROPIC_FEDERATION_RULE_ID: ${{ inputs.federation-rule-id }}
         ANTHROPIC_ORGANIZATION_ID: ${{ inputs.organization-id }}
@@ -90,16 +75,8 @@ runs:
         AGENT_PERM: ${{ inputs.permission-mode }}
         OIDC_AUDIENCE: https://api.anthropic.com
       run: |
-        # Drop errexit (`+e`) so a non-zero `claude -p` reaches the diagnostic block
-        # below instead of aborting the step silently; keep nounset + pipefail.
         set +e -uo pipefail
-        # Precedence foot-gun: a static credential (even empty) shadows federation.
         unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN || true
-        # Keep the OIDC token fresh. A GitHub-issued identity token expires ~5 min
-        # after issuance, but a long run re-exchanges it later (observed: jwt_expired
-        # ~14 min in). The SDK re-reads ANTHROPIC_IDENTITY_TOKEN_FILE on each exchange,
-        # so re-mint it in the background (same audience as the initial mint) with an
-        # atomic rename, so the SDK never reads a half-written file.
         refresh_oidc() {
           while true; do
             sleep 180
@@ -114,9 +91,6 @@ runs:
           done
         }
         refresh_oidc & refresher_pid=$!
-        # Capture stdout/stderr to files (not a swallowing $()) so a failure is
-        # visible in the logs instead of a black box. Drop `set -e` for the call
-        # and handle the exit code ourselves.
         out="$(mktemp)"; err="$(mktemp)"
         claude -p "$AGENT_PROMPT" \
           --model "$AGENT_MODEL" \
@@ -125,15 +99,13 @@ runs:
           --disallowedTools "$AGENT_DISALLOWED" \
           --output-format text >"$out" 2>"$err"
         rc=$?
-        kill "$refresher_pid" 2>/dev/null || true  # stop the OIDC refresher
+        kill "$refresher_pid" 2>/dev/null || true
         if [ "$rc" -ne 0 ]; then
-          # Surface what claude emitted, redacting any short-lived token.
           redact='s/sk-ant-[A-Za-z0-9_-]*/<redacted>/g'
           echo "::group::claude stderr"; sed -E "$redact" "$err" >&2; echo "::endgroup::"
           echo "::group::claude stdout"; sed -E "$redact" "$out"; echo "::endgroup::"
           echo "::error::claude -p exited $rc"
         fi
-        # Always publish whatever text we got, so a downstream step can use it (or fall back).
         {
           echo "response<<__RUNAGENT_EOF__"
           cat "$out"
