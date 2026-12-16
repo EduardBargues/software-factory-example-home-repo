@@ -1,22 +1,7 @@
-// The runners' one way to call `gh` (the developer's own auth — never FACTORY_PAT), with a bounded
-// retry on TRANSIENT network failures. Why: a single TLS handshake timeout on the verdict-label write
-// lost a whole explore run (grill-bot #82) — the comment landed, the label didn't, and the loop's
-// attempted-set never retries in the same session.
-//
-// Retry is safe by construction:
-//   - idempotent calls (reads, label add/remove, `pr ready`, `pr edit`) retry on any transient error;
-//   - CREATES (`issue comment`, `pr comment`, `pr create`) pass { create: true } and retry ONLY when
-//     the request provably never reached GitHub (DNS / connect / TLS handshake). A timeout AFTER the
-//     request was sent may have succeeded server-side, so a create never retries on it — no
-//     duplicate comments or PRs.
-// Non-transient errors (404, validation, auth) are thrown immediately.
-
 import { execFileSync } from "node:child_process";
 
-// The request never left this machine — safe to retry anything.
 const NOT_SENT_RE =
   /TLS handshake timeout|dial tcp|no such host|connection refused|network is unreachable|could not resolve host/i;
-// Transient, but the request MAY have reached GitHub — retry only idempotent calls.
 const MAYBE_SENT_RE =
   /HTTP 50[234]|i\/o timeout|connection reset|unexpected EOF|timeout awaiting response headers|context deadline exceeded/i;
 
@@ -39,7 +24,6 @@ const field = (e: unknown, key: "stderr" | "message"): string => {
 
 const errText = (e: unknown): string => `${field(e, "stderr")}\n${field(e, "message")}`;
 
-/** Whether a failed gh call may be retried. */
 export function isRetryable(err: unknown, { create = false }: { create?: boolean } = {}): boolean {
   const t = errText(err);
   if (NOT_SENT_RE.test(t)) return true;
@@ -49,9 +33,6 @@ export function isRetryable(err: unknown, { create = false }: { create?: boolean
 const sleepSync = (ms: number): string =>
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
-/**
- * Factory: a `gh(args, opts)` with injectable exec/sleep/log (tests) — production uses `gh` below.
- */
 export function makeGh({
   exec = (args: string[]) =>
     execFileSync("gh", args, { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 }),
