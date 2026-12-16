@@ -1,9 +1,3 @@
-# load-shared-skills — bring the home repo's shared skills into the working tree.
-# The home repo is the single source of truth for skills (home-repo ADR-0002).
-# This repo's CI has only its own checkout, so before an agent runs we clone the
-# home repo at the PINNED ref recorded in skills-lock.json and copy its skills
-# into .claude/skills/ (ephemeral, never committed). The home repo is PUBLIC, so
-# no token is needed. Bumping the pin is a PR through the normal brakes.
 name: load-shared-skills
 description: Check out the home repo at the pinned ref and copy its shared skills into the working tree.
 
@@ -21,7 +15,6 @@ runs:
         [ -n "$ref" ] && [ "$ref" != "null" ] || { echo "::error::homeRepo.ref not set in skills-lock.json"; exit 1; }
 
         tmp="$(mktemp -d)"
-        # Fetch exactly the pinned ref (tag, branch, or SHA) from the public home repo.
         git -C "$tmp" init -q
         git -C "$tmp" remote add origin "https://github.com/${repo}.git"
         git -C "$tmp" fetch -q --depth 1 origin "$ref"
