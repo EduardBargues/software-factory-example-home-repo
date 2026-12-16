@@ -4,7 +4,6 @@
     ".github/workflows/auto-label.yml": 7,
     ".github/workflows/morning-rebase.yml": 13,
     ".gitignore": 7,
-    "sandcastle/bootstrap.ts": 29,
     "sandcastle/explore-report.test.ts": 2,
     "sandcastle/explore-report.ts": 14,
     "sandcastle/gh.test.ts": 1,
