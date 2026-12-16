@@ -1,18 +1,8 @@
-// Shared core of the runners' STRUCTURED report contracts (explore-report.ts, review-report.ts).
-//
-// The pattern: the agent ends with one fenced ```json block; the runner parses the LAST such block,
-// validates it deterministically, and renders the posted comment itself from a fixed template.
-// Anything outside the block (narration, sub-agent output) is ignored by construction, and an
-// invalid report is never posted (each runner fails closed).
-
-// Anything that would leak the developer's machine into a public comment.
 const HOST_LEAK_RE =
   /(?:^|[\s`'"(])(?:\/Users\/|\/home\/|\/private\/|\/var\/folders\/|~\/)|\.sandcastle\/worktrees/;
 const HTML_RE = /<\/?[A-Za-z!][^>]*>/;
-// A repo-relative path, optional :line or :start-end. No leading "/", "~", or "..".
 export const PATH_RE = /^(?!\/)(?!~)(?!.*(?:^|\/)\.\.(?:\/|$))[A-Za-z0-9_.\-/]+(?::\d+(?:-\d+)?)?$/;
 
-/** The last fenced ```json block in the agent's stdout, parsed — or an error. */
 export type Parsed = { data: unknown; error?: undefined } | { data?: undefined; error: string };
 
 export type CheckerOptions = { repoRoot?: string | undefined; home?: string | undefined };
@@ -49,10 +39,6 @@ export function parseLastJsonBlock(raw: unknown): Parsed {
 export const isObj = (v: unknown): v is Record<string, unknown> =>
   v !== null && typeof v === "object" && !Array.isArray(v);
 
-/**
- * A validator bound to one error list: str / oneOf / list / obj / path / bool / known.
- * `opts.repoRoot` / `opts.home` are rejected verbatim anywhere they appear.
- */
 export function makeChecker({ repoRoot, home }: CheckerOptions = {}): Checker {
   const errors: string[] = [];
   const c: Checker = {
@@ -100,7 +86,6 @@ export function makeChecker({ repoRoot, home }: CheckerOptions = {}): Checker {
   return c;
 }
 
-// One line, and an @mention can't notify anyone (zero-width space after "@").
 export const inline = (s: string): string =>
   s
     .replace(/\s+/g, " ")
