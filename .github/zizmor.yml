@@ -1,7 +1,7 @@
 rules:
   adhoc-packages:
     ignore:
-      - action.yml:57
+      - action.yml:47
   unpinned-uses:
     config:
       policies:
