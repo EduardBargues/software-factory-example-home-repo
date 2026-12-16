@@ -47,7 +47,9 @@ keeps the engines stack-agnostic. Reading `stack` from `factory-lock.json` and a
   ref**. The pin is a `HUB_REF` constant in the seed — there is **no new lockfile** to bump.
 - **Per-ref cache** at `~/.factory/sandcastle/<ref>/`: cloned + `npm ci`'d **once**
   (`bootstrap.ts`, guarded by a lockfile-hash stamp), then reused across repos and across
-  poller ticks. Different refs never clash.
+  poller ticks. Different refs never clash. The stamp lives inside `node_modules/` (untracked,
+  wiped with it), so it can't drift from the installed tree and survives the seed's
+  `git reset --hard`.
 
 ## How a child invokes it
 
