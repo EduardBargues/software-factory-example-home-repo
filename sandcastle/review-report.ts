@@ -1,13 +1,3 @@
-// The review report: the agent returns STRUCTURED DATA (one fenced ```json block); the runner
-// validates it — including against what the runner itself observed (did fix commits happen?) — and
-// RENDERS the PR comment from one fixed template. Same pattern as explore-report.ts.
-//
-// Why: free-text review summaries leaked the agent's working narration onto the PR (grill-bot
-// PR #85), and the rule "a blocking finding can never be called good-as-is" lived only in prompt
-// prose. Here it is enforced in code:
-//   raw stdout ──► last ```json block ──► validate (schema + consistency) ──► render ──► push/comment/ready
-//                                             └─ invalid → push NOTHING, post NOTHING, PR stays draft
-
 import { bullets, inline, isObj, makeChecker, parseLastJsonBlock } from "./report-core.ts";
 import type { CheckerOptions } from "./report-core.ts";
 
@@ -31,10 +21,6 @@ export type ReviewResult =
   | { ok: false; errors: string[] };
 const MAX = { note: 300, findings: 10, criteria: 15, fixes: 10, risks: 5 };
 
-/**
- * Validate the review object. `fixesMade` is the runner's OWN observation (fix commits exist), so the
- * report can't claim "no fixes" over real commits, or fixes that never happened.
- */
 export function validateReviewReport(
   r: unknown,
   { fixesMade, ...opts }: ReviewOptions = {},
@@ -75,9 +61,8 @@ export function validateReviewReport(
     c.oneOf("verdict.value", o.value, REVIEW_VERDICTS);
     c.str("verdict.reason", o.reason, MAX.note);
   });
-  if (c.errors.length) return c.errors; // consistency checks need a well-shaped report
+  if (c.errors.length) return c.errors;
 
-  // Consistency — the verdict must follow from the findings and from what actually happened.
   const report = r as ReviewReport;
   const findings = report.standards.findings;
   const blocking = findings.some((f) => f.kind === "blocking");
@@ -111,7 +96,6 @@ export function validateReviewReport(
 
 const where = (path: string | null | undefined): string => (path ? `\`${path}\` — ` : "");
 
-/** Render a VALID review into the one fixed PR-comment template (header/footer added by the runner). */
 export function renderReviewReport(r: ReviewReport): string {
   const findings = r.standards.findings;
   return [
@@ -135,7 +119,6 @@ export function renderReviewReport(r: ReviewReport): string {
   ].join("\n");
 }
 
-/** Agent stdout → { ok: true, body, verdict } or { ok: false, errors }. Pure and deterministic. */
 export function buildReviewReport(raw: unknown, opts: ReviewOptions = {}): ReviewResult {
   const parsed = parseLastJsonBlock(raw);
   if (parsed.error) return { ok: false, errors: [parsed.error] };
