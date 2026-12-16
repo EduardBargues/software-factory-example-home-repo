@@ -1,6 +1,5 @@
 {
   "files": {
-    ".github/actions/load-shared-skills/action.yml": 7,
     ".github/workflows/auto-label.yml": 7,
     ".gitignore": 7,
     "sandcastle/explore-report.test.ts": 2,
