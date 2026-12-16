@@ -62,6 +62,12 @@ repos:
         args: [--baseline=.comment-baseline.json]
         pass_filenames: false
         always_run: true
+      - id: check-file-size
+        name: file-size cap (hub, 24 KB)
+        entry: uv run check-file-size
+        language: system
+        args: [--max-tokens=6000]
+        types_or: [python, ts]
       - id: mypy
         name: mypy (strict)
         entry: uv run mypy
