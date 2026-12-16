@@ -23,9 +23,21 @@ fi
 echo "▸ syncing dependencies (uv sync --locked)…"
 uv sync --locked
 
+HUB_REPO="https://github.com/EduardBargues/software-factory-example-home-repo"
+HOOK_CACHE="${PRE_COMMIT_HOME:-${XDG_CACHE_HOME:-$HOME/.cache}/pre-commit}"
+HUB_STAMP="$HOOK_CACHE/factory-hub-v0"
+hub_v0="$(git ls-remote "$HUB_REPO" refs/tags/v0 | cut -f1)"
+[ -n "$hub_v0" ] || { echo "✗ could not resolve the hub's v0 tag ($HUB_REPO) — check your network"; exit 1; }
+if [ "$(cat "$HUB_STAMP" 2>/dev/null)" != "$hub_v0" ]; then
+  echo "▸ hub v0 is now ${hub_v0:0:7} — clearing the pre-commit cache so the Shared checks rebuild…"
+  uv run pre-commit clean
+fi
+
 echo "▸ installing the git hook and building hook environments…"
 uv run pre-commit install
 uv run pre-commit install --install-hooks
+mkdir -p "$HOOK_CACHE"
+echo "$hub_v0" > "$HUB_STAMP"
 
 echo "▸ running all hooks once to verify…"
 uv run pre-commit run --all-files || echo "⚠ some hooks reported issues above — fix them before committing"

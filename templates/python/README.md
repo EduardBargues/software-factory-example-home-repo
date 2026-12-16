@@ -11,6 +11,8 @@ Part of a multi-repo software factory — see the hub:
 ./scripts/dev-setup.sh
 ```
 
+Re-run it after the hub's `v0` tag moves: it clears pre-commit's cache so the Shared checks rebuild at the new `v0`.
+
 ## Brakes
 
 Deterministic checks run via pre-commit (every brake at `git commit`) and the `brakes`
