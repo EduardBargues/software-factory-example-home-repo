@@ -1,4 +1,3 @@
-// Deterministic tests for the gh retry wrapper. No network: exec/sleep are injected.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { isRetryable, makeGh } from "./gh.ts";
