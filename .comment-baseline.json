@@ -8,7 +8,6 @@
     "sandcastle/gh.test.ts": 1,
     "sandcastle/poll.test.ts": 4,
     "sandcastle/report-core.ts": 11,
-    "sandcastle/review-report.test.ts": 1,
-    "sandcastle/review-report.ts": 14
+    "sandcastle/review-report.test.ts": 1
   }
 }
