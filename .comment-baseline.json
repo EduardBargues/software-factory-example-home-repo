@@ -5,7 +5,6 @@
     ".github/workflows/morning-rebase.yml": 13,
     ".gitignore": 7,
     "sandcastle/explore-report.test.ts": 2,
-    "sandcastle/explore-report.ts": 14,
     "sandcastle/gh.test.ts": 1,
     "sandcastle/poll.test.ts": 4,
     "sandcastle/report-core.ts": 11,
