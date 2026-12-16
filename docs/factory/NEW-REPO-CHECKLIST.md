@@ -8,17 +8,9 @@ Replace `<name>` with the new repo and `<owner>` with the GitHub owner throughou
 
 ## 0. Scaffold the repo
 
-Copy the factory machinery from an existing child repo (e.g. `software-factory-example-terraform`):
+Start from the hub's **stack template** for the repo's stack, never from another child repo. `scripts/new-factory-repo.sh <name> --stack python` copies [`templates/python/`](../../templates/python/), fills in the name, owner and description, seeds `.sandcastle/`, locks the dependencies and writes an empty `.comment-baseline.json` with `check-comments --init`. The result pins the hub's Shared checks at `rev: v0`, ships no comments and passes `pre-commit run --all-files`. `--local-only` stops before GitHub.
 
-- `.github/actions/{run-agent,load-shared-skills}` (+ any brake-setup action)
-- `.github/workflows/{auto-label,agent-explore,agent-implement,agent-review,ci,morning-rebase}` (+ `run-e2e` if it deploys)
-- `.pre-commit-config.yaml` (adapt the brakes to the repo's language)
-- `CLAUDE.md`, `GLOSSARY.md`, `CODING_STANDARDS.md`, `docs/`
-- `.config/pip/pip.conf` + `scripts/dev-setup.sh` (reproducible local brakes)
-- `skills-lock.json` pinning **this** home repo:
-  ```json
-  { "homeRepo": { "repo": "<owner>/software-factory-example-home-repo", "ref": "<tag-or-sha>" } }
-  ```
+A template is copied once, at creation; the new repo owns its copy afterwards. Templates carry no comments, so each new repo starts with an empty Lint baseline.
 
 Create it public and push (workflow files need the `workflow` token scope — `gh auth refresh -s workflow` first):
 
@@ -36,14 +28,13 @@ no force-push, no deletions. (A CI-free repo like this home repo omits the requi
 `auto-label` cannot apply a label that doesn't exist, so create them first:
 
 ```bash
-for l in agent:explore agent:implement agent:review agent:rebase; do
+for l in agent:explore agent:implement agent:review agent:rebase agent:grill-with-docs; do
   gh label create "$l" --repo <owner>/<name> --force
 done
 # plus any repo-specific labels, e.g. run-e2e for an IaC repo
 ```
 
-Tip: copy exact colors/descriptions from an existing repo —
-`gh label list --repo <owner>/<existing> --json name,color,description`.
+`new-factory-repo.sh` creates these with the colours and descriptions the other child repos use.
 
 For the **local factory** (`sf:local`/`sf:github` owner axis + `verdict:*`), use the one shared
 definition — idempotent, a second run is a no-op:

@@ -10,3 +10,6 @@ rules:
   self-repository:
     ignore:
       - comment-ratchet-caller.yml
+  secrets-inherit:
+    ignore:
+      - morning-rebase.yml

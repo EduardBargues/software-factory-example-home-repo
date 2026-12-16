@@ -58,6 +58,7 @@ Two keyless or scoped token mechanisms, worth knowing when debugging a run. Sett
 
 - **Claude auth (OIDC → Anthropic WIF).** No long-lived Claude key is stored. Per run, GitHub mints a short-lived OIDC token (audience `https://api.anthropic.com`). `run-agent` writes it to a file and the CLI exchanges it, through a WIF **federation rule**, for a short-lived Claude token. The rule must match the repo's **immutable** subject `repo:<owner>@<owner_id>/<repo>@<repo_id>:*`: numeric ids, not names, and the trailing `:*` covers both branch- and PR-triggered subjects. A mismatch shows `outcome: failure, reason: match_subject_prefix` in the Anthropic activity log. The four `ANTHROPIC_*` secrets are identifiers, not credentials: they are useless without the repo's OIDC token, and live in secrets only to keep the Anthropic org out of the public repo. The OIDC token expires about 5 minutes after it is minted, but a long run re-exchanges it later (`jwt_expired` was seen 14 minutes in), so `run-agent` re-mints it every 3 minutes and swaps the file in atomically.
 - **FACTORY_PAT (cascade writes).** The built-in `GITHUB_TOKEN` can't trigger downstream workflows or make its PRs run CI. So the stage hand-offs (apply the next label, push, open the PR) use a fine-grained, single-repo PAT. The PAT owner is a collaborator, so the next stage's `Authorize the labeler` check passes. Write-mode checkouts use `persist-credentials: false`, so no token sits in `.git/config` for the agent to read; the PAT is injected only at the push and label steps. Mint or rotate it with the child's `scripts/mint-factory-pat.sh`.
+- **Ticket text is data.** The agent tasks stage the issue title and body in `.factory/ticket.md` through environment variables, and pass agent output to later steps the same way. Neither is interpolated into a script or a prompt, and the prompt tells the agent to treat the file as data, not instructions.
 
 ---
 
@@ -65,7 +66,7 @@ Two keyless or scoped token mechanisms, worth knowing when debugging a run. Sett
 
 - **Start work**: open an issue, or apply `agent:explore` to an existing one.
 - **Override a stage**: apply `agent:implement` or `agent:review` by hand to run that stage directly, e.g. after a `needs-a-human` verdict you judge safe.
-- **Re-run a stage**: remove, then re-add its label. Re-adding a label that is already there fires no event.
+- **Re-run a stage**: remove, then re-add its label. Re-adding a label that is already there fires no event. A re-run of implement reuses the branch's open PR instead of opening a second one.
 - **Rebase a PR now**: add `agent:rebase` to the PR. The scheduled job rebases all open PRs each morning.
 - **Merge**: review marks the PR ready, and you merge.
 

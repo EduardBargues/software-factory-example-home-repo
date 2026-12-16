@@ -1,0 +1,9 @@
+rules:
+  unpinned-uses:
+    config:
+      policies:
+        "EduardBargues/software-factory-example-home-repo/*": ref-pin
+        "*": hash-pin
+  secrets-inherit:
+    ignore:
+      - morning-rebase.yml

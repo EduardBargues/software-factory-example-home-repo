@@ -98,3 +98,5 @@ A ticket that fails the bar is **not rejected**. Explore returns **`needs-a-huma
 path is a **grilling**: `agent:grill-with-docs` → `grilling:active` → `grilled` →
 [`to-spec`](../../.claude/skills/to-spec/SKILL.md) → fresh tickets. The standard and the grilling that
 produces a good ticket are one system.
+
+The explore task can't read this file at run time, so its prompt carries a copy of the bar: the verdict rubric in `templates/python/.github/workflows/agent-explore.yml` (and each child's copy) and `prompts/<stack>/explore.prompt.md`. Change them together.

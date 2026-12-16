@@ -11,7 +11,8 @@ The **home repo** for a multi-repo software factory — the hub that holds share
 - [`docs/adr/`](docs/adr/) — system-wide decisions. [`docs/factory/SPEC.md`](docs/factory/SPEC.md) — the overall design + scaffolding plan.
 - [`docs/factory/RUNBOOK.md`](docs/factory/RUNBOOK.md) — how to operate and debug a child repo's factory pipeline.
 - [`docs/factory/NEW-REPO-CHECKLIST.md`](docs/factory/NEW-REPO-CHECKLIST.md) — reusable steps to stand up a new factory repo (labels, secrets, WIF, smoke test).
-- [`scripts/new-factory-repo.sh`](scripts/new-factory-repo.sh) — automates that checklist's mechanical steps (scaffold, branch protection, labels); prints the secret/WIF steps.
+- [`scripts/new-factory-repo.sh`](scripts/new-factory-repo.sh) — automates that checklist's mechanical steps (scaffold from a stack template, branch protection, labels); prints the secret/WIF steps.
+- [`templates/<stack>/`](templates/) — the **stack templates** a new child repo starts from.
 
 ## The repos
 
