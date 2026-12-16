@@ -1,7 +1,6 @@
 {
   "files": {
     "sandcastle/gh.test.ts": 1,
-    "sandcastle/poll.test.ts": 4,
     "sandcastle/review-report.test.ts": 1
   }
 }
