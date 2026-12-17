@@ -1,77 +1,98 @@
-import { bullets, inline, isObj, makeChecker, parseLastJsonBlock } from "./report-core.ts";
+import { z } from "zod";
+import { bullets, inline, leakErrors, parseJson, PATH_RE, zodErrors } from "./report-core.ts";
 import type { CheckerOptions } from "./report-core.ts";
 
 export const VERDICTS = ["easy-call", "needs-a-human", "blocked"] as const;
-const LEVELS = ["small", "medium", "large"] as const;
-const DOORS = ["one-way", "two-way"] as const;
 
 export type Verdict = (typeof VERDICTS)[number];
 
-export type ExploreReport = {
-  request: string;
-  where: { path: string; note: string }[];
-  blast_radius: { level: (typeof LEVELS)[number]; note: string };
-  door: { type: (typeof DOORS)[number]; note: string };
-  size: { prs: number; note: string };
-  readiness: { ready: boolean; gaps: string[] };
-  risks: string[];
-  verdict: { value: Verdict; reason: string };
-};
+const text = (max: number, description: string) =>
+  z.string().max(max).regex(/\S/, "required non-empty string").describe(description);
+
+const LINE = "One plain line: no markdown headings, no HTML, no absolute or ~ paths.";
+
+const shape = z
+  .strictObject({
+    request: text(500, `The ask in one or two sentences. ${LINE}`),
+    where: z
+      .array(
+        z.strictObject({
+          path: z
+            .string()
+            .regex(PATH_RE, "must be repo-relative like src/x.py or src/x.py:10-20")
+            .describe(
+              "A repo-relative file, optionally with a line range: src/x.py or src/x.py:10-20.",
+            ),
+          note: text(300, `What would change there. ${LINE}`),
+        }),
+      )
+      .min(1)
+      .max(10)
+      .describe("The files and line ranges a change would most likely touch."),
+    blast_radius: z
+      .strictObject({
+        level: z.enum(["small", "medium", "large"]),
+        note: text(300, `Why. ${LINE}`),
+      })
+      .describe("How far a change reaches."),
+    door: z
+      .strictObject({
+        type: z.enum(["two-way", "one-way"]),
+        note: text(300, `Why. ${LINE}`),
+      })
+      .describe("Whether the change is reversible (two-way) or hard to reverse (one-way)."),
+    size: z
+      .strictObject({
+        prs: z.int().min(1).max(5).describe("How many PRs the smallest sensible split needs."),
+        note: text(300, `The behaviour as ONE user-facing verb; the split if prs > 1. ${LINE}`),
+      })
+      .describe("How big the change is."),
+    readiness: z
+      .strictObject({
+        ready: z.boolean().describe("Whether the ticket is well-formed enough to implement."),
+        gaps: z
+          .array(text(300, `One thing the ticket is missing. ${LINE}`))
+          .max(5)
+          .describe("What is missing. Required (at least one) when ready is false."),
+      })
+      .describe("Whether the ticket meets the ticket-quality standard."),
+    risks: z
+      .array(text(300, `One thing a human should resolve first. ${LINE}`))
+      .max(5)
+      .describe("Risks and open questions; the proposed split when the change is too big."),
+    verdict: z
+      .strictObject({
+        value: z.enum(VERDICTS).describe("easy-call requires readiness.ready true."),
+        reason: text(300, `Why; for blocked, what is needed. ${LINE}`),
+      })
+      .describe("The explore classification of the ticket."),
+  })
+  .describe("The explore report. The runner validates it and renders the issue comment from it.");
+
+export const exploreReportSchema = shape.superRefine((r, ctx) => {
+  if (!r.readiness.ready && r.readiness.gaps.length === 0) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["readiness", "gaps"],
+      message: "a not-ready ticket must name at least one gap",
+    });
+  }
+  if (r.verdict.value === "easy-call" && !r.readiness.ready) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["verdict", "value"],
+      message: "easy-call contradicts readiness.ready=false",
+    });
+  }
+});
+
+export type ExploreReport = z.infer<typeof exploreReportSchema>;
 
 export type ExploreResult =
   | { ok: true; comment: string; verdict: Verdict }
   | { ok: false; errors: string[] };
 
-const MAX = { request: 500, note: 300, item: 300, where: 10, list: 5, prs: 5 };
-
-export const parseReportJson = parseLastJsonBlock;
-
-export function validateReport(r: unknown, opts: CheckerOptions = {}): string[] {
-  if (!isObj(r)) return ["the report must be a JSON object"];
-  const c = makeChecker(opts);
-  c.known(r, ["request", "where", "blast_radius", "door", "size", "readiness", "risks", "verdict"]);
-  c.str("request", r.request, MAX.request);
-  c.list("where", r.where, 1, MAX.where, (p, w) =>
-    c.obj(p, w, (o) => {
-      c.path(`${p}.path`, o.path);
-      c.str(`${p}.note`, o.note, MAX.note);
-    }),
-  );
-  c.obj("blast_radius", r.blast_radius, (o) => {
-    c.oneOf("blast_radius.level", o.level, LEVELS);
-    c.str("blast_radius.note", o.note, MAX.note);
-  });
-  c.obj("door", r.door, (o) => {
-    c.oneOf("door.type", o.type, DOORS);
-    c.str("door.note", o.note, MAX.note);
-  });
-  c.obj("size", r.size, (o) => {
-    if (typeof o.prs !== "number" || !Number.isInteger(o.prs) || o.prs < 1 || o.prs > MAX.prs)
-      c.errors.push(`size.prs: integer 1–${MAX.prs}`);
-    c.str("size.note", o.note, MAX.note);
-  });
-  c.obj("readiness", r.readiness, (o) => {
-    c.bool("readiness.ready", o.ready);
-    c.list("readiness.gaps", o.gaps, 0, MAX.list, (p, g) => c.str(p, g, MAX.item));
-    if (o.ready === false && Array.isArray(o.gaps) && o.gaps.length === 0) {
-      c.errors.push("readiness.gaps: a not-ready ticket must name at least one gap");
-    }
-  });
-  c.list("risks", r.risks, 0, MAX.list, (p, x) => c.str(p, x, MAX.item));
-  c.obj("verdict", r.verdict, (o) => {
-    c.oneOf("verdict.value", o.value, VERDICTS);
-    c.str("verdict.reason", o.reason, MAX.note);
-  });
-  if (
-    isObj(r.verdict) &&
-    r.verdict.value === "easy-call" &&
-    isObj(r.readiness) &&
-    r.readiness.ready === false
-  ) {
-    c.errors.push("verdict.value: easy-call contradicts readiness.ready=false");
-  }
-  return c.errors;
-}
+export const exploreJsonSchema = JSON.stringify(shape.toJSONSchema({ target: "draft-07" }));
 
 export function renderReport(r: ExploreReport): string {
   return [
@@ -101,11 +122,12 @@ export function renderReport(r: ExploreReport): string {
   ].join("\n");
 }
 
-export function buildExploreReport(raw: unknown, opts: CheckerOptions = {}): ExploreResult {
-  const parsed = parseLastJsonBlock(raw);
+export function buildExploreReport(stdout: string, opts: CheckerOptions = {}): ExploreResult {
+  const parsed = parseJson(stdout);
   if (parsed.error) return { ok: false, errors: [parsed.error] };
-  const errors = validateReport(parsed.data, opts);
-  if (errors.length) return { ok: false, errors };
-  const report = parsed.data as ExploreReport;
-  return { ok: true, comment: renderReport(report), verdict: report.verdict.value };
+  const checked = exploreReportSchema.safeParse(parsed.data);
+  if (!checked.success) return { ok: false, errors: zodErrors(checked.error) };
+  const leaks = leakErrors(checked.data, opts);
+  if (leaks.length) return { ok: false, errors: leaks };
+  return { ok: true, comment: renderReport(checked.data), verdict: checked.data.verdict.value };
 }

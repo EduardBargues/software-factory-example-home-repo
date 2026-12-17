@@ -100,11 +100,13 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   nothing) so a human reviews the AI verdict first. `--post` comments the verdict and applies
   the owner/provenance label `sf:local` plus the matching `verdict:*` label (swap-don't-stack).
   It **never** applies `agent:implement` — that would trip the live cloud implementer
-  (coexistence, T3 #51). The agent returns **structured data** — one fenced ```json report — and
-  `explore-report.ts` validates it deterministically (required fields, enums, length caps,
-  repo-relative paths only, no host paths or HTML) and **renders the comment itself** from one fixed
-  template (Request → Where → Blast radius → Door → Size → Readiness → Risks → one `VERDICT:` line).
-  Narration or sub-agent output outside the JSON is ignored by construction. An **invalid report
+  (coexistence, T3 #51). The agent returns **structured data**: `run-explore.ts` passes the
+  report's JSON Schema to Claude Code's `--json-schema`, so the CLI corrects a wrong shape
+  in-session and stdout is the report JSON. The schema is defined once, in Zod, in
+  `explore-report.ts`; the runner re-checks stdout against it (required fields, enums, length caps,
+  repo-relative paths), then its cross-field rules, then a leak pass (no host paths or HTML), and
+  **renders the comment itself** from one fixed template (Request → Where → Blast radius → Door →
+  Size → Readiness → Risks → one `VERDICT:` line). An **invalid report
   posts nothing and applies no label** (fail closed); the errors are logged — retry with `explore <n> --post` or by restarting the loop.
 - Every runner (and the `poll` loop) calls `gh` through `gh.ts`: a bounded retry (2s/5s/10s) on transient network
   failures. Creates (`issue comment`, `pr comment`, `pr create`) retry **only** when the request

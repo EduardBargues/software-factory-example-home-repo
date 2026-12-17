@@ -1,11 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import {
-  buildExploreReport,
-  parseReportJson,
-  renderReport,
-  validateReport,
-} from "./explore-report.ts";
+import { buildExploreReport, exploreJsonSchema, renderReport } from "./explore-report.ts";
 import type { ExploreReport, ExploreResult } from "./explore-report.ts";
 
 const OPTS = { repoRoot: "/Users/dev/code/child-repo", home: "/Users/dev" };
@@ -32,22 +27,30 @@ function expectOk(r: ExploreResult): Extract<ExploreResult, { ok: true }> {
   return r;
 }
 
-const fence = (o: unknown): string => "```json\n" + JSON.stringify(o, null, 2) + "\n```";
+const errorsOf = (o: unknown): string[] => {
+  const r = buildExploreReport(JSON.stringify(o), OPTS);
+  return r.ok ? [] : r.errors;
+};
+const hasError = (errs: string[], prefix: string): boolean =>
+  errs.some((e) => e.startsWith(prefix));
 
-test("the #83 shape: narration before + a sub-agent summary and a restated verdict after → only the template", () => {
-  const raw =
-    "I'll start by reading the ticket file.Perfect! Let me check the tests:" +
-    fence(valid()) +
-    "## Summary: Polling Logic\n- File: /Users/dev/code/child-repo/src/app/main.py\nSLACK_BOT_TOKEN (required)\n" +
-    "The Explore agent confirms my analysis.\n**VERDICT: easy-call — ready**";
-  const r = expectOk(buildExploreReport(raw, OPTS));
+test("a valid report on stdout renders the comment and returns the verdict", () => {
+  const r = expectOk(buildExploreReport(JSON.stringify(valid()), OPTS));
   assert.equal(r.verdict, "easy-call");
   assert.match(r.comment, /^## Request\n/);
   assert.match(r.comment, /\nVERDICT: easy-call — well-scoped, one small PR, low risk$/);
-  assert.equal(r.comment.match(/VERDICT:/g)?.length, 1);
-  for (const leak of ["I'll start", "## Summary", "SLACK_BOT_TOKEN", "/Users/", "Explore agent"]) {
-    assert.ok(!r.comment.includes(leak), `comment contains ${JSON.stringify(leak)}`);
-  }
+});
+
+test("the CLI gets a JSON Schema derived from the same schema, with field meanings", () => {
+  const s = JSON.parse(exploreJsonSchema);
+  assert.equal(s.additionalProperties, false);
+  assert.deepEqual(s.properties.verdict.properties.value.enum, [
+    "easy-call",
+    "needs-a-human",
+    "blocked",
+  ]);
+  assert.equal(s.properties.where.maxItems, 10);
+  assert.match(s.properties.size.properties.note.description, /ONE user-facing verb/);
 });
 
 test("renders the one fixed template, section by section", () => {
@@ -81,79 +84,96 @@ test("renders the one fixed template, section by section", () => {
   );
 });
 
-test("the LAST json block wins (a draft earlier in the output is ignored)", () => {
-  const draft = { ...valid(), verdict: { value: "blocked", reason: "draft" } };
-  const r = expectOk(buildExploreReport(fence(draft) + "\nrevised:\n" + fence(valid()), OPTS));
-  assert.equal(r.verdict, "easy-call");
+test("stdout that is not exactly JSON fails closed", () => {
+  for (const raw of [
+    "",
+    "## Request\nVERDICT: easy-call",
+    "```json\n" + JSON.stringify(valid()) + "\n```",
+  ]) {
+    const r = buildExploreReport(raw, OPTS);
+    assert.ok(!r.ok && r.errors.length === 1 && /not valid JSON/.test(r.errors[0] ?? ""), raw);
+  }
 });
 
-test("no json block / invalid JSON → not ok, nothing to post", () => {
-  assert.deepEqual(buildExploreReport("## Request\nVERDICT: easy-call — markdown only", OPTS), {
-    ok: false,
-    errors: ["no ```json block in the agent output"],
-  });
-  assert.match(parseReportJson("```json\n{ nope }\n```").error ?? "", /not valid JSON/);
-});
-
-test("rejects missing fields, bad enums, unknown fields", () => {
+test("shape violations fail closed: missing fields, bad enums, unknown fields", () => {
   const r: Record<string, unknown> = {
     ...valid(),
     extra: 1,
     door: { type: "revolving", note: "x" },
   };
   delete r.request;
-  const errs = validateReport(r, OPTS);
-  assert.ok(errs.includes("request: required non-empty string"));
-  assert.ok(errs.includes("door.type: must be one of one-way | two-way"));
-  assert.ok(errs.includes("extra: unknown field"));
+  const errs = errorsOf(r);
+  assert.ok(hasError(errs, "request:"), JSON.stringify(errs));
+  assert.ok(hasError(errs, "door.type:"), JSON.stringify(errs));
   assert.ok(
-    validateReport({ ...valid(), verdict: { value: "maybe", reason: "x" } }).some((e) =>
-      e.startsWith("verdict.value"),
-    ),
+    errs.some((e) => e.includes("extra")),
+    JSON.stringify(errs),
   );
+  assert.ok(
+    hasError(errorsOf({ ...valid(), verdict: { value: "maybe", reason: "x" } }), "verdict.value:"),
+  );
+  assert.ok(
+    hasError(errorsOf({ ...valid(), request: "   " }), "request: required non-empty string"),
+  );
+  assert.ok(hasError(errorsOf({ ...valid(), size: { prs: 1.5, note: "x" } }), "size.prs:"));
 });
 
-test("rejects local/absolute paths anywhere, and non-repo-relative 'where' paths", () => {
-  const leaky = valid();
-  leaky.risks = ["see /Users/dev/code/child-repo/.sandcastle/worktrees/b/src/a.py"];
-  leaky.where[0]!.path = "/Users/dev/code/child-repo/src/a.py";
-  leaky.where[1]!.path = "../outside.py";
-  const errs = validateReport(leaky, OPTS);
-  assert.ok(errs.includes("risks[0]: contains a local/absolute path"));
+test("non-repo-relative 'where' paths fail the schema", () => {
+  const r = valid();
+  r.where[0]!.path = "/Users/dev/code/child-repo/src/a.py";
+  r.where[1]!.path = "../outside.py";
+  const errs = errorsOf(r);
   assert.ok(errs.includes("where[0].path: must be repo-relative like src/x.py or src/x.py:10-20"));
   assert.ok(errs.includes("where[1].path: must be repo-relative like src/x.py or src/x.py:10-20"));
-  const home = valid();
-  home.request = "edit ~/notes first";
-  assert.ok(validateReport(home, OPTS).includes("request: contains a local/absolute path"));
 });
 
 test("caps keep it a short report: long text and too many items are rejected", () => {
   const big = valid();
   big.request = "x".repeat(501);
   big.risks = Array(6).fill("r");
-  const errs = validateReport(big, OPTS);
-  assert.ok(errs.includes("request: 501 chars, max 500"));
-  assert.ok(errs.includes("risks: 6 items, allowed 0–5"));
+  const errs = errorsOf(big);
+  assert.ok(hasError(errs, "request:"), JSON.stringify(errs));
+  assert.ok(hasError(errs, "risks:"), JSON.stringify(errs));
 });
 
-test("internal consistency: easy-call can't be not-ready; not-ready must name a gap", () => {
+test("cross-field rule: easy-call can't be not-ready", () => {
+  const r = valid();
+  r.readiness = { ready: false, gaps: ["no acceptance criteria"] };
+  assert.deepEqual(errorsOf(r), ["verdict.value: easy-call contradicts readiness.ready=false"]);
+});
+
+test("cross-field rule: a not-ready ticket names at least one gap", () => {
   const r = valid();
   r.readiness = { ready: false, gaps: [] };
-  const errs = validateReport(r, OPTS);
-  assert.ok(errs.includes("verdict.value: easy-call contradicts readiness.ready=false"));
-  assert.ok(errs.includes("readiness.gaps: a not-ready ticket must name at least one gap"));
+  r.verdict = { value: "needs-a-human", reason: "underspecified" };
+  assert.deepEqual(errorsOf(r), ["readiness.gaps: a not-ready ticket must name at least one gap"]);
 });
 
-test("rendering neutralises structure-breaking input: newlines collapsed, @mentions can't notify, HTML rejected", () => {
+test("leak pass fails closed on local paths, the repo root, the home dir and HTML in any string", () => {
+  const r = valid();
+  r.risks = [
+    "see /Users/dev/code/child-repo/.sandcastle/worktrees/b/src/a.py",
+    "<details>hidden</details>",
+  ];
+  r.request = "edit ~/notes first";
+  r.where[0]!.note = "mirror what /opt/x/child-repo does";
+  assert.deepEqual(errorsOf(r), [
+    "request: contains a local/absolute path",
+    "risks[0]: contains a local/absolute path",
+    "risks[1]: HTML/tags are not allowed",
+  ]);
+  const root = valid();
+  root.verdict.reason = "ok per /Users/dev/code/child-repo layout";
+  assert.deepEqual(errorsOf(root), ["verdict.reason: contains a local/absolute path"]);
+});
+
+test("rendering neutralises structure-breaking input: newlines collapsed, @mentions can't notify", () => {
   const r = valid();
   r.request = "line one\n## Injected heading\nping @someone";
   r.risks = ["needs @team-x to decide"];
   const out = renderReport(r);
   assert.ok(!out.includes("\n## Injected"), "a newline in a field must not create a heading");
   assert.ok(out.includes("@\u200bsomeone") && out.includes("@\u200bteam-x"));
-  const html = valid();
-  html.risks = ["<details>hidden</details>"];
-  assert.ok(validateReport(html, OPTS).includes("risks[0]: HTML/tags are not allowed"));
 });
 
 test("not-ready reports render their gaps and risks as bullets", () => {
@@ -161,7 +181,7 @@ test("not-ready reports render their gaps and risks as bullets", () => {
   r.readiness = { ready: false, gaps: ["no acceptance criteria"] };
   r.risks = ["scope unclear"];
   r.verdict = { value: "needs-a-human", reason: "underspecified" };
-  const out = expectOk(buildExploreReport(fence(r), OPTS));
+  const out = expectOk(buildExploreReport(JSON.stringify(r), OPTS));
   assert.ok(out.comment.includes("## Readiness\n**Not ready**\n- no acceptance criteria"));
   assert.ok(out.comment.includes("## Risks / open questions\n- scope unclear"));
   assert.equal(out.verdict, "needs-a-human");
