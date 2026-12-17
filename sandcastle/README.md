@@ -140,6 +140,13 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   ✅/❌ → Fixes applied → Judgment calls → Verdict). Validation runs **before any write**: an invalid
   report pushes nothing, posts nothing, and leaves the PR draft (fail closed). Explore and review
   share `report-core.ts` (JSON parsing, the text/path schema pieces, the leak pass, rendering helpers).
+- **Sweep report** → `sweep-report.ts` (+ `sweep-report-cli.ts`) — not a local runner: the cloud
+  **Lint rule ratchet** uses it through the hub's `.github/actions/sweep-report@v0`. The same
+  pattern: one Zod schema → the JSON Schema `run-agent` passes to `--json-schema` → re-check +
+  refinement (no overlapping comments) → runner-observed checks (every comment in the swept file,
+  the comments cover the base baseline's count, lines shed match `git diff --numstat`) → leak pass
+  (verbatim `comment`/`quote`/`sketch` fields are exempt; they render as code) → the PR body. An
+  invalid report pushes nothing and opens no PR.
 - **`poll`** → `poll.ts` — the **unified local orchestrator loop** (grill-bot T7 #56 → #70;
   supersedes the explore-only `poll-explore.mjs`). Outbound `gh` poll (no inbound exposure; not a
   webhook / self-hosted runner), foreground, Ctrl-C to stop. Each tick builds **one priority-ordered

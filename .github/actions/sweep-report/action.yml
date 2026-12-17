@@ -1,0 +1,58 @@
+name: sweep-report
+description: The sweep report contract (sandcastle/sweep-report.ts). Outputs its JSON Schema; given a report, validates it against the branch and renders the PR body.
+
+inputs:
+  report:
+    description: The agent's sweep report as JSON. Leave empty to only output the schema.
+    required: false
+    default: ""
+  path:
+    description: The swept file, repo-relative. Required with `report`.
+    required: false
+    default: ""
+  base:
+    description: The base commit the sweep started from. Required with `report`.
+    required: false
+    default: ""
+
+outputs:
+  json-schema:
+    description: The sweep report's JSON Schema, for run-agent's `json-schema` input.
+    value: ${{ steps.schema.outputs.json-schema }}
+  body-file:
+    description: The rendered PR body, when `report` is set and valid.
+    value: ${{ steps.render.outputs.body-file }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install the report engine
+      shell: bash
+      env:
+        ENGINE_DIR: ${{ github.action_path }}/../../../sandcastle
+      run: |
+        set -euo pipefail
+        [ -d "$ENGINE_DIR/node_modules/zod" ] || npm ci --prefix "$ENGINE_DIR" --omit=dev --ignore-scripts --no-audit --no-fund
+
+    - id: schema
+      shell: bash
+      env:
+        ENGINE_DIR: ${{ github.action_path }}/../../../sandcastle
+      run: |
+        set -euo pipefail
+        echo "json-schema=$(node "$ENGINE_DIR/sweep-report-cli.ts" schema)" >> "$GITHUB_OUTPUT"
+
+    - id: render
+      if: inputs.report != ''
+      shell: bash
+      env:
+        ENGINE_DIR: ${{ github.action_path }}/../../../sandcastle
+        REPORT: ${{ inputs.report }}
+        SWEPT: ${{ inputs.path }}
+        BASE: ${{ inputs.base }}
+      run: |
+        set -euo pipefail
+        report="$(mktemp)"; body="$(mktemp)"
+        printf '%s' "$REPORT" > "$report"
+        node "$ENGINE_DIR/sweep-report-cli.ts" render "$SWEPT" "$BASE" "$report" > "$body"
+        echo "body-file=$body" >> "$GITHUB_OUTPUT"

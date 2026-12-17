@@ -1,5 +1,5 @@
 name: run-agent
-description: Run the factory's agent harness (claude -p) with a prompt and return its final text.
+description: Run the factory's agent harness (claude -p) with a prompt and return its final text, or its structured output when given a JSON Schema.
 
 inputs:
   prompt:
@@ -33,10 +33,14 @@ inputs:
     description: Claude Code permission mode. `plan` enforces read-only.
     required: false
     default: plan
+  json-schema:
+    description: Optional JSON Schema for the agent's final answer. When set, the CLI enforces it in-session and `response` is the structured output as compact JSON; the step fails if there is none.
+    required: false
+    default: ""
 
 outputs:
   response:
-    description: The agent's final text response.
+    description: The agent's final text response, or its structured output when `json-schema` is set.
     value: ${{ steps.agent.outputs.response }}
 
 runs:
@@ -78,6 +82,7 @@ runs:
         AGENT_ALLOWED: ${{ inputs.allowed-tools }}
         AGENT_DISALLOWED: ${{ inputs.disallowed-tools }}
         AGENT_PERM: ${{ inputs.permission-mode }}
+        AGENT_SCHEMA: ${{ inputs.json-schema }}
         OIDC_AUDIENCE: https://api.anthropic.com
       run: |
         set +e -uo pipefail
@@ -97,14 +102,28 @@ runs:
         }
         refresh_oidc & refresher_pid=$!
         out="$(mktemp)"; err="$(mktemp)"
+        if [ -n "$AGENT_SCHEMA" ]; then
+          format=(--output-format json --json-schema "$AGENT_SCHEMA")
+        else
+          format=(--output-format text)
+        fi
         "$CLAUDE_BIN" -p "$AGENT_PROMPT" \
           --model "$AGENT_MODEL" \
           --permission-mode "$AGENT_PERM" \
           --allowedTools "$AGENT_ALLOWED" \
           --disallowedTools "$AGENT_DISALLOWED" \
-          --output-format text >"$out" 2>"$err"
+          "${format[@]}" >"$out" 2>"$err"
         rc=$?
         kill "$refresher_pid" 2>/dev/null || true
+        if [ "$rc" -eq 0 ] && [ -n "$AGENT_SCHEMA" ]; then
+          structured="$(mktemp)"
+          if jq -ce '.structured_output // empty' "$out" >"$structured" 2>/dev/null; then
+            mv "$structured" "$out"
+          else
+            echo "::error::claude -p returned no structured output"
+            rc=1
+          fi
+        fi
         if [ "$rc" -ne 0 ]; then
           redact='s/sk-ant-[A-Za-z0-9_-]*/<redacted>/g'
           echo "::group::claude stderr"; sed -E "$redact" "$err" >&2; echo "::endgroup::"

@@ -9,6 +9,8 @@ export type Parsed = { data: unknown; error?: undefined } | { data?: undefined; 
 
 export type CheckerOptions = { repoRoot?: string | undefined; home?: string | undefined };
 
+export type LeakOptions = CheckerOptions & { verbatim?: readonly string[] | undefined };
+
 const LINE = "One plain line: no markdown headings, no HTML, no absolute or ~ paths.";
 
 export const text = (max: number, description: string) =>
@@ -28,7 +30,7 @@ export function parseJson(stdout: string): Parsed {
   }
 }
 
-function leakIn(v: string, { repoRoot, home }: CheckerOptions): string[] {
+function leakIn(v: string, { repoRoot, home }: LeakOptions): string[] {
   const errors: string[] = [];
   if (HTML_RE.test(v)) errors.push("HTML/tags are not allowed");
   if (HOST_LEAK_RE.test(v) || [repoRoot, home].some((p) => p && v.includes(p))) {
@@ -37,11 +39,13 @@ function leakIn(v: string, { repoRoot, home }: CheckerOptions): string[] {
   return errors;
 }
 
-export function leakErrors(v: unknown, opts: CheckerOptions = {}, path = ""): string[] {
+export function leakErrors(v: unknown, opts: LeakOptions = {}, path = ""): string[] {
   if (typeof v === "string") return leakIn(v, opts).map((e) => `${path}: ${e}`);
   if (Array.isArray(v)) return v.flatMap((x: unknown, i) => leakErrors(x, opts, `${path}[${i}]`));
   if (isObj(v)) {
-    return Object.entries(v).flatMap(([k, x]) => leakErrors(x, opts, path ? `${path}.${k}` : k));
+    return Object.entries(v)
+      .filter(([k]) => !opts.verbatim?.includes(k))
+      .flatMap(([k, x]) => leakErrors(x, opts, path ? `${path}.${k}` : k));
   }
   return [];
 }
