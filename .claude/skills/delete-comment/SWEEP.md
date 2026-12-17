@@ -59,4 +59,4 @@ Delete every comment in one file, send each one where its category says, lower t
 
    Leave out the "Rationale moved" or "Excuses" section when it has no rows. Done when the PR exists and its body accounts for every inventory line.
 
-   **AFK** (the `CI` environment variable is set): you have no push credentials. Commit and stay on the branch with a clean tree, then reply with only the PR body. The Lint rule ratchet task pushes the branch and opens the labelled PR with that body.
+   **AFK** (the `CI` environment variable is set): you have no push credentials and write no PR body. Commit and stay on the branch with a clean tree, then end with the sweep report, the structured output the task asks for; its field descriptions say what goes where. The Lint rule ratchet task validates the report against the branch, renders the PR body from it, pushes the branch and opens the labelled PR. An invalid report opens nothing.

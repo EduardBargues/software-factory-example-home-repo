@@ -117,6 +117,11 @@ jobs:
           done
           pre-commit install --install-hooks
 
+      - name: Get the sweep report schema
+        id: contract
+        if: steps.pick.outputs.path != ''
+        uses: EduardBargues/software-factory-example-home-repo/.github/actions/sweep-report@v0
+
       - name: Sweep
         id: sweep
         if: steps.pick.outputs.path != ''
@@ -132,6 +137,7 @@ jobs:
           permission-mode: acceptEdits
           allowed-tools: Read Grep Glob Edit Write Bash
           disallowed-tools: WebFetch WebSearch
+          json-schema: ${{ steps.contract.outputs.json-schema }}
           prompt: /delete-comment sweep ${{ steps.pick.outputs.path }}
 
       - name: Verify the sweep
@@ -161,6 +167,15 @@ jobs:
           fi
           echo "branch=$branch" >> "$GITHUB_OUTPUT"
 
+      - name: Render the PR body from the validated report
+        id: report
+        if: steps.pick.outputs.path != ''
+        uses: EduardBargues/software-factory-example-home-repo/.github/actions/sweep-report@v0
+        with:
+          report: ${{ steps.sweep.outputs.response }}
+          path: ${{ steps.pick.outputs.path }}
+          base: ${{ env.BASE_SHA }}
+
       - name: Push and open the PR
         if: steps.pick.outputs.path != ''
         env:
@@ -169,12 +184,10 @@ jobs:
           REPO: ${{ github.repository }}
           BRANCH: ${{ steps.verify.outputs.branch }}
           SWEPT: ${{ steps.pick.outputs.path }}
-          BODY: ${{ steps.sweep.outputs.response }}
+          BODY_FILE: ${{ steps.report.outputs.body-file }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           set -euo pipefail
           git push --force "https://x-access-token:${FACTORY_PAT}@github.com/${REPO}.git" "HEAD:refs/heads/${BRANCH}"
-          body="$(mktemp)"
-          printf '%s\n' "$BODY" > "$body"
           gh pr create --repo "$REPO" --base "$DEFAULT_BRANCH" --head "$BRANCH" \
-            --title "Sweep comments from ${SWEPT}" --label comment-ratchet --body-file "$body"
+            --title "Sweep comments from ${SWEPT}" --label comment-ratchet --body-file "$BODY_FILE"
