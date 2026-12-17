@@ -10,7 +10,7 @@ import { homedir, tmpdir } from "node:os";
 import { messageOf, preservedWorktreeOf } from "./errors.ts";
 import { gh } from "./gh.ts";
 import { HUB_HOOKS_REF, SETUP_COMMAND, provisionSandbox } from "./sandbox-provisioning.ts";
-import { buildReviewReport } from "./review-report.ts";
+import { buildReviewReport, reviewJsonSchema } from "./review-report.ts";
 
 const MODEL = process.env.SANDCASTLE_REVIEW_MODEL ?? "claude-opus-4-8";
 const STACK = "python";
@@ -197,6 +197,8 @@ try {
         "Read Grep Glob Edit Write Bash",
         "--disallowedTools",
         "WebFetch WebSearch",
+        "--json-schema",
+        reviewJsonSchema,
       ],
     }),
     sandbox: seatbelt({ env: authEnv, mounts }),

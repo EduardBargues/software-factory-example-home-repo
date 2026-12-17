@@ -1,29 +1,29 @@
 import { z } from "zod";
-import { bullets, inline, leakErrors, parseJson, PATH_RE, zodErrors } from "./report-core.ts";
+import {
+  bullets,
+  inline,
+  leakErrors,
+  parseJson,
+  repoPath,
+  text,
+  zodErrors,
+} from "./report-core.ts";
 import type { CheckerOptions } from "./report-core.ts";
 
 export const VERDICTS = ["easy-call", "needs-a-human", "blocked"] as const;
 
 export type Verdict = (typeof VERDICTS)[number];
 
-const text = (max: number, description: string) =>
-  z.string().max(max).regex(/\S/, "required non-empty string").describe(description);
-
-const LINE = "One plain line: no markdown headings, no HTML, no absolute or ~ paths.";
-
 const shape = z
   .strictObject({
-    request: text(500, `The ask in one or two sentences. ${LINE}`),
+    request: text(500, "The ask in one or two sentences."),
     where: z
       .array(
         z.strictObject({
-          path: z
-            .string()
-            .regex(PATH_RE, "must be repo-relative like src/x.py or src/x.py:10-20")
-            .describe(
-              "A repo-relative file, optionally with a line range: src/x.py or src/x.py:10-20.",
-            ),
-          note: text(300, `What would change there. ${LINE}`),
+          path: repoPath.describe(
+            "A repo-relative file, optionally with a line range: src/x.py or src/x.py:10-20.",
+          ),
+          note: text(300, "What would change there."),
         }),
       )
       .min(1)
@@ -32,38 +32,38 @@ const shape = z
     blast_radius: z
       .strictObject({
         level: z.enum(["small", "medium", "large"]),
-        note: text(300, `Why. ${LINE}`),
+        note: text(300, "Why."),
       })
       .describe("How far a change reaches."),
     door: z
       .strictObject({
         type: z.enum(["two-way", "one-way"]),
-        note: text(300, `Why. ${LINE}`),
+        note: text(300, "Why."),
       })
       .describe("Whether the change is reversible (two-way) or hard to reverse (one-way)."),
     size: z
       .strictObject({
         prs: z.int().min(1).max(5).describe("How many PRs the smallest sensible split needs."),
-        note: text(300, `The behaviour as ONE user-facing verb; the split if prs > 1. ${LINE}`),
+        note: text(300, "The behaviour as ONE user-facing verb; the split if prs > 1."),
       })
       .describe("How big the change is."),
     readiness: z
       .strictObject({
         ready: z.boolean().describe("Whether the ticket is well-formed enough to implement."),
         gaps: z
-          .array(text(300, `One thing the ticket is missing. ${LINE}`))
+          .array(text(300, "One thing the ticket is missing."))
           .max(5)
           .describe("What is missing. Required (at least one) when ready is false."),
       })
       .describe("Whether the ticket meets the ticket-quality standard."),
     risks: z
-      .array(text(300, `One thing a human should resolve first. ${LINE}`))
+      .array(text(300, "One thing a human should resolve first."))
       .max(5)
       .describe("Risks and open questions; the proposed split when the change is too big."),
     verdict: z
       .strictObject({
         value: z.enum(VERDICTS).describe("easy-call requires readiness.ready true."),
-        reason: text(300, `Why; for blocked, what is needed. ${LINE}`),
+        reason: text(300, "Why; for blocked, what is needed."),
       })
       .describe("The explore classification of the ticket."),
   })

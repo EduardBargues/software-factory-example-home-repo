@@ -132,13 +132,14 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   (draft→ready). Dev's own `gh` auth; `software-factory` commit author. Default is a **dry run**
   (agent runs + commits fixes to the local branch, but pushes nothing / posts nothing / leaves the PR
   as-is — prints the plan); `--post` performs the write-back. It stops at a **ready PR** — never
-  auto-merge (the human merge gate stays intact). Like explore, the agent returns a **```json review
-  report**; `review-report.ts` validates it — shape, plus **consistency**: any `blocking` finding or
-  unmet spec criterion ⇒ `changes-required`, and the listed `fixes` must match the fix commits the
-  runner actually observed — then renders the PR comment from one fixed template (Standards → Spec
+  auto-merge (the human merge gate stays intact). Like explore, the agent returns **structured data**
+  through `--json-schema`; the schema is defined once, in Zod, in `review-report.ts`. The runner
+  re-checks stdout against it (shape, then the **consistency** rules: any `blocking` finding or
+  unmet spec criterion ⇒ `changes-required`), then checks the listed `fixes` against the fix commits
+  it actually observed, then the leak pass — then renders the PR comment from one fixed template (Standards → Spec
   ✅/❌ → Fixes applied → Judgment calls → Verdict). Validation runs **before any write**: an invalid
   report pushes nothing, posts nothing, and leaves the PR draft (fail closed). Explore and review
-  share `report-core.ts` (last-json-block parsing, text/path checks, rendering helpers).
+  share `report-core.ts` (JSON parsing, the text/path schema pieces, the leak pass, rendering helpers).
 - **`poll`** → `poll.ts` — the **unified local orchestrator loop** (grill-bot T7 #56 → #70;
   supersedes the explore-only `poll-explore.mjs`). Outbound `gh` poll (no inbound exposure; not a
   webhook / self-hosted runner), foreground, Ctrl-C to stop. Each tick builds **one priority-ordered
