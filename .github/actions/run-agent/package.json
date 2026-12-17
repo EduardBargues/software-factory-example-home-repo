@@ -2,6 +2,6 @@
   "name": "run-agent",
   "private": true,
   "dependencies": {
-    "@anthropic-ai/claude-code": "2.1.191"
+    "@anthropic-ai/claude-code": "2.1.332"
   }
 }
