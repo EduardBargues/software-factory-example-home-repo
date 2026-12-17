@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# shellcheck disable=SC2329
 
 set -euo pipefail
 
@@ -15,8 +14,6 @@ TOTAL_STAGES=0
 _STAGE_INDEX=0
 ENV_FILE="${ENV_FILE:-.env}"
 WRITTEN_ENV=()
-WRITTEN_SECRET=()
-SKIPPED=()
 
 _clear() {
   [[ -t 1 ]] || return 0
@@ -46,17 +43,6 @@ step() { printf '  %s•%s %s\n' "$BLUE" "$RESET" "$1"; }
 note() { printf '  %s%s%s\n' "$DIM" "$1" "$RESET"; }
 warn() { printf '  %s⚠ %s%s\n' "$YELLOW" "$1" "$RESET"; }
 
-open_url() {
-  local url="$1"
-  printf '  %s↗ opening%s %s\n' "$GREEN" "$RESET" "$url"
-  { if   command -v wslview     >/dev/null 2>&1; then wslview "$url"
-    elif command -v explorer.exe >/dev/null 2>&1; then explorer.exe "$url"
-    elif command -v xdg-open    >/dev/null 2>&1; then xdg-open "$url"
-    elif command -v open        >/dev/null 2>&1; then open "$url"
-    else false; fi
-  } >/dev/null 2>&1 || warn "couldn't open a browser, so visit it manually: $url"
-}
-
 pause() {
   printf '  %s%s%s ' "$DIM" "${1:-Press Enter to continue}" "$RESET"
   read -r _ || true
@@ -79,17 +65,6 @@ _existing() {
     [[ "$value" == *[\\\$\"]* ]] && return 1
   fi
   printf '%s' "$value"
-}
-
-ask() {
-  local key="$1" prompt="$2" current input rl_ignore_start=$'\001' rl_ignore_end=$'\002' p rc=0
-  current=$(_existing "$key" || true)
-  p="  $rl_ignore_start$BOLD$rl_ignore_end$prompt$rl_ignore_start$RESET$rl_ignore_end "
-  [[ -n "$current" ]] && p+="$rl_ignore_start$DIM${rl_ignore_end}[Enter keeps current]$rl_ignore_start$RESET$rl_ignore_end "
-  read -e -r -p "$p" input || rc=1
-  if (( rc )) && [[ -z "$input" ]]; then return 1; fi
-  [[ -z "$input" && -n "$current" ]] && input="$current"
-  printf -v "$key" '%s' "$input"
 }
 
 ask_secret() {
@@ -120,40 +95,10 @@ write_env() {
   printf '  %s✓ wrote%s %s → %s\n' "$GREEN" "$RESET" "$key" "$ENV_FILE"
 }
 
-set_secret() {
-  local name="$1" value="$2"
-  if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
-    if printf '%s' "$value" | gh secret set "$name" >/dev/null 2>&1; then
-      WRITTEN_SECRET+=("$name")
-      printf '  %s✓ set%s GitHub secret %s\n' "$GREEN" "$RESET" "$name"
-      return
-    fi
-  fi
-  SKIPPED+=("GitHub secret $name (set it manually: gh secret set $name)")
-  warn "skipped GitHub secret $name: gh not ready; set it later"
-}
-
-set_var() {
-  local name="$1" value="$2"
-  if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
-    if gh variable set "$name" --body "$value" >/dev/null 2>&1; then
-      printf '  %s✓ set%s GitHub variable %s\n' "$GREEN" "$RESET" "$name"
-      return
-    fi
-  fi
-  SKIPPED+=("GitHub variable $name")
-  warn "skipped GitHub variable $name, gh not ready; set it later"
-}
-
 finish() {
   _clear
   printf '\n%s%s  ✓ Setup complete%s\n' "$BOLD" "$GREEN" "$RESET"
   (( ${#WRITTEN_ENV[@]} ))    && note "wrote ${#WRITTEN_ENV[@]} value(s) to $ENV_FILE: ${WRITTEN_ENV[*]}"
-  (( ${#WRITTEN_SECRET[@]} )) && note "set ${#WRITTEN_SECRET[@]} GitHub secret(s): ${WRITTEN_SECRET[*]}"
-  if (( ${#SKIPPED[@]} )); then
-    printf '\n'; warn "still to do by hand:"
-    for s in "${SKIPPED[@]}"; do note "  - $s"; done
-  fi
   printf '\n'
 }
 
@@ -255,6 +200,7 @@ wait_until() {
     sleep 10
   done
 }
+# shellcheck disable=SC2329
 log_has() { grep -qF -- "$1" "$LOG"; }
 
 banner "Local factory end-to-end QA on $REPO"
@@ -361,6 +307,7 @@ gh issue edit "$ISSUE" -R "$REPO" --add-label sf:local >/dev/null
 gh issue edit "$ISSUE" -R "$REPO" --add-label agent:explore >/dev/null
 ok "#$ISSUE labels: [$(labels_of)]"
 doing "the loop will now pick up #$ISSUE for explore (a sandboxed agent reads the ticket and the code; typically a few minutes)"
+# shellcheck disable=SC2329
 has_verdict() { labels_of | grep -q 'verdict:'; }
 wait_until "the explore verdict label on #$ISSUE" 1200 has_verdict
 VERDICT_LABEL="$(labels_of | tr ',' '\n' | grep '^verdict:')"
@@ -398,6 +345,7 @@ fi
 
 stage "Implement"
 doing "the loop will now implement #$ISSUE in a sandbox: branch, code, tests, draft PR (typically 10–30 min)"
+# shellcheck disable=SC2329
 pr_exists() { [ -n "$(open_pr)" ]; }
 wait_until "an open PR on $BRANCH" 2400 pr_exists
 PR="$(open_pr)"
@@ -411,6 +359,7 @@ sleep 2
 
 stage "Review"
 doing "the loop will now review PR #$PR in a sandbox, then mark it ready (typically 5–20 min)"
+# shellcheck disable=SC2329
 pr_ready() { [ "$(gh pr view "$PR" -R "$REPO" --json isDraft -q .isDraft)" = false ]; }
 wait_until "PR #$PR marked ready" 2400 pr_ready
 [ "$(gh pr view "$PR" -R "$REPO" --json state -q .state)" = OPEN ] || fail "PR #$PR is not OPEN (auto-merged?)"
@@ -421,6 +370,7 @@ ok "PR #$PR is ready, has $ncom comment(s), NOT merged"
 sleep 2
 
 stage "Idle, pickup order, cloud coexistence"
+# shellcheck disable=SC2329
 idle_after_review() { awk -v r="review PR #$PR" -v i="$IDLE" 'index($0,r){s=1} s&&index($0,i){f=1} END{exit !f}' "$LOG"; }
 wait_until "an idle heartbeat after the review" 300 idle_after_review
 doing "checking the pickup order in the loop log"
