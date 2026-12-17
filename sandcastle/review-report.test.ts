@@ -6,7 +6,14 @@ import type { ReviewOptions, ReviewReport, ReviewResult } from "./review-report.
 const OPTS = { repoRoot: "/Users/dev/code/child-repo", home: "/Users/dev" };
 
 const clean = (): ReviewReport => ({
-  standards: { findings: [] },
+  fixed: [],
+  left: [
+    {
+      kind: "risk",
+      path: null,
+      note: "Dedup is exact-string: entries differing only by case stay distinct (out of scope).",
+    },
+  ],
   spec: {
     criteria: [
       {
@@ -21,8 +28,6 @@ const clean = (): ReviewReport => ({
       },
     ],
   },
-  fixes: [],
-  risks: ["Dedup is exact-string: entries differing only by case stay distinct (out of scope)."],
   verdict: { value: "good-as-is", reason: "no standards or spec findings" },
 });
 function expectOk(r: ReviewResult): Extract<ReviewResult, { ok: true }> {
@@ -39,7 +44,7 @@ const hasError = (e: string[], prefix: string): boolean => e.some((x) => x.start
 test("a valid report on stdout renders the comment and returns the verdict", () => {
   const r = expectOk(buildReviewReport(JSON.stringify(clean()), { ...OPTS, fixesMade: false }));
   assert.equal(r.verdict, "good-as-is");
-  assert.match(r.body, /^## Standards\nClean\.\n/);
+  assert.match(r.body, /^## Fixed\nNothing\.\n/);
   assert.match(r.body, /\n\*\*Verdict: good-as-is\*\* — no standards or spec findings$/);
 });
 
@@ -54,37 +59,54 @@ test("the CLI gets a JSON Schema derived from the same schema, with field meanin
   assert.equal(s.properties.spec.properties.criteria.minItems, 1);
   assert.equal(s.properties.spec.properties.criteria.maxItems, 15);
   assert.match(s.properties.verdict.properties.value.description, /changes-required: there is/);
-  assert.match(s.properties.fixes.description, /checks it against the branch/);
+  assert.match(s.properties.fixed.description, /checks it against the branch/);
+  assert.equal(s.properties.risks, undefined);
+  assert.equal(s.properties.standards, undefined);
 });
 
-test("renders the one fixed template", () => {
+test("renders what was fixed apart from what was left, each once", () => {
   const r = clean();
-  r.standards.findings = [
-    {
-      kind: "judgment",
-      path: "src/app/poll.py:14",
-      note: "consider a set if order stops mattering",
-    },
-  ];
+  r.fixed = [{ path: "src/app/poll.py:20-24", note: "extracted the dedup into a helper" }];
+  r.left.unshift({
+    kind: "judgment",
+    path: "src/app/poll.py:14",
+    note: "consider a set if order stops mattering",
+  });
+  r.verdict = { value: "fixed", reason: "one extraction" };
   assert.equal(
     renderReviewReport(r),
     [
-      "## Standards",
+      "## Fixed",
+      "- `src/app/poll.py:20-24` — extracted the dedup into a helper",
+      "",
+      "## Left for a human",
       "- **judgment** `src/app/poll.py:14` — consider a set if order stops mattering",
+      "- **risk** Dedup is exact-string: entries differing only by case stay distinct (out of scope).",
       "",
       "## Spec",
       "- ✅ A repo listed twice detects each escalation once — new duplicated-repo scenario",
       "- ✅ Distinct repos still detected in first-listed order — order-preserving dedup; existing scenario green",
       "",
-      "## Fixes applied",
-      "None.",
-      "",
-      "## Judgment calls / risks for the human",
-      "- Dedup is exact-string: entries differing only by case stay distinct (out of scope).",
-      "",
-      "**Verdict: good-as-is** — no standards or spec findings",
+      "**Verdict: fixed** — one extraction",
     ].join("\n"),
   );
+});
+
+test("empty fixed and left lists render as Nothing", () => {
+  const r = clean();
+  r.left = [];
+  const out = renderReviewReport(r);
+  assert.match(out, /^## Fixed\nNothing\.\n\n## Left for a human\nNothing\.\n/);
+});
+
+test("a finding listed as both fixed and left fails closed", () => {
+  const r = clean();
+  r.fixed = [{ path: "src/a.py:3", note: "renamed helper" }];
+  r.left = [{ kind: "judgment", path: "src/a.py:3", note: "renamed helper" }];
+  r.verdict = { value: "fixed", reason: "one rename" };
+  assert.deepEqual(errs(r, { fixesMade: true }), [
+    "left[0]: repeats fixed[0]; list a finding once",
+  ]);
 });
 
 test("stdout that is not exactly JSON fails closed", () => {
@@ -103,30 +125,31 @@ test("shape violations fail closed: no criterion, bad enum, unknown field, caps,
     ...clean(),
     extra: 1,
     spec: { criteria: [] },
-    standards: {
-      findings: [
-        { kind: "nit", path: "/Users/dev/code/child-repo/src/a.py", note: "x".repeat(301) },
-      ],
-    },
-    fixes: [{ path: "../outside.py", note: "x" }],
+    left: [{ kind: "nit", path: "/Users/dev/code/child-repo/src/a.py", note: "x".repeat(301) }],
+    fixed: [{ path: "../outside.py", note: "x" }],
   };
   const e = errs(r);
   assert.ok(hasError(e, "spec.criteria:"), JSON.stringify(e));
-  assert.ok(hasError(e, "standards.findings[0].kind:"), JSON.stringify(e));
+  assert.ok(hasError(e, "left[0].kind:"), JSON.stringify(e));
   assert.ok(
-    e.includes("standards.findings[0].path: must be repo-relative like src/x.py or src/x.py:10-20"),
+    e.includes("left[0].path: must be repo-relative like src/x.py or src/x.py:10-20"),
     JSON.stringify(e),
   );
   assert.ok(
-    e.includes("fixes[0].path: must be repo-relative like src/x.py or src/x.py:10-20"),
+    e.includes("fixed[0].path: must be repo-relative like src/x.py or src/x.py:10-20"),
     JSON.stringify(e),
   );
-  assert.ok(hasError(e, "standards.findings[0].note:"), JSON.stringify(e));
+  assert.ok(hasError(e, "left[0].note:"), JSON.stringify(e));
   assert.ok(
     e.some((x) => x.includes("extra")),
     JSON.stringify(e),
   );
-  assert.ok(hasError(errs({ ...clean(), risks: Array(6).fill("r") }), "risks:"));
+  assert.ok(
+    hasError(
+      errs({ ...clean(), left: Array(16).fill({ kind: "risk", path: null, note: "r" }) }),
+      "left:",
+    ),
+  );
   assert.ok(
     hasError(
       errs({ ...clean(), verdict: { value: "good-as-is", reason: "  " } }),
@@ -137,7 +160,7 @@ test("shape violations fail closed: no criterion, bad enum, unknown field, caps,
 
 test("consistency: a blocking finding requires changes-required", () => {
   const r = clean();
-  r.standards.findings = [{ kind: "blocking", path: "src/a.py", note: "breaks the port boundary" }];
+  r.left = [{ kind: "blocking", path: "src/a.py", note: "breaks the port boundary" }];
   assert.deepEqual(errs(r), [
     "verdict.value: a blocking finding or an unmet criterion requires changes-required (got good-as-is)",
   ]);
@@ -164,50 +187,47 @@ test("consistency: changes-required needs a blocking finding or an unmet criteri
 test("consistency: fixed needs fixes", () => {
   const r = clean();
   r.verdict = { value: "fixed", reason: "x" };
-  assert.deepEqual(errs(r), ["verdict.value: fixed requires at least one entry in fixes"]);
+  assert.deepEqual(errs(r), ["verdict.value: fixed requires at least one entry in fixed"]);
 });
 
 test("consistency: good-as-is can't carry fixes", () => {
   const r = clean();
-  r.fixes = [{ path: "src/a.py", note: "x" }];
+  r.fixed = [{ path: "src/a.py", note: "x" }];
   assert.deepEqual(errs(r, { fixesMade: true }), [
-    "verdict.value: good-as-is contradicts a non-empty fixes list",
+    "verdict.value: good-as-is contradicts a non-empty fixed list",
   ]);
-});
-
-test("consistency: a 'fixed' finding needs a fix", () => {
-  const r = clean();
-  r.standards.findings = [{ kind: "fixed", path: "src/a.py", note: "x" }];
-  assert.deepEqual(errs(r), ["standards.findings: a 'fixed' finding requires an entry in fixes"]);
 });
 
 test("the report must match what the runner observed: fix commits ⇔ fixes listed", () => {
   assert.deepEqual(errs(clean(), { fixesMade: true }), [
-    "fixes: empty, but the agent committed fixes on the branch",
+    "fixed: empty, but the agent committed fixes on the branch",
   ]);
   const claimsSome = clean();
-  claimsSome.fixes = [{ path: "src/a.py", note: "renamed helper" }];
+  claimsSome.fixed = [{ path: "src/a.py", note: "renamed helper" }];
   claimsSome.verdict = { value: "fixed", reason: "one rename" };
   assert.deepEqual(errs(claimsSome, { fixesMade: false }), [
-    "fixes: lists fixes, but the agent committed nothing",
+    "fixed: lists fixes, but the agent committed nothing",
   ]);
   assert.deepEqual(errs(claimsSome, { fixesMade: true }), []);
 });
 
 test("leak pass fails closed on local paths, the repo root, the home dir and HTML in any string", () => {
   const r = clean();
-  r.risks = ["see ~/notes", "<details>hidden</details>"];
+  r.left = [
+    { kind: "risk", path: null, note: "see ~/notes" },
+    { kind: "risk", path: null, note: "<details>hidden</details>" },
+  ];
   r.verdict.reason = "ok per /Users/dev/code/child-repo layout";
   assert.deepEqual(errs(r), [
-    "risks[0]: contains a local/absolute path",
-    "risks[1]: HTML/tags are not allowed",
+    "left[0].note: contains a local/absolute path",
+    "left[1].note: HTML/tags are not allowed",
     "verdict.reason: contains a local/absolute path",
   ]);
 });
 
 test("a finding may have a null path (a cross-cutting note)", () => {
   const r = clean();
-  r.standards.findings = [
+  r.left = [
     { kind: "judgment", path: null, note: "naming could follow the glossary more closely" },
   ];
   assert.deepEqual(errs(r), []);

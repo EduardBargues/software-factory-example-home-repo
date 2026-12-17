@@ -45,7 +45,7 @@ Committing your fixes:
 
 Your final answer is STRUCTURED DATA, not prose: return it through the structured output tool. Its
 schema gives each field's meaning. The runner validates it and renders the PR comment itself — you
-never write the comment. Its `fixes` must match your commits exactly: the runner checks them against
-the branch. An invalid report means NOTHING is pushed or posted.
+never write the comment. Its `fixed` list must match your commits exactly: the runner checks it against
+the branch. List each finding once: in `fixed` if you fixed it, otherwise in `left`. An invalid report means NOTHING is pushed or posted.
 
 Do not output secrets, tokens, or anything that looks sensitive.
