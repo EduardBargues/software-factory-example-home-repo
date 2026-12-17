@@ -10,7 +10,7 @@ from pygments.lexers import (
     TypeScriptLexer,
     YamlLexer,
 )
-from pygments.token import Comment, String, _TokenType, is_token_subtype
+from pygments.token import Comment, Operator, String, _TokenType, is_token_subtype
 
 LEXERS: dict[str, type[Lexer]] = {
     "shell": BashLexer,
@@ -91,8 +91,54 @@ def mask_heredocs(source: str) -> str:
     return "\n".join(masked)
 
 
+def regex_operand_end(line: str, start: int) -> int:
+    depth = 0
+    quote = ""
+    index = start
+    while index < len(line):
+        char = line[index]
+        if quote:
+            quote = "" if char == quote else quote
+        elif char == "\\":
+            index += 1
+        elif char in "'\"":
+            quote = char
+        elif char == "(":
+            depth += 1
+        elif char == ")" and depth:
+            depth -= 1
+        elif char.isspace() and not depth:
+            break
+        index += 1
+    return min(index, len(line))
+
+
+def regex_operands(line: str) -> Iterator[tuple[int, int]]:
+    offset = 0
+    previous = ""
+    for _, kind, value in tokens("shell", line):
+        if previous == "=" and value == "~" and not is_token_subtype(kind, String):
+            start = offset + 1
+            while start < len(line) and line[start] in " \t":
+                start += 1
+            yield start + 1, regex_operand_end(line, start)
+        is_code = not (is_token_subtype(kind, String) or is_token_subtype(kind, Comment))
+        previous = value if is_code and is_token_subtype(kind, Operator) else ""
+        offset += len(value)
+
+
+def mask_regex_operands(source: str) -> str:
+    masked: list[str] = []
+    for line in source.split("\n"):
+        code = line
+        for start, end in regex_operands(line) if "=~" in line else []:
+            code = code[:start] + code[start:end].replace("#", "_") + code[end:]
+        masked.append(code)
+    return "\n".join(masked)
+
+
 def shell(source: str) -> list[Found]:
-    return lexed("shell", mask_heredocs(source))
+    return lexed("shell", mask_regex_operands(mask_heredocs(source)))
 
 
 def embedded_blocks(source: str) -> Iterator[tuple[int, str, str]]:
