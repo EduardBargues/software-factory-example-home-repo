@@ -1,3 +1,5 @@
+import type { z } from "zod";
+
 const HOST_LEAK_RE =
   /(?:^|[\s`'"(])(?:\/Users\/|\/home\/|\/private\/|\/var\/folders\/|~\/)|\.sandcastle\/worktrees/;
 const HTML_RE = /<\/?[A-Za-z!][^>]*>/;
@@ -24,6 +26,41 @@ export type Checker = {
   known(r: Record<string, unknown>, fields: readonly string[]): void;
 };
 
+export function parseJson(stdout: string): Parsed {
+  try {
+    return { data: JSON.parse(stdout) as unknown };
+  } catch (e) {
+    return {
+      error: `the agent output is not valid JSON (${e instanceof Error ? e.message : String(e)})`,
+    };
+  }
+}
+
+function leakIn(v: string, { repoRoot, home }: CheckerOptions): string[] {
+  const errors: string[] = [];
+  if (HTML_RE.test(v)) errors.push("HTML/tags are not allowed");
+  if (HOST_LEAK_RE.test(v) || [repoRoot, home].some((p) => p && v.includes(p))) {
+    errors.push("contains a local/absolute path");
+  }
+  return errors;
+}
+
+export function leakErrors(v: unknown, opts: CheckerOptions = {}, path = ""): string[] {
+  if (typeof v === "string") return leakIn(v, opts).map((e) => `${path}: ${e}`);
+  if (Array.isArray(v)) return v.flatMap((x: unknown, i) => leakErrors(x, opts, `${path}[${i}]`));
+  if (isObj(v)) {
+    return Object.entries(v).flatMap(([k, x]) => leakErrors(x, opts, path ? `${path}.${k}` : k));
+  }
+  return [];
+}
+
+const issuePath = (path: readonly PropertyKey[]): string =>
+  path.map((k, i) => (typeof k === "number" ? `[${k}]` : `${i ? "." : ""}${String(k)}`)).join("") ||
+  "(report)";
+
+export const zodErrors = (error: z.ZodError): string[] =>
+  error.issues.map((i) => `${issuePath(i.path)}: ${i.message}`);
+
 export function parseLastJsonBlock(raw: unknown): Parsed {
   const blocks = [...String(raw ?? "").matchAll(/```json[ \t]*\r?\n([\s\S]*?)\r?\n[ \t]*```/g)];
   if (!blocks.length) return { error: "no ```json block in the agent output" };
@@ -39,7 +76,7 @@ export function parseLastJsonBlock(raw: unknown): Parsed {
 export const isObj = (v: unknown): v is Record<string, unknown> =>
   v !== null && typeof v === "object" && !Array.isArray(v);
 
-export function makeChecker({ repoRoot, home }: CheckerOptions = {}): Checker {
+export function makeChecker(opts: CheckerOptions = {}): Checker {
   const errors: string[] = [];
   const c: Checker = {
     errors,
@@ -49,10 +86,7 @@ export function makeChecker({ repoRoot, home }: CheckerOptions = {}): Checker {
         return;
       }
       if (v.length > max) errors.push(`${path}: ${v.length} chars, max ${max}`);
-      if (HTML_RE.test(v)) errors.push(`${path}: HTML/tags are not allowed`);
-      if (HOST_LEAK_RE.test(v) || [repoRoot, home].some((p) => p && v.includes(p))) {
-        errors.push(`${path}: contains a local/absolute path`);
-      }
+      for (const e of leakIn(v, opts)) errors.push(`${path}: ${e}`);
     },
     oneOf(path, v, allowed) {
       if (typeof v !== "string" || !allowed.includes(v))

@@ -6,7 +6,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { homedir } from "node:os";
-import { buildExploreReport, VERDICTS } from "./explore-report.ts";
+import { buildExploreReport, exploreJsonSchema, VERDICTS } from "./explore-report.ts";
 import { gh } from "./gh.ts";
 
 const MODEL = process.env.SANDCASTLE_EXPLORE_MODEL ?? "claude-haiku-4-5-20251001";
@@ -85,6 +85,8 @@ const result = await run({
       "Read Grep Glob",
       "--disallowedTools",
       "Bash Edit Write WebFetch WebSearch NotebookEdit",
+      "--json-schema",
+      exploreJsonSchema,
     ],
   }),
   sandbox: seatbelt({ env: authEnv }),
