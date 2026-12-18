@@ -135,9 +135,9 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   auto-merge (the human merge gate stays intact). Like explore, the agent returns **structured data**
   through `--json-schema`; the schema is defined once, in Zod, in `review-report.ts`. The runner
   re-checks stdout against it (shape, then the **consistency** rules: any `blocking` finding or
-  unmet spec criterion ⇒ `changes-required`), then checks the listed `fixes` against the fix commits
-  it actually observed, then the leak pass — then renders the PR comment from one fixed template (Standards → Spec
-  ✅/❌ → Fixes applied → Judgment calls → Verdict). Validation runs **before any write**: an invalid
+  unmet spec criterion ⇒ `changes-required`; a finding listed in both `fixed` and `left` fails), then
+  checks the listed `fixed` against the fix commits it actually observed, then the leak pass — then
+  renders the PR comment from one fixed template (Fixed → Left for a human → Spec ✅/❌ → Verdict). Validation runs **before any write**: an invalid
   report pushes nothing, posts nothing, and leaves the PR draft (fail closed). Explore and review
   share `report-core.ts` (JSON parsing, the text/path schema pieces, the leak pass, rendering helpers).
 - **Sweep report** → `sweep-report.ts` (+ `sweep-report-cli.ts`) — not a local runner: the cloud
