@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-11-22
 - **Supersedes:** `software-factory-example-python` ADR-0001 (single-repo, single-app topology)
+- **Partially superseded by:** [ADR-0013](0013-terraform-child-parked.md) (the Terraform child is parked)
 
 ## Situation
 

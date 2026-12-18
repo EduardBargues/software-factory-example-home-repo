@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (design; #06 implemented, #07 in progress)
 - **Date:** 2026-11-24 (revised 2026-12-02: stateless → **stateful** turns; deploy-auth options)
+- **Partially superseded by:** [ADR-0013](0013-terraform-child-parked.md) (infra via the Terraform repo is parked)
 
 ## Situation
 

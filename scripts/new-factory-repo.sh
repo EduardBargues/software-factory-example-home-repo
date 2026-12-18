@@ -164,7 +164,7 @@ cat <<EOF
      (subject prefix: repo:$OWNER@<owner_id>/$NAME@<repo_id>) and set ANTHROPIC_FEDERATION_RULE_ID.
      Verify in the Anthropic Console activity log: outcome: success.
 
-  5. AWS OIDC (only if this repo deploys): add its subject to the terraform-<env> role trust.
+  5. AWS OIDC (only if this repo deploys): parked with the Terraform child (ADR-0013); wire it by hand.
 
   6. Wire into the hub — add to $HUB_DIR/CLAUDE.md and GLOSSARY-MAP.md:
        - **$NAME** — $DESCRIPTION Path: \`../$NAME\`. Clone from https://github.com/$OWNER/$NAME.git if missing.

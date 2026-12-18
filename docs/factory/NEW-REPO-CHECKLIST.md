@@ -81,8 +81,7 @@ show `outcome: success`. A prefix mismatch shows `outcome: failure, reason: matc
 
 ## 5. AWS OIDC (only if the repo deploys)
 
-Add the repo's subject to the relevant `terraform-<env>` role trust policy —
-see `software-factory-example-terraform/modules/private/github-oidc`.
+Parked with the Terraform child ([ADR-0013](../adr/0013-terraform-child-parked.md)): no hub-managed AWS roles exist, so wire AWS OIDC by hand.
 
 ## 6. Wire it into the hub
 
