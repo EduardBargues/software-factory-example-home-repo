@@ -5,13 +5,13 @@ Canonical, repo-independent vocabulary for the factory. Shared across every repo
 ## Home-repo pattern
 
 - **Home repo** — the hub repository (`software-factory-example-home-repo`) holding shared skills, shared docs/vocabulary, versioned agent config, and pointers to the child repos. Where humans launch *interactive* cross-repo agent sessions. Runs **automated checks** on its own code (pre-commit and CI), but no factory pipeline. _Avoid: meta-repo, root repo._
-- **Child repo** — a repository the home repo points at (`…-grill-bot`, `…-terraform`); keeps its own code, history, CI, and issue tracker. _Avoid: spoke, sub-repo._
+- **Child repo** — a repository the home repo points at (`…-grill-bot`); keeps its own code, history, CI, and issue tracker. _Avoid: spoke, sub-repo._
 - **Pointer** — a one-line reference in the home repo's `CLAUDE.md` to a child repo: name, purpose, local path, and a clone-from-remote fallback. Not a submodule. _Avoid: link, reference._
 - **Shared check** — an automated check authored once in the home repo for a stack (or for every stack) and pulled by child repos at a pinned ref; never copied. _Avoid: lint script, hook script._
 - **Shared skill** — a first-party skill authored once in the home repo's `.claude/skills/` and consumed by every repo. _Avoid: global skill._
 - **Skills pin** — the home-repo ref (tag/SHA) a child repo locks to in its `skills-lock.json`; bumped via PR.
 - **Task prompt** — the instruction text for a **task** (explore, implement, review), authored once in the **home repo** and consumed by every **child repo** of a given **stack**. Delivered like a **shared skill** (pulled at the pinned ref). Repo-specific context is never inlined into it — that stays in each repo's `CLAUDE.md`/**coding standard**, which the prompt points at, so one stack's task prompts serve many repos. _Avoid: agent prompt, system prompt, inline prompt._
-- **Stack** — the toolchain family a **child repo** belongs to (`python`, `terraform`); it selects which **task prompt** set the repo uses. Carries type-level concerns baked into the prompt (brakes, test conventions, code smells, safety constraints such as Terraform's "no `terraform apply`"); repo-level specifics live in that repo's own docs. _Avoid: repo type, profile, flavor, language._
+- **Stack** — the toolchain family a **child repo** belongs to (`python`); it selects which **task prompt** set the repo uses. Carries type-level concerns baked into the prompt (brakes, test conventions, code smells, safety constraints); repo-level specifics live in that repo's own docs. _Avoid: repo type, profile, flavor, language._
 - **Stack template** — the starting files for a new **child repo** of one **stack**, kept in the home repo's `templates/<stack>/` and copied once by `new-factory-repo.sh`. Carries no comments. After creation the child owns its copy; unlike a **shared check** or **shared skill**, nothing is pulled from it later. _Avoid: reference child, boilerplate, skeleton._
 - **Progressive disclosure** — the scaling tactic of grouping pointers by area into separate files once a flat list grows too large (~20–40+ repos). Not needed yet.
 
