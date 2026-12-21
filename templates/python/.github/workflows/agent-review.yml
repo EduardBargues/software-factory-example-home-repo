@@ -146,13 +146,13 @@ jobs:
           echo "Pushing review fixes to $HEAD_REF"
           git push "https://x-access-token:${FACTORY_PAT}@github.com/${{ github.repository }}.git" "HEAD:refs/heads/${HEAD_REF}"
 
-      - name: Post the review and set the PR state
+      - name: Post the review
+        id: post
         env:
           GH_TOKEN: ${{ secrets.FACTORY_PAT }}
           BODY_FILE: ${{ steps.report.outputs.body-file }}
           VERDICT: ${{ steps.report.outputs.verdict }}
           FIXES_MADE: ${{ steps.tree.outputs.fixes-made }}
-          IS_DRAFT: ${{ github.event.pull_request.draft }}
         run: |
           {
             printf '## Automated review (agent:review)\n\n'
@@ -170,6 +170,13 @@ jobs:
             fi
           } > /tmp/review.md
           gh pr comment "$PR_NUMBER" --body-file /tmp/review.md
+
+      - name: Set the PR state
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+          VERDICT: ${{ steps.report.outputs.verdict }}
+          IS_DRAFT: ${{ github.event.pull_request.draft }}
+        run: |
           if [ "$VERDICT" = "changes-required" ]; then
             gh pr edit "$PR_NUMBER" --add-label "review:changes-required"
             if [ "$IS_DRAFT" != "true" ]; then
@@ -184,6 +191,12 @@ jobs:
         if: failure() && steps.contract.outcome == 'success'
         env:
           GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+          POSTED: ${{ steps.post.outcome == 'success' }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          gh pr comment "$PR_NUMBER" \
-            --body "_The review run failed before posting a review, so the PR was left as it is. See this run's Actions logs._"
+          if [ "$POSTED" = "true" ]; then
+            note="_The review is posted above, but setting the PR's label or draft/ready state failed, so check them by hand. See the run log: ${RUN_URL}_"
+          else
+            note="_The review run failed before posting a review, so the PR was left as it is. See this run's Actions logs._"
+          fi
+          gh pr comment "$PR_NUMBER" --body "$note"
