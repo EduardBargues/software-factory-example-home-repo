@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 export const HUB_HOOKS_REF = "v0";
 
@@ -41,6 +41,16 @@ export function preCommitHomeFor(root: string, hubCommit: string): string {
 }
 
 export type Mount = { hostPath: string; sandboxPath: string; readonly: boolean };
+
+export type HubSkills = { mount: Mount; args: string[] };
+
+export function hubSkills(engineDir: string): HubSkills {
+  const hubRoot = dirname(engineDir);
+  return {
+    mount: { hostPath: hubRoot, sandboxPath: hubRoot, readonly: true },
+    args: ["--add-dir", hubRoot],
+  };
+}
 
 export type Provisioning = { env: Record<string, string>; mounts: Mount[]; hubCommit: string };
 

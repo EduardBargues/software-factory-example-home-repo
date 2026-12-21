@@ -124,9 +124,11 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   `sf:local` label on the PR is what makes the cloud `agent-review` gate skip it (T11 #66).
 - **`review`** → `run-review.ts`. Reviews an **existing PR** (argument is a **PR number**, not an
   issue): the host checks out the PR's **own head branch** into an isolated worktree and stages the
-  PR **diff** + the originating **spec** as files (`.factory/diff.patch`, `.factory/spec.md` — found
-  via the PR's `closingIssuesReferences`), so the sandbox reads them with **no network**. The agent
-  **reviews + commits fixes through the brakes _inside_ the sandbox** (same write mode / toolchain /
+  PR **diff**, the originating **spec** and the PR's **base** as files (`.factory/diff.patch`,
+  `.factory/spec.md` — found via the PR's `closingIssuesReferences` — and `.factory/base.sha`), so the
+  sandbox reads them with **no network**. The agent finds problems with the hub's `code-review` skill
+  (the hub clone is mounted read-only and added with `--add-dir`, so Claude Code discovers its skills),
+  then **commits fixes through the brakes _inside_ the sandbox** (same write mode / toolchain /
   hook as implement); then **deterministic host-side steps** push fixes **only if any were made**
   (the cloud `HEAD != BASE_SHA` guard), post the review comment, and mark the PR **ready**
   (draft→ready). Dev's own `gh` auth; `software-factory` commit author. Default is a **dry run**
@@ -243,8 +245,10 @@ Each runner mirrors its child-repo cloud workflow, changing only *where* it runs
 - **review** ← `.github/workflows/agent-review.yml`: model **`claude-opus-4-8`** locally (same
   subscription-economics divergence as implement; cloud uses `claude-sonnet-4-6`;
   `SANDCASTLE_REVIEW_MODEL` overrides), `--permission-mode acceptEdits`, allowed
-  `Read Grep Glob Edit Write Bash`, disallowed `WebFetch WebSearch`, inputs `.factory/diff.patch`
-  (PR diff vs `main`) + `.factory/spec.md` (the linked issue/spec, via `closingIssuesReferences`),
+  `Read Grep Glob Edit Write Bash Skill Agent` (cloud: no `Skill Agent` yet, #186), disallowed
+  `WebFetch WebSearch`, hub skills via `--add-dir`, inputs `.factory/diff.patch`
+  (PR diff vs `main`) + `.factory/spec.md` (the linked issue/spec, via `closingIssuesReferences`)
+  + `.factory/base.sha` (the `code-review` fixed point),
   commit author `software-factory <…>`, output = the validated review report rendered as a PR comment, the PR
   marked **ready**. Same deliberate **divergences** as implement (ADR-0008): brakes **inside** the
   sandbox via the `core.hooksPath` hook; push/comment/ready with the **dev's `gh` auth** (vs
