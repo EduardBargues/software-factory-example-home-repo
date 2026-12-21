@@ -3,8 +3,17 @@ description: Run the factory's agent harness (claude -p) with a prompt and retur
 
 inputs:
   prompt:
-    description: The task prompt for the agent (trusted; never interpolate untrusted issue text here).
-    required: true
+    description: The prompt for the agent (trusted; never interpolate untrusted issue text here). Set either this, or `task` and `stack`.
+    required: false
+    default: ""
+  task:
+    description: A factory task (explore, implement, review). With `stack`, runs the hub task prompt prompts/<stack>/<task>.prompt.md at this action's ref.
+    required: false
+    default: ""
+  stack:
+    description: The repo's stack (python, terraform). Used with `task`.
+    required: false
+    default: ""
   federation-rule-id:
     description: Anthropic WIF federation rule id (fdrl_...).
     required: true
@@ -46,6 +55,39 @@ outputs:
 runs:
   using: composite
   steps:
+    - name: Resolve the prompt
+      id: prompt
+      shell: bash
+      env:
+        HUB_DIR: ${{ github.action_path }}/../../..
+        PROMPT: ${{ inputs.prompt }}
+        TASK: ${{ inputs.task }}
+        STACK: ${{ inputs.stack }}
+      run: |
+        set -euo pipefail
+        if [ -n "$PROMPT" ]; then
+          if [ -n "$TASK$STACK" ]; then
+            echo "::error::set either prompt, or task and stack, not both"; exit 1
+          fi
+          file="$(mktemp)"
+          printf '%s' "$PROMPT" > "$file"
+        else
+          if [ -z "$TASK" ] || [ -z "$STACK" ]; then
+            echo "::error::set either prompt, or both task and stack"; exit 1
+          fi
+          [[ "$TASK" =~ ^[a-z0-9-]+$ ]] || { echo "::error::invalid task '$TASK'"; exit 1; }
+          [[ "$STACK" =~ ^[a-z0-9-]+$ ]] || { echo "::error::invalid stack '$STACK'"; exit 1; }
+          [ -d "$HUB_DIR/prompts/$STACK" ] || {
+            echo "::error::unknown stack '$STACK': the hub has no prompts/$STACK/ (known: $(ls -1 "$HUB_DIR/prompts" | tr '\n' ' '))"; exit 1
+          }
+          file="$HUB_DIR/prompts/$STACK/$TASK.prompt.md"
+          [ -f "$file" ] || {
+            echo "::error::unknown task '$TASK' for stack '$STACK': the hub has no prompts/$STACK/$TASK.prompt.md"; exit 1
+          }
+          echo "Using the hub task prompt prompts/$STACK/$TASK.prompt.md"
+        fi
+        echo "file=$file" >> "$GITHUB_OUTPUT"
+
     - name: Install the Claude Code CLI
       shell: bash
       env:
@@ -77,7 +119,7 @@ runs:
         ANTHROPIC_SERVICE_ACCOUNT_ID: ${{ inputs.service-account-id }}
         ANTHROPIC_WORKSPACE_ID: ${{ inputs.workspace-id }}
         CLAUDE_BIN: ${{ github.action_path }}/node_modules/.bin/claude
-        AGENT_PROMPT: ${{ inputs.prompt }}
+        AGENT_PROMPT_FILE: ${{ steps.prompt.outputs.file }}
         AGENT_MODEL: ${{ inputs.model }}
         AGENT_ALLOWED: ${{ inputs.allowed-tools }}
         AGENT_DISALLOWED: ${{ inputs.disallowed-tools }}
@@ -107,7 +149,7 @@ runs:
         else
           format=(--output-format text)
         fi
-        "$CLAUDE_BIN" -p "$AGENT_PROMPT" \
+        "$CLAUDE_BIN" -p "$(cat "$AGENT_PROMPT_FILE")" \
           --model "$AGENT_MODEL" \
           --permission-mode "$AGENT_PERM" \
           --allowedTools "$AGENT_ALLOWED" \
