@@ -82,6 +82,8 @@ jobs:
           organization-id: ${{ secrets.ANTHROPIC_ORGANIZATION_ID }}
           service-account-id: ${{ secrets.ANTHROPIC_SERVICE_ACCOUNT_ID }}
           workspace-id: ${{ secrets.ANTHROPIC_WORKSPACE_ID }}
+          claude-auth: ${{ vars.CLAUDE_AUTH }}
+          oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           model: claude-sonnet-4-6
           permission-mode: acceptEdits
           allowed-tools: Read Grep Glob Edit Write Bash

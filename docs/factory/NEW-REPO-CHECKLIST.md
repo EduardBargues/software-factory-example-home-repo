@@ -55,7 +55,28 @@ gh secret set ANTHROPIC_WORKSPACE_ID        --repo <owner>/<name>
 
 Each repo ships a `scripts/setup-*-secrets.sh` wizard that automates this.
 
-## 4. Anthropic WIF federation — REQUIRED
+## 4. The Claude credential — REQUIRED
+
+Pick the repo's **Claude credential** (ADR-0014). Every cloud agent run uses it.
+
+- **Federation** (the default; API billing, no stored secret): leave `CLAUDE_AUTH` unset, or set it explicitly, then set up federation below.
+
+  ```bash
+  gh variable set CLAUDE_AUTH -R <owner>/<name> --body federation
+  ```
+
+- **Subscription token** (your Claude plan pays; one owner's token, never shared): run `claude setup-token`, then store the token and switch the repo over. `gh secret set` prompts for the value, so it stays out of your shell history. Skip the federation setup below.
+
+  ```bash
+  gh secret set CLAUDE_CODE_OAUTH_TOKEN -R <owner>/<name>
+  gh variable set CLAUDE_AUTH -R <owner>/<name> --body oauth-token
+  ```
+
+  The token expires after a year: regenerate it and run `gh secret set` again. A run that hits the plan's usage limit fails; re-apply the label later.
+
+A run whose chosen credential has no secret fails before the agent starts and names the missing secret.
+
+### Federation setup
 
 The agent authenticates via GitHub OIDC → Anthropic Workload Identity Federation.
 The federation rule's **subject prefix must match the new repo's OIDC subject**, which
