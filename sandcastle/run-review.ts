@@ -9,7 +9,12 @@ import { fileURLToPath } from "node:url";
 import { homedir, tmpdir } from "node:os";
 import { messageOf, preservedWorktreeOf } from "./errors.ts";
 import { gh } from "./gh.ts";
-import { HUB_HOOKS_REF, SETUP_COMMAND, provisionSandbox } from "./sandbox-provisioning.ts";
+import {
+  HUB_HOOKS_REF,
+  SETUP_COMMAND,
+  hubSkills,
+  provisionSandbox,
+} from "./sandbox-provisioning.ts";
 import { buildReviewReport, reviewJsonSchema } from "./review-report.ts";
 
 const MODEL = process.env.SANDCASTLE_REVIEW_MODEL ?? "claude-opus-4-8";
@@ -127,6 +132,7 @@ mkdirSync(join(REPO_ROOT, ".factory"), { recursive: true });
 
 const diff = git(["diff", `${baseSha}...${headSha}`]);
 writeFileSync(join(REPO_ROOT, ".factory", "diff.patch"), diff, "utf8");
+writeFileSync(join(REPO_ROOT, ".factory", "base.sha"), `${baseSha}\n`, "utf8");
 
 let spec;
 if (specNumbers.length === 0) {
@@ -184,7 +190,8 @@ console.error(
   `[review] hub hooks ${HUB_HOOKS_REF} = ${provisioning.hubCommit.slice(0, 12)} (pre-commit cache keyed by it).`,
 );
 Object.assign(authEnv, provisioning.env);
-const mounts = provisioning.mounts;
+const skills = hubSkills(HERE);
+const mounts = [...provisioning.mounts, skills.mount];
 
 let result;
 try {
@@ -194,9 +201,10 @@ try {
       maxTurns: MAX_TURNS,
       extraArgs: [
         "--allowedTools",
-        "Read Grep Glob Edit Write Bash",
+        "Read Grep Glob Edit Write Bash Skill Agent",
         "--disallowedTools",
         "WebFetch WebSearch",
+        ...skills.args,
         "--json-schema",
         reviewJsonSchema,
       ],
@@ -204,7 +212,7 @@ try {
     sandbox: seatbelt({ env: authEnv, mounts }),
     cwd: REPO_ROOT,
     branchStrategy: { type: "branch", branch: headRefName },
-    copyToWorktree: [".factory/diff.patch", ".factory/spec.md"],
+    copyToWorktree: [".factory/diff.patch", ".factory/spec.md", ".factory/base.sha"],
     hooks: { sandbox: { onSandboxReady: [{ command: SETUP_COMMAND, timeoutMs: 900_000 }] } },
     promptFile: PROMPT_FILE,
     maxIterations: 1,

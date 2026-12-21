@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import {
   HUB_HOOKS_REF,
   SETUP_COMMAND,
+  hubSkills,
   preCommitHomeFor,
   provisionSandbox,
   resolveHubRef,
@@ -150,4 +151,11 @@ test("hook installs in the sandbox use the repo's pip config", () => {
     SETUP_COMMAND,
     /'export PIP_CONFIG_FILE="\$\(git rev-parse --show-toplevel\)\/\.config\/pip\/pip\.conf"' 'exec uv run pre-commit run'/,
   );
+});
+
+test("the agent finds the hub's skills in the hub clone, mounted read-only", () => {
+  const { mount, args } = hubSkills(join("/factory", "sandcastle", "v0", "sandcastle"));
+  const hubRoot = join("/factory", "sandcastle", "v0");
+  assert.deepEqual(mount, { hostPath: hubRoot, sandboxPath: hubRoot, readonly: true });
+  assert.deepEqual(args, ["--add-dir", hubRoot]);
 });
