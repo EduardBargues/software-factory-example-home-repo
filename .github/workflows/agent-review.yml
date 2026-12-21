@@ -3,6 +3,10 @@ name: agent-review
 on:
   workflow_call:
     inputs:
+      claude-auth:
+        description: The caller repo's Claude credential (its CLAUDE_AUTH variable); empty means federation.
+        type: string
+        default: ""
       stack:
         description: The repo's stack; selects the hub review prompt prompts/<stack>/review.prompt.md.
         type: string
@@ -11,13 +15,15 @@ on:
       FACTORY_PAT:
         required: true
       ANTHROPIC_FEDERATION_RULE_ID:
-        required: true
+        required: false
       ANTHROPIC_ORGANIZATION_ID:
-        required: true
+        required: false
       ANTHROPIC_SERVICE_ACCOUNT_ID:
-        required: true
+        required: false
       ANTHROPIC_WORKSPACE_ID:
-        required: true
+        required: false
+      CLAUDE_CODE_OAUTH_TOKEN:
+        required: false
 
 permissions:
   contents: read
@@ -130,6 +136,8 @@ jobs:
           organization-id: ${{ secrets.ANTHROPIC_ORGANIZATION_ID }}
           service-account-id: ${{ secrets.ANTHROPIC_SERVICE_ACCOUNT_ID }}
           workspace-id: ${{ secrets.ANTHROPIC_WORKSPACE_ID }}
+          claude-auth: ${{ inputs.claude-auth }}
+          oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           model: claude-sonnet-4-6
           permission-mode: acceptEdits
           allowed-tools: Read Grep Glob Edit Write Bash Skill Agent
