@@ -1,0 +1,57 @@
+name: review-report
+description: The review report contract (sandcastle/review-report.ts). Outputs its JSON Schema; given a report, validates it against the branch and renders the review body and the verdict.
+
+inputs:
+  report:
+    description: The agent's review report as JSON. Leave empty to only output the schema.
+    required: false
+    default: ""
+  fixes-made:
+    description: Whether the agent committed fixes on the branch (true or false). Required with `report`.
+    required: false
+    default: ""
+
+outputs:
+  json-schema:
+    description: The review report's JSON Schema, for run-agent's `json-schema` input.
+    value: ${{ steps.schema.outputs.json-schema }}
+  body-file:
+    description: The rendered review body, when `report` is set and valid.
+    value: ${{ steps.render.outputs.body-file }}
+  verdict:
+    description: The validated verdict (good-as-is, fixed or changes-required), when `report` is set and valid.
+    value: ${{ steps.render.outputs.verdict }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install the report engine
+      shell: bash
+      env:
+        ENGINE_DIR: ${{ github.action_path }}/../../../sandcastle
+      run: |
+        set -euo pipefail
+        [ -d "$ENGINE_DIR/node_modules/zod" ] || npm ci --prefix "$ENGINE_DIR" --omit=dev --ignore-scripts --no-audit --no-fund
+
+    - id: schema
+      shell: bash
+      env:
+        ENGINE_DIR: ${{ github.action_path }}/../../../sandcastle
+      run: |
+        set -euo pipefail
+        echo "json-schema=$(node "$ENGINE_DIR/review-report-cli.ts" schema)" >> "$GITHUB_OUTPUT"
+
+    - id: render
+      if: inputs.report != ''
+      shell: bash
+      env:
+        ENGINE_DIR: ${{ github.action_path }}/../../../sandcastle
+        REPORT: ${{ inputs.report }}
+        FIXES_MADE: ${{ inputs.fixes-made }}
+      run: |
+        set -euo pipefail
+        report="$(mktemp)"; body="$(mktemp)"
+        printf '%s' "$REPORT" > "$report"
+        verdict="$(node "$ENGINE_DIR/review-report-cli.ts" render "$report" "$FIXES_MADE" "$body")"
+        echo "body-file=$body" >> "$GITHUB_OUTPUT"
+        echo "verdict=$verdict" >> "$GITHUB_OUTPUT"

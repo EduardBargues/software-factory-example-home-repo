@@ -130,8 +130,8 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   (the hub clone is mounted read-only and added with `--add-dir`, so Claude Code discovers its skills),
   then **commits fixes through the brakes _inside_ the sandbox** (same write mode / toolchain /
   hook as implement); then **deterministic host-side steps** push fixes **only if any were made**
-  (the cloud `HEAD != BASE_SHA` guard), post the review comment, and mark the PR **ready**
-  (draft→ready). Dev's own `gh` auth; `software-factory` commit author. Default is a **dry run**
+  (the cloud `HEAD != HEAD_SHA` guard), post the review comment, and mark the PR **ready**
+  (draft→ready) unless the report's verdict is `changes-required`, which leaves the PR as it is. Dev's own `gh` auth; `software-factory` commit author. Default is a **dry run**
   (agent runs + commits fixes to the local branch, but pushes nothing / posts nothing / leaves the PR
   as-is — prints the plan); `--post` performs the write-back. It stops at a **ready PR** — never
   auto-merge (the human merge gate stays intact). Like explore, the agent returns **structured data**
@@ -250,10 +250,10 @@ Each runner mirrors its child-repo cloud workflow, changing only *where* it runs
   (PR diff vs `main`) + `.factory/spec.md` (the linked issue/spec, via `closingIssuesReferences`)
   + `.factory/base.sha` (the `code-review` fixed point),
   commit author `software-factory <…>`, output = the validated review report rendered as a PR comment, the PR
-  marked **ready**. Same deliberate **divergences** as implement (ADR-0008): brakes **inside** the
+  marked **ready** unless the verdict is `changes-required`. Same deliberate **divergences** as implement (ADR-0008): brakes **inside** the
   sandbox via the `core.hooksPath` hook; push/comment/ready with the **dev's `gh` auth** (vs
   `FACTORY_PAT`). Unlike implement, review acts on the PR's **own head branch** (not a fresh one) and
-  pushes fixes **only if the agent made any** (the `HEAD != BASE_SHA` guard). It stops at a **ready
+  pushes fixes **only if the agent made any** (the `HEAD != HEAD_SHA` guard). It stops at a **ready
   PR** — never auto-merge.
 
 Isolation (all three): a fresh named-branch git worktree (under the target repo's

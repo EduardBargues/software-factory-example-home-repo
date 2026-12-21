@@ -18,7 +18,7 @@ issue opened by a collaborator
   agent:implement ──► builds, commits through the brakes, opens a DRAFT PR
         │  after the PR opens
         ▼
-  agent:review ──► fixes what is safe, marks the PR READY
+  agent:review ──► fixes what is safe, marks the PR READY (unless changes are required)
         │
         ▼
      HUMAN MERGES
@@ -29,7 +29,7 @@ issue opened by a collaborator
 | entry gate | `auto-label.yml` | `issues: opened` | adds `agent:explore` (if the author is triage+) |
 | explore | `agent-explore.yml` | `issues: labeled` | adds `agent:implement` on `easy-call` |
 | implement | `agent-implement.yml` | `issues: labeled` | opens a draft PR (`Closes #N`), adds `agent:review` |
-| review | `agent-review.yml` | `pull_request: labeled` | marks the PR ready |
+| review | `agent-review.yml` | `pull_request: labeled` | marks the PR ready, unless the review report says changes are required |
 | merge | — | human | — |
 
 The two steps marked optional are **trust-ladder** rungs, and each child chooses them. Where they are off, a person applies `agent:explore` and, after reading the verdict, `agent:implement`. `-terraform` has both on; grill-bot has both off.
