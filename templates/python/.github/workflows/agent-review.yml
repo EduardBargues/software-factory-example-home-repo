@@ -19,7 +19,7 @@ jobs:
       github.event.label.name == 'agent:review' &&
       !contains(github.event.pull_request.labels.*.name, 'sf:local')
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     env:
       PIP_CONFIG_FILE: ${{ github.workspace }}/.config/pip/pip.conf
       PR_NUMBER: ${{ github.event.pull_request.number }}
