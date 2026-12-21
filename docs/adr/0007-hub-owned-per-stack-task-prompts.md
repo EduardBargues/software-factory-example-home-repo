@@ -23,3 +23,5 @@ See the wayfinder decision: software-factory-example-grill-bot#52 (T4 · Single 
 > **Update ([ADR-0010](0010-local-factory-super-thin-seed.md)):** the local factory now **pulls** its `explore` prompt from `prompts/python/explore.prompt.md` with `stack` **hardcoded to `python`**, realizing the *pull* half of this ADR. T4's remaining build therefore shrinks to: read `stack` from `factory-lock.json`, add `prompts/terraform/…`, and do the `skills-lock.json`→`factory-lock.json` rename (the privileged `load-shared-skills` change).
 
 > **Update (#152, #153):** cloud explore in the python template now reads `prompts/python/explore.prompt.md` through `run-agent`'s `task` and `stack` inputs, which resolve the prompt in the hub at the action's own pinned ref, and gets its verdict from the validated explore report. `stack` is still hardcoded per template; implement and review follow in their own tickets.
+>
+> **Update (#157, #186):** cloud review in the python template reads `prompts/python/review.prompt.md` the same way, so cloud and local review share one task prompt, and its outcome comes from the validated review report.
