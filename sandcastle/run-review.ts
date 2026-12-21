@@ -262,6 +262,8 @@ if (!report.ok) {
   process.exit(1);
 }
 
+const changesRequired = report.verdict === "changes-required";
+
 const commentBody =
   "## Automated review (agent:review)\n\n" +
   `${report.body}\n\n` +
@@ -269,7 +271,9 @@ const commentBody =
   (fixesMade
     ? "Fixes are committed on the branch and went through the pre-commit brakes inside the Seatbelt sandbox. "
     : "No fixes were needed. ") +
-  "Marking ready for human review.\n\n" +
+  (changesRequired
+    ? "Changes are required, so the PR stays as it is for a human.\n\n"
+    : "Marking ready for human review.\n\n") +
   "<sub>— local sandcastle review runner (coexisting pilot)</sub>";
 
 console.log(`\n===== REVIEW PLAN (PR #${number}) =====\n`);
@@ -281,7 +285,9 @@ console.log(
     : "Fixes:   none — clean review",
 );
 console.log(
-  `Action:  post review comment, then mark ${isDraft ? "draft→ready" : "ready (already ready)"}`,
+  changesRequired
+    ? "Action:  post review comment, leave the PR as it is (changes required)"
+    : `Action:  post review comment, then mark ${isDraft ? "draft→ready" : "ready (already ready)"}`,
 );
 console.log(`\n----- review comment -----\n${commentBody}\n--------------------------\n`);
 
@@ -291,7 +297,7 @@ if (!post) {
       (fixesMade
         ? `  The agent's fix commit(s) are on the local branch ${headRefName} (scratch — not pushed).\n`
         : "  The agent made no fixes.\n") +
-      "  Re-run with --post to push fixes, post the review, and mark the PR ready.",
+      "  Re-run with --post to push fixes, post the review, and mark the PR ready unless changes are required.",
   );
   process.exit(0);
 }
@@ -316,8 +322,8 @@ mkdirSync(bodyDir, { recursive: true });
 const bodyFile = join(bodyDir, `review-${number}.md`);
 writeFileSync(bodyFile, commentBody, "utf8");
 gh(["pr", "comment", pr, ...repoArgs, "--body-file", bodyFile], { create: true });
-gh(["pr", "ready", pr, ...repoArgs]);
+if (!changesRequired) gh(["pr", "ready", pr, ...repoArgs]);
 console.error(
-  `[review] posted review on PR #${number} and marked it ready. ` +
+  `[review] posted review on PR #${number} and ${changesRequired ? "left it as it is (changes required)" : "marked it ready"}. ` +
     "Stopped there — no auto-merge (human merge gate intact).",
 );
