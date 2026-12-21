@@ -74,7 +74,7 @@ Two keyless or scoped token mechanisms, worth knowing when debugging a run. Sett
 
 ## 5. Debugging
 
-**Where to look first:** the repo's **Actions** tab, in the failing workflow's run. On failure, `run-agent` prints the CLI's stdout and stderr in collapsed groups with short-lived tokens redacted.
+**Where to look first:** the repo's **Actions** tab, in the failing workflow's run. `run-agent` streams the agent's steps live into a collapsed **agent steps** group: its reasoning text, each tool call (name and a short input) and whether it worked, with sub-agent steps indented and tokens redacted. Tool results are never printed, since the logs are public. On failure, it also prints the CLI's stderr and the final `result` event, redacted.
 
 **Reproduce an agent locally:** run the same `claude -p "<prompt>" --model … --permission-mode … --allowedTools … --disallowedTools …` the task uses. For auth, set the four `ANTHROPIC_*` identifiers and point `ANTHROPIC_IDENTITY_TOKEN_FILE` at a token file. **Unset** `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` first: even empty, they shadow federation.
 

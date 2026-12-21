@@ -118,6 +118,7 @@ runs:
         ANTHROPIC_ORGANIZATION_ID: ${{ inputs.organization-id }}
         ANTHROPIC_SERVICE_ACCOUNT_ID: ${{ inputs.service-account-id }}
         ANTHROPIC_WORKSPACE_ID: ${{ inputs.workspace-id }}
+        ACTION_DIR: ${{ github.action_path }}
         CLAUDE_BIN: ${{ github.action_path }}/node_modules/.bin/claude
         AGENT_PROMPT_FILE: ${{ steps.prompt.outputs.file }}
         AGENT_MODEL: ${{ inputs.model }}
@@ -143,33 +144,40 @@ runs:
           done
         }
         refresh_oidc & refresher_pid=$!
-        out="$(mktemp)"; err="$(mktemp)"
+        events="$(mktemp)"; out="$(mktemp)"; err="$(mktemp)"
         if [ -n "$AGENT_SCHEMA" ]; then
-          format=(--output-format json --json-schema "$AGENT_SCHEMA")
+          schema=(--json-schema "$AGENT_SCHEMA"); structured=true
         else
-          format=(--output-format text)
+          schema=(); structured=false
         fi
+        stop_token="runagent-$(openssl rand -hex 16)"
+        echo "::group::agent steps"
+        echo "::stop-commands::$stop_token"
         "$CLAUDE_BIN" -p "$(cat "$AGENT_PROMPT_FILE")" \
           --model "$AGENT_MODEL" \
           --permission-mode "$AGENT_PERM" \
           --allowedTools "$AGENT_ALLOWED" \
           --disallowedTools "$AGENT_DISALLOWED" \
-          "${format[@]}" >"$out" 2>"$err"
-        rc=$?
+          --output-format stream-json --verbose \
+          "${schema[@]}" 2>"$err" \
+          | tee -p "$events" \
+          | jq -n -R -r --unbuffered -f "$ACTION_DIR/stream-log.jq"
+        statuses=("${PIPESTATUS[@]}")
+        rc="${statuses[0]}"
+        echo "::$stop_token::"
+        echo "::endgroup::"
+        [ "${statuses[2]}" -eq 0 ] || echo "::warning::the step log formatter exited ${statuses[2]}"
         kill "$refresher_pid" 2>/dev/null || true
-        if [ "$rc" -eq 0 ] && [ -n "$AGENT_SCHEMA" ]; then
-          structured="$(mktemp)"
-          if jq -ce '.structured_output // empty' "$out" >"$structured" 2>/dev/null; then
-            mv "$structured" "$out"
-          else
-            echo "::error::claude -p returned no structured output"
-            rc=1
-          fi
+        if ! jq -n -R -r --argjson structured "$structured" \
+             -f "$ACTION_DIR/stream-result.jq" "$events" >"$out" 2>>"$err"; then
+          [ "$rc" -ne 0 ] || rc=1
         fi
         if [ "$rc" -ne 0 ]; then
           redact='s/sk-ant-[A-Za-z0-9_-]*/<redacted>/g'
           echo "::group::claude stderr"; sed -E "$redact" "$err" >&2; echo "::endgroup::"
-          echo "::group::claude stdout"; sed -E "$redact" "$out"; echo "::endgroup::"
+          echo "::group::claude result event"
+          jq -c 'select(.type == "result") | del(.structured_output)' "$events" 2>/dev/null | sed -E "$redact"
+          echo "::endgroup::"
           echo "::error::claude -p exited $rc"
         fi
         {
