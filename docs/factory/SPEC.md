@@ -1,6 +1,6 @@
 # Multi-repo software factory — design & scaffolding plan
 
-> **`software-factory-example-python` is retired** ([#57](https://github.com/EduardBargues/software-factory-example-home-repo/issues/57) "How do we retire the -python repo, and what replaces it as the reference child?"): it is archived, not deleted. grill-bot is the Python app, and new repos start from the hub's stack templates ([#80](https://github.com/EduardBargues/software-factory-example-home-repo/issues/80) "New factory repos start from a hub stack template"). This spec stays as the record of the original design.
+> **`software-factory-example-python` is retired** ([#57](https://github.com/EduardBargues/software-factory-example-home-repo/issues/57) "How do we retire the -python repo, and what replaces it as the reference child?"): it is archived, not deleted. [`software-factory-example-grill-bot`](https://github.com/EduardBargues/software-factory-example-grill-bot) is the Python app repo and the reference child, so read every mention of the python repo below as grill-bot, and new repos start from the hub's stack templates ([#80](https://github.com/EduardBargues/software-factory-example-home-repo/issues/80) "New factory repos start from a hub stack template"). This spec stays as the record of the original design.
 
 - **Status:** Design agreed (grilling complete 2026-11-22). Scaffolding **not yet started** — awaiting authorization.
 - **Owner:** EduardBargues
