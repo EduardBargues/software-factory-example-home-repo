@@ -21,6 +21,7 @@ The factory began as a single repo co-locating factory + app + infra (python ADR
 
 - **`software-factory-example-home-repo`** — the hub. Holds shared skills, the shared factory `GLOSSARY.md` + `GLOSSARY-MAP.md`, versioned `settings.json`, and `CLAUDE.md` pointers to the children. **No CI of its own**; it is where humans launch *interactive* cross-repo agent sessions.
 - **`software-factory-example-python`** — the app repo. Owns app code and the **persistent** deploy. Keeps its own factory pipeline.
+  > **Update ([#57](https://github.com/EduardBargues/software-factory-example-home-repo/issues/57) "How do we retire the -python repo, and what replaces it as the reference child?"):** this repo is retired and archived. [`software-factory-example-grill-bot`](https://github.com/EduardBargues/software-factory-example-grill-bot) is the Python app repo and the reference child now.
 - **`software-factory-example-terraform`** — the Terraform **module library**. Exposes one public module; owns no persistent infra. Keeps its own factory pipeline.
 
 Each child keeps its own `CLAUDE.md`, `GLOSSARY.md`, `CODING_STANDARDS.md`, and build/test commands.
