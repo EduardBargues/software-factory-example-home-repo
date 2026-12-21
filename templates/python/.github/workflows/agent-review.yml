@@ -152,6 +152,7 @@ jobs:
           BODY_FILE: ${{ steps.report.outputs.body-file }}
           VERDICT: ${{ steps.report.outputs.verdict }}
           FIXES_MADE: ${{ steps.tree.outputs.fixes-made }}
+          IS_DRAFT: ${{ github.event.pull_request.draft }}
         run: |
           {
             printf '## Automated review (agent:review)\n\n'
@@ -163,13 +164,19 @@ jobs:
               printf 'No fixes were needed. '
             fi
             if [ "$VERDICT" = "changes-required" ]; then
-              printf 'Changes are required, so the PR stays as it is for a human.\n'
+              printf 'Changes are required, so the PR stays draft for a human.\n'
             else
               printf 'Marking ready for human review.\n'
             fi
           } > /tmp/review.md
           gh pr comment "$PR_NUMBER" --body-file /tmp/review.md
-          if [ "$VERDICT" != "changes-required" ]; then
+          if [ "$VERDICT" = "changes-required" ]; then
+            gh pr edit "$PR_NUMBER" --add-label "review:changes-required"
+            if [ "$IS_DRAFT" != "true" ]; then
+              gh pr ready --undo "$PR_NUMBER"
+            fi
+          else
+            gh pr edit "$PR_NUMBER" --remove-label "review:changes-required" >/dev/null 2>&1 || true
             gh pr ready "$PR_NUMBER"
           fi
 

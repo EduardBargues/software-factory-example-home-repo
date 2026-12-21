@@ -39,7 +39,17 @@ Canonical, repo-independent vocabulary for the factory. Shared across every repo
 - **Trigger** — the event that starts a run: a label change, a clock, or another run.
 - **Run** — one execution of a task on one runner, from trigger to finish, treated as a black box. A run never waits for a human. _Avoid: session._
 - **Verdict** — the explore run's classification of a ticket: `easy-call`, `needs-a-human`, or `blocked`.
+- **Review verdict** — the review run's outcome for a PR: `good-as-is` (nothing to fix), `fixed` (it committed fixes), or `changes-required` (a blocking finding or an unmet spec criterion it would not fix). _Avoid: verdict alone (that is explore's)._
 - **Label (`agent:*`)** — both the trigger for a task and the hand-off between tasks; applying one is an **approval** only a triage-role-or-above collaborator can give.
+
+## PR lifecycle
+
+A PR moves **draft → in review → ready for human review** or **changes required → merged or closed**. Merging and closing stay human decisions.
+
+- **Draft PR** — a PR not yet offered for human review. Implement opens every PR as one.
+- **In review** — a PR whose review run is in progress.
+- **Ready for human review** — a PR whose review verdict is `good-as-is` or `fixed`; it waits for human review. Review fixes don't make a separate state. _Avoid: reviewed, PR ready._
+- **Changes required** — a PR whose review verdict is `changes-required`. It stays a draft PR, labelled `review:changes-required`, until a human acts on it. _Avoid: blocked (that is an explore verdict)._
 
 ## Quality & control
 
