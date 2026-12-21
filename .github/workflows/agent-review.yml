@@ -1,0 +1,223 @@
+name: agent-review
+
+on:
+  workflow_call:
+    inputs:
+      stack:
+        description: The repo's stack; selects the hub review prompt prompts/<stack>/review.prompt.md.
+        type: string
+        required: true
+    secrets:
+      FACTORY_PAT:
+        required: true
+      ANTHROPIC_FEDERATION_RULE_ID:
+        required: true
+      ANTHROPIC_ORGANIZATION_ID:
+        required: true
+      ANTHROPIC_SERVICE_ACCOUNT_ID:
+        required: true
+      ANTHROPIC_WORKSPACE_ID:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+      pull-requests: write
+    env:
+      PIP_CONFIG_FILE: ${{ github.workspace }}/.config/pip/pip.conf
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      HEAD_REF: ${{ github.event.pull_request.head.ref }}
+    steps:
+      - name: Authorize the labeler
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        with:
+          script: |
+            const actor = context.payload.sender.login;
+            const { data } = await github.rest.repos.getCollaboratorPermissionLevel({
+              owner: context.repo.owner, repo: context.repo.repo, username: actor,
+            });
+            const role = data.role_name || data.permission;
+            core.info(`labeler=${actor} role=${role}`);
+            if (!["admin", "maintain", "write", "triage"].includes(role)) {
+              core.setFailed(`${actor} lacks triage+ permission; refusing to run the factory.`);
+            }
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Prepare
+        run: |
+          git config user.name "software-factory"
+          git config user.email "software-factory@users.noreply.github.com"
+          git fetch --no-tags origin main
+          echo "HEAD_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+
+      - uses: EduardBargues/software-factory-example-home-repo/.github/actions/load-shared-skills@v0
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          python-version: "3.12"
+
+      - name: Stage the PR diff and its base as data
+        run: |
+          mkdir -p .factory
+          git diff origin/main...HEAD > .factory/diff.patch
+          git rev-parse origin/main > .factory/base.sha
+
+      - name: Stage the originating spec as data
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+        run: |
+          nums="$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" \
+            --json closingIssuesReferences --jq '.closingIssuesReferences[].number' 2>/dev/null || true)"
+          {
+            if [ -z "$nums" ]; then
+              echo "# Spec"
+              echo
+              echo "_No linked issue found. Judge the Spec axis from the diff and PR description as best you can._"
+            else
+              for n in $nums; do
+                echo "# Spec — issue #$n"
+                echo
+                gh issue view "$n" --repo "$GITHUB_REPOSITORY" --json title,body \
+                  --jq '"## " + .title + "\n\n" + (.body // "")'
+                echo
+              done
+            fi
+          } > .factory/spec.md
+
+      - name: Install Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v5
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      - name: Install the brakes (so the agent commits fixes through pre-commit)
+        run: |
+          set -euo pipefail
+          if [ -f uv.lock ]; then
+            uv sync --locked
+            echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+            export PATH="$PWD/.venv/bin:$PATH"
+          else
+            uv tool install pre-commit
+          fi
+          git ls-files '*package-lock.json' | while read -r lock; do
+            npm ci --prefix "$(dirname "$lock")"
+          done
+          pre-commit install --install-hooks
+
+      - name: Get the review report schema
+        id: contract
+        uses: EduardBargues/software-factory-example-home-repo/.github/actions/review-report@v0
+
+      - name: Review
+        id: review
+        uses: EduardBargues/software-factory-example-home-repo/.github/actions/run-agent@v0
+        with:
+          federation-rule-id: ${{ secrets.ANTHROPIC_FEDERATION_RULE_ID }}
+          organization-id: ${{ secrets.ANTHROPIC_ORGANIZATION_ID }}
+          service-account-id: ${{ secrets.ANTHROPIC_SERVICE_ACCOUNT_ID }}
+          workspace-id: ${{ secrets.ANTHROPIC_WORKSPACE_ID }}
+          model: claude-sonnet-4-6
+          permission-mode: acceptEdits
+          allowed-tools: Read Grep Glob Edit Write Bash Skill Agent
+          disallowed-tools: WebFetch WebSearch
+          task: review
+          stack: ${{ inputs.stack }}
+          json-schema: ${{ steps.contract.outputs.json-schema }}
+
+      - name: Verify a clean tree
+        id: tree
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "::error::working tree not clean — the agent left uncommitted changes"
+            git status --short
+            exit 1
+          fi
+          if [ "$(git rev-parse HEAD)" != "$HEAD_SHA" ]; then
+            echo "fixes-made=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "fixes-made=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Validate and render the review report
+        id: report
+        uses: EduardBargues/software-factory-example-home-repo/.github/actions/review-report@v0
+        with:
+          report: ${{ steps.review.outputs.response }}
+          fixes-made: ${{ steps.tree.outputs.fixes-made }}
+
+      - name: Push any fixes
+        if: steps.tree.outputs.fixes-made == 'true'
+        env:
+          FACTORY_PAT: ${{ secrets.FACTORY_PAT }}
+        run: |
+          echo "Pushing review fixes to $HEAD_REF"
+          git push "https://x-access-token:${FACTORY_PAT}@github.com/${{ github.repository }}.git" "HEAD:refs/heads/${HEAD_REF}"
+
+      - name: Post the review
+        id: post
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+          BODY_FILE: ${{ steps.report.outputs.body-file }}
+          VERDICT: ${{ steps.report.outputs.verdict }}
+          FIXES_MADE: ${{ steps.tree.outputs.fixes-made }}
+        run: |
+          {
+            printf '## Automated review (agent:review)\n\n'
+            cat "$BODY_FILE"
+            printf '\n---\n'
+            if [ "$FIXES_MADE" = "true" ]; then
+              printf 'Fixes are committed on the branch and went through the pre-commit brakes. '
+            else
+              printf 'No fixes were needed. '
+            fi
+            if [ "$VERDICT" = "changes-required" ]; then
+              printf 'Changes are required, so the PR stays draft for a human.\n'
+            else
+              printf 'Marking ready for human review.\n'
+            fi
+          } > /tmp/review.md
+          gh pr comment "$PR_NUMBER" --body-file /tmp/review.md
+
+      - name: Set the PR state
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+          VERDICT: ${{ steps.report.outputs.verdict }}
+          IS_DRAFT: ${{ github.event.pull_request.draft }}
+        run: |
+          if [ "$VERDICT" = "changes-required" ]; then
+            gh pr edit "$PR_NUMBER" --add-label "review:changes-required"
+            if [ "$IS_DRAFT" != "true" ]; then
+              gh pr ready --undo "$PR_NUMBER"
+            fi
+          else
+            gh pr edit "$PR_NUMBER" --remove-label "review:changes-required" >/dev/null 2>&1 || true
+            gh pr ready "$PR_NUMBER"
+          fi
+
+      - name: Post a failure note
+        if: failure() && steps.contract.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+          POSTED: ${{ steps.post.outcome == 'success' }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ "$POSTED" = "true" ]; then
+            note="_The review is posted above, but setting the PR's label or draft/ready state failed, so check them by hand. See the run log: ${RUN_URL}_"
+          else
+            note="_The review run failed before posting a review, so the PR was left as it is. See this run's Actions logs._"
+          fi
+          gh pr comment "$PR_NUMBER" --body "$note"

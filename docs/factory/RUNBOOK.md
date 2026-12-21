@@ -29,7 +29,7 @@ issue opened by a collaborator
 | entry gate | `auto-label.yml` | `issues: opened` | adds `agent:explore` (if the author is triage+) |
 | explore | `agent-explore.yml` | `issues: labeled` | adds `agent:implement` on `easy-call` |
 | implement | `agent-implement.yml` | `issues: labeled` | opens a draft PR (`Closes #N`), adds `agent:review` |
-| review | `agent-review.yml` | `pull_request: labeled` | marks the PR ready, or labels it `review:changes-required` and keeps it draft |
+| review | `agent-review.yml` (a thin caller of the hub's `agent-review.yml`) | `pull_request: labeled` | marks the PR ready, or labels it `review:changes-required` and keeps it draft |
 | merge | — | human | — |
 
 The two steps marked optional are **trust-ladder** rungs, and each child chooses them. Where they are off, a person applies `agent:explore` and, after reading the verdict, `agent:implement`. `-terraform` has both on; grill-bot has both off.
