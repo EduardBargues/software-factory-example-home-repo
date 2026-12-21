@@ -3,7 +3,9 @@ import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parent.parent / ".github" / "actions" / "run-agent" / "claude-auth.sh"
+SCRIPT = (
+    Path(__file__).resolve().parent.parent / ".github" / "actions" / "run-agent" / "claude-auth.sh"
+)
 FEDERATION = (
     "ANTHROPIC_FEDERATION_RULE_ID",
     "ANTHROPIC_ORGANIZATION_ID",
@@ -28,7 +30,9 @@ class _Given:
         repo.env["CLAUDE_AUTH"] = choice
 
     def it_has_federation_secrets(self, repo: Repo, *, except_for: str = "") -> None:
-        repo.env.update({name: f"{name.lower()}-value" for name in FEDERATION if name != except_for})
+        repo.env.update(
+            {name: f"{name.lower()}-value" for name in FEDERATION if name != except_for}
+        )
 
     def it_has_a_subscription_token(self, repo: Repo) -> None:
         repo.env["CLAUDE_CODE_OAUTH_TOKEN"] = "sk-ant-oat01-Fake_Token-123"
