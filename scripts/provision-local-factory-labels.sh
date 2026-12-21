@@ -8,6 +8,7 @@ sf:github	8957e5	Owner/provenance: handled by the cloud runner (stamped by the r
 verdict:easy-call	0e8a16	Explore verdict: well-scoped, ready to implement (inert — no trigger)
 verdict:needs-a-human	fbca04	Explore verdict: judgment / ambiguity / too big (inert — no trigger)
 verdict:blocked	b60205	Explore verdict: missing info or a hard blocker (inert — no trigger)
+review:changes-required	d93f0b	Review verdict: a blocking finding or an unmet criterion; the PR stays draft for a human (inert — no trigger)
 EOF
 )"
 
@@ -17,7 +18,7 @@ usage() {
 Usage:
   scripts/provision-local-factory-labels.sh <owner/repo> [--dry-run]
 
-Creates the local factory's owner and verdict labels, updating drifted ones. Auth is the
+Creates the factory's owner, verdict and review-outcome labels, updating drifted ones. Auth is the
 caller's own `gh` login (needs write access to the repo's labels).
 USAGE
   exit "${1:-0}"

@@ -36,7 +36,7 @@ done
 
 `new-factory-repo.sh` creates these with the colours and descriptions the other child repos use.
 
-For the **local factory** (`sf:local`/`sf:github` owner axis + `verdict:*`), use the one shared
+For the owner axis (`sf:local`/`sf:github`), the explore `verdict:*` labels and `review:changes-required`, use the one shared
 definition — idempotent, a second run is a no-op:
 
 ```bash

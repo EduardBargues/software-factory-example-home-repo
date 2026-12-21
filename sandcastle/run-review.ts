@@ -262,6 +262,7 @@ if (!report.ok) {
   process.exit(1);
 }
 
+const CHANGES_REQUIRED_LABEL = "review:changes-required";
 const changesRequired = report.verdict === "changes-required";
 
 const commentBody =
@@ -272,7 +273,7 @@ const commentBody =
     ? "Fixes are committed on the branch and went through the pre-commit brakes inside the Seatbelt sandbox. "
     : "No fixes were needed. ") +
   (changesRequired
-    ? "Changes are required, so the PR stays as it is for a human.\n\n"
+    ? "Changes are required, so the PR stays draft for a human.\n\n"
     : "Marking ready for human review.\n\n") +
   "<sub>— local sandcastle review runner (coexisting pilot)</sub>";
 
@@ -286,7 +287,7 @@ console.log(
 );
 console.log(
   changesRequired
-    ? "Action:  post review comment, leave the PR as it is (changes required)"
+    ? `Action:  post review comment, label ${CHANGES_REQUIRED_LABEL}, ${isDraft ? "leave the PR draft" : "convert the PR back to draft"}`
     : `Action:  post review comment, then mark ${isDraft ? "draft→ready" : "ready (already ready)"}`,
 );
 console.log(`\n----- review comment -----\n${commentBody}\n--------------------------\n`);
@@ -322,8 +323,16 @@ mkdirSync(bodyDir, { recursive: true });
 const bodyFile = join(bodyDir, `review-${number}.md`);
 writeFileSync(bodyFile, commentBody, "utf8");
 gh(["pr", "comment", pr, ...repoArgs, "--body-file", bodyFile], { create: true });
-if (!changesRequired) gh(["pr", "ready", pr, ...repoArgs]);
+if (changesRequired) {
+  gh(["pr", "edit", pr, ...repoArgs, "--add-label", CHANGES_REQUIRED_LABEL]);
+  if (!isDraft) gh(["pr", "ready", "--undo", pr, ...repoArgs]);
+} else {
+  try {
+    gh(["pr", "edit", pr, ...repoArgs, "--remove-label", CHANGES_REQUIRED_LABEL]);
+  } catch {}
+  gh(["pr", "ready", pr, ...repoArgs]);
+}
 console.error(
-  `[review] posted review on PR #${number} and ${changesRequired ? "left it as it is (changes required)" : "marked it ready"}. ` +
+  `[review] posted review on PR #${number} and ${changesRequired ? `labelled it ${CHANGES_REQUIRED_LABEL} and kept it draft` : "marked it ready"}. ` +
     "Stopped there — no auto-merge (human merge gate intact).",
 );
