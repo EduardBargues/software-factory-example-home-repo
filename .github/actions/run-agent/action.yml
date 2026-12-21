@@ -176,7 +176,7 @@ runs:
           redact='s/sk-ant-[A-Za-z0-9_-]*/<redacted>/g'
           echo "::group::claude stderr"; sed -E "$redact" "$err" >&2; echo "::endgroup::"
           echo "::group::claude result event"
-          jq -c 'select(.type == "result") | del(.structured_output)' "$events" 2>/dev/null | sed -E "$redact"
+          jq -c 'select(.type == "result") | del(.structured_output, .permission_denials)' "$events" 2>/dev/null | sed -E "$redact"
           echo "::endgroup::"
           echo "::error::claude -p exited $rc"
         fi

@@ -18,6 +18,9 @@ class Stream:
     def add(self, *events: Event) -> None:
         self.lines.extend(json.dumps(event) for event in events)
 
+    def add_raw(self, line: str) -> None:
+        self.lines.append(line)
+
     def run(self, filter_name: str, *args: str) -> None:
         done = subprocess.run(
             ["jq", "-n", "-R", "-r", *args, "-f", str(ACTION / filter_name)],
@@ -27,23 +30,6 @@ class Stream:
             check=False,
         )
         self.code, self.output, self.error = done.returncode, done.stdout, done.stderr
-
-
-def tool_use(tool_id: str, name: str, tool_input: Event, parent: str | None = None) -> Event:
-    block: Event = {"type": "tool_use", "id": tool_id, "name": name, "input": tool_input}
-    return {"type": "assistant", "message": {"content": [block]}, "parent_tool_use_id": parent}
-
-
-def tool_result(
-    tool_id: str, content: str, *, error: bool = False, parent: str | None = None
-) -> Event:
-    block: Event = {
-        "type": "tool_result",
-        "tool_use_id": tool_id,
-        "content": content,
-        "is_error": error,
-    }
-    return {"type": "user", "message": {"content": [block]}, "parent_tool_use_id": parent}
 
 
 class _Given:
@@ -62,7 +48,10 @@ class _Given:
         *,
         parent: str | None = None,
     ) -> None:
-        stream.add(tool_use(tool_id, name, tool_input, parent))
+        block: Event = {"type": "tool_use", "id": tool_id, "name": name, "input": tool_input}
+        stream.add(
+            {"type": "assistant", "message": {"content": [block]}, "parent_tool_use_id": parent}
+        )
 
     def the_tool_returned(
         self,
@@ -73,10 +62,19 @@ class _Given:
         error: bool = False,
         parent: str | None = None,
     ) -> None:
-        stream.add(tool_result(tool_id, content, error=error, parent=parent))
+        block: Event = {
+            "type": "tool_result",
+            "tool_use_id": tool_id,
+            "content": content,
+            "is_error": error,
+        }
+        stream.add({"type": "user", "message": {"content": [block]}, "parent_tool_use_id": parent})
 
     def a_non_json_line(self, stream: Stream) -> None:
-        stream.lines.append("not json")
+        stream.add_raw("not json")
+
+    def an_event(self, stream: Stream, event: Event) -> None:
+        stream.add(event)
 
     def the_run_ended(self, stream: Stream, **fields: JsonValue) -> None:
         stream.add({"type": "result", "subtype": "success", "is_error": False, **fields})

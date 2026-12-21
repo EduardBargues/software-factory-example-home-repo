@@ -61,7 +61,7 @@ def test_when_the_stream_holds_a_non_json_line_it_is_skipped() -> None:
     ("structured", "response"),
     [(False, "the final answer"), (True, '{"verdict":"approve"}')],
 )
-def test_when_the_run_ends_the_response_matches_the_old_output(
+def test_when_the_run_ends_the_response_is_its_final_result_or_structured_output(
     structured: bool, response: str
 ) -> None:
     stream = given.a_stream()
@@ -71,18 +71,27 @@ def test_when_the_run_ends_the_response_matches_the_old_output(
     then.the_response_is(stream, response)
 
 
-@pytest.mark.parametrize(
-    ("structured", "ended", "error"),
-    [
-        (True, True, "no structured output"),
-        (False, False, "no result event"),
-    ],
-)
-def test_when_the_response_is_missing_reading_fails(
-    structured: bool, ended: bool, error: str
-) -> None:
+def test_when_no_result_event_arrives_reading_fails() -> None:
     stream = given.a_stream()
-    if ended:
-        given.the_run_ended(stream, result="text only")
-    when.the_response_is_read(stream, structured=structured)
-    then.reading_failed(stream, saying=error)
+    given.the_agent_said(stream, "cut off")
+    when.the_response_is_read(stream, structured=False)
+    then.reading_failed(stream, saying="no result event")
+
+
+def test_when_a_structured_run_ends_without_structured_output_reading_fails() -> None:
+    stream = given.a_stream()
+    given.the_run_ended(stream, result="text only")
+    when.the_response_is_read(stream, structured=True)
+    then.reading_failed(stream, saying="no structured output")
+
+
+def test_when_an_event_cannot_be_rendered_the_log_carries_on() -> None:
+    stream = given.a_stream()
+    given.the_agent_called(stream, "t1", "Grep", {"pattern": "x", "path": 5})
+    given.an_event(stream, {"type": "assistant", "message": {"content": [{"type": "text"}]}})
+    given.the_agent_said(stream, "still here")
+    when.the_log_is_formatted(stream)
+    then.the_log_reads(
+        stream,
+        ["⚠ unreadable assistant event", "⚠ unreadable assistant event", "· still here"],
+    )

@@ -20,23 +20,26 @@ def cost: if . then "$" + (. * 10000 | round / 10000 | tostring) else "?" end;
 
 foreach (inputs | fromjson? | select(type == "object")) as $e ({tools: {}};
   .event = $e
-  | .tools += ([$e | select(.type == "assistant") | blocks | select(.type == "tool_use") | {(.id): .name}] | add // {});
+  | .tools += ([$e | select(.type == "assistant") | blocks | select(.type == "tool_use" and (.id | type) == "string") | {(.id): .name}] | add // {});
   .tools as $tools
   | .event
   | indent as $in
-  | if .type == "system" and .subtype == "init" then
-      "■ start: model \(.model // "?"), tools \((.tools // []) | join(" ") | oneline(300))"
-    elif .type == "assistant" then
-      blocks
-      | if .type == "text" then .text | lines("·"; $in)
-        elif .type == "thinking" then .thinking | lines("…"; $in)
-        elif .type == "tool_use" then "\($in)→ \(.name)(\(.input | brief | oneline(200)))"
-        else empty end
-    elif .type == "user" then
-      blocks | select(.type == "tool_result")
-      | "\($in)← \($tools[.tool_use_id] // "tool") \(if .is_error then "error" else "ok" end)"
-    elif .type == "result" then
-      "■ done: \(.subtype // "?")\(if .is_error then " (error)" else "" end), \(.num_turns // "?") turns, \(.duration_ms | seconds), cost \(.total_cost_usd | cost)"
-    else empty end
+  | ((.type // "?") | tostring) as $type
+  | try (
+      if .type == "system" and .subtype == "init" then
+        "■ start: model \(.model // "?"), tools \((.tools // []) | join(" ") | oneline(300))"
+      elif .type == "assistant" then
+        blocks
+        | if .type == "text" then .text | lines("·"; $in)
+          elif .type == "thinking" then .thinking | lines("…"; $in)
+          elif .type == "tool_use" then "\($in)→ \(.name)(\(.input | brief | oneline(200)))"
+          else empty end
+      elif .type == "user" then
+        blocks | select(.type == "tool_result")
+        | "\($in)← \($tools[.tool_use_id] // "tool") \(if .is_error then "error" else "ok" end)"
+      elif .type == "result" then
+        "■ done: \(.subtype // "?")\(if .is_error then " (error)" else "" end), \(.num_turns // "?") turns, \(.duration_ms | seconds), cost \(.total_cost_usd | cost)"
+      else empty end
+    ) catch "\($in)⚠ unreadable \($type) event"
   | redact
 )
