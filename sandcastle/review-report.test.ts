@@ -28,7 +28,7 @@ const clean = (): ReviewReport => ({
       },
     ],
   },
-  verdict: { value: "good-as-is", reason: "no standards or spec findings" },
+  verdict: { reason: "no standards or spec findings" },
 });
 function expectOk(r: ReviewResult): Extract<ReviewResult, { ok: true }> {
   if (!r.ok) assert.fail(JSON.stringify(r.errors));
@@ -51,14 +51,10 @@ test("a valid report on stdout renders the comment and returns the verdict", () 
 test("the CLI gets a JSON Schema derived from the same schema, with field meanings", () => {
   const s = JSON.parse(reviewJsonSchema);
   assert.equal(s.additionalProperties, false);
-  assert.deepEqual(s.properties.verdict.properties.value.enum, [
-    "good-as-is",
-    "fixed",
-    "changes-required",
-  ]);
+  assert.deepEqual(Object.keys(s.properties.verdict.properties), ["reason"]);
   assert.equal(s.properties.spec.properties.criteria.minItems, 1);
   assert.equal(s.properties.spec.properties.criteria.maxItems, 15);
-  assert.match(s.properties.verdict.properties.value.description, /changes-required: there is/);
+  assert.match(s.properties.verdict.description, /the runner derives it from/);
   assert.match(s.properties.fixed.description, /checks it against the branch/);
   assert.equal(s.properties.risks, undefined);
   assert.equal(s.properties.standards, undefined);
@@ -72,7 +68,7 @@ test("renders what was fixed apart from what was left, each once", () => {
     path: "src/app/poll.py:14",
     note: "consider a set if order stops mattering",
   });
-  r.verdict = { value: "fixed", reason: "one extraction" };
+  r.verdict = { reason: "one extraction" };
   assert.equal(
     renderReviewReport(r),
     [
@@ -103,7 +99,7 @@ test("a finding listed as both fixed and left fails closed", () => {
   const r = clean();
   r.fixed = [{ path: "src/a.py:3", note: "renamed helper" }];
   r.left = [{ kind: "judgment", path: "src/a.py:3", note: "renamed helper" }];
-  r.verdict = { value: "fixed", reason: "one rename" };
+  r.verdict = { reason: "one rename" };
   assert.deepEqual(errs(r, { fixesMade: true }), [
     "left[0]: repeats fixed[0]; list a finding once",
   ]);
@@ -152,50 +148,38 @@ test("shape violations fail closed: no criterion, bad enum, unknown field, caps,
   );
   assert.ok(
     hasError(
-      errs({ ...clean(), verdict: { value: "good-as-is", reason: "  " } }),
+      errs({ ...clean(), verdict: { reason: "  " } }),
       "verdict.reason: required non-empty string",
     ),
   );
 });
 
-test("consistency: a blocking finding requires changes-required", () => {
+const verdictOf = (r: ReviewReport, fixesMade: boolean): ReviewResult =>
+  buildReviewReport(JSON.stringify(r), { ...OPTS, fixesMade });
+
+test("an unmet criterion makes the verdict changes-required, even with fixes", () => {
+  const r = clean();
+  r.fixed = [{ path: "src/a.py", note: "renamed helper" }];
+  r.spec.criteria[0]!.met = false;
+  const out = expectOk(verdictOf(r, true));
+  assert.equal(out.verdict, "changes-required");
+  assert.match(out.body, /\*\*Verdict: changes-required\*\*/);
+});
+
+test("a blocking finding makes the verdict changes-required", () => {
   const r = clean();
   r.left = [{ kind: "blocking", path: "src/a.py", note: "breaks the port boundary" }];
-  assert.deepEqual(errs(r), [
-    "verdict.value: a blocking finding or an unmet criterion requires changes-required (got good-as-is)",
-  ]);
-  r.verdict = { value: "changes-required", reason: "boundary violation" };
-  assert.deepEqual(errs(r), []);
+  assert.equal(expectOk(verdictOf(r, false)).verdict, "changes-required");
 });
 
-test("consistency: an unmet criterion requires changes-required", () => {
+test("with nothing blocking or unmet, fixes make the verdict fixed", () => {
   const r = clean();
-  r.spec.criteria[0]!.met = false;
-  assert.deepEqual(errs(r), [
-    "verdict.value: a blocking finding or an unmet criterion requires changes-required (got good-as-is)",
-  ]);
+  r.fixed = [{ path: "src/a.py", note: "renamed helper" }];
+  assert.equal(expectOk(verdictOf(r, true)).verdict, "fixed");
 });
 
-test("consistency: changes-required needs a blocking finding or an unmet criterion", () => {
-  const r = clean();
-  r.verdict = { value: "changes-required", reason: "?" };
-  assert.deepEqual(errs(r), [
-    "verdict.value: changes-required needs a blocking finding or an unmet criterion",
-  ]);
-});
-
-test("consistency: fixed needs fixes", () => {
-  const r = clean();
-  r.verdict = { value: "fixed", reason: "x" };
-  assert.deepEqual(errs(r), ["verdict.value: fixed requires at least one entry in fixed"]);
-});
-
-test("consistency: good-as-is can't carry fixes", () => {
-  const r = clean();
-  r.fixed = [{ path: "src/a.py", note: "x" }];
-  assert.deepEqual(errs(r, { fixesMade: true }), [
-    "verdict.value: good-as-is contradicts a non-empty fixed list",
-  ]);
+test("with nothing blocking, unmet or fixed, the verdict is good-as-is", () => {
+  assert.equal(expectOk(verdictOf(clean(), false)).verdict, "good-as-is");
 });
 
 test("the report must match what the runner observed: fix commits ⇔ fixes listed", () => {
@@ -204,7 +188,7 @@ test("the report must match what the runner observed: fix commits ⇔ fixes list
   ]);
   const claimsSome = clean();
   claimsSome.fixed = [{ path: "src/a.py", note: "renamed helper" }];
-  claimsSome.verdict = { value: "fixed", reason: "one rename" };
+  claimsSome.verdict = { reason: "one rename" };
   assert.deepEqual(errs(claimsSome, { fixesMade: false }), [
     "fixed: lists fixes, but the agent committed nothing",
   ]);

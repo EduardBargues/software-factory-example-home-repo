@@ -54,46 +54,38 @@ const shape = z
       .describe("The SPEC axis."),
     verdict: z
       .strictObject({
-        value: z
-          .enum(REVIEW_VERDICTS)
-          .describe(
-            "changes-required: there is a blocking finding or an unmet criterion (and only then). fixed: neither, and fixed is non-empty. good-as-is: neither, and fixed is empty.",
-          ),
-        reason: text(300, "Why; for changes-required, name what must change."),
+        reason: text(
+          300,
+          "Why; for changes-required (a blocking finding or an unmet criterion), name what must change.",
+        ),
       })
-      .describe("The review outcome."),
+      .describe(
+        "The review outcome. You write only its reason; the runner derives it from your findings: changes-required when there is a blocking finding or an unmet criterion, else fixed when fixed is non-empty, else good-as-is.",
+      ),
   })
   .describe("The review report. The runner validates it and renders the PR comment from it.");
 
 export const reviewReportSchema = shape.superRefine((r, ctx) => {
-  const fail = (path: (string | number)[], message: string): void =>
-    ctx.addIssue({ code: "custom", path, message });
-  const blocking = r.left.some((f) => f.kind === "blocking");
-  const unmet = r.spec.criteria.some((k) => !k.met);
-  const hasFixes = r.fixed.length > 0;
-  const v = r.verdict.value;
-  if ((blocking || unmet) && v !== "changes-required") {
-    fail(
-      ["verdict", "value"],
-      `a blocking finding or an unmet criterion requires changes-required (got ${v})`,
-    );
-  }
-  if (!blocking && !unmet && v === "changes-required") {
-    fail(["verdict", "value"], "changes-required needs a blocking finding or an unmet criterion");
-  }
-  if (v === "fixed" && !hasFixes) {
-    fail(["verdict", "value"], "fixed requires at least one entry in fixed");
-  }
-  if (v === "good-as-is" && hasFixes) {
-    fail(["verdict", "value"], "good-as-is contradicts a non-empty fixed list");
-  }
   r.left.forEach((l, i) => {
     const j = r.fixed.findIndex((f) => f.path === l.path && f.note === l.note);
-    if (j >= 0) fail(["left", i], `repeats fixed[${j}]; list a finding once`);
+    if (j >= 0) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["left", i],
+        message: `repeats fixed[${j}]; list a finding once`,
+      });
+    }
   });
 });
 
 export type ReviewReport = z.infer<typeof reviewReportSchema>;
+
+export function reviewVerdictOf(r: ReviewReport): ReviewVerdict {
+  if (r.left.some((f) => f.kind === "blocking") || r.spec.criteria.some((k) => !k.met)) {
+    return "changes-required";
+  }
+  return r.fixed.length > 0 ? "fixed" : "good-as-is";
+}
 
 export type ReviewOptions = CheckerOptions & { fixesMade?: boolean | undefined };
 
@@ -132,7 +124,7 @@ export function renderReviewReport(r: ReviewReport): string {
       .map((k) => `- ${k.met ? "✅" : "❌"} ${inline(k.criterion)} — ${inline(k.evidence)}`)
       .join("\n"),
     "",
-    `**Verdict: ${r.verdict.value}** — ${inline(r.verdict.reason)}`,
+    `**Verdict: ${reviewVerdictOf(r)}** — ${inline(r.verdict.reason)}`,
   ].join("\n");
 }
 
@@ -149,5 +141,9 @@ export function buildReviewReport(
     ...leakErrors(checked.data, opts),
   ];
   if (errors.length) return { ok: false, errors };
-  return { ok: true, body: renderReviewReport(checked.data), verdict: checked.data.verdict.value };
+  return {
+    ok: true,
+    body: renderReviewReport(checked.data),
+    verdict: reviewVerdictOf(checked.data),
+  };
 }
