@@ -21,4 +21,4 @@ The **home repo** for a multi-repo software factory — the hub that holds share
 | `software-factory-example-home-repo` | this hub — shared skills, docs, config, pointers |
 | [`software-factory-example-grill-bot`](https://github.com/EduardBargues/software-factory-example-grill-bot) | the Python child: Slack grilling bot; escalates `needs-a-human` tickets to a Slack thread, then grill → to-spec → to-tickets ([ADR-0005](docs/adr/0005-slack-grilling-escalation.md)) |
 
-> This iteration is Claude-only (`CLAUDE.md`, not `AGENTS.md`). Child repos load these skills at CI time by checking out this repo at a pinned ref — see [`docs/adr/0002-skills-runtime-checkout.md`](docs/adr/0002-skills-runtime-checkout.md).
+> This iteration is Claude-only (`CLAUDE.md`, not `AGENTS.md`). Child repos load these skills at CI time from this repo at the `v0` pin — see [`docs/adr/0002-skills-runtime-checkout.md`](docs/adr/0002-skills-runtime-checkout.md).

@@ -28,3 +28,5 @@ Shared skills must stay in sync across repos (the whole point of the home repo).
 - Each child CI workflow gains a "load shared skills" step and a home-repo ref pin.
 - `skills-lock.json` changes meaning from external-provenance tracking to the home-repo ref pin; the former `humanlayer/show-me` skill becomes first-party in the home repo.
 - Any `course-*` skills remain git-ignored everywhere and are not part of this flow (CI does not need them).
+
+> **Update (#214):** the separate skills pin is retired. `load-shared-skills` copies the skills from its own checkout at the `v0` pin, so a cloud run sees the same skills as its task prompt, its workflow and the local runner. The ref in a child's `skills-lock.json` is ignored. This was forced by **task skills** (#208): the task prompt at `v0` named a skill that a child's older pin did not have.

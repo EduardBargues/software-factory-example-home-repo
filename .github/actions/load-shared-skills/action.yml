@@ -1,28 +1,19 @@
 name: load-shared-skills
-description: Check out the home repo at the pinned ref and copy its shared skills into the working tree.
+description: Copy the home repo's shared skills into the working tree, from this action's own ref (the v0 pin), so they match the task prompt and workflows.
 
 runs:
   using: composite
   steps:
     - name: Load shared skills from the home repo
       shell: bash
+      env:
+        HUB_DIR: ${{ github.action_path }}/../../..
+        HUB_REF: ${{ github.action_ref }}
       run: |
         set -euo pipefail
-        [ -f skills-lock.json ] || { echo "::error::skills-lock.json missing"; exit 1; }
-        repo="$(jq -r '.homeRepo.repo' skills-lock.json)"
-        ref="$(jq -r '.homeRepo.ref' skills-lock.json)"
-        [ -n "$repo" ] && [ "$repo" != "null" ] || { echo "::error::homeRepo.repo not set in skills-lock.json"; exit 1; }
-        [ -n "$ref" ] && [ "$ref" != "null" ] || { echo "::error::homeRepo.ref not set in skills-lock.json"; exit 1; }
-
-        tmp="$(mktemp -d)"
-        git -C "$tmp" init -q
-        git -C "$tmp" remote add origin "https://github.com/${repo}.git"
-        git -C "$tmp" fetch -q --depth 1 origin "$ref"
-        git -C "$tmp" checkout -q FETCH_HEAD
-
-        if [ ! -d "$tmp/.claude/skills" ]; then
-          echo "::error::home repo ${repo}@${ref} has no .claude/skills"; exit 1
+        if [ ! -d "$HUB_DIR/.claude/skills" ]; then
+          echo "::error::the home repo at ${HUB_REF} has no .claude/skills"; exit 1
         fi
         mkdir -p .claude/skills
-        cp -R "$tmp/.claude/skills/." .claude/skills/
-        echo "Loaded shared skills from ${repo}@${ref} ($(ls -1 .claude/skills | wc -l | tr -d ' ') skills)"
+        cp -R "$HUB_DIR/.claude/skills/." .claude/skills/
+        echo "Loaded shared skills from the home repo at ${HUB_REF} ($(ls -1 .claude/skills | wc -l | tr -d ' ') skills)"
