@@ -28,7 +28,7 @@ issue opened by a collaborator
 |---|---|---|---|
 | entry gate | `auto-label.yml` | `issues: opened` | adds `agent:explore` (if the author is triage+) |
 | explore | `agent-explore.yml` (a thin caller of the hub's `agent-explore.yml`) | `issues: labeled` | adds `agent:implement` on `easy-call` |
-| implement | `agent-implement.yml` | `issues: labeled` | opens a draft PR (`Closes #N`), adds `agent:review` |
+| implement | `agent-implement.yml` (a thin caller of the hub's `agent-implement.yml`) | `issues: labeled` | opens a draft PR (`Closes #N`), adds `agent:review` |
 | review | `agent-review.yml` (a thin caller of the hub's `agent-review.yml`) | `pull_request: labeled` | marks the PR ready, or labels it `review:changes-required` and keeps it draft |
 | merge | — | human | — |
 
