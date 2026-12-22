@@ -12,6 +12,8 @@ import type { CheckerOptions } from "./report-core.ts";
 
 export const VERDICTS = ["easy-call", "needs-a-human", "blocked"] as const;
 
+const TICKET_RE = /^(?:[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)?#\d+$/;
+
 export type Verdict = (typeof VERDICTS)[number];
 
 const shape = z
@@ -60,6 +62,20 @@ const shape = z
       .array(text(300, "One thing a human should resolve first."))
       .max(5)
       .describe("Risks and open questions; the proposed split when the change is too big."),
+    duplicates: z
+      .array(
+        z.strictObject({
+          ticket: z
+            .string()
+            .regex(TICKET_RE, "must be an issue reference like #12 or owner/repo#12")
+            .describe("The original ticket: #12, or owner/repo#12 in another repo."),
+          reason: text(300, "Why this ticket matches it."),
+        }),
+      )
+      .max(5)
+      .describe(
+        "Tickets this one likely duplicates; empty when none. Non-empty routes to needs-a-human.",
+      ),
     verdict: z
       .strictObject({
         value: z.enum(VERDICTS).describe("easy-call requires readiness.ready true."),
@@ -84,6 +100,13 @@ export const exploreReportSchema = shape.superRefine((r, ctx) => {
       message: "easy-call contradicts readiness.ready=false",
     });
   }
+  if (r.duplicates.length && r.verdict.value !== "needs-a-human") {
+    ctx.addIssue({
+      code: "custom",
+      path: ["verdict", "value"],
+      message: "a ticket with duplicates goes to needs-a-human",
+    });
+  }
 });
 
 export type ExploreReport = z.infer<typeof exploreReportSchema>;
@@ -99,6 +122,13 @@ export function renderReport(r: ExploreReport): string {
     "## Request",
     inline(r.request),
     "",
+    ...(r.duplicates.length
+      ? [
+          "## Possible duplicates",
+          r.duplicates.map((d) => `- ${d.ticket} — ${inline(d.reason)}`).join("\n"),
+          "",
+        ]
+      : []),
     "## Where",
     r.where.map((w) => `- \`${w.path}\` — ${inline(w.note)}`).join("\n"),
     "",
