@@ -38,7 +38,7 @@ for now) and ride the same `@v0` pull as the engine, which reads them from the c
 its own dir. A child repo therefore carries no prompt files. The stack-specific toolchain + brake
 instructions (e.g. `uv sync`, commit-through-hooks) live **in the per-stack prompt**, which is what
 keeps the engines stack-agnostic. A task's procedure lives in its **task skill** in the hub's
-`.claude/skills/` (`explore` today), and the task prompt is only its runner adapter; the engine
+`.claude/skills/` (`explore` and `implement` today), and the task prompt is only its runner adapter; the engine
 mounts the hub clone read-only and adds it with `--add-dir`, so the agent loads the skill. Reading `stack` from `factory-lock.json` and adding
 `prompts/terraform/…` stays [T4 #52](https://github.com/EduardBargues/software-factory-example-grill-bot/issues/52).
 
@@ -234,12 +234,13 @@ Each runner mirrors its child-repo cloud workflow, changing only *where* it runs
   `Bash Edit Write WebFetch WebSearch NotebookEdit`, input `.factory/ticket.md`
   (`# Ticket #<n>` / `## Title` / `## Body`), output posted as an issue comment plus `sf:local`
   + `verdict:*` labels.
-- **implement** ← `.github/workflows/agent-implement.yml`: model **`claude-opus-4-8`** locally
+- **implement** ← `.github/workflows/agent-implement.yml`: runs the hub's `implement` task skill
+  (hub skills via `--add-dir`), model **`claude-opus-4-8`** locally
   (a deliberate divergence — cloud uses `claude-sonnet-4-6`; the local runner authenticates with a
   Claude **subscription**, gated by usage windows rather than per-token price, so the stronger model
   is the economical choice and needs fewer turns to land a brakes-green commit; opus draws harder on the
   same subscription windows a developer uses for interactive Claude Code; `SANDCASTLE_IMPLEMENT_MODEL`
-  overrides), `--permission-mode acceptEdits`, allowed `Read Grep Glob Edit Write Bash`, disallowed
+  overrides), `--permission-mode acceptEdits`, allowed `Read Grep Glob Edit Write Bash Skill`, disallowed
   `WebFetch WebSearch`, same `.factory/ticket.md` input, commit author
   `software-factory <software-factory@users.noreply.github.com>`, output = a draft PR on `main`
   with the agent's final message as the PR body. The deliberate **divergences** from cloud

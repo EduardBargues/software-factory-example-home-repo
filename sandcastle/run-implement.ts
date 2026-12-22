@@ -9,7 +9,12 @@ import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
 import { messageOf, preservedWorktreeOf } from "./errors.ts";
 import { gh } from "./gh.ts";
-import { HUB_HOOKS_REF, SETUP_COMMAND, provisionSandbox } from "./sandbox-provisioning.ts";
+import {
+  HUB_HOOKS_REF,
+  SETUP_COMMAND,
+  hubSkills,
+  provisionSandbox,
+} from "./sandbox-provisioning.ts";
 import { protectedPathsTouched } from "./protected-paths.ts";
 
 const MODEL = process.env.SANDCASTLE_IMPLEMENT_MODEL ?? "claude-opus-4-8";
@@ -127,7 +132,8 @@ console.error(
   `[implement] hub hooks ${HUB_HOOKS_REF} = ${provisioning.hubCommit.slice(0, 12)} (pre-commit cache keyed by it).`,
 );
 Object.assign(authEnv, provisioning.env);
-const mounts = provisioning.mounts;
+const skills = hubSkills(HERE);
+const mounts = [...provisioning.mounts, skills.mount];
 
 git(["worktree", "prune"]);
 if (gitTry(["rev-parse", "--verify", "--quiet", `refs/heads/${BRANCH}`]) !== null) {
@@ -155,9 +161,10 @@ try {
       maxTurns: MAX_TURNS,
       extraArgs: [
         "--allowedTools",
-        "Read Grep Glob Edit Write Bash",
+        "Read Grep Glob Edit Write Bash Skill",
         "--disallowedTools",
         "WebFetch WebSearch",
+        ...skills.args,
       ],
     }),
     sandbox: seatbelt({ env: authEnv, mounts }),

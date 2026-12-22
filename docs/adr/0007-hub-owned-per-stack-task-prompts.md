@@ -27,3 +27,5 @@ See the wayfinder decision: software-factory-example-grill-bot#52 (T4 · Single 
 > **Update (#157, #186):** cloud review in the python template reads `prompts/python/review.prompt.md` the same way, so cloud and local review share one task prompt, and its outcome comes from the validated review report.
 >
 > **Update (#206, #208):** the procedure moves out of the task prompts into **task skills**, one shared skill per task, so a hand run and a factory run do the same thing. The task prompt becomes the skill's runner adapter: which skill, where the staged inputs are, the output contract, and one untrusted-data line. Explore goes first (the `explore` skill; `prompts/python/explore.prompt.md` is now an adapter). Implement and review follow in #209 and #210. The per-stack split still holds for runner facts; the procedure is stack-independent.
+>
+> **Update (#209):** implement follows: the `implement` skill holds its procedure, `prompts/python/implement.prompt.md` is an adapter, and implement no longer reviews its own work (review is its own task). The protected-paths line left the prompt; the runners' protected-paths check enforces it.
