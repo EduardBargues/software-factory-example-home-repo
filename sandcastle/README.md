@@ -38,7 +38,7 @@ for now) and ride the same `@v0` pull as the engine, which reads them from the c
 its own dir. A child repo therefore carries no prompt files. The stack-specific toolchain + brake
 instructions (e.g. `uv sync`, commit-through-hooks) live **in the per-stack prompt**, which is what
 keeps the engines stack-agnostic. A task's procedure lives in its **task skill** in the hub's
-`.claude/skills/` (`explore` and `implement` today), and the task prompt is only its runner adapter; the engine
+`.claude/skills/` (`explore`, `implement`, `review`), and the task prompt is only its runner adapter; the engine
 mounts the hub clone read-only and adds it with `--add-dir`, so the agent loads the skill. Reading `stack` from `factory-lock.json` and adding
 `prompts/terraform/…` stays [T4 #52](https://github.com/EduardBargues/software-factory-example-grill-bot/issues/52).
 
@@ -128,7 +128,7 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   issue): the host checks out the PR's **own head branch** into an isolated worktree and stages the
   PR **diff**, the originating **spec** and the PR's **base** as files (`.factory/diff.patch`,
   `.factory/spec.md` — found via the PR's `closingIssuesReferences` — and `.factory/base.sha`), so the
-  sandbox reads them with **no network**. The agent finds problems with the hub's `code-review` skill
+  sandbox reads them with **no network**. The agent runs the hub's `review` task skill, which finds problems with `code-review`
   (the hub clone is mounted read-only and added with `--add-dir`, so Claude Code discovers its skills),
   then **commits fixes through the brakes _inside_ the sandbox** (same write mode / toolchain /
   hook as implement); then **deterministic host-side steps** push fixes **only if any were made**
@@ -250,10 +250,10 @@ Each runner mirrors its child-repo cloud workflow, changing only *where* it runs
   installs under `core.hooksPath` (the inherited `.git/hooks/pre-commit` is unusable in Seatbelt — it
   execs the dev's host-Python hook, which the sandbox kills with "signal 6"). `sf:local` is stamped on
   the PR so the cloud review gate skips it.
-- **review** ← `.github/workflows/agent-review.yml`: model **`claude-opus-4-8`** locally (same
+- **review** ← `.github/workflows/agent-review.yml`: runs the hub's `review` task skill, model **`claude-opus-4-8`** locally (same
   subscription-economics divergence as implement; cloud uses `claude-sonnet-4-6`;
   `SANDCASTLE_REVIEW_MODEL` overrides), `--permission-mode acceptEdits`, allowed
-  `Read Grep Glob Edit Write Bash Skill Agent` (cloud: no `Skill Agent` yet, #186), disallowed
+  `Read Grep Glob Edit Write Bash Skill Agent`, disallowed
   `WebFetch WebSearch`, hub skills via `--add-dir`, inputs `.factory/diff.patch`
   (PR diff vs `main`) + `.factory/spec.md` (the linked issue/spec, via `closingIssuesReferences`)
   + `.factory/base.sha` (the `code-review` fixed point),
