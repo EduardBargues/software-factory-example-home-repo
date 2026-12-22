@@ -35,9 +35,10 @@ Each part below is a field of the explore report schema; use these names exactly
   When too big, put the proposed split, with its blocking edges, in `risks`.
 - **`readiness`** — `readiness.ready` is true only when the ticket meets the ticket-quality bar: a clear user-facing *what to build*, verifiable acceptance criteria, out-of-scope named, settled decisions where they matter, glossary terms, and no stale file paths. Otherwise list each missing piece in `readiness.gaps` (at least one, at most 5). A thin or ambiguous ticket is not ready: it needs a human to grill it into shape, not your guess.
 - **`risks`** — up to 5 things a human should resolve first; empty when there are none.
+- **`duplicates`** — up to 5 tickets this one likely duplicates, each a `ticket` reference (`#12`, or `owner/repo#12` in another repo) and a `reason` saying why it matches; empty when none. You never close a ticket or mark it as a duplicate: a human does that after confirming.
 - **`verdict`** — `verdict.value` is one of:
   - `easy-call`: well-scoped, ready, ONE small PR, low risk, two-way door. Requires `readiness.ready` true.
-  - `needs-a-human`: judgment, ambiguity, security sensitivity, not ready, or too big (the split is in `risks`).
+  - `needs-a-human`: judgment, ambiguity, security sensitivity, not ready, too big (the split is in `risks`), or a likely duplicate (any entry in `duplicates`).
   - `blocked`: missing information or a hard blocker.
 
   `verdict.reason` says why; for `blocked`, what is needed.

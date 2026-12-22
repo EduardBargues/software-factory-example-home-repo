@@ -20,6 +20,7 @@ const valid = (): ExploreReport => ({
   size: { prs: 1, note: "dedupe the list preserving order + one scenario" },
   readiness: { ready: true, gaps: [] },
   risks: [],
+  duplicates: [],
   verdict: { value: "easy-call", reason: "well-scoped, one small PR, low risk" },
 });
 function expectOk(r: ExploreResult): Extract<ExploreResult, { ok: true }> {
@@ -185,4 +186,53 @@ test("not-ready reports render their gaps and risks as bullets", () => {
   assert.ok(out.comment.includes("## Readiness\n**Not ready**\n- no acceptance criteria"));
   assert.ok(out.comment.includes("## Risks / open questions\n- scope unclear"));
   assert.equal(out.verdict, "needs-a-human");
+});
+
+const duplicated = (): ExploreReport => ({
+  ...valid(),
+  duplicates: [
+    { ticket: "#12", reason: "same double-poll symptom from a repo listed twice" },
+    { ticket: "acme/other-repo#7", reason: "same root cause in the shared poller" },
+  ],
+  verdict: { value: "needs-a-human", reason: "likely a duplicate of #12" },
+});
+
+test("a report with duplicates renders each original ticket, linked, with why it matches", () => {
+  const out = expectOk(buildExploreReport(JSON.stringify(duplicated()), OPTS));
+  assert.equal(out.verdict, "needs-a-human");
+  assert.ok(
+    out.comment.includes(
+      [
+        "## Possible duplicates",
+        "- #12 — same double-poll symptom from a repo listed twice",
+        "- acme/other-repo#7 — same root cause in the shared poller",
+        "",
+        "## Where",
+      ].join("\n"),
+    ),
+    out.comment,
+  );
+});
+
+test("cross-field rule: a report naming duplicates must route to needs-a-human", () => {
+  for (const value of ["easy-call", "blocked"] as const) {
+    const r = duplicated();
+    r.verdict = { value, reason: "x" };
+    assert.deepEqual(errorsOf(r), [
+      "verdict.value: a ticket with duplicates goes to needs-a-human",
+    ]);
+  }
+});
+
+test("an empty duplicates list renders nothing extra", () => {
+  assert.ok(!renderReport(valid()).includes("## Possible duplicates"));
+});
+
+test("a duplicate's ticket must be an issue reference GitHub links", () => {
+  const r = duplicated();
+  r.duplicates[0]!.ticket = "https://example.com/12";
+  r.duplicates[1]!.ticket = "12";
+  const errs = errorsOf(r);
+  assert.ok(hasError(errs, "duplicates[0].ticket:"), JSON.stringify(errs));
+  assert.ok(hasError(errs, "duplicates[1].ticket:"), JSON.stringify(errs));
 });
