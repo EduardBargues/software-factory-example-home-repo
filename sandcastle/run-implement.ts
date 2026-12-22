@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { messageOf, preservedWorktreeOf } from "./errors.ts";
 import { gh } from "./gh.ts";
 import { HUB_HOOKS_REF, SETUP_COMMAND, provisionSandbox } from "./sandbox-provisioning.ts";
+import { protectedPathsTouched } from "./protected-paths.ts";
 
 const MODEL = process.env.SANDCASTLE_IMPLEMENT_MODEL ?? "claude-opus-4-8";
 const STACK = "python";
@@ -144,6 +145,8 @@ if (gitTry(["rev-parse", "--verify", "--quiet", `refs/heads/${BRANCH}`]) !== nul
   }
 }
 
+const baseSha = git(["rev-parse", "HEAD"]).trim();
+
 let result;
 try {
   result = await run({
@@ -193,6 +196,15 @@ if (result.preservedWorktreePath) {
 }
 if (commits.length === 0) {
   console.error("[implement] the agent produced NO commits — nothing to push. Aborting.");
+  process.exit(1);
+}
+const touched = protectedPathsTouched(join(HERE, ".."), REPO_ROOT, baseSha, BRANCH);
+if (touched.length > 0) {
+  console.error(
+    "[implement] the agent's commits touch the factory's protected paths — refusing to push:\n" +
+      touched.map((p) => `  - ${p}\n`).join("") +
+      `  The commit(s) stay on the local branch ${BRANCH} only. Nothing was pushed, no PR was opened.`,
+  );
   process.exit(1);
 }
 
