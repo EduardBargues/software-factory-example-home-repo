@@ -66,3 +66,5 @@ the same problem the home-repo pattern already solves for *skills and docs*.
 > child's privileged CI, and it gives no reproducibility. The skills ref keeps its tighter SHA or
 > point-tag pin, because skills aren't covered by the workflow compatibility contract. The local
 > runner made the same choice (`@v0`, never `main`) in ADR-0009.
+>
+> **Update (grill-bot #110): Phase 2 is done.** Explore, implement and review are hub reusable workflows (`agent-explore.yml`, `agent-implement.yml`, `agent-review.yml`) with `stack` and `claude-auth` as inputs. The procedure lives in the task skills, the per-stack task prompts are hub-owned (ADR-0007), and so the agent prompts no longer stay per-repo. Grill-bot now calls all three as thin callers at `@v0`, copied from `templates/python/`. Each child keeps only the `on:` triggers, the label gate and its secrets.
