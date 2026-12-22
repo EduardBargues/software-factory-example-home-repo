@@ -62,10 +62,10 @@ keeps the engines stack-agnostic. Reading `stack` from `factory-lock.json` and a
 `start.sh` **is** the seed (ADR-0010): it does the irreducible bash preflight (macOS, `git`,
 Node ≥ 24), pulls the engine at `@v0` into the per-ref cache, and `exec`s the pulled
 entrypoint `onboard.ts`. The entrypoint does the **onboarding** — `gh` present + authenticated,
-the one-time sandbox credential (`claude setup-token` → `CLAUDE_CODE_OAUTH_TOKEN`, or an
-`ANTHROPIC_API_KEY` fallback, written to `.sandcastle/.env` `chmod 600`), and the "apply these
-labels" hint — then dispatches the task. Idempotent — safe to re-run. `--setup` stops after
-onboarding; `--once` / `--interval` / `--repo` pass through to `poll`.
+the one-time **Claude credential** (it asks: a subscription token from `claude setup-token`, the
+default, or an Anthropic API key; only the chosen one is written to `.sandcastle/.env` `chmod 600`),
+and the "apply these labels" hint — then dispatches the task. Idempotent — safe to re-run.
+`--setup` re-asks the credential and stops after onboarding; `--once` / `--interval` / `--repo` pass through to `poll`.
 
 The seed reads two env vars of its own. Override them only to test a hub ref before it is released to `@v0`:
 
@@ -186,12 +186,16 @@ Run it after moving `v0`.
 
 The Seatbelt sandbox gets a fresh `$HOME` and **cannot reach the host macOS Keychain**, so an
 interactive `claude` subscription login does **not** carry into the sandbox. Provide a token
-via the environment instead (sandcastle's documented path), exactly one of:
+via the environment instead (sandcastle's documented path). Onboarding asks which **Claude
+credential** to use and stores exactly one in the child's `.sandcastle/.env` (gitignored; `chmod 600`):
 
-- **`CLAUDE_CODE_OAUTH_TOKEN`** — uses your Claude **subscription**; generate with `claude setup-token`.
+- **`CLAUDE_CODE_OAUTH_TOKEN`** — uses your Claude **subscription**; generate with `claude setup-token`. The default.
 - **`ANTHROPIC_API_KEY`** — API billing.
 
-Put it in the child's `.sandcastle/.env` (gitignored; `chmod 600`) or export it in your shell.
+To switch, run `./.sandcastle/start.sh --setup` and pick the other one; the old one is removed.
+The credential in `.sandcastle/.env` wins: onboarding drops the other one from the run's
+environment, so a key exported in your shell can't silently shadow it. With no credential in
+`.sandcastle/.env`, one exported in your shell is used as is.
 Source it from your secret manager — **never hardcode or commit it**. Credentials are
 **per-dev**; they are never shared or pulled from the hub.
 

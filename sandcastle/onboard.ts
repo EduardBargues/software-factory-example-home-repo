@@ -1,8 +1,18 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseEnv } from "node:util";
+import {
+  CREDENTIAL_LABELS,
+  CREDENTIAL_VARS,
+  type ClaudeCredential,
+  credentialChoice,
+  credentialInEnvFile,
+  envFileWith,
+  shadowedVars,
+} from "./credential.ts";
 import { exitStatusOf } from "./errors.ts";
 import { nodeVersionProblem } from "./node-version.ts";
 
@@ -41,7 +51,7 @@ function parse(argv: string[]): { setupOnly: boolean; task: string; taskArgs: st
           "  ./.sandcastle/start.sh            set up (idempotent) and start the poller (review > implement > explore)\n" +
           "  ./.sandcastle/start.sh --once     one tick (at most one unit of work) and exit\n" +
           "  ./.sandcastle/start.sh --dry-run --once   show what the poller WOULD run; runs nothing\n" +
-          "  ./.sandcastle/start.sh --setup    set up only; don't start the poller\n" +
+          "  ./.sandcastle/start.sh --setup    set up only (re-asks the Claude credential); don't start the poller\n" +
           "  ./.sandcastle/start.sh explore N  explore issue N (dry run; --post to comment)\n" +
           "  ./.sandcastle/start.sh implement N  implement issue N (dry run; --post to open a draft PR)\n" +
           "  ./.sandcastle/start.sh review N   review PR N (dry run; --post to comment + mark ready)\n",
@@ -101,22 +111,30 @@ function askHidden(prompt: string): string {
   return readFromTty(true);
 }
 
-function haveCredential(): boolean {
-  return Boolean(process.env.CLAUDE_CODE_OAUTH_TOKEN || process.env.ANTHROPIC_API_KEY);
+function useCredential(choice: ClaudeCredential, secret: string): void {
+  process.env[CREDENTIAL_VARS[choice]] = secret;
+  for (const name of shadowedVars(choice)) {
+    if (!process.env[name]) continue;
+    delete process.env[name];
+    warn(`Ignoring ${name} from your shell so it can't shadow the ${CREDENTIAL_LABELS[choice]}.`);
+  }
 }
 
-function onboardCredential(): void {
-  step("Sandbox credential");
-  try {
-    process.loadEnvFile(ENV_FILE);
-  } catch {}
-  if (haveCredential()) {
-    ok("A sandbox credential is already set (shell env or .sandcastle/.env).");
-    return;
-  }
-  warn(
-    "No sandbox credential yet. The Seatbelt sandbox needs its own token (your Keychain can't cross in).",
+function askCredentialChoice(): ClaudeCredential {
+  say("  Which Claude credential should the local agents use?");
+  say(
+    `    1) ${CREDENTIAL_LABELS["oauth-token"]} — claude setup-token, subscription billing (default)`,
   );
+  say(`    2) ${CREDENTIAL_LABELS["api-key"]} — API billing`);
+  for (;;) {
+    process.stderr.write("  Choose [1/2]: ");
+    const choice = credentialChoice(readFromTty(false));
+    if (choice) return choice;
+    warn("Answer 1 or 2 (Enter picks 1).");
+  }
+}
+
+function mintSubscriptionToken(): string {
   let claude = false;
   try {
     execFileSync("claude", ["--version"], { stdio: "ignore" });
@@ -126,9 +144,6 @@ function onboardCredential(): void {
     say(
       "  Minting a subscription token now — follow the browser prompt, then copy the token it prints.",
     );
-    say(
-      `  (Prefer an API key? Press Ctrl-C, put ANTHROPIC_API_KEY in ${C(".sandcastle/.env")}, and re-run.)`,
-    );
     try {
       execFileSync("claude", ["setup-token"], { stdio: "inherit" });
     } catch {
@@ -136,21 +151,47 @@ function onboardCredential(): void {
     }
   } else {
     warn("The 'claude' CLI isn't installed, so I can't mint a token for you.");
-    say(
-      '  Get one with "claude setup-token" on a machine that has it, or use an Anthropic API key.',
-    );
+    say('  Get one with "claude setup-token" on a machine that has it.');
   }
-  const token = askHidden("  Paste the token (input hidden), or press Enter to abort: ").trim();
-  if (!token) die("No token entered. Re-run when you have one.");
-  writeFileSync(
-    ENV_FILE,
-    "# Sandbox credential — gitignored, per-dev. NEVER commit. Sourced by the runner.\n" +
-      `CLAUDE_CODE_OAUTH_TOKEN=${token}\n`,
-    { mode: 0o600 },
-  );
+  return askHidden("  Paste the token (input hidden), or press Enter to abort: ").trim();
+}
+
+function onboardCredential(reask: boolean): void {
+  step("Claude credential");
+  const existing = existsSync(ENV_FILE) ? readFileSync(ENV_FILE, "utf8") : "";
+  const fromShell = new Map(Object.values(CREDENTIAL_VARS).map((v) => [v, process.env[v]]));
+  try {
+    process.loadEnvFile(ENV_FILE);
+  } catch {}
+  for (const [name, value] of fromShell) {
+    if (value === undefined) delete process.env[name];
+    else process.env[name] = value;
+  }
+  const stored = credentialInEnvFile(existing);
+  if (stored && !reask) {
+    useCredential(stored, parseEnv(existing)[CREDENTIAL_VARS[stored]] ?? "");
+    ok(
+      `Using the ${CREDENTIAL_LABELS[stored]} in .sandcastle/.env (re-run with --setup to change it).`,
+    );
+    return;
+  }
+  if (!stored && !reask && Object.values(CREDENTIAL_VARS).some((v) => process.env[v])) {
+    ok("A Claude credential is set in your shell env.");
+    return;
+  }
+  warn("The Seatbelt sandbox needs its own Claude credential (your Keychain can't cross in).");
+  const choice = askCredentialChoice();
+  const secret =
+    choice === "oauth-token"
+      ? mintSubscriptionToken()
+      : askHidden("  Paste the API key (input hidden), or press Enter to abort: ").trim();
+  if (!secret) die(`No ${CREDENTIAL_LABELS[choice]} entered. Re-run when you have one.`);
+  writeFileSync(ENV_FILE, envFileWith(existing, choice, secret), { mode: 0o600 });
   chmodSync(ENV_FILE, 0o600);
-  process.env.CLAUDE_CODE_OAUTH_TOKEN = token;
-  ok("Saved to .sandcastle/.env (chmod 600). It will never be committed.");
+  useCredential(choice, secret);
+  ok(
+    `Saved the ${CREDENTIAL_LABELS[choice]} to .sandcastle/.env (chmod 600). It will never be committed.`,
+  );
 }
 
 function printLabelsHelp(): void {
@@ -185,7 +226,7 @@ try {
   ok("gh is authenticated");
 }
 
-onboardCredential();
+onboardCredential(setupOnly);
 
 printLabelsHelp();
 
