@@ -130,6 +130,12 @@ jobs:
             exit 1
           fi
 
+      - name: Refuse changes to protected paths
+        id: protected
+        uses: EduardBargues/software-factory-example-home-repo/.github/actions/protected-paths@v0
+        with:
+          base: ${{ env.BASE_SHA }}
+
       - name: Push the branch
         env:
           FACTORY_PAT: ${{ secrets.FACTORY_PAT }}
@@ -172,12 +178,21 @@ jobs:
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         env:
           PR_URL: ${{ steps.pr.outputs.pr_url }}
+          PROTECTED_PATHS_FILE: ${{ steps.protected.outputs.paths-file }}
         with:
           script: |
+            const fs = require("fs");
             const url = process.env.PR_URL;
+            const file = process.env.PROTECTED_PATHS_FILE;
+            const touched = file && fs.existsSync(file)
+              ? fs.readFileSync(file, "utf8").split("\n").filter(Boolean)
+              : [];
+            const refused = touched.length
+              ? ` It refused to push because the agent's commits touch the factory's protected paths: ${touched.map((p) => `\`${p}\``).join(", ")}.`
+              : "";
             const body = url
               ? `Opened a draft PR: ${url}`
-              : "_The implement run did not open a PR — see this run's Actions logs._";
+              : `_The implement run did not open a PR.${refused} See this run's Actions logs._`;
             await github.rest.issues.createComment({
               owner: context.repo.owner, repo: context.repo.repo,
               issue_number: context.issue.number, body,

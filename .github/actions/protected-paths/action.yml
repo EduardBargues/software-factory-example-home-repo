@@ -1,0 +1,29 @@
+name: protected-paths
+description: Fail when the agent's commits (base to HEAD) touch the factory's protected paths (.github/, .pre-commit-config.yaml, .config/, CODING_STANDARDS.md). Run it after the agent and before the push.
+
+inputs:
+  base:
+    description: The commit the agent started from; only commits after it are checked.
+    required: true
+
+outputs:
+  paths-file:
+    description: A file listing the protected paths the commits touch, one per line (empty when none).
+    value: ${{ steps.check.outputs.paths-file }}
+
+runs:
+  using: composite
+  steps:
+    - id: check
+      shell: bash
+      env:
+        BASE: ${{ inputs.base }}
+        CHECK: ${{ github.action_path }}/check.sh
+      run: |
+        set -euo pipefail
+        paths_file="$RUNNER_TEMP/protected-paths.txt"
+        echo "paths-file=$paths_file" >> "$GITHUB_OUTPUT"
+        if ! bash "$CHECK" "$BASE" > "$paths_file"; then
+          echo "::error::the agent's commits touch the factory's protected paths: $(tr '\n' ' ' < "$paths_file")"
+          exit 1
+        fi

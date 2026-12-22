@@ -2,7 +2,7 @@
 
 How to **operate and debug** the factory pipeline in any child repo. To stand a new child up (labels, secrets, WIF, the PAT), see [`NEW-REPO-CHECKLIST.md`](NEW-REPO-CHECKLIST.md). For the multi-repo design, see [`SPEC.md`](SPEC.md). A child's own docs cover only what is specific to it; `-terraform` keeps its own runbook.
 
-> The factory is **built by hand**. The agent tasks must never edit `.github/`, `.pre-commit-config.yaml`, or `.config/`, so every change in this runbook is a hand-authored PR through branch protection.
+> The factory is **built by hand**. The agent tasks must never edit `.github/`, `.pre-commit-config.yaml`, `.config/` or `CODING_STANDARDS.md`; implement and review runs enforce this with the hub's `protected-paths` check before pushing. So every change in this runbook is a hand-authored PR through branch protection.
 
 ---
 
@@ -87,6 +87,7 @@ Two keyless or scoped token mechanisms, worth knowing when debugging a run. Sett
 | `easy-call` verdict doesn't auto-advance | auto-advance is off in this child, or the verdict line is malformed | apply `agent:implement` by hand; check the verdict comment |
 | `pip` / `pip-audit` / pre-commit install 401 | a token-gated private index in the machine's pip config | `PIP_CONFIG_FILE` points at public PyPI (`.config/pip/pip.conf`) |
 | a stage silently didn't run | `GITHUB_TOKEN` applied the label instead of `FACTORY_PAT` | apply triggering labels with `FACTORY_PAT` |
+| implement or review fails with "touch the factory's protected paths" | the agent's commits changed `.github/`, `.pre-commit-config.yaml`, `.config/` or `CODING_STANDARDS.md`; nothing was pushed | make that change by hand in its own PR, then re-run the stage |
 | a stage silently didn't run on a ticket | the ticket carries `sf:local` | the local factory owns it; remove `sf:local` to hand it to the cloud |
 
 ---

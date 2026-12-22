@@ -16,6 +16,7 @@ import {
   provisionSandbox,
 } from "./sandbox-provisioning.ts";
 import { buildReviewReport, reviewJsonSchema } from "./review-report.ts";
+import { protectedPathsTouched } from "./protected-paths.ts";
 
 const MODEL = process.env.SANDCASTLE_REVIEW_MODEL ?? "claude-opus-4-8";
 const STACK = "python";
@@ -244,6 +245,18 @@ if (result.preservedWorktreePath) {
 }
 const newHead = gitTry(["rev-parse", headRefName]);
 const fixesMade = commits.length > 0 || (newHead !== null && newHead !== headSha);
+
+const touched = fixesMade
+  ? protectedPathsTouched(join(HERE, ".."), REPO_ROOT, headSha, headRefName)
+  : [];
+if (touched.length > 0) {
+  console.error(
+    `[review] PR #${number}: the agent's fix commits touch the factory's protected paths — refusing to push:\n` +
+      touched.map((p) => `  - ${p}\n`).join("") +
+      `  The commit(s) stay on the local branch ${headRefName} only. Nothing was pushed, no comment, PR left as-is.`,
+  );
+  process.exit(1);
+}
 
 const report = buildReviewReport(result.stdout ?? "", {
   repoRoot: REPO_ROOT,
