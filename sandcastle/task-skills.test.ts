@@ -9,7 +9,10 @@ import { ADAPTER_MAX_LINES, adapterProblems, missingReportFields } from "./task-
 const HUB = dirname(dirname(fileURLToPath(import.meta.url)));
 const read = (path: string): string => readFileSync(join(HUB, path), "utf8");
 
-const ADAPTERS = [{ stack: "python", task: "explore" }];
+const ADAPTERS = [
+  { stack: "python", task: "explore" },
+  { stack: "python", task: "implement" },
+];
 
 const REPORTS = [{ skill: "explore", schema: exploreJsonSchema }];
 

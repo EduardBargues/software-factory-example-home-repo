@@ -28,11 +28,11 @@ issue opened by a collaborator
 |---|---|---|---|---|
 | entry gate | `auto-label.yml` | — | `issues: opened` | adds `agent:explore` (if the author is triage+) |
 | explore | `agent-explore.yml` (a thin caller of the hub's `agent-explore.yml`) | `explore` | `issues: labeled` | adds `agent:implement` on `easy-call` |
-| implement | `agent-implement.yml` (a thin caller of the hub's `agent-implement.yml`) | — (procedure still in the task prompt) | `issues: labeled` | opens a draft PR (`Closes #N`), adds `agent:review` |
+| implement | `agent-implement.yml` (a thin caller of the hub's `agent-implement.yml`) | `implement` | `issues: labeled` | opens a draft PR (`Closes #N`), adds `agent:review` |
 | review | `agent-review.yml` (a thin caller of the hub's `agent-review.yml`) | — (procedure still in the task prompt) | `pull_request: labeled` | marks the PR ready, or labels it `review:changes-required` and keeps it draft |
 | merge | — | — | human | — |
 
-To run a stage by hand, run its task skill in a Claude Code session (`/explore <ticket>`) from the home repo, or from a child repo with the home repo added.
+To run a stage by hand, run its task skill in a Claude Code session (`/explore <ticket>`, `/implement <ticket>`) from the home repo, or from a child repo with the home repo added.
 
 The two steps marked optional are **trust-ladder** rungs, and each child chooses them. Where they are off, a person applies `agent:explore` and, after reading the verdict, `agent:implement`. `-terraform` has both on; grill-bot has both off.
 

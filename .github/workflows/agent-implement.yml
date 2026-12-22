@@ -113,7 +113,7 @@ jobs:
           oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           model: claude-sonnet-4-6
           permission-mode: acceptEdits
-          allowed-tools: Read Grep Glob Edit Write Bash
+          allowed-tools: Read Grep Glob Edit Write Bash Skill
           disallowed-tools: WebFetch WebSearch
           task: implement
           stack: ${{ inputs.stack }}
