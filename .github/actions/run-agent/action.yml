@@ -7,7 +7,7 @@ inputs:
     required: false
     default: ""
   task:
-    description: A factory task (explore, implement, review). With `stack`, runs the hub task prompt prompts/<stack>/<task>.prompt.md at this action's ref.
+    description: A factory task (explore, implement, review). With `stack`, runs the hub task prompt prompts/<stack>/<task>.prompt.md at this action's ref, and installs the task skill .claude/skills/<task> from the same ref when the hub has one.
     required: false
     default: ""
   stack:
@@ -97,6 +97,12 @@ runs:
             echo "::error::unknown task '$TASK' for stack '$STACK': the hub has no prompts/$STACK/$TASK.prompt.md"; exit 1
           }
           echo "Using the hub task prompt prompts/$STACK/$TASK.prompt.md"
+          if [ -f "$HUB_DIR/.claude/skills/$TASK/SKILL.md" ]; then
+            rm -rf ".claude/skills/$TASK"
+            mkdir -p .claude/skills
+            cp -R "$HUB_DIR/.claude/skills/$TASK" ".claude/skills/$TASK"
+            echo "Using the hub task skill .claude/skills/$TASK at the task prompt's ref"
+          fi
         fi
         echo "file=$file" >> "$GITHUB_OUTPUT"
 
