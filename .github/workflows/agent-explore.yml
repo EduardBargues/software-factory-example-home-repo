@@ -121,6 +121,7 @@ jobs:
           claude-auth: ${{ inputs.claude-auth }}
           oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           model: claude-haiku-4-5-20251001
+          allowed-tools: Read Grep Glob Skill
           task: explore
           stack: ${{ inputs.stack }}
           json-schema: ${{ steps.contract.outputs.json-schema }}

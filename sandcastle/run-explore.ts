@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { homedir } from "node:os";
 import { buildExploreReport, exploreJsonSchema, VERDICTS } from "./explore-report.ts";
 import { gh } from "./gh.ts";
+import { hubSkills } from "./sandbox-provisioning.ts";
 
 const MODEL = process.env.SANDCASTLE_EXPLORE_MODEL ?? "claude-haiku-4-5-20251001";
 const STACK = "python";
@@ -76,20 +77,22 @@ if (Object.keys(authEnv).length === 0) {
 }
 
 console.error(`[explore] issue #${number} — sandcastle Seatbelt sandbox, model ${MODEL}…`);
+const skills = hubSkills(HERE);
 const result = await run({
   agent: claudeCode(MODEL, {
     permissionMode: "plan",
     maxTurns: 40,
     extraArgs: [
       "--allowedTools",
-      "Read Grep Glob",
+      "Read Grep Glob Skill",
       "--disallowedTools",
       "Bash Edit Write WebFetch WebSearch NotebookEdit",
+      ...skills.args,
       "--json-schema",
       exploreJsonSchema,
     ],
   }),
-  sandbox: seatbelt({ env: authEnv }),
+  sandbox: seatbelt({ env: authEnv, mounts: [skills.mount] }),
   cwd: REPO_ROOT,
   branchStrategy: { type: "branch", branch: `sandcastle-explore/issue-${number}` },
   copyToWorktree: [".factory/ticket.md"],
