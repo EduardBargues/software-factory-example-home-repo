@@ -1,0 +1,35 @@
+name: ticket-index
+description: Stage the repo's other tickets (open, and closed in the last 90 days) as data in .factory/tickets.md, for explore's duplicate search (sandcastle/ticket-index.ts).
+
+inputs:
+  issue-number:
+    description: The ticket being explored; it is left out of the index.
+    required: true
+  token:
+    description: A token that can read the repo's issues.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Install the report engine
+      shell: bash
+      env:
+        ENGINE_DIR: ${{ github.action_path }}/../../../sandcastle
+      run: |
+        set -euo pipefail
+        [ -d "$ENGINE_DIR/node_modules/zod" ] || npm ci --prefix "$ENGINE_DIR" --omit=dev --ignore-scripts --no-audit --no-fund
+
+    - name: Stage the other tickets as data
+      shell: bash
+      env:
+        ENGINE_DIR: ${{ github.action_path }}/../../../sandcastle
+        GH_TOKEN: ${{ inputs.token }}
+        ISSUE_NUMBER: ${{ inputs.issue-number }}
+      run: |
+        set -euo pipefail
+        read -r fields limit < <(node "$ENGINE_DIR/ticket-index-cli.ts" fields)
+        list="$(mktemp)"
+        gh issue list --repo "$GITHUB_REPOSITORY" --state all --limit "$limit" --json "$fields" > "$list"
+        mkdir -p .factory
+        node "$ENGINE_DIR/ticket-index-cli.ts" render "$ISSUE_NUMBER" "$list" .factory/tickets.md

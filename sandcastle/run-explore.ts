@@ -9,6 +9,7 @@ import { homedir } from "node:os";
 import { buildExploreReport, exploreJsonSchema, VERDICTS } from "./explore-report.ts";
 import { gh } from "./gh.ts";
 import { hubSkills } from "./sandbox-provisioning.ts";
+import { renderTicketIndex, TICKET_INDEX_FIELDS, TICKET_INDEX_LIMIT } from "./ticket-index.ts";
 
 const MODEL = process.env.SANDCASTLE_EXPLORE_MODEL ?? "claude-haiku-4-5-20251001";
 const STACK = "python";
@@ -59,6 +60,22 @@ const { title, body, number } = JSON.parse(
 const ticket = `# Ticket #${number}\n\n## Title\n${title ?? ""}\n\n## Body\n${body ?? ""}\n`;
 mkdirSync(join(REPO_ROOT, ".factory"), { recursive: true });
 writeFileSync(join(REPO_ROOT, ".factory", "ticket.md"), ticket, "utf8");
+const others = gh([
+  "issue",
+  "list",
+  ...repoArgs,
+  "--state",
+  "all",
+  "--limit",
+  String(TICKET_INDEX_LIMIT),
+  "--json",
+  TICKET_INDEX_FIELDS,
+]);
+writeFileSync(
+  join(REPO_ROOT, ".factory", "tickets.md"),
+  renderTicketIndex(JSON.parse(others), number, new Date()),
+  "utf8",
+);
 
 const authEnv: Record<string, string> = {};
 for (const k of ["CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"]) {
@@ -95,7 +112,7 @@ const result = await run({
   sandbox: seatbelt({ env: authEnv, mounts: [skills.mount] }),
   cwd: REPO_ROOT,
   branchStrategy: { type: "branch", branch: `sandcastle-explore/issue-${number}` },
-  copyToWorktree: [".factory/ticket.md"],
+  copyToWorktree: [".factory/ticket.md", ".factory/tickets.md"],
   promptFile: PROMPT_FILE,
   maxIterations: 1,
 });
