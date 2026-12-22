@@ -57,9 +57,10 @@ Everything goes through the one seed; it passes your arguments to the engine:
 ## Auth — a token in the environment, not your Keychain
 
 The Seatbelt sandbox gets a fresh `$HOME` and can't read your macOS Keychain, so your `claude`
-login doesn't carry in. Put **one** of these in `.sandcastle/.env` (gitignored; `chmod 600`):
+login doesn't carry in. Onboarding asks which one to use and stores only it in `.sandcastle/.env`
+(gitignored; `chmod 600`); `./.sandcastle/start.sh --setup` switches it:
 
-- **`CLAUDE_CODE_OAUTH_TOKEN`** — subscription; generate with `claude setup-token`.
+- **`CLAUDE_CODE_OAUTH_TOKEN`** — subscription; generate with `claude setup-token`. The default.
 - **`ANTHROPIC_API_KEY`** — API billing.
 
 Source it from your secret manager — **never hardcode or commit it**.
