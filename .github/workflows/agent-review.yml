@@ -233,7 +233,9 @@ jobs:
         run: |
           touched=""
           if [ -n "$PROTECTED_PATHS_FILE" ] && [ -s "$PROTECTED_PATHS_FILE" ]; then
-            touched="$(sed 's/.*/`&`/' "$PROTECTED_PATHS_FILE" | paste -sd, - | sed 's/,/, /g')"
+            while IFS= read -r path; do
+              touched="${touched:+$touched, }\`$path\`"
+            done < "$PROTECTED_PATHS_FILE"
           fi
           if [ "$POSTED" = "true" ]; then
             note="_The review is posted above, but setting the PR's label or draft/ready state failed, so check them by hand. See the run log: ${RUN_URL}_"
