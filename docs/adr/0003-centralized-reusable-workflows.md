@@ -49,7 +49,9 @@ the same problem the home-repo pattern already solves for *skills and docs*.
   in the child and no reproducibility.
 - The other home-repo pin — the skills ref in `skills-lock.json` — stays a **SHA/point-tag**
   bumped by reviewed PR; skills changes aren't covered by the workflow compatibility
-  contract, so they keep the tighter pin.
+  contract, so they keep the tighter pin. _Superseded (#214): skills ride `v0` too, since task
+  skills are now the task procedure and as coupled to the workflows as the task prompts.
+  Breaking skill changes cut `v1`._
 - **Coupling / blast radius:** a bug in a shared workflow can affect all children;
   debugging spans two repos. Tag pinning bounds the blast radius.
 - Reusable workflows receive the **caller's** `github` context, so event fields and

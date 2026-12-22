@@ -13,8 +13,8 @@ generalised here by [#28](https://github.com/EduardBargues/software-factory-exam
 The engine **and the onboarding** live **once, here**. Each child repo carries only a ~30-line
 bash **seed** (`.sandcastle/start.sh`) plus per-repo config; the seed does the irreducible
 preflight (macOS, `git`, Node — you can't check "is Node installed?" from inside Node), then
-*pulls* this engine at run time — the local mirror of how a child's CI pulls shared skills at a
-pinned ref (ADR-0002) and shared workflows at a moving tag (ADR-0003). A fix here — engine **or
+*pulls* this engine at run time — the local mirror of how a child's CI pulls shared skills and
+shared workflows at the moving tag `v0` (ADR-0002, ADR-0003). A fix here — engine **or
 onboarding** — lands **once** and every child inherits it. ADR-0010 dissolved the old
 `sandcastle.mjs`: its pull logic folded into the bash seed, its delegation into the engine
 entrypoint (`onboard.ts`).
