@@ -106,6 +106,12 @@ jobs:
           node-version: "24"
           package-manager-cache: false
 
+      - name: Stage the other tickets as data
+        uses: EduardBargues/software-factory-example-home-repo/.github/actions/ticket-index@v0
+        with:
+          issue-number: ${{ github.event.issue.number }}
+          token: ${{ github.token }}
+
       - name: Get the explore report schema
         id: contract
         uses: EduardBargues/software-factory-example-home-repo/.github/actions/explore-report@v0
