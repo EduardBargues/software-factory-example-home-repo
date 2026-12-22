@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { exploreJsonSchema } from "./explore-report.ts";
+import { reviewJsonSchema } from "./review-report.ts";
 import { ADAPTER_MAX_LINES, adapterProblems, missingReportFields } from "./task-skills.ts";
 
 const HUB = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -12,9 +13,13 @@ const read = (path: string): string => readFileSync(join(HUB, path), "utf8");
 const ADAPTERS = [
   { stack: "python", task: "explore" },
   { stack: "python", task: "implement" },
+  { stack: "python", task: "review" },
 ];
 
-const REPORTS = [{ skill: "explore", schema: exploreJsonSchema }];
+const REPORTS = [
+  { skill: "explore", schema: exploreJsonSchema },
+  { skill: "review", schema: reviewJsonSchema },
+];
 
 for (const { stack, task } of ADAPTERS) {
   test(`the ${stack} ${task} task prompt is an adapter that names its task skill`, () => {
@@ -31,6 +36,14 @@ for (const { skill, schema } of REPORTS) {
 test("a skill missing a required field fails, naming it", () => {
   const skill = read(".claude/skills/explore/SKILL.md").replaceAll("`door.type`", "the type");
   assert.deepEqual(missingReportFields(exploreJsonSchema, skill), ["door.type"]);
+});
+
+test("a review skill missing a required field fails, naming it", () => {
+  const skill = read(".claude/skills/review/SKILL.md").replaceAll(
+    "`spec.criteria`",
+    "the criteria",
+  );
+  assert.deepEqual(missingReportFields(reviewJsonSchema, skill), ["spec.criteria"]);
 });
 
 test("nested required fields are checked as dotted paths", () => {
