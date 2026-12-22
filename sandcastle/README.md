@@ -37,7 +37,9 @@ they live once in the hub at `prompts/<stack>/<task>.prompt.md` (`stack` **hardc
 for now) and ride the same `@v0` pull as the engine, which reads them from the cache relative to
 its own dir. A child repo therefore carries no prompt files. The stack-specific toolchain + brake
 instructions (e.g. `uv sync`, commit-through-hooks) live **in the per-stack prompt**, which is what
-keeps the engines stack-agnostic. Reading `stack` from `factory-lock.json` and adding
+keeps the engines stack-agnostic. A task's procedure lives in its **task skill** in the hub's
+`.claude/skills/` (`explore` today), and the task prompt is only its runner adapter; the engine
+mounts the hub clone read-only and adds it with `--add-dir`, so the agent loads the skill. Reading `stack` from `factory-lock.json` and adding
 `prompts/terraform/…` stays [T4 #52](https://github.com/EduardBargues/software-factory-example-grill-bot/issues/52).
 
 - **Pinned at a moving tag `@v0`**, never raw `main` and never a SHA lockfile (grill-bot T2
@@ -226,8 +228,9 @@ reviewed, tagged ref.
 
 Each runner mirrors its child-repo cloud workflow, changing only *where* it runs:
 
-- **explore** ← `.github/workflows/agent-explore.yml`: model `claude-haiku-4-5-20251001`,
-  `--permission-mode plan`, allowed `Read Grep Glob`, disallowed
+- **explore** ← `.github/workflows/agent-explore.yml`: runs the hub's `explore` task skill
+  (hub skills via `--add-dir`), model `claude-haiku-4-5-20251001`,
+  `--permission-mode plan`, allowed `Read Grep Glob Skill`, disallowed
   `Bash Edit Write WebFetch WebSearch NotebookEdit`, input `.factory/ticket.md`
   (`# Ticket #<n>` / `## Title` / `## Body`), output posted as an issue comment plus `sf:local`
   + `verdict:*` labels.

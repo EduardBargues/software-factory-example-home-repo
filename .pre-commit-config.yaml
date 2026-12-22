@@ -93,5 +93,5 @@ repos:
         name: node --test (sandcastle engine)
         entry: npm --prefix sandcastle test
         language: system
-        files: ^sandcastle/.*\.(ts|json)$
+        files: ^(sandcastle/.*\.(ts|json)|prompts/.*\.md|\.claude/skills/[^/]+/SKILL\.md)$
         pass_filenames: false

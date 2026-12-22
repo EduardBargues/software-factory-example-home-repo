@@ -99,4 +99,4 @@ path is a **grilling**: `agent:grill-with-docs` → `grilling:active` → `grill
 [`to-spec`](../../.claude/skills/to-spec/SKILL.md) → fresh tickets. The standard and the grilling that
 produces a good ticket are one system.
 
-The explore task can't read this file at run time, so its prompt carries a copy of the bar: the readiness rubric in `prompts/<stack>/explore.prompt.md`, which both the local and the cloud explore run read. Change them together. Grill-bot still inlines its own copy in its explore workflow until it moves to the hub prompt.
+The explore task can't read this file at run time, so the `explore` skill carries a copy of the bar: its readiness rubric in `.claude/skills/explore/SKILL.md`, which hand runs and both the local and the cloud explore run use. Change them together. Grill-bot still inlines its own copy in its explore workflow until it moves to the hub prompt.
