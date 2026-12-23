@@ -22,14 +22,20 @@ The user has asked for a **retrospective**. You are suggesting improvements to t
 - **No-ops**: look for instructions in steering files that don't modify the agent's behavior. _Use when_ the steering files are large and unwieldy.
 - **Information access**: look for opportunities to increase the agent's access to information. Teeing dev server logs, readonly access to third-party services. _Use when_ a crucial piece of information was not available to the agent.
 
-4. Present every candidate to the user. Leave none out, however small, hard or low-value: the human picks which to tackle. For each, give:
+4. Price every candidate before you rate it.
+
+- **Saving**: what the change removes, in a unit that costs: dollars, failed or redone turns, or human time. Price tokens by kind from the run summary's `cost_usd` and the model's prices: a cache read costs about a tenth of an input token. A raw token count, a size in KB or a share of a token count is not an impact.
+- **Trade-off**: what the change gives up (signal the agent reads, coverage, flexibility). Cutting a staged input or a check loses information until you show it doesn't.
+- **Worth a ticket** only when the saving clearly outweighs the trade-off. A saving of a few percent of the run's cost, with nothing failed or redone, is not.
+
+5. Present every candidate to the user. Leave none out, however small, hard or low-value: the human picks which to tackle. For each, give:
 
 - the problem, with evidence from the session
 - the change, and the layer it belongs in
-- **impact**: `low`, `medium` or `high`, with a one-line reason
+- **impact**: `low`, `medium` or `high`, with the priced saving and the trade-off
 - **effort**: `S`, `M` or `L`, with a one-line reason
 
-List them by impact over effort, the cheapest high-impact change first. A candidate with thin evidence is still listed, and says so.
+List the candidates worth a ticket by impact over effort, the cheapest high-impact change first. List the rest after them under "Not worth a ticket", each with its priced saving and trade-off. A candidate with thin evidence is still listed, and says so.
 
 ## Reference
 
