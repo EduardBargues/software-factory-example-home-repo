@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { RETENTION_DAYS, keepRun, redactSecrets } from "./run-retention.ts";
+import { RETENTION_DAYS, keepRun, redactSecrets, trimTranscript } from "./run-retention.ts";
 import type { JobEnd } from "./run-retention.ts";
 import { checkRunSummary } from "./run-summary.ts";
 
@@ -169,4 +169,35 @@ test("the CLI writes the redacted artifact files and names the artifact", () => 
     execFileSync(process.execPath, [cli, "retention"]).toString(),
     `${RETENTION_DAYS}\n`,
   );
+});
+
+test("the kept transcript drops the duplicate tool result copy and opaque thinking signatures", () => {
+  const user = {
+    type: "user",
+    message: { content: [{ type: "tool_result", tool_use_id: "t1", content: "file body" }] },
+    tool_use_result: { file: { filePath: "/home/runner/x.py", content: "file body" } },
+  };
+  const assistant = {
+    type: "assistant",
+    message: {
+      id: "m1",
+      content: [
+        { type: "thinking", thinking: "", signature: "EqQBCkYIBxgCKkB" },
+        { type: "tool_use", id: "t1", name: "Read", input: { file_path: "x.py" } },
+      ],
+    },
+  };
+  const out = trimTranscript(
+    [JSON.stringify(user), JSON.stringify(assistant), "not json"].join("\n"),
+  );
+  const [u, a, raw] = out.split("\n");
+  assert.deepEqual(JSON.parse(u ?? ""), { type: "user", message: user.message });
+  assert.deepEqual(JSON.parse(a ?? "").message.content, [
+    { type: "thinking", thinking: "" },
+    assistant.message.content[1],
+  ]);
+  assert.equal(raw, "not json");
+  const kept = keepRun(agent(), JSON.stringify(user), end(), NOW);
+  assert.ok(kept.ok);
+  assert.ok(!kept.transcript.text.includes("tool_use_result"));
 });

@@ -37,6 +37,36 @@ export function redactSecrets(input: string): Redaction {
   return { text, redacted, unredactable };
 }
 
+const isObj = (v: unknown): v is Record<string, unknown> =>
+  v !== null && typeof v === "object" && !Array.isArray(v);
+
+function trimEntry(entry: Record<string, unknown>): Record<string, unknown> {
+  const { tool_use_result: _copy, ...rest } = entry;
+  const m = rest.message;
+  if (!isObj(m) || !Array.isArray(m.content)) return rest;
+  const content = m.content.map((c: unknown) => {
+    if (!isObj(c) || c.type !== "thinking") return c;
+    const { signature: _opaque, ...kept } = c;
+    return kept;
+  });
+  return { ...rest, message: { ...m, content } };
+}
+
+export function trimTranscript(jsonl: string): string {
+  return jsonl
+    .split("\n")
+    .map((line) => {
+      let entry: unknown;
+      try {
+        entry = JSON.parse(line);
+      } catch {
+        return line;
+      }
+      return isObj(entry) ? JSON.stringify(trimEntry(entry)) : line;
+    })
+    .join("\n");
+}
+
 const agentRunSchema = z.object({
   task: z.enum(TASKS),
   model: z.string().min(1),
@@ -107,7 +137,7 @@ export function keepRun(agentJson: string, transcript: string, end: JobEnd, now:
   };
   const errors = [...checkRunSummary(summary), ...leakErrors(summary)];
   if (errors.length) return { ok: false, errors: errors.map((e) => `run summary: ${e}`) };
-  const redaction = redactSecrets(transcript);
+  const redaction = redactSecrets(trimTranscript(transcript));
   if (redaction.unredactable.length) {
     return {
       ok: false,
