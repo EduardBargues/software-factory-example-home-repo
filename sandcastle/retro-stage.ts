@@ -59,29 +59,48 @@ export function viewPr(gh: Gh, prArg: string, repoArg: string | null): RawPr {
   ) as RawPr;
 }
 
-export function stageRetro(
-  gh: Gh,
-  rawPr: RawPr,
-  { stageDir, logsDir }: { stageDir: string; logsDir: string },
-): RetroOrigin {
-  const repo = repoOf(rawPr.url);
-  const [owner, name] = repo.split("/") as [string, string];
-  const json = <T>(args: string[]): T => JSON.parse(gh(args)) as T;
-  const lines = <T>(args: string[]): T[] => jsonLines<T>(gh(args));
+const TIMELINE_JQ =
+  '.[] | {event, at: (.created_at // .submitted_at // .author.date), actor: (.actor.login // .user.login // .author.name), label: .label.name, body, source: (if .source.issue then "#\\(.source.issue.number) \\(.source.issue.title)" else null end)}';
 
-  const TIMELINE_JQ =
-    '.[] | {event, at: (.created_at // .submitted_at // .author.date), actor: (.actor.login // .user.login // .author.name), label: .label.name, body, source: (if .source.issue then "#\\(.source.issue.number) \\(.source.issue.title)" else null end)}';
+const TICKET_QUERY = `query($owner:String!,$name:String!,$n:Int!){repository(owner:$owner,name:$name){issue(number:$n){
+  number title body state labels(first:50){nodes{name}}
+  userContentEdits(last:50){nodes{createdAt editor{login} diff}}
+  parent{number title body}
+  subIssues(first:50){nodes{number title state}}
+  blockedBy(first:50){nodes{number title state}}
+  blocking(first:50){nodes{number title state}}}}}`;
 
-  const timelineOf = (n: number): TimelineEvent[] =>
-    lines<TimelineEvent>([
-      "api",
-      `repos/${repo}/issues/${n}/timeline`,
-      "--paginate",
-      "--jq",
-      TIMELINE_JQ,
-    ]);
+const RUN_EVENT: Record<CycleTask, string> = {
+  explore: "issues",
+  implement: "issues",
+  review: "pull_request",
+};
 
-  const pr: Pr = {
+type Nodes<T> = { nodes: T[] };
+type RawTicket = {
+  number: number;
+  title: string;
+  body: string;
+  state: string;
+  labels: Nodes<{ name: string }>;
+  userContentEdits: Nodes<{
+    createdAt: string;
+    editor: { login: string } | null;
+    diff: string | null;
+  }>;
+  parent: (Link & { body: string }) | null;
+  subIssues: Nodes<Link>;
+  blockedBy: Nodes<Link>;
+  blocking: Nodes<Link>;
+};
+
+const timelineOf = (gh: Gh, repo: string, n: number): TimelineEvent[] =>
+  jsonLines<TimelineEvent>(
+    gh(["api", `repos/${repo}/issues/${n}/timeline`, "--paginate", "--jq", TIMELINE_JQ]),
+  );
+
+function prOf(gh: Gh, repo: string, rawPr: RawPr): Pr {
+  return {
     number: rawPr.number,
     title: rawPr.title,
     body: rawPr.body,
@@ -103,96 +122,74 @@ export function stageRetro(
         body: c.body,
         at: c.createdAt,
       })),
-      ...lines<Comment>([
-        "api",
-        `repos/${repo}/pulls/${rawPr.number}/comments`,
-        "--paginate",
-        "--jq",
-        '.[] | {author: .user.login, body: "On \\(.path): \\(.body)", at: .created_at}',
-      ]),
+      ...jsonLines<Comment>(
+        gh([
+          "api",
+          `repos/${repo}/pulls/${rawPr.number}/comments`,
+          "--paginate",
+          "--jq",
+          '.[] | {author: .user.login, body: "On \\(.path): \\(.body)", at: .created_at}',
+        ]),
+      ),
     ].sort((a, b) => a.at.localeCompare(b.at)),
-    timeline: timelineOf(rawPr.number).filter((e) => e.event !== "commented"),
+    timeline: timelineOf(gh, repo, rawPr.number).filter((e) => e.event !== "commented"),
   };
+}
 
-  const TICKET_QUERY = `query($owner:String!,$name:String!,$n:Int!){repository(owner:$owner,name:$name){issue(number:$n){
-  number title body state labels(first:50){nodes{name}}
-  userContentEdits(last:50){nodes{createdAt editor{login} diff}}
-  parent{number title body}
-  subIssues(first:50){nodes{number title state}}
-  blockedBy(first:50){nodes{number title state}}
-  blocking(first:50){nodes{number title state}}}}}`;
-
-  type Nodes<T> = { nodes: T[] };
-  type RawTicket = {
-    number: number;
-    title: string;
-    body: string;
-    state: string;
-    labels: Nodes<{ name: string }>;
-    userContentEdits: Nodes<{
-      createdAt: string;
-      editor: { login: string } | null;
-      diff: string | null;
-    }>;
-    parent: (Link & { body: string }) | null;
-    subIssues: Nodes<Link>;
-    blockedBy: Nodes<Link>;
-    blocking: Nodes<Link>;
+function ticketFrom(gh: Gh, repo: string, n: number): Ticket {
+  const [owner, name] = repo.split("/") as [string, string];
+  const t = (
+    JSON.parse(
+      gh([
+        "api",
+        "graphql",
+        "-f",
+        `query=${TICKET_QUERY}`,
+        "-f",
+        `owner=${owner}`,
+        "-f",
+        `name=${name}`,
+        "-F",
+        `n=${n}`,
+      ]),
+    ) as { data: { repository: { issue: RawTicket } } }
+  ).data.repository.issue;
+  const edits: Edit[] = t.userContentEdits.nodes.map((e) => ({
+    at: e.createdAt,
+    editor: e.editor?.login ?? null,
+    diff: e.diff,
+  }));
+  return {
+    number: t.number,
+    title: t.title,
+    body: t.body,
+    state: t.state,
+    labels: t.labels.nodes.map((l) => l.name),
+    timeline: timelineOf(gh, repo, n),
+    edits,
+    parent: t.parent ? { number: t.parent.number, title: t.parent.title } : null,
+    parentBody: t.parent?.body ?? null,
+    subIssues: t.subIssues.nodes,
+    blockedBy: t.blockedBy.nodes,
+    blocking: t.blocking.nodes,
   };
+}
 
-  function fetchTicket(n: number): Ticket {
-    const t = json<{ data: { repository: { issue: RawTicket } } }>([
-      "api",
-      "graphql",
-      "-f",
-      `query=${TICKET_QUERY}`,
-      "-f",
-      `owner=${owner}`,
-      "-f",
-      `name=${name}`,
-      "-F",
-      `n=${n}`,
-    ]).data.repository.issue;
-    const edits: Edit[] = t.userContentEdits.nodes.map((e) => ({
-      at: e.createdAt,
-      editor: e.editor?.login ?? null,
-      diff: e.diff,
-    }));
-    return {
-      number: t.number,
-      title: t.title,
-      body: t.body,
-      state: t.state,
-      labels: t.labels.nodes.map((l) => l.name),
-      timeline: timelineOf(n),
-      edits,
-      parent: t.parent ? { number: t.parent.number, title: t.parent.title } : null,
-      parentBody: t.parent?.body ?? null,
-      subIssues: t.subIssues.nodes,
-      blockedBy: t.blockedBy.nodes,
-      blocking: t.blocking.nodes,
-    };
-  }
-
-  const ticketNumber = ticketOf(pr);
-  const ticket = ticketNumber === null ? null : fetchTicket(ticketNumber);
-
-  const lookupErrors: string[] = [];
-  const RUN_EVENT: Record<CycleTask, string> = {
-    explore: "issues",
-    implement: "issues",
-    review: "pull_request",
-  };
-
-  function workflowRuns(task: CycleTask): WorkflowRun[] {
-    let runs: {
-      databaseId: number;
-      displayTitle: string;
-      conclusion: string;
-      headBranch: string;
-    }[];
-    try {
-      runs = json([
+function workflowRuns(
+  gh: Gh,
+  repo: string,
+  task: CycleTask,
+  { pr, ticket, lookupErrors }: { pr: Pr; ticket: Ticket | null; lookupErrors: string[] },
+): WorkflowRun[] {
+  let runs: {
+    databaseId: number;
+    displayTitle: string;
+    conclusion: string;
+    headBranch: string;
+  }[];
+  try {
+    runs = JSON.parse(
+      gh([
         "run",
         "list",
         "-R",
@@ -206,24 +203,41 @@ export function stageRetro(
         "1000",
         "--json",
         "databaseId,displayTitle,conclusion,headBranch",
-      ]);
-    } catch (err) {
-      lookupErrors.push(`${task}: could not list its workflow runs (${firstLineOf(err)})`);
-      return [];
-    }
-    return runs
-      .filter((r) => r.conclusion !== "skipped")
-      .filter((r) => task === "review" || r.displayTitle === ticket?.title)
-      .map((r) => ({ task, id: r.databaseId, conclusion: r.conclusion || "in progress" }));
+      ]),
+    ) as typeof runs;
+  } catch (err) {
+    lookupErrors.push(`${task}: could not list its workflow runs (${firstLineOf(err)})`);
+    return [];
   }
+  return runs
+    .filter((r) => r.conclusion !== "skipped")
+    .filter((r) => task === "review" || r.displayTitle === ticket?.title)
+    .map((r) => ({ task, id: r.databaseId, conclusion: r.conclusion || "in progress" }));
+}
 
-  const artifacts = lines<Artifact>([
-    "api",
-    `repos/${repo}/actions/artifacts?per_page=100`,
-    "--paginate",
-    "--jq",
-    '.artifacts[] | select(.name | startswith("run-")) | {id, name, expired, runId: .workflow_run.id}',
-  ]);
+const runArtifacts = (gh: Gh, repo: string): Artifact[] =>
+  jsonLines<Artifact>(
+    gh([
+      "api",
+      `repos/${repo}/actions/artifacts?per_page=100`,
+      "--paginate",
+      "--jq",
+      '.artifacts[] | select(.name | startswith("run-")) | {id, name, expired, runId: .workflow_run.id}',
+    ]),
+  );
+
+export function stageRetro(
+  gh: Gh,
+  rawPr: RawPr,
+  { stageDir, logsDir }: { stageDir: string; logsDir: string },
+): RetroOrigin {
+  const repo = repoOf(rawPr.url);
+  const pr = prOf(gh, repo, rawPr);
+  const ticketNumber = ticketOf(pr);
+  const ticket = ticketNumber === null ? null : ticketFrom(gh, repo, ticketNumber);
+
+  const lookupErrors: string[] = [];
+  const artifacts = runArtifacts(gh, repo);
 
   const targets = cycleTargets(ticketNumber, pr.number);
   const local = existsSync(logsDir)
@@ -234,10 +248,11 @@ export function stageRetro(
     ticket: ticketNumber,
     pr: pr.number,
     artifacts,
-    workflowRuns: targets.flatMap((t) => workflowRuns(t.task)),
+    workflowRuns: targets.flatMap((t) =>
+      workflowRuns(gh, repo, t.task, { pr, ticket, lookupErrors }),
+    ),
     local,
   });
-
   rmSync(stageDir, { recursive: true, force: true });
   mkdirSync(join(stageDir, "runs", "local"), { recursive: true });
 
