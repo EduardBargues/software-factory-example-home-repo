@@ -290,3 +290,32 @@ test("a proposal matching only a closed retro sub-issue, a retro ticket or anoth
   assert.deepEqual(out.recurred, []);
   assert.equal(out.subIssues.length, 1);
 });
+
+test("two proposals with one title in the same retro file one sub-issue and comment on it", () => {
+  const { gh, calls } = fakeGh();
+  const out = postRetro(
+    {
+      origin: origin(),
+      summary: "s",
+      proposals: [proposal(), proposal({ title: "LINT bans bare except" })],
+    },
+    gh,
+  );
+  assert.deepEqual(
+    posts(calls).map((c) => c.args[3]),
+    [
+      "repos/owner/child/issues",
+      "repos/owner/child/issues",
+      "repos/owner/child/issues/100/comments",
+      "repos/owner/child/issues/101/sub_issues",
+    ],
+  );
+  assert.deepEqual(
+    out.subIssues.map((s) => s.number),
+    [100],
+  );
+  assert.deepEqual(
+    out.recurred.map((s) => s.number),
+    [100],
+  );
+});

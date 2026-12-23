@@ -197,7 +197,11 @@ export function postRetro(filing: RetroFiling, gh: Gh): Posted {
       const match = openIn(proposal.repo).find(
         (o) => sameTitle(o.title) === sameTitle(proposal.title),
       );
-      if (!match) return { proposal, filed: file(renderSubIssue(proposal, filing.origin)) };
+      if (!match) {
+        const filed = file(renderSubIssue(proposal, filing.origin));
+        openIn(proposal.repo).push({ ...filed, title: proposal.title });
+        return { proposal, filed };
+      }
       const { repo, id, number, url, title } = match;
       return { proposal, filed: { repo, id, number, url }, recurred: { title } };
     });
