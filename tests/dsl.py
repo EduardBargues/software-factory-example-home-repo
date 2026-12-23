@@ -110,6 +110,9 @@ class _Given:
     def a_baseline_raised_by_hand(self, scenario: Scenario, *, counts: dict[str, int]) -> None:
         self.a_staged_edit(scenario, path=BASELINE, text=json.dumps({"files": counts}))
 
+    def a_baseline_lowered_by_hand(self, scenario: Scenario, *, counts: dict[str, int]) -> None:
+        self.a_staged_edit(scenario, path=BASELINE, text=json.dumps({"files": counts}))
+
     def a_feature_branch_that_raised_the_baseline(
         self, scenario: Scenario, *, path: str, text: str, counts: dict[str, int]
     ) -> None:
