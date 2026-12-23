@@ -3,6 +3,7 @@ import {
   bullets,
   inline,
   leakErrors,
+  OWNER_REPO,
   parseJson,
   repoPath,
   text,
@@ -12,7 +13,7 @@ import type { CheckerOptions } from "./report-core.ts";
 
 export const VERDICTS = ["easy-call", "needs-a-human", "blocked"] as const;
 
-const TICKET_RE = /^(?:[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)?#\d+$/;
+const TICKET_RE = new RegExp(String.raw`^(?:${OWNER_REPO})?#\d+$`);
 
 export type Verdict = (typeof VERDICTS)[number];
 

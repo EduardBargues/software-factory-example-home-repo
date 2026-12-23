@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { exploreJsonSchema } from "./explore-report.ts";
+import { retroJsonSchema } from "./retro-report.ts";
 import { reviewJsonSchema } from "./review-report.ts";
 import { ADAPTER_MAX_LINES, adapterProblems, missingReportFields } from "./task-skills.ts";
 
@@ -19,6 +20,7 @@ const ADAPTERS = [
 const REPORTS = [
   { skill: "explore", schema: exploreJsonSchema },
   { skill: "review", schema: reviewJsonSchema },
+  { skill: "retro", schema: retroJsonSchema },
 ];
 
 for (const { stack, task } of ADAPTERS) {
@@ -46,17 +48,20 @@ test("a review skill missing a required field fails, naming it", () => {
   assert.deepEqual(missingReportFields(reviewJsonSchema, skill), ["spec.criteria"]);
 });
 
-test("nested required fields are checked as dotted paths", () => {
+test("nested required fields are checked as dotted paths, array items by their own names", () => {
   const schema = JSON.stringify({
     type: "object",
     required: ["a", "b"],
     properties: {
       a: { type: "object", required: ["x"], properties: { x: { type: "string" } } },
-      b: { type: "array", items: { type: "object", required: ["y"] } },
+      b: {
+        type: "array",
+        items: { type: "object", required: ["y"], properties: { y: { type: "string" } } },
+      },
     },
   });
-  assert.deepEqual(missingReportFields(schema, "`a` `b`"), ["a.x"]);
-  assert.deepEqual(missingReportFields(schema, "`a` `a.x` `b`"), []);
+  assert.deepEqual(missingReportFields(schema, "`a` `b`"), ["a.x", "y"]);
+  assert.deepEqual(missingReportFields(schema, "`a` `a.x` `b` `y`"), []);
 });
 
 test("a task prompt over the line limit fails", () => {
@@ -70,4 +75,9 @@ test("a task prompt that does not name its skill fails", () => {
   assert.deepEqual(adapterProblems("Explore the ticket.\n", "explore"), [
     "the explore task prompt does not name its task skill (`explore` skill)",
   ]);
+});
+
+test("a retro skill missing a proposal field fails, naming it", () => {
+  const skill = read(".claude/skills/retro/SKILL.md").replaceAll("`impact.reason`", "the reason");
+  assert.deepEqual(missingReportFields(retroJsonSchema, skill), ["impact.reason"]);
 });
