@@ -2,13 +2,14 @@ import { messageOf } from "./errors.ts";
 import type { Gh } from "./gh.ts";
 import { protectedOf } from "./protected-paths.ts";
 import { codeList, inline } from "./report-core.ts";
+import type { PrOutcome } from "./retro-cycle.ts";
 import { rankProposals, renderProposalBody, splitByWorth } from "./retro-report.ts";
 import type { RetroProposal } from "./retro-report.ts";
 
 export type RetroOrigin = {
   repo: string;
   ticket: { number: number; title: string } | null;
-  pr: { number: number; title: string; url: string; outcome: string };
+  pr: { number: number; title: string; url: string; outcome: PrOutcome };
   runs: { name: string; url: string }[];
   local: string[];
   missing: string[];

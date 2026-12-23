@@ -103,11 +103,18 @@ function eventLines(e: TimelineEvent): string[] {
 const timeline = (events: readonly TimelineEvent[]): string =>
   events.length ? events.flatMap(eventLines).join("\n") : "None.";
 
-function outcomeOf(pr: Pr): string {
-  if (pr.mergedAt) return `merged at ${pr.mergedAt}`;
-  if (pr.closedAt) return `closed without merging at ${pr.closedAt}`;
-  return `still ${pr.state.toLowerCase()}`;
-}
+export type PrOutcome = "merged" | "closed" | "open";
+
+export const prOutcome = (pr: Pick<Pr, "mergedAt" | "closedAt">): PrOutcome =>
+  pr.mergedAt ? "merged" : pr.closedAt ? "closed" : "open";
+
+const OUTCOME_LINE: Record<PrOutcome, (pr: Pr) => string> = {
+  merged: (pr) => `merged at ${pr.mergedAt}`,
+  closed: (pr) => `closed without merging at ${pr.closedAt}`,
+  open: () => "still open",
+};
+
+const outcomeOf = (pr: Pr): string => OUTCOME_LINE[prOutcome(pr)](pr);
 
 export function renderPr(pr: Pr): string {
   const after = afterReview(pr);

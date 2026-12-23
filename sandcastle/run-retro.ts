@@ -11,6 +11,7 @@ import { gh } from "./gh.ts";
 import {
   cycleRuns,
   cycleTargets,
+  prOutcome,
   renderPr,
   renderRunsIndex,
   renderTicket,
@@ -406,7 +407,7 @@ try {
           number: pr.number,
           title: pr.title,
           url: pr.url,
-          outcome: pr.mergedAt ? "merged" : pr.state.toLowerCase(),
+          outcome: prOutcome(pr),
         },
         runs: kept.map((a) => ({
           name: a.name,
