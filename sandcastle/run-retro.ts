@@ -58,11 +58,12 @@ const { pr: prArg, repo: repoArg, post } = parseArgs(process.argv.slice(2));
 
 const rawPr = viewPr(gh, prArg, repoArg);
 const repo = repoOf(rawPr.url);
+const prNumber = rawPr.number;
 
 const runRecord = recordRunOnExit({
   task: "retro",
   repo,
-  target: { kind: "pr", number: rawPr.number },
+  target: { kind: "pr", number: prNumber },
   model: MODEL,
   posted: post,
   dir: LOGS_DIR,
@@ -86,7 +87,7 @@ if (Object.keys(authEnv).length === 0) {
   process.exit(3);
 }
 
-console.error(`[retro] PR #${rawPr.number} — sandcastle Seatbelt sandbox, model ${MODEL}…`);
+console.error(`[retro] PR #${prNumber} — sandcastle Seatbelt sandbox, model ${MODEL}…`);
 const skills = hubSkills(HERE);
 const result = await run({
   agent: claudeCode(MODEL, {
@@ -104,7 +105,7 @@ const result = await run({
   }),
   sandbox: seatbelt({ env: authEnv, mounts: [skills.mount] }),
   cwd: REPO_ROOT,
-  branchStrategy: { type: "branch", branch: `sandcastle-retro/pr-${rawPr.number}` },
+  branchStrategy: { type: "branch", branch: `sandcastle-retro/pr-${prNumber}` },
   copyToWorktree: [STAGE],
   promptFile: PROMPT_FILE,
   maxIterations: 1,
@@ -113,15 +114,13 @@ const result = await run({
 runRecord.usage(result);
 const report = buildRetroReport(result.stdout ?? "", { repoRoot: REPO_ROOT, home: homedir() });
 if (!report.ok) {
-  console.error(
-    `[retro] PR #${rawPr.number}: the agent's retro report is INVALID — nothing filed:`,
-  );
+  console.error(`[retro] PR #${prNumber}: the agent's retro report is INVALID — nothing filed:`);
   for (const e of report.errors) console.error(`  - ${e}`);
   runRecord.fail(`invalid report: ${report.errors.join("; ")}`);
   process.exit(1);
 }
 
-console.log(`\n===== RETRO REPORT (PR #${rawPr.number}) =====\n`);
+console.log(`\n===== RETRO REPORT (PR #${prNumber}) =====\n`);
 console.log(report.body);
 console.log(
   `\n## Missing runs\n${origin.missing.length ? origin.missing.map((m) => `- ${m}`).join("\n") : "None."}`,
@@ -138,7 +137,7 @@ let filed: Posted;
 try {
   filed = postRetro({ origin, summary: report.summary, proposals: report.proposals }, gh);
 } catch (err) {
-  console.error(`[retro] PR #${rawPr.number}: filing failed — ${messageOf(err)}`);
+  console.error(`[retro] PR #${prNumber}: filing failed — ${messageOf(err)}`);
   runRecord.fail(`filing failed: ${firstLineOf(err)}`);
   process.exit(1);
 }
