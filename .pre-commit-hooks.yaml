@@ -11,7 +11,7 @@
   language: python
   types: [text]
 - id: check-test-conventions
-  name: test conventions (given/when/then + assert via then)
+  name: test conventions (given/when/then, assert via then, public imports only)
   entry: check-test-conventions
   language: python
   types: [python]
