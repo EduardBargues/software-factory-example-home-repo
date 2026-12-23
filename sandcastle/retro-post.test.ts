@@ -264,7 +264,7 @@ test("a proposal matching an open retro sub-issue comments its evidence and orig
   const ticket = field(creates(calls).at(-1)!.args, "body")[0] ?? "";
   assert.ok(
     ticket.includes(
-      '1. owner/child#40 "Lint bans bare except" — impact medium · effort S · seen before',
+      '1. owner/child#40 "lint bans bare except" — impact medium · effort S · seen before',
     ),
     ticket,
   );

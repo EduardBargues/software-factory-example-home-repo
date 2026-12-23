@@ -64,10 +64,10 @@ export function renderSubIssue(p: RetroProposal, origin: RetroOrigin): Issue {
 
 const forHuman = (p: RetroProposal): boolean => protectedOf(p.paths).length > 0;
 
-export type Listed = { proposal: RetroProposal; filed: Filed; recurred?: boolean };
+export type Listed = { proposal: RetroProposal; filed: Filed; recurred?: { title: string } };
 
 const entry = ({ proposal: p, filed, recurred }: Listed): string =>
-  `1. ${ref(filed.repo, filed.number, p.title)} — impact ${p.impact.level} · effort ${p.effort.size}${forHuman(p) ? " · for a human" : ""}${recurred ? " · seen before" : ""}`;
+  `1. ${ref(filed.repo, filed.number, recurred?.title ?? p.title)} — impact ${p.impact.level} · effort ${p.effort.size}${forHuman(p) ? " · for a human" : ""}${recurred ? " · seen before" : ""}`;
 
 export function renderRecurrence(p: RetroProposal, origin: RetroOrigin, ticket: Filed): string {
   return [
@@ -198,8 +198,8 @@ export function postRetro(filing: RetroFiling, gh: Gh): Posted {
         (o) => sameTitle(o.title) === sameTitle(proposal.title),
       );
       if (!match) return { proposal, filed: file(renderSubIssue(proposal, filing.origin)) };
-      const { repo, id, number, url } = match;
-      return { proposal, filed: { repo, id, number, url }, recurred: true };
+      const { repo, id, number, url, title } = match;
+      return { proposal, filed: { repo, id, number, url }, recurred: { title } };
     });
     const subs = listed.filter((l) => !l.recurred).map((l) => l.filed);
     const recurred = listed.filter((l) => l.recurred).map((l) => l.filed);
