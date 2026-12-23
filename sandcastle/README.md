@@ -149,8 +149,10 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   repo, ticket or PR, model, start time, duration, outcome (`verdict`, `committed`, `pr-opened`,
   `review-ready`, `review-blocked` or `failure`) with its detail, whether it posted, and the token
   figures summed from the session transcript (and cost when the transcript reports it). A run that
-  exits non-zero, or dies before it ends, records `failure`. The Zod schema is the one cloud runs
-  will write too (#159 "Cloud runs keep their transcript and run summary as an artifact").
+  exits non-zero, or dies before it ends, records `failure`. Cloud runs write the same schema
+  (`runner: "cloud"`) through `run-retention.ts` (+ `run-retention-cli.ts`), used by the hub's
+  `.github/actions/keep-run@v0`: it redacts secrets from the summary and the transcript `run-agent`
+  recorded, and uploads both as an artifact for `RETENTION_DAYS` (ADR-0015).
 - **Sweep report** → `sweep-report.ts` (+ `sweep-report-cli.ts`) — not a local runner: the cloud
   **Lint rule ratchet** uses it through the hub's `.github/actions/sweep-report@v0`. The same
   pattern: one Zod schema → the JSON Schema `run-agent` passes to `--json-schema` → re-check +

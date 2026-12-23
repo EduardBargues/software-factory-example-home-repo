@@ -197,3 +197,12 @@ jobs:
               owner: context.repo.owner, repo: context.repo.repo,
               issue_number: context.issue.number, body,
             });
+
+      - name: Keep the run
+        if: always()
+        uses: EduardBargues/software-factory-example-home-repo/.github/actions/keep-run@v0
+        with:
+          outcome: ${{ steps.pr.outputs.pr_url != '' && 'pr-opened' || 'failure' }}
+          detail: ${{ steps.pr.outputs.pr_url || 'no PR opened' }}
+          posted: ${{ steps.pr.outputs.pr_url != '' }}
+          job-status: ${{ job.status }}

@@ -70,6 +70,7 @@ const isObj = (v: unknown): v is Record<string, unknown> =>
 export function usageFromSession(jsonl: string): { tokens?: Tokens; cost_usd?: number } {
   const byMessage = new Map<string, Record<string, unknown>>();
   let cost: number | undefined;
+  let total: number | undefined;
   for (const line of jsonl.split("\n")) {
     let entry: unknown;
     try {
@@ -79,6 +80,9 @@ export function usageFromSession(jsonl: string): { tokens?: Tokens; cost_usd?: n
     }
     if (!isObj(entry)) continue;
     if (typeof entry.costUSD === "number") cost = (cost ?? 0) + entry.costUSD;
+    if (entry.type === "result" && typeof entry.total_cost_usd === "number") {
+      total = entry.total_cost_usd;
+    }
     const m = entry.message;
     if (entry.type === "assistant" && isObj(m) && isObj(m.usage) && typeof m.id === "string") {
       byMessage.set(m.id, m.usage);
@@ -97,7 +101,8 @@ export function usageFromSession(jsonl: string): { tokens?: Tokens; cost_usd?: n
       cache_creation: sum("cache_creation_input_tokens"),
     };
   }
-  if (cost !== undefined) out.cost_usd = cost;
+  const usd = total ?? cost;
+  if (usd !== undefined) out.cost_usd = usd;
   return out;
 }
 
