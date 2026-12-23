@@ -247,13 +247,13 @@ test("a proposal matching an open retro sub-issue comments its evidence and orig
   );
   assert.deepEqual(
     posts(calls).map((c) => c.args[3]),
-    ["repos/owner/child/issues/40/comments", "repos/owner/child/issues"],
+    ["repos/owner/child/issues", "repos/owner/child/issues/40/comments"],
   );
   assert.ok(posts(calls).every((c) => c.create === true));
-  const comment = field(posts(calls)[0]!.args, "body")[0] ?? "";
+  const comment = field(posts(calls)[1]!.args, "body")[0] ?? "";
   assert.match(
     comment,
-    /^Seen again in the retro of owner\/child#7 "Poll skips closed issues", PR owner\/child#9 /,
+    /^Seen again in the retro of owner\/child#7 "Poll skips closed issues", PR owner\/child#9 .+, listed in https:\/\/x\/issues\/100\.\n/,
   );
   assert.ok(comment.includes("  - review run 1: fixed it again"), comment);
   assert.deepEqual(out.subIssues, []);
