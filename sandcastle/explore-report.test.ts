@@ -54,6 +54,17 @@ test("the CLI gets a JSON Schema derived from the same schema, with field meanin
   assert.match(s.properties.size.properties.note.description, /ONE user-facing verb/);
 });
 
+test("the JSON Schema carries the verdict rules, so the CLI enforces them in-session", () => {
+  const s = JSON.parse(exploreJsonSchema);
+  assert.equal(s.allOf, undefined);
+  assert.deepEqual(s.then, {
+    properties: { verdict: { properties: { value: { const: "needs-a-human" } } } },
+  });
+  assert.deepEqual(s.else.then, {
+    properties: { verdict: { properties: { value: { not: { const: "easy-call" } } } } },
+  });
+});
+
 test("renders the one fixed template, section by section", () => {
   assert.equal(
     renderReport(valid()),
