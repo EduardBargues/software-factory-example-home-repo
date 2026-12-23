@@ -41,7 +41,7 @@ Canonical, repo-independent vocabulary for the factory. Shared across every repo
 - **Run** — one execution of a task on one runner, from trigger to finish, treated as a black box. A run never waits for a human. _Avoid: session._
 - **Verdict** — the explore run's classification of a ticket: `easy-call`, `needs-a-human`, or `blocked`.
 - **Review verdict** — the review run's outcome for a PR: `good-as-is` (nothing to fix), `fixed` (it committed fixes), or `changes-required` (a blocking finding or an unmet spec criterion it would not fix). _Avoid: verdict alone (that is explore's)._
-- **Label (`agent:*`)** — both the trigger for a task and the hand-off between tasks; applying one is an **approval** only a triage-role-or-above collaborator can give.
+- **Label (`agent:*`)** — both the trigger for a task and the hand-off between tasks; applying one is an **approval**. Only a triage-role-or-above collaborator applies `agent:explore`, which starts a **cycle**; the factory applies the later labels itself when the previous run allows it (an `easy-call` verdict advances to implement).
 
 ## PR lifecycle
 
@@ -64,12 +64,22 @@ A PR moves **draft → in review → ready for human review** or **changes requi
 - **Coding standard (`CODING_STANDARDS.md`)** — a **fuzzy** rule the **review** run enforces, for a thing no check can express. Per-repo. Grown and pruned via `/retro`; no run edits it.
 - **No-op** — a standard line you can delete with no change to agent output. Cut it.
 - **Sediment** — stale, duplicate, or contradictory standards. Prune them.
-- **Trust ladder** — removing human gates one at a time as `/retro` shows the agent reliably handles a hand-off.
+- **Trust ladder** — removing human gates one at a time, per **child repo** and **task**, as the **override rate** shows the agent reliably handles a hand-off. Only for two-way doors: a one-way door always keeps **human review**. The goal is a human who reviews the factory (its metrics and retro proposals), not the code.
+- **Override rate** — the share of a task's **runs** in one repo whose outcome a human overturned: changing an explore verdict or editing the ticket after explore; or committing, requesting changes on, or closing a PR after a `good-as-is` or `fixed` **review verdict**. Closing a PR counts only while its ticket stays open: a ticket closed as not planned or superseded means the plan changed, not that the agent failed. The primary measure on the **trust ladder**. _Avoid: accuracy, success rate._
+- **Audit sample** — the random share of a repo's two-way-door PRs that still get **human review** once a **trust ladder** gate is lowered. It never reaches zero, so the **override rate** stays measured; it steps down only with human approval and resets to all PRs on an **escaped bug**. _Avoid: spot check._
+- **Headline metric** — one of the few metrics a human reads and the **trust ladder** acts on: override rate, escaped bugs and reverts, cost per cycle, **human intervention**, easy-call rate, **retro yield**, recurring retro proposals. _Avoid: KPI._
+- **Human intervention** — the weighted count of what a human did on a PR after its **review verdict**: each commit counts five, each comment or review one. Measures effort, not waiting time. _Avoid: human time, review time._
+- **Retro yield** — tickets a repo's retros filed per ticket closed. Expected to fall below one as the factory matures; never capped. _Avoid: ticket ratio._
+- **Diagnostic metric** — a metric the factory computes every cycle for `/retro` to cite as evidence, which no human reads directly. Becomes a **headline metric** only through a retro proposal.
+- **Escaped bug** — a **bug** found after merge and traced back to the PR that introduced it. The backstop to the **override rate**: it counts what every **brake** missed. _Avoid: regression (that is what a **regression guard** prevents)._
+- **PR scorecard** — the short, fixed summary the review run posts on a PR that still needs **human review**: door, size against explore's estimate, automated checks, tests changed, review verdict and fixes, files outside the predicted blast radius, and the current **override rate**. Read instead of the diff; a file outside the blast radius is the cue to open it. _Avoid: PR summary, report._
+- **Factory scorecard** — the one pinned home-repo issue showing, per repo and task, the **headline metrics** and their trend, the current **audit sample** share, and any step-down awaiting approval. Rebuilt from the retro records whenever a **cycle** ends. Holds no backlog. _Avoid: dashboard, weekly report._
 - **Two-way door / one-way door** — a reversible vs hard-to-reverse change; drives blast-radius and auto-merge eligibility.
 
 ## Feedback loop
 
-- **Retro (`/retro`)** — the task that audits an interactive session or a ticket's **cycle** (explore → implement → review, ending when the PR is merged or closed) and ends in a **retro report**: every finding as a proposal naming the cheapest layer where a change would have caught it, ranked by impact over effort (ADR-0016).
+- **Retro (`/retro`)** — the task that audits an interactive session or a ticket's **cycle** (explore → implement → review, ending when the PR is merged or closed, or earlier when explore's verdict is not `easy-call`) and ends in a **retro report**: every finding as a proposal naming the cheapest layer where a change would have caught it, ranked by impact over effort (ADR-0016).
+- **Out-of-scope record** — the durable note, one per rejected idea, of what was rejected and why, with every ticket or retro proposal that asked for it. Explore and `/retro` read them so a rejected idea is not raised again. Not for things already built. _Avoid: wontfix list, rejection log._
 - **Lint baseline** — the committed per-file count of a lint rule's known violations. Counts may only go down, and any new violation fails. The lint rule ratchet works it down to zero. _Avoid: allowlist, ignore file._
 - **Lint rule ratchet** — the workflow to roll a new lint rule over an existing repo: each day fix one failing case, until the rule is safe everywhere.
 - **Regression guard** — a test added with a bug fix. It stops the bug from returning.
