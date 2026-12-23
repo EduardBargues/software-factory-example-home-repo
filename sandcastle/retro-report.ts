@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   OWNER_REPO,
+  codeList,
   inline,
   leakErrors,
   parseJson,
@@ -119,7 +120,7 @@ export function renderProposalBody(p: RetroProposal): string {
     "- **Evidence:**",
     ...p.evidence.map((e) => `  - ${inline(e.cites)}: ${inline(e.happened)}`),
     `- **Change:** ${inline(p.change)}`,
-    `- **Paths:** ${p.paths.map((x) => `\`${x}\``).join(", ")}`,
+    `- **Paths:** ${codeList(p.paths)}`,
   ].join("\n");
 }
 

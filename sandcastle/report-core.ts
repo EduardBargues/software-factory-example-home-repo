@@ -66,5 +66,7 @@ export const inline = (s: string): string =>
     .replace(/\s+/g, " ")
     .trim()
     .replace(/@(?=[A-Za-z0-9-])/g, "@\u200b");
+export const codeList = (items: readonly string[]): string =>
+  items.map((x) => `\`${x}\``).join(", ");
 export const bullets = (items: readonly string[], none = "None."): string =>
   items.length ? items.map((x) => `- ${inline(x)}`).join("\n") : none;

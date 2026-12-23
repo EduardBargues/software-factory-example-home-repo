@@ -1,7 +1,7 @@
 import { messageOf } from "./errors.ts";
 import type { Gh } from "./gh.ts";
 import { protectedOf } from "./protected-paths.ts";
-import { inline } from "./report-core.ts";
+import { codeList, inline } from "./report-core.ts";
 import { rankProposals, renderProposalBody, splitByWorth } from "./retro-report.ts";
 import type { RetroProposal } from "./retro-report.ts";
 
@@ -45,7 +45,7 @@ export function renderSubIssue(p: RetroProposal, origin: RetroOrigin): Issue {
       ...(touched.length
         ? [
             "",
-            `**For a human.** It touches a protected path (${touched.map((x) => `\`${x}\``).join(", ")}): build it by hand and never label it for the pipeline.`,
+            `**For a human.** It touches a protected path (${codeList(touched)}): build it by hand and never label it for the pipeline.`,
           ]
         : []),
       "",
