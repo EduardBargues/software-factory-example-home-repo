@@ -53,7 +53,11 @@ const transcript = [
       ],
     },
   }),
-  JSON.stringify({ type: "result", total_cost_usd: 0.01 }),
+  JSON.stringify({
+    type: "result",
+    total_cost_usd: 0.01,
+    usage: { input_tokens: 3, output_tokens: 40, cache_read_input_tokens: 5 },
+  }),
 ].join("\n");
 
 const NOW = new Date("2026-12-23T00:05:00Z");
@@ -77,13 +81,13 @@ test("a whole private key is redacted; one with no end marker is unredactable", 
   ]);
 });
 
-test("a finished run keeps a valid cloud summary with its usage", () => {
+test("a finished run keeps a valid cloud summary with the result event's usage", () => {
   const kept = keepRun(agent(), transcript, end(), NOW);
   assert.ok(kept.ok);
   assert.deepEqual(checkRunSummary(kept.summary), []);
   assert.equal(kept.summary.runner, "cloud");
   assert.equal(kept.summary.duration_ms, 42_000);
-  assert.deepEqual(kept.summary.tokens, { input: 3, output: 4, cache_read: 0, cache_creation: 0 });
+  assert.deepEqual(kept.summary.tokens, { input: 3, output: 40, cache_read: 5, cache_creation: 0 });
   assert.equal(kept.summary.cost_usd, 0.01);
   assert.ok(!kept.transcript.text.includes(FAKE.github));
 });
