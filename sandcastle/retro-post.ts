@@ -31,9 +31,14 @@ const originRef = (o: RetroOrigin): string =>
     ? `${ref(o.repo, o.ticket.number, o.ticket.title)}, PR ${ref(o.repo, o.pr.number, o.pr.title)}`
     : `PR ${ref(o.repo, o.pr.number, o.pr.title)}`;
 
+const IMPACT_PREFIX = "impact:";
+
+const isRetroSubIssue = (labels: readonly string[]): boolean =>
+  labels.includes(RETRO_LABEL) && labels.some((l) => l.startsWith(IMPACT_PREFIX));
+
 const retroLabels = (p: RetroProposal): string[] => [
   RETRO_LABEL,
-  `impact:${p.impact.level}`,
+  `${IMPACT_PREFIX}${p.impact.level}`,
   `effort:${p.effort.size}`,
 ];
 
@@ -148,7 +153,7 @@ function openRetroSubIssues(gh: Gh, repo: string): OpenSub[] {
       ".[] | select(.pull_request | not) | {id, number, url: .html_url, title, labels: [.labels[].name]}",
     ]),
   )
-    .filter((i) => i.labels.some((l) => l.startsWith("impact:")))
+    .filter((i) => isRetroSubIssue(i.labels))
     .map(({ id, number, url, title }) => ({ repo, id, number, url, title }));
 }
 
