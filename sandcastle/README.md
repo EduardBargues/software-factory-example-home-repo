@@ -30,7 +30,7 @@ child repo                      the seed pulls …          shared per-ref cache
                                                        │  ├ run-review.ts
                                                        │  ├ run-retro.ts    retro over a PR's cycle (dry run)
                                                        │  └ poll.ts         the unified orchestrator loop
-                                                       └ prompts/python/{explore,implement,review}.prompt.md   hub-owned, pulled (not copied)
+                                                       └ prompts/python/{explore,implement,review,retro}.prompt.md   hub-owned, pulled (not copied)
 ```
 
 The **task prompts are pulled too**, not carried per-repo (ADR-0007 / ADR-0010, home-repo #37):

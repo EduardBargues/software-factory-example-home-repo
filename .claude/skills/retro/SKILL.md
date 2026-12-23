@@ -10,7 +10,7 @@ Audit one interactive session or **cycle** (a ticket's explore → implement →
 Call the Skill tool with `writing-for-agents` for the writing style guide.
 
 - **By hand**: read the primary sources for the session or PR the user names, searching session logs on this machine or the PR's kept run artifacts where needed. With no session named, audit the current one.
-- **Staged files** (the factory names them under `.factory/`, e.g. the ticket and its timeline, the PR and its diff, the review report, the run summaries and transcripts): read them and fetch nothing.
+- **Staged files** (the factory names them under `.factory/`, e.g. the ticket and its timeline, the PR and its diff, the review report, the run summaries and transcripts): read them and fetch nothing. Transcripts are large JSONL: search them with Grep rather than reading them whole. Name every run the staging lists as missing in `summary` when it limits what you could see.
 
 Read the **whole lifecycle**, the ticket's as well as the PR's:
 
