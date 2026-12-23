@@ -59,8 +59,8 @@ def test_when_the_baseline_was_lowered_to_zero_by_hand(scenario: Scenario) -> No
 
 def test_when_ci_finds_a_zero_count_entry(scenario: Scenario) -> None:
     given.an_adopted_repo_with(scenario, files=COMMENTED)
-    given.a_staged_edit(scenario, path="a.py", text="value = 1\n")
     given.a_baseline_edited_by_hand(scenario, counts={"a.py": 0})
+    given.a_committed_edit(scenario, path="a.py", text="value = 1\n")
     when.the_check_runs_in_ci(scenario)
     then.the_check_passed(scenario)
 
