@@ -7,7 +7,7 @@ inputs:
     required: false
     default: ""
   task:
-    description: A factory task (explore, implement, review). With `stack`, runs the hub task prompt prompts/<stack>/<task>.prompt.md at this action's ref, and records the run in $RUNNER_TEMP/factory-run/ (agent.json and the transcript) for keep-run.
+    description: A factory task (explore, implement, review, retro). With `stack`, runs the hub task prompt prompts/<stack>/<task>.prompt.md at this action's ref, and records the run in $RUNNER_TEMP/factory-run/ (agent.json and the transcript) for keep-run.
     required: false
     default: ""
   stack:

@@ -273,6 +273,11 @@ Each runner mirrors its child-repo cloud workflow, changing only *where* it runs
   `FACTORY_PAT`). Unlike implement, review acts on the PR's **own head branch** (not a fresh one) and
   pushes fixes **only if the agent made any** (the `HEAD != HEAD_SHA` guard). It stops at a **ready
   PR** — never auto-merge.
+- **retro** ← `.github/workflows/agent-retro.yml`: runs the hub's `retro` task skill over a closed
+  factory PR's cycle, model **`claude-opus-4-8`** (local and cloud), `--permission-mode plan`, allowed
+  `Read Grep Glob Skill`. Both stage the same inputs in `.factory/retro/` through `retro-stage.ts`
+  (`retro-report-cli.ts stage` in the cloud) and file through `retro-post.ts`. Locally it is a dry run
+  unless `--post`; the cloud always files.
 
 Isolation (all three): a fresh named-branch git worktree (under the target repo's
 `.sandcastle/worktrees/`), never the live working dir — implement/explore on a fresh per-issue
