@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
 import { messageOf, preservedWorktreeOf } from "./errors.ts";
 import { gh } from "./gh.ts";
+import { recordRunOnExit, repoOf } from "./run-summary.ts";
 import {
   HUB_HOOKS_REF,
   SETUP_COMMAND,
@@ -84,9 +85,17 @@ const { issue, post, repo } = parseArgs(process.argv.slice(2));
 const repoArgs = repo ? ["--repo", repo] : [];
 const BRANCH = `sandcastle-implement/issue-${issue}`;
 
-const { title, body, number } = JSON.parse(
-  gh(["issue", "view", issue, ...repoArgs, "--json", "title,body,number"]),
+const { title, body, number, url } = JSON.parse(
+  gh(["issue", "view", issue, ...repoArgs, "--json", "title,body,number,url"]),
 );
+const runRecord = recordRunOnExit({
+  task: "implement",
+  repo: repoOf(url),
+  target: { kind: "issue", number },
+  model: MODEL,
+  posted: post,
+  dir: join(CONFIG_DIR, "logs"),
+});
 
 const ticket = `# Ticket #${number}\n\n## Title\n${title ?? ""}\n\n## Body\n${body ?? ""}\n`;
 mkdirSync(join(REPO_ROOT, ".factory"), { recursive: true });
@@ -190,6 +199,7 @@ try {
   process.exit(1);
 }
 
+runRecord.usage(result);
 const prBody = (result.stdout ?? "").trim();
 const commits = result.commits ?? [];
 
@@ -233,6 +243,7 @@ console.log(`PR:      draft, base main, title "${prTitle}"`);
 console.log(`Labels:  sf:local + agent:review  (on the PR)`);
 console.log(`\n----- PR body -----\n${fullBody}\n-------------------\n`);
 
+runRecord.end("committed", BRANCH);
 if (!post) {
   console.error(
     "[implement] dry run — pushed NOTHING, opened NO PR, applied NO labels.\n" +
@@ -301,6 +312,7 @@ if (prUrl) {
 }
 
 gh(["pr", "edit", prUrl, ...repoArgs, "--add-label", "sf:local", "--add-label", "agent:review"]);
+runRecord.end("pr-opened", prUrl);
 console.error(
   `[implement] labelled PR ${prUrl} with sf:local + agent:review. ` +
     "Stopped at a DRAFT PR — no auto-ready, no auto-merge (human gates intact).",

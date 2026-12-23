@@ -144,6 +144,13 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   renders the PR comment from one fixed template (Fixed → Left for a human → Spec ✅/❌ → Verdict). Validation runs **before any write**: an invalid
   report pushes nothing, posts nothing, and leaves the PR draft (fail closed). Explore and review
   share `report-core.ts` (JSON parsing, the text/path schema pieces, the leak pass, rendering helpers).
+- **Run summary** → `run-summary.ts`. Every explore, implement and review run, dry or `--post`,
+  writes one JSON summary to `.sandcastle/logs/run-<task>-<n>-<started>.json` when it exits: task,
+  repo, ticket or PR, model, start time, duration, outcome (`verdict`, `committed`, `pr-opened`,
+  `review-ready`, `review-blocked` or `failure`) with its detail, whether it posted, and the token
+  figures summed from the session transcript (and cost when the transcript reports it). A run that
+  exits non-zero, or dies before it ends, records `failure`. The Zod schema is the one cloud runs
+  will write too (#159 "Cloud runs keep their transcript and run summary as an artifact").
 - **Sweep report** → `sweep-report.ts` (+ `sweep-report-cli.ts`) — not a local runner: the cloud
   **Lint rule ratchet** uses it through the hub's `.github/actions/sweep-report@v0`. The same
   pattern: one Zod schema → the JSON Schema `run-agent` passes to `--json-schema` → re-check +

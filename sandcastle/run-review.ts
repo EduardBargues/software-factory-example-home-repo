@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { homedir, tmpdir } from "node:os";
 import { messageOf, preservedWorktreeOf } from "./errors.ts";
 import { gh } from "./gh.ts";
+import { recordRunOnExit, repoOf } from "./run-summary.ts";
 import {
   HUB_HOOKS_REF,
   SETUP_COMMAND,
@@ -108,6 +109,14 @@ const prMeta: PrMeta = JSON.parse(
 );
 const { number, title, headRefName, isDraft, url: prUrl, baseRefName } = prMeta;
 const BASE_BRANCH = baseRefName || "main";
+const runRecord = recordRunOnExit({
+  task: "review",
+  repo: repoOf(prUrl),
+  target: { kind: "pr", number },
+  model: MODEL,
+  posted: post,
+  dir: join(CONFIG_DIR, "logs"),
+});
 const specNumbers = (prMeta.closingIssuesReferences ?? []).map((r) => r.number);
 
 console.error(`[review] PR #${number} — fetching ${headRefName} + ${BASE_BRANCH} from ${remote}…`);
@@ -258,6 +267,7 @@ if (touched.length > 0) {
   process.exit(1);
 }
 
+runRecord.usage(result);
 const report = buildReviewReport(result.stdout ?? "", {
   repoRoot: REPO_ROOT,
   home: homedir(),
@@ -268,6 +278,7 @@ if (!report.ok) {
     `[review] PR #${number}: the agent's review report is INVALID — nothing pushed, no comment, PR left as-is:`,
   );
   for (const e of report.errors) console.error(`  - ${e}`);
+  runRecord.fail(`invalid report: ${report.errors.join("; ")}`);
   if (fixesMade)
     console.error(
       `  (its fix commit(s) stay on the LOCAL branch ${headRefName} only — not pushed.)`,
@@ -277,6 +288,7 @@ if (!report.ok) {
 
 const CHANGES_REQUIRED_LABEL = "review:changes-required";
 const changesRequired = report.verdict === "changes-required";
+runRecord.end(changesRequired ? "review-blocked" : "review-ready", report.verdict);
 
 const commentBody =
   "## Automated review (agent:review)\n\n" +
