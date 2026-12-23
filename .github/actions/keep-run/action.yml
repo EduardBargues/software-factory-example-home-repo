@@ -3,7 +3,7 @@ description: Keep this job's agent run (sandcastle/run-retention.ts). Writes its
 
 inputs:
   outcome:
-    description: The run's outcome in the run summary schema (verdict, committed, pr-opened, review-ready, review-blocked or failure). Empty means failure.
+    description: The run's outcome in the run summary schema (verdict, committed, pr-opened, review-ready, review-blocked, report or failure). Empty means failure.
     required: false
     default: ""
   detail:

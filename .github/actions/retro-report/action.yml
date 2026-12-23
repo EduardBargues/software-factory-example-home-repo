@@ -1,0 +1,80 @@
+name: retro-report
+description: The retro report contract (sandcastle/retro-report-cli.ts). Outputs its JSON Schema; given a PR, stages its cycle in .factory/retro/ as the local runner does; given a report, validates it and files the retro ticket and its sub-issues.
+
+inputs:
+  pr:
+    description: The closed PR whose cycle to stage. Leave empty to skip staging.
+    required: false
+    default: ""
+  report:
+    description: The agent's retro report as JSON. Leave empty to skip filing.
+    required: false
+    default: ""
+  origin-file:
+    description: The staged cycle's origin file, from the staging call's `origin-file` output. Required with `report`.
+    required: false
+    default: ""
+  github-token:
+    description: The token that reads the cycle and files the retro ticket. Required with `pr` or `report`.
+    required: false
+    default: ""
+
+outputs:
+  json-schema:
+    description: The retro report's JSON Schema, for run-agent's `json-schema` input.
+    value: ${{ steps.schema.outputs.json-schema }}
+  origin-file:
+    description: The staged cycle's origin file, when `pr` is set, for the filing call's `origin-file` input.
+    value: ${{ steps.stage.outputs.origin-file }}
+  ticket-url:
+    description: The filed retro ticket's URL, when `report` is set, valid and filed.
+    value: ${{ steps.post.outputs.ticket-url }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install the report engine
+      shell: bash
+      env:
+        ENGINE_DIR: ${{ github.action_path }}/../../../sandcastle
+      run: |
+        set -euo pipefail
+        [ -d "$ENGINE_DIR/node_modules/zod" ] || npm ci --prefix "$ENGINE_DIR" --omit=dev --ignore-scripts --no-audit --no-fund
+
+    - id: schema
+      shell: bash
+      env:
+        ENGINE_DIR: ${{ github.action_path }}/../../../sandcastle
+      run: |
+        set -euo pipefail
+        echo "json-schema=$(node "$ENGINE_DIR/retro-report-cli.ts" schema)" >> "$GITHUB_OUTPUT"
+
+    - name: Stage the cycle as data
+      id: stage
+      if: inputs.pr != ''
+      shell: bash
+      env:
+        ENGINE_DIR: ${{ github.action_path }}/../../../sandcastle
+        GH_TOKEN: ${{ inputs.github-token }}
+        PR: ${{ inputs.pr }}
+      run: |
+        set -euo pipefail
+        origin="$RUNNER_TEMP/retro-origin.json"
+        node "$ENGINE_DIR/retro-report-cli.ts" stage "$PR" "$GITHUB_REPOSITORY" "$origin"
+        echo "origin-file=$origin" >> "$GITHUB_OUTPUT"
+
+    - id: post
+      if: inputs.report != ''
+      shell: bash
+      env:
+        ENGINE_DIR: ${{ github.action_path }}/../../../sandcastle
+        GH_TOKEN: ${{ inputs.github-token }}
+        REPORT: ${{ inputs.report }}
+        ORIGIN_FILE: ${{ inputs.origin-file }}
+      run: |
+        set -euo pipefail
+        report="$(mktemp)"
+        printf '%s' "$REPORT" > "$report"
+        url="$(node "$ENGINE_DIR/retro-report-cli.ts" post "$report" "$ORIGIN_FILE")"
+        echo "ticket-url=$url" >> "$GITHUB_OUTPUT"
+        echo "Filed the retro ticket: $url" >> "$GITHUB_STEP_SUMMARY"

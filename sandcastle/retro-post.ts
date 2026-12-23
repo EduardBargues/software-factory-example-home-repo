@@ -1,4 +1,4 @@
-import { messageOf } from "./errors.ts";
+import { firstLineOf } from "./errors.ts";
 import { jsonLines } from "./gh.ts";
 import type { Gh } from "./gh.ts";
 import { protectedOf } from "./protected-paths.ts";
@@ -227,7 +227,7 @@ export function postRetro(filing: RetroFiling, gh: Gh): Posted {
     return { ticket, subIssues: subs, recurred };
   } catch (err) {
     throw new Error(
-      `${messageOf(err).split("\n")[0]}; already posted: ${posted.length ? posted.join(", ") : "nothing"}`,
+      `${firstLineOf(err)}; already posted: ${posted.length ? posted.join(", ") : "nothing"}`,
       { cause: err },
     );
   }

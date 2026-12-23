@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { homedir, tmpdir } from "node:os";
-import { messageOf, preservedWorktreeOf } from "./errors.ts";
+import { firstLineOf, messageOf, preservedWorktreeOf } from "./errors.ts";
 import { gh } from "./gh.ts";
 import { recordRunOnExit, repoOf } from "./run-summary.ts";
 import {
@@ -229,9 +229,7 @@ try {
   });
 } catch (err) {
   const where = preservedWorktreeOf(err);
-  console.error(
-    `[review] the sandbox agent did not finish cleanly: ${messageOf(err).split("\n")[0]}`,
-  );
+  console.error(`[review] the sandbox agent did not finish cleanly: ${firstLineOf(err)}`);
   if (where) {
     console.error(
       `  Its partial work is preserved at:\n    ${where}\n` +
