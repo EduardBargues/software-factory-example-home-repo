@@ -277,8 +277,9 @@ Each runner mirrors its child-repo cloud workflow, changing only *where* it runs
   factory PR's cycle, model **`claude-opus-4-8`** (local and cloud), `--permission-mode plan`, allowed
   `Read Grep Glob Skill`. Both stage the same inputs in `.factory/retro/` through `retro-stage.ts`
   (`retro-report-cli.ts stage` in the cloud) and file through `retro-post.ts`. Locally it is a dry run
-  unless `--post`; the cloud always files.
+  unless `--post`; the cloud always files. The cloud has no `.sandcastle/logs/`, so the cycle's local
+  runs show as missing there.
 
-Isolation (all three): a fresh named-branch git worktree (under the target repo's
+Isolation (all four): a fresh named-branch git worktree (under the target repo's
 `.sandcastle/worktrees/`), never the live working dir — implement/explore on a fresh per-issue
-branch, review on the PR's own head branch.
+branch, review on the PR's own head branch, retro on `sandcastle-retro/pr-N`.
