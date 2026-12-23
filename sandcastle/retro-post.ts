@@ -178,10 +178,10 @@ export function postRetro(
   filing: RetroFiling,
   gh: Gh,
 ): { ticket: Filed; subIssues: Filed[]; recurred: Filed[] } {
-  const filed: string[] = [];
+  const posted: string[] = [];
   const file = (issue: Issue): Filed => {
     const f = create(gh, issue);
-    filed.push(f.url);
+    posted.push(f.url);
     return f;
   };
   const open = new Map<string, OpenSub[]>();
@@ -195,7 +195,7 @@ export function postRetro(
         (o) => sameTitle(o.title) === sameTitle(proposal.title),
       );
       if (!match) return { proposal, filed: file(renderSubIssue(proposal, filing.origin)) };
-      filed.push(comment(gh, match, renderRecurrence(proposal, filing.origin)));
+      posted.push(comment(gh, match, renderRecurrence(proposal, filing.origin)));
       const { repo, id, number, url } = match;
       return { proposal, filed: { repo, id, number, url }, recurred: true };
     });
@@ -221,7 +221,7 @@ export function postRetro(
     };
   } catch (err) {
     throw new Error(
-      `${messageOf(err).split("\n")[0]}; already filed: ${filed.length ? filed.join(", ") : "nothing"}`,
+      `${messageOf(err).split("\n")[0]}; already posted: ${posted.length ? posted.join(", ") : "nothing"}`,
       { cause: err },
     );
   }
