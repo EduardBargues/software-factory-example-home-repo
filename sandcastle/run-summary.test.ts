@@ -155,3 +155,20 @@ test("a run that records why it failed keeps that reason", () => {
   assert.equal(s.detail, "invalid report: risks[2]: contains a local/absolute path");
   assert.equal(s.posted, false);
 });
+
+test("a retro run targets a PR and ends in a report", () => {
+  const retro = {
+    ...complete(),
+    task: "retro",
+    target: { kind: "pr", number: 144 },
+    outcome: "report",
+    detail: "2 proposals",
+  };
+  assert.deepEqual(checkRunSummary(retro), []);
+  assert.deepEqual(checkRunSummary({ ...retro, target: { kind: "issue", number: 141 } }), [
+    "target.kind: wrong kind for retro",
+  ]);
+  assert.deepEqual(checkRunSummary({ ...retro, outcome: "verdict" }), [
+    "outcome: a retro run ends in report, failure",
+  ]);
+});

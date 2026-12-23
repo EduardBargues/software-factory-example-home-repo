@@ -15,6 +15,7 @@ const ADAPTERS = [
   { stack: "python", task: "explore" },
   { stack: "python", task: "implement" },
   { stack: "python", task: "review" },
+  { stack: "python", task: "retro" },
 ];
 
 const REPORTS = [

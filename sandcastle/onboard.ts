@@ -23,7 +23,7 @@ const CONFIG_DIR = resolve(
 );
 const ENV_FILE = join(CONFIG_DIR, ".env");
 
-const TASKS = new Set(["explore", "implement", "review", "poll"]);
+const TASKS = new Set(["explore", "implement", "review", "retro", "poll"]);
 
 const tty = process.stderr.isTTY;
 const c = (code: string, s: string): string => (tty ? `\x1b[${code}m${s}\x1b[0m` : s);
@@ -54,7 +54,8 @@ function parse(argv: string[]): { setupOnly: boolean; task: string; taskArgs: st
           "  ./.sandcastle/start.sh --setup    set up only (re-asks the Claude credential); don't start the poller\n" +
           "  ./.sandcastle/start.sh explore N  explore issue N (dry run; --post to comment)\n" +
           "  ./.sandcastle/start.sh implement N  implement issue N (dry run; --post to open a draft PR)\n" +
-          "  ./.sandcastle/start.sh review N   review PR N (dry run; --post to comment + mark ready)\n",
+          "  ./.sandcastle/start.sh review N   review PR N (dry run; --post to comment + mark ready)\n" +
+          "  ./.sandcastle/start.sh retro N    retro over PR N's cycle (dry run; files nothing)\n",
       );
       process.exit(0);
     } else rest.push(a);

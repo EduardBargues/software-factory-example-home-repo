@@ -3,12 +3,15 @@ import { join } from "node:path";
 import { z } from "zod";
 import { zodErrors } from "./report-core.ts";
 
-export const TASKS = ["explore", "implement", "review"] as const;
+export const TASKS = ["explore", "implement", "review", "retro"] as const;
+
+const PR_TASKS: readonly string[] = ["review", "retro"];
 
 const OUTCOMES = {
   explore: ["verdict"],
   implement: ["committed", "pr-opened"],
   review: ["review-ready", "review-blocked"],
+  retro: ["report"],
 } as const;
 
 const count = z.int().min(0);
@@ -29,6 +32,7 @@ export const runSummarySchema = z
       "pr-opened",
       "review-ready",
       "review-blocked",
+      "report",
       "failure",
     ]),
     detail: z.string().max(300),
@@ -47,7 +51,7 @@ export const runSummarySchema = z
         message: `a ${s.task} run ends in ${[...allowed, "failure"].join(", ")}`,
       });
     }
-    if (s.target.kind !== (s.task === "review" ? "pr" : "issue")) {
+    if (s.target.kind !== (PR_TASKS.includes(s.task) ? "pr" : "issue")) {
       ctx.addIssue({
         code: "custom",
         path: ["target", "kind"],

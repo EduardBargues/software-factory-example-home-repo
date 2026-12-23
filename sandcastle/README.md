@@ -28,6 +28,7 @@ child repo                      the seed pulls …          shared per-ref cache
                                                        │  ├ run-explore.ts    the engines
                                                        │  ├ run-implement.ts
                                                        │  ├ run-review.ts
+                                                       │  ├ run-retro.ts    retro over a PR's cycle (dry run)
                                                        │  └ poll.ts         the unified orchestrator loop
                                                        └ prompts/python/{explore,implement,review}.prompt.md   hub-owned, pulled (not copied)
 ```
