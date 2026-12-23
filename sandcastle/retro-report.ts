@@ -2,7 +2,7 @@ import { z } from "zod";
 import { inline, leakErrors, parseJson, text, zodErrors } from "./report-core.ts";
 import type { CheckerOptions } from "./report-core.ts";
 
-export const RETRO_LAYERS = [
+const RETRO_LAYERS = [
   "ticket-writing",
   "ticket-quality",
   "automated-check",
@@ -12,8 +12,8 @@ export const RETRO_LAYERS = [
   "tooling",
 ] as const;
 
-const IMPACT = { low: 1, medium: 2, high: 3 } as const;
-const EFFORT = { S: 1, M: 2, L: 3 } as const;
+const IMPACT_LEVELS = ["low", "medium", "high"] as const;
+const EFFORT_SIZES = ["S", "M", "L"] as const;
 
 const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 
@@ -45,13 +45,13 @@ const proposalShape = z.strictObject({
   change: text(300, "The change to make."),
   impact: z
     .strictObject({
-      level: z.enum(["low", "medium", "high"]),
+      level: z.enum(IMPACT_LEVELS),
       reason: text(300, "The priced saving and the trade-off."),
     })
     .describe("What the change is worth."),
   effort: z
     .strictObject({
-      size: z.enum(["S", "M", "L"]),
+      size: z.enum(EFFORT_SIZES),
       reason: text(300, "Why this size."),
     })
     .describe("What the change costs to build."),
@@ -71,8 +71,6 @@ const shape = z
   })
   .describe("The retro report. The runner validates it, ranks the proposals and renders them.");
 
-export const retroReportSchema = shape;
-
 export type RetroReport = z.infer<typeof shape>;
 export type RetroProposal = z.infer<typeof proposalShape>;
 
@@ -82,14 +80,16 @@ export type RetroResult =
 
 export const retroJsonSchema = JSON.stringify(shape.toJSONSchema({ target: "draft-07" }));
 
-const value = (p: RetroProposal): number => IMPACT[p.impact.level] / EFFORT[p.effort.size];
+const impactOf = (p: RetroProposal): number => IMPACT_LEVELS.indexOf(p.impact.level) + 1;
+const impactPerEffort = (p: RetroProposal): number =>
+  impactOf(p) / (EFFORT_SIZES.indexOf(p.effort.size) + 1);
 
 export function rankProposals(proposals: readonly RetroProposal[]): RetroProposal[] {
   return [...proposals].sort(
     (a, b) =>
       Number(b.worth_a_ticket) - Number(a.worth_a_ticket) ||
-      value(b) - value(a) ||
-      IMPACT[b.impact.level] - IMPACT[a.impact.level],
+      impactPerEffort(b) - impactPerEffort(a) ||
+      impactOf(b) - impactOf(a),
   );
 }
 
@@ -113,29 +113,26 @@ const section = (heading: string, ps: readonly RetroProposal[]): string[] => [
   ...(ps.length ? ps.flatMap((p) => ["", renderProposal(p)]) : ["None."]),
 ];
 
-export function renderRetroReport(r: RetroReport): string {
-  const ranked = rankProposals(r.proposals);
+function renderRanked(summary: string, ranked: readonly RetroProposal[]): string {
+  const worth = ranked.filter((p) => p.worth_a_ticket);
   const skipped = ranked.filter((p) => !p.worth_a_ticket);
   return [
-    inline(r.summary),
-    ...section(
-      "Proposals",
-      ranked.filter((p) => p.worth_a_ticket),
-    ),
+    inline(summary),
+    ...section("Proposals", worth),
     ...(skipped.length ? section("Not worth a ticket", skipped) : []),
   ].join("\n");
 }
 
+export const renderRetroReport = (r: RetroReport): string =>
+  renderRanked(r.summary, rankProposals(r.proposals));
+
 export function buildRetroReport(stdout: string, opts: CheckerOptions = {}): RetroResult {
   const parsed = parseJson(stdout);
   if (parsed.error) return { ok: false, errors: [parsed.error] };
-  const checked = retroReportSchema.safeParse(parsed.data);
+  const checked = shape.safeParse(parsed.data);
   if (!checked.success) return { ok: false, errors: zodErrors(checked.error) };
   const errors = leakErrors(checked.data, opts);
   if (errors.length) return { ok: false, errors };
-  return {
-    ok: true,
-    body: renderRetroReport(checked.data),
-    proposals: rankProposals(checked.data.proposals),
-  };
+  const proposals = rankProposals(checked.data.proposals);
+  return { ok: true, body: renderRanked(checked.data.summary, proposals), proposals };
 }
