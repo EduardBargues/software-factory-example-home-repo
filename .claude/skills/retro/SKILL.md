@@ -22,7 +22,14 @@ The user has asked for a **retrospective**. You are suggesting improvements to t
 - **No-ops**: look for instructions in steering files that don't modify the agent's behavior. _Use when_ the steering files are large and unwieldy.
 - **Information access**: look for opportunities to increase the agent's access to information. Teeing dev server logs, readonly access to third-party services. _Use when_ a crucial piece of information was not available to the agent.
 
-4. Present these candidates to the user, in order of severity.
+4. Present every candidate to the user. Leave none out, however small, hard or low-value: the human picks which to tackle. For each, give:
+
+- the problem, with evidence from the session
+- the change, and the layer it belongs in
+- **impact**: `low`, `medium` or `high`, with a one-line reason
+- **effort**: `S`, `M` or `L`, with a one-line reason
+
+List them by impact over effort, the cheapest high-impact change first. A candidate with thin evidence is still listed, and says so.
 
 ## Reference
 
