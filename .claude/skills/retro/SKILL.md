@@ -52,7 +52,7 @@ Each part below is a field of the retro report schema; use these names exactly. 
 - **`summary`** — the cycle and what you found, in one or two sentences.
 - **`proposals`** — one entry per candidate; empty when the cycle shows nothing to improve. Each has:
   - `title`: the proposal as a ticket title.
-  - `layer`: the cheapest **brake** that would have caught the problem: `ticket-writing` (grilling, to-spec, to-tickets), `ticket-quality` (`ticket-quality.md`, the explore gate), `automated-check`, `coding-standard`, `task-skill` (a task skill or task prompt), `steering` (`CLAUDE.md`, navigation pointers) or `tooling` (the runner, staged inputs, tool economy, information access).
+  - `layer`: the cheapest layer where a change would have caught the problem: `ticket-writing` (grilling, to-spec, to-tickets), `ticket-quality` (`ticket-quality.md`, the explore gate), `automated-check`, `coding-standard`, `task-skill` (a task skill or task prompt), `steering` (`CLAUDE.md`, navigation pointers) or `tooling` (the runner, staged inputs, tool economy, information access).
   - `repo`: the repo the change lands in, as `owner/name`.
   - `problem`: what went wrong or cost too much.
   - `evidence`: one to five entries, each the run or ticket event it `cites` and what `happened` in it.

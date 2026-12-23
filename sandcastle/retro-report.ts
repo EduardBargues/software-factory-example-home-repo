@@ -22,7 +22,7 @@ const proposalShape = z.strictObject({
   layer: z
     .enum(RETRO_LAYERS)
     .describe(
-      "The cheapest brake that would have caught the problem. ticket-writing: grilling, to-spec, to-tickets. ticket-quality: ticket-quality.md and the explore gate. automated-check: a lint, hook, test or CI job. coding-standard: CODING_STANDARDS.md, enforced by review. task-skill: a task skill or task prompt. steering: CLAUDE.md and navigation pointers. tooling: the runner, staged inputs, tool economy, information access.",
+      "The cheapest layer where a change would have caught the problem. ticket-writing: grilling, to-spec, to-tickets. ticket-quality: ticket-quality.md and the explore gate. automated-check: a lint, hook, test or CI job. coding-standard: CODING_STANDARDS.md, enforced by review. task-skill: a task skill or task prompt. steering: CLAUDE.md and navigation pointers. tooling: the runner, staged inputs, tool economy, information access.",
     ),
   repo: z
     .string()
