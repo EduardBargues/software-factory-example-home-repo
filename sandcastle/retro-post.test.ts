@@ -190,3 +190,15 @@ test("a retro with no proposals files the retro ticket saying so, and no sub-iss
   assert.match(body, /\nNo proposals: the cycle shows nothing to improve\.\n/);
   assert.match(body, /- Ticket: none \(the PR names no closing issue\)/);
 });
+
+test("a failed filing names every issue it already filed", () => {
+  const { gh: ok } = fakeGh();
+  const gh: Gh = (args, opts) => {
+    if (args.some((a) => a.endsWith("/sub_issues"))) throw new Error("HTTP 422: cannot link");
+    return ok(args, opts);
+  };
+  assert.throws(
+    () => postRetro({ origin: origin(), summary: "s", proposals: [proposal()] }, gh),
+    /^Error: HTTP 422: cannot link; already filed: https:\/\/x\/issues\/100, https:\/\/x\/issues\/101$/,
+  );
+});

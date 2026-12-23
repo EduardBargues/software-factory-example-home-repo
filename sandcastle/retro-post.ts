@@ -1,3 +1,4 @@
+import { messageOf } from "./errors.ts";
 import type { Gh } from "./gh.ts";
 import { protectedOf } from "./protected-paths.ts";
 import { inline } from "./report-core.ts";
@@ -123,24 +124,36 @@ function create(gh: Gh, issue: Issue): Filed {
 }
 
 export function postRetro(filing: RetroFiling, gh: Gh): { ticket: Filed; subIssues: Filed[] } {
-  const ranked = rankProposals(filing.proposals);
-  const subs = ranked.map((proposal) => ({
-    proposal,
-    filed: create(gh, renderSubIssue(proposal, filing.origin)),
-  }));
-  const ticket = create(gh, renderRetroTicket(filing, subs));
-  for (const { filed } of subs) {
-    gh(
-      [
-        "api",
-        "-X",
-        "POST",
-        `repos/${ticket.repo}/issues/${ticket.number}/sub_issues`,
-        "-F",
-        `sub_issue_id=${filed.id}`,
-      ],
-      { create: true },
+  const filed: string[] = [];
+  const file = (issue: Issue): Filed => {
+    const f = create(gh, issue);
+    filed.push(f.url);
+    return f;
+  };
+  try {
+    const subs = rankProposals(filing.proposals).map((proposal) => ({
+      proposal,
+      filed: file(renderSubIssue(proposal, filing.origin)),
+    }));
+    const ticket = file(renderRetroTicket(filing, subs));
+    for (const { filed: sub } of subs) {
+      gh(
+        [
+          "api",
+          "-X",
+          "POST",
+          `repos/${ticket.repo}/issues/${ticket.number}/sub_issues`,
+          "-F",
+          `sub_issue_id=${sub.id}`,
+        ],
+        { create: true },
+      );
+    }
+    return { ticket, subIssues: subs.map((s) => s.filed) };
+  } catch (err) {
+    throw new Error(
+      `${messageOf(err).split("\n")[0]}; already filed: ${filed.length ? filed.join(", ") : "nothing"}`,
+      { cause: err },
     );
   }
-  return { ticket, subIssues: subs.map((s) => s.filed) };
 }
