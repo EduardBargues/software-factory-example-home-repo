@@ -1,4 +1,5 @@
 import { messageOf } from "./errors.ts";
+import { jsonLines } from "./gh.ts";
 import type { Gh } from "./gh.ts";
 import { protectedOf } from "./protected-paths.ts";
 import { codeList, inline } from "./report-core.ts";
@@ -138,16 +139,15 @@ type OpenSub = Filed & { title: string };
 const sameTitle = (t: string): string => inline(t).toLowerCase();
 
 function openRetroSubIssues(gh: Gh, repo: string): OpenSub[] {
-  return gh([
-    "api",
-    `repos/${repo}/issues?state=open&labels=${RETRO_LABEL}&per_page=100`,
-    "--paginate",
-    "--jq",
-    ".[] | select(.pull_request | not) | {id, number, url: .html_url, title, labels: [.labels[].name]}",
-  ])
-    .split("\n")
-    .filter((l) => l.trim())
-    .map((l) => JSON.parse(l) as OpenSub & { labels: string[] })
+  return jsonLines<OpenSub & { labels: string[] }>(
+    gh([
+      "api",
+      `repos/${repo}/issues?state=open&labels=${RETRO_LABEL}&per_page=100`,
+      "--paginate",
+      "--jq",
+      ".[] | select(.pull_request | not) | {id, number, url: .html_url, title, labels: [.labels[].name]}",
+    ]),
+  )
     .filter((i) => i.labels.some((l) => l.startsWith("impact:")))
     .map(({ id, number, url, title }) => ({ repo, id, number, url, title }));
 }

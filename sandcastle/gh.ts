@@ -56,4 +56,10 @@ export function makeGh({
   };
 }
 
+export const jsonLines = <T>(out: string): T[] =>
+  out
+    .split("\n")
+    .filter((l) => l.trim())
+    .map((l) => JSON.parse(l) as T);
+
 export const gh = makeGh();
