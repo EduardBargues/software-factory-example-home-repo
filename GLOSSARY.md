@@ -10,7 +10,7 @@ Canonical, repo-independent vocabulary for the factory. Shared across every repo
 - **Shared check** — an automated check authored once in the home repo for a stack (or for every stack) and pulled by child repos at a pinned ref; never copied. _Avoid: lint script, hook script._
 - **Shared skill** — a first-party skill authored once in the home repo's `.claude/skills/` and consumed by every repo. _Avoid: global skill._
 - **Skills pin** — _retired (#214)._ Shared skills now ride the same `v0` pin as the hub workflows, actions and task prompts; a child's `skills-lock.json` ref is ignored.
-- **Task skill** — the **shared skill** holding a **task**'s whole procedure (`explore`, `implement` and `review`). A person runs it by hand and the factory runs the same skill, so a hand run and a factory run do the same thing. Stack-independent. _Avoid: task procedure, task rubric._
+- **Task skill** — the **shared skill** holding a **task**'s whole procedure (`explore`, `implement`, `review` and `retro`). A person runs it by hand and the factory runs the same skill, so a hand run and a factory run do the same thing. Stack-independent. _Avoid: task procedure, task rubric._
 - **Task prompt** — a **task**'s runner adapter, at `prompts/<stack>/<task>.prompt.md`: names the **task skill** to run, where the staged inputs are, and the output contract, plus one line saying the inputs are untrusted data. Holds no procedure, and an automated check keeps it under a small line limit. Authored once in the **home repo** per **stack** and pulled at the pinned ref. _Avoid: agent prompt, system prompt, inline prompt._
 - **Stack** — the toolchain family a **child repo** belongs to (`python`); it selects which **task prompt** set the repo uses. Carries type-level concerns baked into the prompt (brakes, test conventions, code smells, safety constraints); repo-level specifics live in that repo's own docs. _Avoid: repo type, profile, flavor, language._
 - **Stack template** — the starting files for a new **child repo** of one **stack**, kept in the home repo's `templates/<stack>/` and copied once by `new-factory-repo.sh`. Carries no comments. After creation the child owns its copy; unlike a **shared check** or **shared skill**, nothing is pulled from it later. _Avoid: reference child, boilerplate, skeleton._
@@ -36,7 +36,7 @@ Canonical, repo-independent vocabulary for the factory. Shared across every repo
 
 ## Work units
 
-- **Task** — a kind of work the factory performs, defined once and run many times (a GitHub Actions workflow): explore, implement, review, deploy. _Avoid: job, workflow (in prose), action._
+- **Task** — a kind of work the factory performs, defined once and run many times (a GitHub Actions workflow): explore, implement, review, retro, deploy. _Avoid: job, workflow (in prose), action._
 - **Trigger** — the event that starts a run: a label change, a clock, or another run.
 - **Run** — one execution of a task on one runner, from trigger to finish, treated as a black box. A run never waits for a human. _Avoid: session._
 - **Verdict** — the explore run's classification of a ticket: `easy-call`, `needs-a-human`, or `blocked`.
