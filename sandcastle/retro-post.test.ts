@@ -41,9 +41,15 @@ const proposal = (over: Partial<RetroProposal> = {}): RetroProposal => ({
 
 type Call = { args: string[]; create: boolean | undefined };
 
-type OpenIssue = { repo: string; number: number; title: string; labels: string[] };
+type OpenIssue = {
+  repo: string;
+  number: number;
+  title: string;
+  labels: string[];
+  state?: "open" | "closed";
+};
 
-function fakeGh(open: OpenIssue[] = []): { gh: Gh; calls: Call[] } {
+function fakeGh(issues: OpenIssue[] = []): { gh: Gh; calls: Call[] } {
   const calls: Call[] = [];
   let next = 100;
   const gh: Gh = (args, opts) => {
@@ -51,8 +57,8 @@ function fakeGh(open: OpenIssue[] = []): { gh: Gh; calls: Call[] } {
     if (args.some((a) => a.endsWith("/sub_issues"))) return "{}";
     const list = args[1]?.match(/^repos\/(.+)\/issues\?state=open&labels=retro/);
     if (list)
-      return open
-        .filter((o) => o.repo === list[1])
+      return issues
+        .filter((o) => o.repo === list[1] && (o.state ?? "open") === "open")
         .map((o) =>
           JSON.stringify({
             id: o.number * 10,
@@ -273,6 +279,13 @@ test("a proposal matching an open retro sub-issue comments its evidence and orig
 test("a proposal matching only a closed retro sub-issue, a retro ticket or another repo's issue files a new one", () => {
   const { gh, calls } = fakeGh([
     { repo: "owner/child", number: 41, title: "Lint bans bare except", labels: ["retro"] },
+    {
+      repo: "owner/child",
+      number: 43,
+      title: "Lint bans bare except",
+      labels: SUB_LABELS,
+      state: "closed",
+    },
     { repo: "owner/hub", number: 42, title: "Lint bans bare except", labels: SUB_LABELS },
   ]);
   const out = postRetro({ origin: origin(), summary: "s", proposals: [proposal()] }, gh);
