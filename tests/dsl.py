@@ -107,7 +107,7 @@ class _Given:
     def a_staged_deletion(self, scenario: Scenario, *, path: str) -> None:
         scenario.git("rm", "-q", path)
 
-    def a_baseline_raised_by_hand(self, scenario: Scenario, *, counts: dict[str, int]) -> None:
+    def a_baseline_edited_by_hand(self, scenario: Scenario, *, counts: dict[str, int]) -> None:
         self.a_staged_edit(scenario, path=BASELINE, text=json.dumps({"files": counts}))
 
     def a_feature_branch_that_raised_the_baseline(

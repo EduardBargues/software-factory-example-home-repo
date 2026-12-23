@@ -49,6 +49,22 @@ def test_when_ci_finds_a_stale_baseline(scenario: Scenario) -> None:
     then.the_baseline_counted(scenario, counts={"a.py": 2})
 
 
+def test_when_the_baseline_was_lowered_to_zero_by_hand(scenario: Scenario) -> None:
+    given.an_adopted_repo_with(scenario, files=COMMENTED)
+    given.a_staged_edit(scenario, path="a.py", text="value = 1\n")
+    given.a_baseline_edited_by_hand(scenario, counts={"a.py": 0})
+    when.the_check_runs(scenario)
+    then.the_check_passed(scenario)
+
+
+def test_when_ci_finds_a_zero_count_entry(scenario: Scenario) -> None:
+    given.an_adopted_repo_with(scenario, files=COMMENTED)
+    given.a_baseline_edited_by_hand(scenario, counts={"a.py": 0})
+    given.a_committed_edit(scenario, path="a.py", text="value = 1\n")
+    when.the_check_runs_in_ci(scenario)
+    then.the_check_passed(scenario)
+
+
 def test_when_a_file_is_deleted(scenario: Scenario) -> None:
     given.an_adopted_repo_with(scenario, files=COMMENTED)
     given.a_staged_deletion(scenario, path="a.py")
@@ -84,7 +100,7 @@ def test_when_a_renamed_file_is_heavily_edited(scenario: Scenario) -> None:
 def test_when_the_baseline_is_raised_by_hand(scenario: Scenario) -> None:
     given.an_adopted_repo_with(scenario, files=COMMENTED)
     given.a_staged_edit(scenario, path="clean.py", text="value = 2  # added\n")
-    given.a_baseline_raised_by_hand(scenario, counts={"a.py": 2, "clean.py": 1})
+    given.a_baseline_edited_by_hand(scenario, counts={"a.py": 2, "clean.py": 1})
     when.the_check_runs(scenario)
     then.the_check_failed(scenario, saying="clean.py: baseline 1")
 
