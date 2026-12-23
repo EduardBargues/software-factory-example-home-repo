@@ -52,7 +52,8 @@ def read_baseline(text: str) -> dict[str, int]:
     if not text.strip():
         return {}
     files = json.loads(text).get("files", {})
-    return {str(path): int(count) for path, count in files.items() if int(count) > 0}
+    counts = {str(path): int(count) for path, count in files.items()}
+    return {path: count for path, count in counts.items() if count > 0}
 
 
 def write_baseline(baseline: Path, counts: dict[str, int]) -> None:
