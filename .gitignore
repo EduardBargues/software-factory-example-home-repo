@@ -4,6 +4,8 @@
 
 .claude/worktrees/
 
+.factory/
+
 .env
 .env.*
 *.pem
