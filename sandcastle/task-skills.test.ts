@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { exploreJsonSchema } from "./explore-report.ts";
+import { retroJsonSchema } from "./retro-report.ts";
 import { reviewJsonSchema } from "./review-report.ts";
 import { ADAPTER_MAX_LINES, adapterProblems, missingReportFields } from "./task-skills.ts";
 
@@ -19,6 +20,7 @@ const ADAPTERS = [
 const REPORTS = [
   { skill: "explore", schema: exploreJsonSchema },
   { skill: "review", schema: reviewJsonSchema },
+  { skill: "retro", schema: retroJsonSchema },
 ];
 
 for (const { stack, task } of ADAPTERS) {
