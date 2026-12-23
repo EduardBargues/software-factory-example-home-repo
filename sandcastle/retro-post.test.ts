@@ -14,7 +14,13 @@ const origin = (): RetroOrigin => ({
     url: "https://x/pull/9",
     outcome: "merged",
   },
-  runs: [{ name: "run-review-9-1-2", url: "https://x/actions/runs/1" }],
+  runs: [
+    {
+      name: "run-review-9-1-2",
+      run: "https://x/actions/runs/1",
+      artifact: "https://x/actions/runs/1/artifacts/5",
+    },
+  ],
   local: ["run-explore-7-3.json"],
   missing: ["implement: run 4 kept no artifact"],
 });
@@ -130,7 +136,7 @@ test("the retro ticket names its origin and lists the sub-issues by impact over 
   );
   for (const s of [
     "- PR: https://x/pull/9 (merged)",
-    "  - [run-review-9-1-2](https://x/actions/runs/1)",
+    "  - [run-review-9-1-2](https://x/actions/runs/1) · [artifact](https://x/actions/runs/1/artifacts/5)",
     "  - `run-explore-7-3.json`",
     "  - implement: run 4 kept no artifact",
   ]) {

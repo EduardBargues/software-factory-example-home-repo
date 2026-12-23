@@ -271,7 +271,7 @@ const artifacts = jsonLines<Artifact>([
   `repos/${repo}/actions/artifacts?per_page=100`,
   "--paginate",
   "--jq",
-  '.artifacts[] | select(.name | startswith("run-")) | {name, expired, runId: .workflow_run.id}',
+  '.artifacts[] | select(.name | startswith("run-")) | {id, name, expired, runId: .workflow_run.id}',
 ]);
 
 const targets = cycleTargets(ticketNumber, pr.number);
@@ -411,7 +411,8 @@ try {
         },
         runs: kept.map((a) => ({
           name: a.name,
-          url: `https://github.com/${repo}/actions/runs/${a.runId}`,
+          run: `https://github.com/${repo}/actions/runs/${a.runId}`,
+          artifact: `https://github.com/${repo}/actions/runs/${a.runId}/artifacts/${a.id}`,
         })),
         local,
         missing,

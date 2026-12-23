@@ -10,7 +10,7 @@ export type RetroOrigin = {
   repo: string;
   ticket: { number: number; title: string } | null;
   pr: { number: number; title: string; url: string; outcome: PrOutcome };
-  runs: { name: string; url: string }[];
+  runs: { name: string; run: string; artifact: string }[];
   local: string[];
   missing: string[];
 };
@@ -92,7 +92,9 @@ export function renderRetroTicket(
       `- Ticket: ${origin.ticket ? ref(origin.repo, origin.ticket.number, origin.ticket.title) : "none (the PR names no closing issue)"}`,
       `- PR: ${origin.pr.url} (${origin.pr.outcome})`,
       "- Kept runs:",
-      ...(origin.runs.length ? origin.runs.map((r) => `  - [${r.name}](${r.url})`) : ["  - none"]),
+      ...(origin.runs.length
+        ? origin.runs.map((r) => `  - [${r.name}](${r.run}) · [artifact](${r.artifact})`)
+        : ["  - none"]),
       ...(origin.local.length
         ? ["- Local runs (not uploaded):", ...origin.local.map((f) => `  - \`${f}\``)]
         : []),

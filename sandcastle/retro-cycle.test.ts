@@ -134,6 +134,7 @@ test("the staged ticket holds its edits, label changes, comments, links and its 
 });
 
 const art = (name: string, expired = false): Artifact => ({
+  id: 1,
   name,
   expired,
   runId: Number(name.split("-")[3]),

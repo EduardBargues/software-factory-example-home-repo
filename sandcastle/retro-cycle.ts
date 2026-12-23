@@ -49,7 +49,7 @@ export type Pr = {
   timeline: TimelineEvent[];
 };
 
-export type Artifact = { name: string; expired: boolean; runId: number };
+export type Artifact = { id: number; name: string; expired: boolean; runId: number };
 export type WorkflowRun = { task: CycleTask; id: number; conclusion: string };
 
 const ARTIFACT_RE = /^run-([a-z]+)-(\d+)-\d+-\d+$/;
