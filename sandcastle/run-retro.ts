@@ -29,6 +29,7 @@ import type {
   WorkflowRun,
 } from "./retro-cycle.ts";
 import { postRetro } from "./retro-post.ts";
+import type { Posted } from "./retro-post.ts";
 import { buildRetroReport, retroJsonSchema } from "./retro-report.ts";
 import { recordRunOnExit, repoOf } from "./run-summary.ts";
 import { hubSkills } from "./sandbox-provisioning.ts";
@@ -392,7 +393,7 @@ if (!post) {
   process.exit(0);
 }
 
-let filed: ReturnType<typeof postRetro>;
+let filed: Posted;
 try {
   filed = postRetro(
     {

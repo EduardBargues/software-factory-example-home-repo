@@ -174,10 +174,9 @@ function comment(gh: Gh, sub: Filed, body: string): string {
   return (JSON.parse(out) as { url: string }).url;
 }
 
-export function postRetro(
-  filing: RetroFiling,
-  gh: Gh,
-): { ticket: Filed; subIssues: Filed[]; recurred: Filed[] } {
+export type Posted = { ticket: Filed; subIssues: Filed[]; recurred: Filed[] };
+
+export function postRetro(filing: RetroFiling, gh: Gh): Posted {
   const posted: string[] = [];
   const file = (issue: Issue): Filed => {
     const f = create(gh, issue);
@@ -199,9 +198,10 @@ export function postRetro(
       const { repo, id, number, url } = match;
       return { proposal, filed: { repo, id, number, url }, recurred: true };
     });
-    const subs = listed.filter((l) => !l.recurred);
+    const subs = listed.filter((l) => !l.recurred).map((l) => l.filed);
+    const recurred = listed.filter((l) => l.recurred).map((l) => l.filed);
     const ticket = file(renderRetroTicket(filing, listed));
-    for (const { filed: sub } of subs) {
+    for (const sub of subs) {
       gh(
         [
           "api",
@@ -214,11 +214,7 @@ export function postRetro(
         { create: true },
       );
     }
-    return {
-      ticket,
-      subIssues: subs.map((s) => s.filed),
-      recurred: listed.filter((l) => l.recurred).map((l) => l.filed),
-    };
+    return { ticket, subIssues: subs, recurred };
   } catch (err) {
     throw new Error(
       `${messageOf(err).split("\n")[0]}; already posted: ${posted.length ? posted.join(", ") : "nothing"}`,
