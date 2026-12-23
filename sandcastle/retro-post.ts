@@ -135,7 +135,7 @@ function create(gh: Gh, issue: Issue): Filed {
 
 type OpenSub = Filed & { title: string };
 
-const sameTitle = (t: string): string => inline(t).replace(/\s+/g, " ").trim().toLowerCase();
+const sameTitle = (t: string): string => inline(t).toLowerCase();
 
 function openRetroSubIssues(gh: Gh, repo: string): OpenSub[] {
   return gh([
