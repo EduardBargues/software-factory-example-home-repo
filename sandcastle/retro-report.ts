@@ -110,6 +110,11 @@ export function rankProposals(proposals: readonly RetroProposal[]): RetroProposa
 const renderProposal = (p: RetroProposal): string =>
   `### ${inline(p.title)}\n${renderProposalBody(p)}`;
 
+export const renderEvidence = (p: RetroProposal): string[] => [
+  "- **Evidence:**",
+  ...p.evidence.map((e) => `  - ${inline(e.cites)}: ${inline(e.happened)}`),
+];
+
 export function renderProposalBody(p: RetroProposal): string {
   return [
     `**Impact: ${p.impact.level}** — ${inline(p.impact.reason)} · **Effort: ${p.effort.size}** — ${inline(p.effort.reason)}`,
@@ -117,8 +122,7 @@ export function renderProposalBody(p: RetroProposal): string {
     `- **Layer:** ${p.layer}`,
     `- **Repo:** ${p.repo}`,
     `- **Problem:** ${inline(p.problem)}`,
-    "- **Evidence:**",
-    ...p.evidence.map((e) => `  - ${inline(e.cites)}: ${inline(e.happened)}`),
+    ...renderEvidence(p),
     `- **Change:** ${inline(p.change)}`,
     `- **Paths:** ${codeList(p.paths)}`,
   ].join("\n");

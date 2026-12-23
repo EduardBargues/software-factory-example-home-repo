@@ -3,7 +3,7 @@ import type { Gh } from "./gh.ts";
 import { protectedOf } from "./protected-paths.ts";
 import { codeList, inline } from "./report-core.ts";
 import type { PrOutcome } from "./retro-cycle.ts";
-import { rankProposals, renderProposalBody, splitByWorth } from "./retro-report.ts";
+import { rankProposals, renderEvidence, renderProposalBody, splitByWorth } from "./retro-report.ts";
 import type { RetroProposal } from "./retro-report.ts";
 
 export type RetroOrigin = {
@@ -64,12 +64,7 @@ const entry = ({ proposal: p, filed, recurred }: Listed): string =>
   `1. ${ref(filed.repo, filed.number, p.title)} — impact ${p.impact.level} · effort ${p.effort.size}${forHuman(p) ? " · for a human" : ""}${recurred ? " · seen before" : ""}`;
 
 export function renderRecurrence(p: RetroProposal, origin: RetroOrigin): string {
-  return [
-    `Seen again in the retro of ${originRef(origin)}.`,
-    "",
-    "- **Evidence:**",
-    ...p.evidence.map((e) => `  - ${inline(e.cites)}: ${inline(e.happened)}`),
-  ].join("\n");
+  return [`Seen again in the retro of ${originRef(origin)}.`, "", ...renderEvidence(p)].join("\n");
 }
 
 export function renderRetroTicket(
