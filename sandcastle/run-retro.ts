@@ -8,9 +8,17 @@ import { fileURLToPath } from "node:url";
 import { homedir } from "node:os";
 import { messageOf } from "./errors.ts";
 import { gh } from "./gh.ts";
-import { cycleRuns, renderPr, renderRunsIndex, renderTicket, ticketOf } from "./retro-cycle.ts";
+import {
+  cycleRuns,
+  cycleTargets,
+  renderPr,
+  renderRunsIndex,
+  renderTicket,
+  ticketOf,
+} from "./retro-cycle.ts";
 import type {
   Artifact,
+  Comment,
   CycleTask,
   Edit,
   Link,
@@ -35,6 +43,7 @@ const PROMPT_FILE = resolve(
   process.env.SANDCASTLE_PROMPT ?? join(HERE, "..", "prompts", STACK, "retro.prompt.md"),
 );
 const STAGE = join(".factory", "retro");
+const LOGS_DIR = join(CONFIG_DIR, "logs");
 
 try {
   process.loadEnvFile(join(CONFIG_DIR, ".env"));
@@ -61,7 +70,7 @@ function parseArgs(argv: string[]): { repo: string | null; pr: string } {
 }
 
 const { pr: prArg, repo: repoArg } = parseArgs(process.argv.slice(2));
-const repoArgs = repoArg ? ["--repo", repoArg] : [];
+const repoArgs = repoArg ? ["-R", repoArg] : [];
 const json = <T>(args: string[]): T => JSON.parse(gh(args)) as T;
 const jsonLines = <T>(args: string[]): T[] =>
   gh(args)
@@ -105,7 +114,7 @@ const runRecord = recordRunOnExit({
   target: { kind: "pr", number: rawPr.number },
   model: MODEL,
   posted: false,
-  dir: join(CONFIG_DIR, "logs"),
+  dir: LOGS_DIR,
 });
 
 const TIMELINE_JQ =
@@ -136,17 +145,26 @@ const pr: Pr = {
     at: c.committedDate,
     authors: c.authors.map((a) => a.login || a.name),
   })),
-  comments: rawPr.comments.map((c) => ({
-    author: c.author?.login ?? "?",
-    body: c.body,
-    at: c.createdAt,
-  })),
+  comments: [
+    ...rawPr.comments.map((c) => ({
+      author: c.author?.login ?? "?",
+      body: c.body,
+      at: c.createdAt,
+    })),
+    ...jsonLines<Comment>([
+      "api",
+      `repos/${repo}/pulls/${rawPr.number}/comments`,
+      "--paginate",
+      "--jq",
+      '.[] | {author: .user.login, body: "On \\(.path): \\(.body)", at: .created_at}',
+    ]),
+  ].sort((a, b) => a.at.localeCompare(b.at)),
   timeline: timelineOf(rawPr.number).filter((e) => e.event !== "commented"),
 };
 
 const TICKET_QUERY = `query($owner:String!,$name:String!,$n:Int!){repository(owner:$owner,name:$name){issue(number:$n){
   number title body state labels(first:50){nodes{name}}
-  userContentEdits(first:50){nodes{createdAt editor{login} diff}}
+  userContentEdits(last:50){nodes{createdAt editor{login} diff}}
   parent{number title body}
   subIssues(first:50){nodes{number title state}}
   blockedBy(first:50){nodes{number title state}}
@@ -207,6 +225,13 @@ function fetchTicket(n: number): Ticket {
 const ticketNumber = ticketOf(pr);
 const ticket = ticketNumber === null ? null : fetchTicket(ticketNumber);
 
+const lookupErrors: string[] = [];
+const RUN_EVENT: Record<CycleTask, string> = {
+  explore: "issues",
+  implement: "issues",
+  review: "pull_request",
+};
+
 function workflowRuns(task: CycleTask): WorkflowRun[] {
   let runs: { databaseId: number; displayTitle: string; conclusion: string; headBranch: string }[];
   try {
@@ -217,19 +242,23 @@ function workflowRuns(task: CycleTask): WorkflowRun[] {
       repo,
       "-w",
       `agent-${task}`,
+      "--event",
+      RUN_EVENT[task],
+      ...(task === "review" ? ["--branch", pr.headRefName] : []),
       "-L",
-      "200",
+      "1000",
       "--json",
       "databaseId,displayTitle,conclusion,headBranch",
     ]);
-  } catch {
+  } catch (err) {
+    lookupErrors.push(
+      `${task}: could not list its workflow runs (${messageOf(err).split("\n")[0]})`,
+    );
     return [];
   }
   return runs
     .filter((r) => r.conclusion !== "skipped")
-    .filter((r) =>
-      task === "review" ? r.headBranch === pr.headRefName : r.displayTitle === ticket?.title,
-    )
+    .filter((r) => task === "review" || r.displayTitle === ticket?.title)
     .map((r) => ({ task, id: r.databaseId, conclusion: r.conclusion || "in progress" }));
 }
 
@@ -241,25 +270,16 @@ const artifacts = jsonLines<Artifact>([
   '.artifacts[] | select(.name | startswith("run-")) | {name, expired, runId: .workflow_run.id}',
 ]);
 
-const logsDir = join(CONFIG_DIR, "logs");
-const localPrefixes = [
-  `run-explore-${ticketNumber}-`,
-  `run-implement-${ticketNumber}-`,
-  `run-review-${pr.number}-`,
-];
-const local = existsSync(logsDir)
-  ? readdirSync(logsDir).filter((f) => localPrefixes.some((p) => f.startsWith(p)))
+const targets = cycleTargets(ticketNumber, pr.number);
+const local = existsSync(LOGS_DIR)
+  ? readdirSync(LOGS_DIR).filter((f) => targets.some((t) => f.startsWith(t.prefix)))
   : [];
 
 const runs = cycleRuns({
-  ticket: ticketNumber ?? 0,
+  ticket: ticketNumber,
   pr: pr.number,
   artifacts,
-  workflowRuns: [
-    ...workflowRuns("explore"),
-    ...workflowRuns("implement"),
-    ...workflowRuns("review"),
-  ],
+  workflowRuns: targets.flatMap((t) => workflowRuns(t.task)),
   local,
 });
 
@@ -268,7 +288,7 @@ rmSync(stageDir, { recursive: true, force: true });
 mkdirSync(join(stageDir, "runs", "local"), { recursive: true });
 
 const kept: Artifact[] = [];
-const missing = [...runs.missing];
+const missing = [...lookupErrors, ...runs.missing];
 if (ticketNumber === null) missing.unshift("ticket: the PR names no closing issue");
 for (const a of runs.kept) {
   try {
@@ -288,7 +308,7 @@ for (const a of runs.kept) {
     missing.push(`${a.name}: download failed (${messageOf(err).split("\n")[0]})`);
   }
 }
-for (const f of local) copyFileSync(join(logsDir, f), join(stageDir, "runs", "local", f));
+for (const f of local) copyFileSync(join(LOGS_DIR, f), join(stageDir, "runs", "local", f));
 
 writeFileSync(
   join(stageDir, "ticket.md"),
@@ -296,11 +316,14 @@ writeFileSync(
   "utf8",
 );
 writeFileSync(join(stageDir, "pr.md"), renderPr(pr), "utf8");
-writeFileSync(
-  join(stageDir, "diff.patch"),
-  gh(["pr", "diff", String(pr.number), "-R", repo]),
-  "utf8",
-);
+let diff: string;
+try {
+  diff = gh(["pr", "diff", String(pr.number), "-R", repo]);
+} catch (err) {
+  diff = "";
+  missing.push(`diff: gh pr diff failed (${messageOf(err).split("\n")[0]})`);
+}
+writeFileSync(join(stageDir, "diff.patch"), diff, "utf8");
 writeFileSync(join(stageDir, "runs.md"), renderRunsIndex({ kept, local, missing }), "utf8");
 
 console.error(
