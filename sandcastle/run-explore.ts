@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { homedir } from "node:os";
 import { buildExploreReport, exploreJsonSchema, VERDICTS } from "./explore-report.ts";
 import { gh } from "./gh.ts";
+import { recordRunOnExit, repoOf } from "./run-summary.ts";
 import { hubSkills } from "./sandbox-provisioning.ts";
 import { renderTicketIndex, TICKET_INDEX_FIELDS, TICKET_INDEX_LIMIT } from "./ticket-index.ts";
 
@@ -53,9 +54,17 @@ function parseArgs(argv: string[]): { post: boolean; repo: string | null; issue:
 const { issue, post, repo } = parseArgs(process.argv.slice(2));
 const repoArgs = repo ? ["--repo", repo] : [];
 
-const { title, body, number } = JSON.parse(
-  gh(["issue", "view", issue, ...repoArgs, "--json", "title,body,number"]),
+const { title, body, number, url } = JSON.parse(
+  gh(["issue", "view", issue, ...repoArgs, "--json", "title,body,number,url"]),
 );
+const runRecord = recordRunOnExit({
+  task: "explore",
+  repo: repoOf(url),
+  target: { kind: "issue", number },
+  model: MODEL,
+  posted: post,
+  dir: join(CONFIG_DIR, "logs"),
+});
 
 const ticket = `# Ticket #${number}\n\n## Title\n${title ?? ""}\n\n## Body\n${body ?? ""}\n`;
 mkdirSync(join(REPO_ROOT, ".factory"), { recursive: true });
@@ -117,15 +126,18 @@ const result = await run({
   maxIterations: 1,
 });
 
+runRecord.usage(result);
 const report = buildExploreReport(result.stdout ?? "", { repoRoot: REPO_ROOT, home: homedir() });
 if (!report.ok) {
   console.error(
     `[explore] issue #${number}: the agent's report is INVALID — nothing posted, no label applied:`,
   );
   for (const e of report.errors) console.error(`  - ${e}`);
+  runRecord.fail(`invalid report: ${report.errors.join("; ")}`);
   process.exit(1);
 }
 const value = report.verdict;
+runRecord.end("verdict", value);
 
 console.log(`\n===== REPORT (issue #${number}) =====\n`);
 console.log(report.comment);
