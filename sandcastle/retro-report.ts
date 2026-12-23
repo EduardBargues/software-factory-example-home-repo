@@ -1,5 +1,13 @@
 import { z } from "zod";
-import { OWNER_REPO, inline, leakErrors, parseJson, text, zodErrors } from "./report-core.ts";
+import {
+  OWNER_REPO,
+  inline,
+  leakErrors,
+  parseJson,
+  repoPath,
+  text,
+  zodErrors,
+} from "./report-core.ts";
 import type { CheckerOptions } from "./report-core.ts";
 
 const RETRO_LAYERS = [
@@ -43,6 +51,11 @@ const proposalShape = z.strictObject({
     .max(5)
     .describe("Where the problem shows in the cycle."),
   change: text(300, "The change to make."),
+  paths: z
+    .array(repoPath)
+    .min(1)
+    .max(10)
+    .describe("The repo-relative files or directories the change touches."),
   impact: z
     .strictObject({
       level: z.enum(IMPACT_LEVELS),
@@ -75,7 +88,7 @@ export type RetroReport = z.infer<typeof shape>;
 export type RetroProposal = z.infer<typeof proposalShape>;
 
 export type RetroResult =
-  | { ok: true; body: string; proposals: RetroProposal[] }
+  | { ok: true; body: string; summary: string; proposals: RetroProposal[] }
   | { ok: false; errors: string[] };
 
 export const retroJsonSchema = JSON.stringify(shape.toJSONSchema({ target: "draft-07" }));
@@ -93,9 +106,11 @@ export function rankProposals(proposals: readonly RetroProposal[]): RetroProposa
   );
 }
 
-function renderProposal(p: RetroProposal): string {
+const renderProposal = (p: RetroProposal): string =>
+  `### ${inline(p.title)}\n${renderProposalBody(p)}`;
+
+export function renderProposalBody(p: RetroProposal): string {
   return [
-    `### ${inline(p.title)}`,
     `**Impact: ${p.impact.level}** — ${inline(p.impact.reason)} · **Effort: ${p.effort.size}** — ${inline(p.effort.reason)}`,
     "",
     `- **Layer:** ${p.layer}`,
@@ -104,6 +119,7 @@ function renderProposal(p: RetroProposal): string {
     "- **Evidence:**",
     ...p.evidence.map((e) => `  - ${inline(e.cites)}: ${inline(e.happened)}`),
     `- **Change:** ${inline(p.change)}`,
+    `- **Paths:** ${p.paths.map((x) => `\`${x}\``).join(", ")}`,
   ].join("\n");
 }
 
@@ -134,5 +150,10 @@ export function buildRetroReport(stdout: string, opts: CheckerOptions = {}): Ret
   const errors = leakErrors(checked.data, opts);
   if (errors.length) return { ok: false, errors };
   const proposals = rankProposals(checked.data.proposals);
-  return { ok: true, body: renderRanked(checked.data.summary, proposals), proposals };
+  return {
+    ok: true,
+    body: renderRanked(checked.data.summary, proposals),
+    summary: checked.data.summary,
+    proposals,
+  };
 }

@@ -1,6 +1,22 @@
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 
+export const PROTECTED_PATHS = [
+  ".github",
+  ".pre-commit-config.yaml",
+  ".config",
+  "CODING_STANDARDS.md",
+] as const;
+
+export const protectedOf = (paths: readonly string[]): string[] =>
+  paths.filter((p) => {
+    const file = p
+      .replace(/:\d+(?:-\d+)?$/, "")
+      .replace(/^\.\//, "")
+      .replace(/\/+$/, "");
+    return PROTECTED_PATHS.some((root) => file === root || file.startsWith(`${root}/`));
+  });
+
 export type Check = (script: string, base: string, head: string, cwd: string) => string;
 
 const realCheck: Check = (script, base, head, cwd) =>

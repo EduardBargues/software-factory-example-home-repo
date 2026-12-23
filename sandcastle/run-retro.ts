@@ -27,6 +27,7 @@ import type {
   TimelineEvent,
   WorkflowRun,
 } from "./retro-cycle.ts";
+import { postRetro } from "./retro-post.ts";
 import { buildRetroReport, retroJsonSchema } from "./retro-report.ts";
 import { recordRunOnExit, repoOf } from "./run-summary.ts";
 import { hubSkills } from "./sandbox-provisioning.ts";
@@ -49,13 +50,15 @@ try {
   process.loadEnvFile(join(CONFIG_DIR, ".env"));
 } catch {}
 
-function parseArgs(argv: string[]): { repo: string | null; pr: string } {
+function parseArgs(argv: string[]): { repo: string | null; pr: string; post: boolean } {
   let repo: string | null = null;
   let pr: string | null = null;
+  let post = false;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--dry-run") continue;
-    if (a === "--repo") repo = argv[++i] ?? null;
+    if (a === "--post") post = true;
+    else if (a === "--repo") repo = argv[++i] ?? null;
     else if (a !== undefined && /^\d+$/.test(a)) pr = a;
     else {
       console.error(`Unknown argument: ${a}`);
@@ -63,13 +66,13 @@ function parseArgs(argv: string[]): { repo: string | null; pr: string } {
     }
   }
   if (!pr) {
-    console.error("Usage: node run-retro.ts <pr-number> [--repo owner/name]");
+    console.error("Usage: node run-retro.ts <pr-number> [--repo owner/name] [--post]");
     process.exit(2);
   }
-  return { repo, pr };
+  return { repo, pr, post };
 }
 
-const { pr: prArg, repo: repoArg } = parseArgs(process.argv.slice(2));
+const { pr: prArg, repo: repoArg, post } = parseArgs(process.argv.slice(2));
 const repoArgs = repoArg ? ["-R", repoArg] : [];
 const json = <T>(args: string[]): T => JSON.parse(gh(args)) as T;
 const jsonLines = <T>(args: string[]): T[] =>
@@ -113,7 +116,7 @@ const runRecord = recordRunOnExit({
   repo,
   target: { kind: "pr", number: rawPr.number },
   model: MODEL,
-  posted: false,
+  posted: post,
   dir: LOGS_DIR,
 });
 
@@ -378,7 +381,6 @@ if (!report.ok) {
   runRecord.fail(`invalid report: ${report.errors.join("; ")}`);
   process.exit(1);
 }
-runRecord.end("report", `${report.proposals.length} proposals`);
 
 console.log(`\n===== RETRO REPORT (PR #${pr.number}) =====\n`);
 console.log(report.body);
@@ -386,4 +388,44 @@ console.log(
   `\n## Missing runs\n${missing.length ? missing.map((m) => `- ${m}`).join("\n") : "None."}`,
 );
 console.log("\n==========================================\n");
-console.error("[retro] dry run — filed nothing.");
+
+if (!post) {
+  runRecord.end("report", `${report.proposals.length} proposals`);
+  console.error("[retro] dry run — filed nothing. Re-run with --post to file the retro ticket.");
+  process.exit(0);
+}
+
+let filed: ReturnType<typeof postRetro>;
+try {
+  filed = postRetro(
+    {
+      origin: {
+        repo,
+        ticket: ticket ? { number: ticket.number, title: ticket.title } : null,
+        pr: {
+          number: pr.number,
+          title: pr.title,
+          url: pr.url,
+          outcome: pr.mergedAt ? "merged" : pr.state.toLowerCase(),
+        },
+        runs: kept.map((a) => ({
+          name: a.name,
+          url: `https://github.com/${repo}/actions/runs/${a.runId}`,
+        })),
+        local,
+        missing,
+        retroRun: null,
+      },
+      summary: report.summary,
+      proposals: report.proposals,
+    },
+    gh,
+  );
+} catch (err) {
+  console.error(`[retro] PR #${pr.number}: filing failed — ${messageOf(err)}`);
+  runRecord.fail(`filing failed: ${messageOf(err).split("\n")[0]}`);
+  process.exit(1);
+}
+runRecord.end("report", `filed ${filed.ticket.url} with ${filed.subIssues.length} sub-issues`);
+console.error(`[retro] filed ${filed.ticket.url}`);
+for (const s of filed.subIssues) console.error(`  - ${s.url}`);

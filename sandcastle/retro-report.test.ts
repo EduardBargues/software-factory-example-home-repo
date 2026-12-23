@@ -17,6 +17,7 @@ const proposal = (over: Partial<RetroProposal> = {}): RetroProposal => ({
   problem: "Review fixed a bare except the implementer wrote.",
   evidence: [{ cites: "review run 123", happened: "fixed src/app/poll.py:14, a bare except" }],
   change: "Enable ruff rule E722 in pyproject.toml.",
+  paths: ["pyproject.toml"],
   impact: { level: "medium", reason: "one redone review turn per occurrence, about $0.40" },
   effort: { size: "S", reason: "one line of lint config" },
   worth_a_ticket: true,
@@ -77,7 +78,7 @@ test("a proposal missing impact, effort or their reasons fails closed", () => {
   }
 });
 
-test("shape violations fail closed: bad enum, unknown field, no evidence, bad repo", () => {
+test("shape violations fail closed: bad enum, unknown field, no evidence, bad repo, no or absolute paths", () => {
   const p = proposal() as unknown as Record<string, unknown>;
   const e = errs({
     summary: "x",
@@ -86,6 +87,8 @@ test("shape violations fail closed: bad enum, unknown field, no evidence, bad re
       { ...p, extra: 1 },
       { ...p, evidence: [] },
       { ...p, repo: "child-repo" },
+      { ...p, paths: [] },
+      { ...p, paths: ["/etc/passwd"] },
     ],
   });
   for (const prefix of [
@@ -93,6 +96,8 @@ test("shape violations fail closed: bad enum, unknown field, no evidence, bad re
     "proposals[1]",
     "proposals[2].evidence",
     "proposals[3].repo",
+    "proposals[4].paths",
+    "proposals[5].paths[0]",
   ]) {
     assert.ok(
       e.some((x) => x.startsWith(prefix)),
@@ -161,6 +166,7 @@ test("renders each proposal with impact and effort on its first line", () => {
       "- **Evidence:**",
       "  - review run 123: fixed src/app/poll.py:14, a bare except",
       "- **Change:** Enable ruff rule E722 in pyproject.toml.",
+      "- **Paths:** `pyproject.toml`",
       "",
       "## Not worth a ticket",
       "",
@@ -173,6 +179,7 @@ test("renders each proposal with impact and effort on its first line", () => {
       "- **Evidence:**",
       "  - review run 123: fixed src/app/poll.py:14, a bare except",
       "- **Change:** Enable ruff rule E722 in pyproject.toml.",
+      "- **Paths:** `pyproject.toml`",
     ].join("\n"),
   );
 });

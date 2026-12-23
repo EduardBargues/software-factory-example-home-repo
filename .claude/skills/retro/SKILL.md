@@ -57,6 +57,7 @@ Each part below is a field of the retro report schema; use these names exactly. 
   - `problem`: what went wrong or cost too much.
   - `evidence`: one to five entries, each the run or ticket event it `cites` and what `happened` in it.
   - `change`: the change to make.
+  - `paths`: the repo-relative files or directories the change touches (one to ten). A proposal touching a protected path (`.github/`, `.pre-commit-config.yaml`, `.config/`, `CODING_STANDARDS.md`) is filed for a human, never for the pipeline.
   - `impact`: `impact.level` (`low`, `medium` or `high`) and `impact.reason`, the priced saving and the trade-off.
   - `effort`: `effort.size` (`S`, `M` or `L`) and `effort.reason`, one line on why.
   - `worth_a_ticket`: whether the saving clearly outweighs the trade-off.
@@ -69,7 +70,7 @@ Done when every candidate from step 2 is a proposal with every field filled.
 
 ## 5. Return it
 
-- **By hand**: print the report as markdown: the `summary`, then the ranked proposals under "Proposals" and "Not worth a ticket", each with its title, impact and effort on one line, then its layer, repo, problem, evidence and change.
+- **By hand**: print the report as markdown: the `summary`, then the ranked proposals under "Proposals" and "Not worth a ticket", each with its title, impact and effort on one line, then its layer, repo, problem, evidence, change and paths.
 - **In the factory**: return it in the form the factory asks for (its structured output). The runner validates and ranks it.
 
 ## Reference
