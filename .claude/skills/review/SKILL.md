@@ -26,7 +26,7 @@ Each finding goes exactly one way. **FIX** is the default: a finding is fixed un
 
 - **FIX** on this branch every finding you can fix safely, not only the trivial ones: standards violations, bugs, missing edge cases, duplicated code (extract the shared logic), shallow modules (deepen or merge them), missing tests (write them).
 - **BLOCK** every `CODING_STANDARDS.md` violation you cannot fix safely, whatever its kind: a structural one (wrong layering, a vendor mixed into the wrong adapter, the domain reaching a vendor directly), a testing one or a modelling one. A blocking finding makes the verdict `changes-required`.
-- **LEAVE** unchanged only a real human-judgment call: a design trade-off, ambiguous scope, a one-way door, a security-sensitive change, or a spec mismatch you should not silently "fix". A `CODING_STANDARDS.md` violation is never LEAVE: fix it or BLOCK it.
+- **LEAVE** unchanged only a real human-judgment call: a design trade-off, ambiguous scope, a one-way door, a security-sensitive change, or a spec mismatch you should not silently "fix". A `CODING_STANDARDS.md` violation is never LEAVE: fix it or BLOCK it. The code-review label (hard violation or judgement call) does not decide this: a smell that breaks a `CODING_STANDARDS.md` rule is a violation, and only the other baseline smells may be LEAVE.
 
 Done when every finding is routed.
 
