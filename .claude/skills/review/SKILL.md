@@ -45,7 +45,7 @@ Done when every FIX finding is committed with every brake green and the working 
 Each part below is a field of the review report schema; use these names exactly. List each finding once: in `fixed` or in `left`, never both. Use the `GLOSSARY.md` terms.
 
 - **`fixed`** — every fix you committed, each a repo-relative `path` (optionally `:10-20`) and a `note` on what you changed. Empty if you committed nothing. It must match your commits exactly: the factory checks it against the branch.
-- **`left`** — everything left for a human, each a `kind`, a `path` (null for a cross-cutting note) and a `note`. `kind` is `blocking` (a BLOCK finding: an unfixed `CODING_STANDARDS.md` violation), `judgment` (a LEAVE finding, never a `CODING_STANDARDS.md` violation) or `risk` (a remaining risk).
+- **`left`** — everything left for a human, each a `kind`, a `path` (null for a cross-cutting note) and a `note`. `kind` is `blocking` (a BLOCK finding: an unfixed `CODING_STANDARDS.md` violation), `judgment` (a LEAVE finding, never a `CODING_STANDARDS.md` violation) or `risk` (a remaining risk no change on this branch can remove; a missing test is never a risk: write it).
 - **`spec`** — the Spec axis: `spec.criteria` holds one entry per acceptance criterion in the spec, each with the `criterion`, whether it is `met`, and the `evidence` (how the diff meets it, or what is missing).
 - **`verdict`** — `verdict.reason` says why. The outcome follows from the findings: `changes-required` when there is a `blocking` finding or an unmet criterion (name what must change), else `fixed` when `fixed` is non-empty, else `good-as-is`.
 

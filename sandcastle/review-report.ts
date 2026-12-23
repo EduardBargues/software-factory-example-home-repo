@@ -25,7 +25,7 @@ const shape = z
           kind: z
             .enum(["blocking", "judgment", "risk"])
             .describe(
-              "blocking: a CODING_STANDARDS.md violation you did not fix (BLOCK). judgment: a human call you left unchanged (LEAVE), never a CODING_STANDARDS.md violation. risk: a remaining risk for the human.",
+              "blocking: a CODING_STANDARDS.md violation you did not fix (BLOCK). judgment: a human call you left unchanged (LEAVE), never a CODING_STANDARDS.md violation. risk: a remaining risk no change on this branch can remove; a missing test is never a risk (write it).",
             ),
           path: repoPath
             .nullable()
