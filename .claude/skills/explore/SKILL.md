@@ -16,7 +16,7 @@ Done when you hold the ticket's title and body.
 
 ## 2. Investigate
 
-Read the repo's `CLAUDE.md` and `GLOSSARY.md`, then find the code the request reaches. Done when you can name the files and line ranges a change would most likely touch, and every file you name exists.
+Read the repo's `CLAUDE.md` and `GLOSSARY.md`, then find the code the request reaches. Grep each name the change would remove or rename; put every file that uses it in `where`. Done when you can name the files and line ranges a change would most likely touch, and every file you name exists.
 
 ## 3. Look for duplicates
 
