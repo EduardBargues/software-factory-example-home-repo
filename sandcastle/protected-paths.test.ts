@@ -1,6 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { type Check, protectedPathsTouched } from "./protected-paths.ts";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  type Check,
+  PROTECTED_PATHS,
+  protectedOf,
+  protectedPathsTouched,
+} from "./protected-paths.ts";
 
 const failing =
   (status: number, stdout: string): Check =>
@@ -28,4 +36,36 @@ test("a failing check names the protected paths", () => {
 
 test("a check that cannot run throws", () => {
   assert.throws(() => protectedPathsTouched("/hub", "/repo", "b", "h", failing(128, "")));
+});
+
+test("protectedOf keeps only the paths under a protected root", () => {
+  assert.deepEqual(
+    protectedOf([
+      ".github/workflows/ci.yml",
+      "./.github",
+      ".config/",
+      "CODING_STANDARDS.md:4-9",
+      ".pre-commit-config.yaml",
+      ".github-notes.md",
+      "docs/.github/x.md",
+      "src/app.py",
+    ]),
+    [
+      ".github/workflows/ci.yml",
+      "./.github",
+      ".config/",
+      "CODING_STANDARDS.md:4-9",
+      ".pre-commit-config.yaml",
+    ],
+  );
+});
+
+test("the protected roots are the ones the protected-paths check guards", () => {
+  const hub = dirname(dirname(fileURLToPath(import.meta.url)));
+  const script = readFileSync(
+    join(hub, ".github", "actions", "protected-paths", "check.sh"),
+    "utf8",
+  );
+  const guarded = /-- \\\n\s*(.+?) \| sort/.exec(script)?.[1]?.split(/\s+/) ?? [];
+  assert.deepEqual(guarded, [...PROTECTED_PATHS]);
 });
