@@ -427,6 +427,10 @@ try {
   runRecord.fail(`filing failed: ${messageOf(err).split("\n")[0]}`);
   process.exit(1);
 }
-runRecord.end("report", `filed ${filed.ticket.url} with ${filed.subIssues.length} sub-issues`);
+runRecord.end(
+  "report",
+  `filed ${filed.ticket.url} with ${filed.subIssues.length} sub-issues, ${filed.recurred.length} seen before`,
+);
 console.error(`[retro] filed ${filed.ticket.url}`);
 for (const s of filed.subIssues) console.error(`  - ${s.url}`);
+for (const s of filed.recurred) console.error(`  - ${s.url} (seen before: commented)`);
