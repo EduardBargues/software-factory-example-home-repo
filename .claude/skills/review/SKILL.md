@@ -25,8 +25,8 @@ Done when you hold its Standards and Spec findings.
 Each finding goes exactly one way. **FIX** is the default: a finding is fixed unless it clearly belongs to BLOCK or LEAVE.
 
 - **FIX** on this branch every finding you can fix safely, not only the trivial ones: standards violations, bugs, missing edge cases, duplicated code (extract the shared logic), shallow modules (deepen or merge them), missing tests (write them).
-- **BLOCK** only a structural standards violation too large to fix safely: the diff breaks a `CODING_STANDARDS.md` convention by its *shape* (wrong layering, a vendor mixed into the wrong adapter, the domain reaching a vendor directly), and restructuring it is beyond a safe review fix.
-- **LEAVE** unchanged only a real human-judgment call: a design trade-off, ambiguous scope, a one-way door, a security-sensitive change, or a spec mismatch you should not silently "fix".
+- **BLOCK** every `CODING_STANDARDS.md` violation you cannot fix safely, whatever its kind: a structural one (wrong layering, a vendor mixed into the wrong adapter, the domain reaching a vendor directly), a testing one or a modelling one. A blocking finding makes the verdict `changes-required`.
+- **LEAVE** unchanged only a real human-judgment call: a design trade-off, ambiguous scope, a one-way door, a security-sensitive change, or a spec mismatch you should not silently "fix". A `CODING_STANDARDS.md` violation is never LEAVE: fix it or BLOCK it.
 
 Done when every finding is routed.
 
@@ -45,7 +45,7 @@ Done when every FIX finding is committed with every brake green and the working 
 Each part below is a field of the review report schema; use these names exactly. List each finding once: in `fixed` or in `left`, never both. Use the `GLOSSARY.md` terms.
 
 - **`fixed`** — every fix you committed, each a repo-relative `path` (optionally `:10-20`) and a `note` on what you changed. Empty if you committed nothing. It must match your commits exactly: the factory checks it against the branch.
-- **`left`** — everything left for a human, each a `kind`, a `path` (null for a cross-cutting note) and a `note`. `kind` is `blocking` (a BLOCK finding), `judgment` (a LEAVE finding) or `risk` (a remaining risk).
+- **`left`** — everything left for a human, each a `kind`, a `path` (null for a cross-cutting note) and a `note`. `kind` is `blocking` (a BLOCK finding: an unfixed standards violation), `judgment` (a LEAVE finding, never a standards violation) or `risk` (a remaining risk).
 - **`spec`** — the Spec axis: `spec.criteria` holds one entry per acceptance criterion in the spec, each with the `criterion`, whether it is `met`, and the `evidence` (how the diff meets it, or what is missing).
 - **`verdict`** — `verdict.reason` says why. The outcome follows from the findings: `changes-required` when there is a `blocking` finding or an unmet criterion (name what must change), else `fixed` when `fixed` is non-empty, else `good-as-is`.
 
