@@ -245,3 +245,12 @@ jobs:
             note="_The review run failed before posting a review, so the PR was left as it is. See this run's Actions logs._"
           fi
           gh pr comment "$PR_NUMBER" --body "$note"
+
+      - name: Keep the run
+        if: always()
+        uses: EduardBargues/software-factory-example-home-repo/.github/actions/keep-run@v0
+        with:
+          outcome: ${{ steps.report.outputs.verdict == '' && 'failure' || steps.report.outputs.verdict == 'changes-required' && 'review-blocked' || 'review-ready' }}
+          detail: ${{ steps.report.outputs.verdict || 'no valid review report' }}
+          posted: ${{ steps.post.outcome == 'success' }}
+          job-status: ${{ job.status }}

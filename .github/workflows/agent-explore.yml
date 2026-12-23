@@ -139,6 +139,7 @@ jobs:
           report: ${{ steps.explore.outputs.response }}
 
       - name: Post the report
+        id: post
         env:
           GH_TOKEN: ${{ github.token }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
@@ -178,3 +179,12 @@ jobs:
             *)
               echo "blocked — the report comment stands; leaving for a human" ;;
           esac
+
+      - name: Keep the run
+        if: always()
+        uses: EduardBargues/software-factory-example-home-repo/.github/actions/keep-run@v0
+        with:
+          outcome: ${{ steps.report.outputs.verdict != '' && 'verdict' || 'failure' }}
+          detail: ${{ steps.report.outputs.verdict || 'no valid explore report' }}
+          posted: ${{ steps.post.outcome == 'success' }}
+          job-status: ${{ job.status }}

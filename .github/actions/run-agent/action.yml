@@ -7,7 +7,7 @@ inputs:
     required: false
     default: ""
   task:
-    description: A factory task (explore, implement, review). With `stack`, runs the hub task prompt prompts/<stack>/<task>.prompt.md at this action's ref.
+    description: A factory task (explore, implement, review). With `stack`, runs the hub task prompt prompts/<stack>/<task>.prompt.md at this action's ref, and records the run in $RUNNER_TEMP/factory-run/ (agent.json and the transcript) for keep-run.
     required: false
     default: ""
   stack:
@@ -156,6 +156,7 @@ runs:
         ACTION_DIR: ${{ github.action_path }}
         CLAUDE_BIN: ${{ github.action_path }}/node_modules/.bin/claude
         AGENT_PROMPT_FILE: ${{ steps.prompt.outputs.file }}
+        AGENT_TASK: ${{ inputs.task }}
         AGENT_MODEL: ${{ inputs.model }}
         AGENT_ALLOWED: ${{ inputs.allowed-tools }}
         AGENT_DISALLOWED: ${{ inputs.disallowed-tools }}
@@ -187,7 +188,17 @@ runs:
           refresh_oidc & refresher_pid=$!
         fi
         unset OAUTH_TOKEN
-        events="$(mktemp)"; out="$(mktemp)"; err="$(mktemp)"
+        out="$(mktemp)"; err="$(mktemp)"
+        run_dir="$RUNNER_TEMP/factory-run"
+        mkdir -p "$run_dir"
+        events="$run_dir/transcript.jsonl"
+        : > "$events"
+        started_at="$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)"
+        t0="$(date +%s%3N)"
+        if [ -n "$AGENT_TASK" ]; then
+          jq -n --arg task "$AGENT_TASK" --arg model "$AGENT_MODEL" --arg at "$started_at" \
+            '{task: $task, model: $model, started_at: $at}' > "$run_dir/agent.json"
+        fi
         if [ -n "$AGENT_SCHEMA" ]; then
           schema=(--json-schema "$AGENT_SCHEMA"); structured=true
         else
@@ -211,6 +222,11 @@ runs:
         echo "::endgroup::"
         [ "${statuses[2]}" -eq 0 ] || echo "::warning::the step log formatter exited ${statuses[2]}"
         [ -z "$refresher_pid" ] || kill "$refresher_pid" 2>/dev/null || true
+        if [ -n "$AGENT_TASK" ]; then
+          jq --argjson ms "$(( $(date +%s%3N) - t0 ))" --argjson rc "$rc" \
+            '. + {duration_ms: $ms, exit_code: $rc}' "$run_dir/agent.json" > "$run_dir/agent.json.tmp" \
+            && mv "$run_dir/agent.json.tmp" "$run_dir/agent.json"
+        fi
         if ! jq -n -R -r --argjson structured "$structured" \
              -f "$ACTION_DIR/stream-result.jq" "$events" >"$out" 2>>"$err"; then
           [ "$rc" -ne 0 ] || rc=1

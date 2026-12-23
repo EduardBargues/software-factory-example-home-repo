@@ -24,7 +24,7 @@ Canonical, repo-independent vocabulary for the factory. Shared across every repo
 - **Git host** — where branches, PRs, and reviews live. Here: **GitHub**.
 - **Runner** — the disposable machine a **run** executes on; nothing on it survives the run. Here: **GitHub Actions** ephemeral VMs. _Avoid: server, box, sandbox._
 - **Orchestrator** — receives triggers, starts runs, records what's queued/in-flight/finished. Here: **GitHub Actions**. _Avoid: dispatcher, scheduler._
-- **Observability platform** — where runs' logs/traces are seen. Here: GitHub Actions run logs + the `/retro` task.
+- **Observability platform** — where runs' logs/traces are seen. Here: GitHub Actions run logs, each cloud run's redacted transcript and run summary kept as an artifact for a fixed retention period (ADR-0015), and the `/retro` task.
 - **Harness** — the coding agent/model a run drives. Here: **Claude Code**, behind a single swappable agent definition imported by every task.
 
 ## Local factory

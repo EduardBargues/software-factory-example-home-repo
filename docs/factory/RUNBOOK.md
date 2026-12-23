@@ -78,6 +78,8 @@ Two keyless or scoped token mechanisms, worth knowing when debugging a run. Sett
 
 **Where to look first:** the repo's **Actions** tab, in the failing workflow's run. `run-agent` streams the agent's steps live into a collapsed **agent steps** group: its reasoning text, each tool call (name and a short input) and whether it worked, with sub-agent steps indented and tokens redacted. Tool results are never printed, since the logs are public. On failure, it also prints the CLI's stderr and the final `result` event, redacted.
 
+**After the logs:** each agent job's last step, **Keep the run**, uploads an artifact `run-<task>-<n>-<run id>-<attempt>` with `run-summary.json` and the full `transcript.jsonl` (tool results included), secrets redacted, kept for 30 days ([ADR-0015](../adr/0015-run-retention.md)). Download it from the run page or with `gh run download <run id>`. If the step says the run was not kept, its summary was invalid or its transcript held a secret it could not redact.
+
 **Reproduce an agent locally:** run the same `claude -p "<prompt>" --model … --permission-mode … --allowedTools … --disallowedTools …` the task uses. For auth, set the four `ANTHROPIC_*` identifiers and point `ANTHROPIC_IDENTITY_TOKEN_FILE` at a token file. **Unset** `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` first: even empty, they shadow federation.
 
 **Anthropic auth logs** (console) show denied exchanges with a reason. They are the fastest way to diagnose a WIF problem.
@@ -100,7 +102,7 @@ The factory improves by turning each miss into a durable guardrail. Don't just f
 
 **When to run it.** After a run gets something wrong that the brakes didn't catch, or after a human reviewer catches something the review run missed.
 
-**Run `/retro`.** It is a human-invoked shared skill. Point it at the run's Actions logs or the merged PR. It audits the agent's environment and proposes improvements: navigation, automated checks, coding standards, steering files, tool economy, no-ops and information access.
+**Run `/retro`.** It is a human-invoked shared skill. Point it at the run's kept artifact, its Actions logs, or the merged PR. It audits the agent's environment and proposes improvements: navigation, automated checks, coding standards, steering files, tool economy, no-ops and information access.
 
 **Route each finding to the cheapest layer:**
 

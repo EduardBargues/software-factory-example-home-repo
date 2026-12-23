@@ -1,0 +1,87 @@
+name: keep-run
+description: Keep this job's agent run (sandcastle/run-retention.ts). Writes its run summary, redacts secrets from it and from the transcript run-agent recorded, and uploads both as an artifact for the fixed retention period. Run it as the job's last step, with `if` set to `always()`. A run whose summary is invalid or whose transcript holds an unredactable secret uploads nothing and says so.
+
+inputs:
+  outcome:
+    description: The run's outcome in the run summary schema (verdict, committed, pr-opened, review-ready, review-blocked or failure). Empty means failure.
+    required: false
+    default: ""
+  detail:
+    description: The outcome's detail, such as the verdict or the PR URL.
+    required: false
+    default: ""
+  posted:
+    description: Whether the run wrote back to GitHub (true or false).
+    required: false
+    default: "false"
+  job-status:
+    description: Pass `job.status`. A job that did not succeed is a failure, whatever the outcome.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Find the agent run
+      id: found
+      shell: bash
+      run: |
+        if [ -f "$RUNNER_TEMP/factory-run/agent.json" ]; then
+          echo "run=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "No agent run in this job, so there is nothing to keep."
+        fi
+
+    - name: Install Node
+      if: steps.found.outputs.run == 'true'
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v5
+      with:
+        node-version: "24"
+        package-manager-cache: false
+
+    - name: Summarize and redact the run
+      id: keep
+      if: steps.found.outputs.run == 'true'
+      shell: bash
+      env:
+        ENGINE_DIR: ${{ github.action_path }}/../../../sandcastle
+        REPO: ${{ github.repository }}
+        TARGET_KIND: ${{ github.event.pull_request && 'pr' || 'issue' }}
+        TARGET_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+        OUTCOME: ${{ inputs.outcome }}
+        DETAIL: ${{ inputs.detail }}
+        POSTED: ${{ inputs.posted }}
+        JOB_STATUS: ${{ inputs.job-status }}
+      run: |
+        set -euo pipefail
+        [ -d "$ENGINE_DIR/node_modules/zod" ] || npm ci --prefix "$ENGINE_DIR" --omit=dev --ignore-scripts --no-audit --no-fund
+        out="$RUNNER_TEMP/factory-run-artifact"
+        rm -rf "$out"; mkdir -p "$out"
+        err="$(mktemp)"
+        if ! name="$(node "$ENGINE_DIR/run-retention-cli.ts" keep "$RUNNER_TEMP/factory-run" "$out" 2>"$err")"; then
+          rm -rf "$out"
+          echo "::error title=Run not kept::$(tr '\n' ' ' < "$err")"
+          echo "This run's transcript and summary were not uploaded: $(cat "$err")" >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+        fi
+        cat "$err"
+        days="$(node "$ENGINE_DIR/run-retention-cli.ts" retention)"
+        echo "dir=$out" >> "$GITHUB_OUTPUT"
+        echo "name=$name-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+        echo "days=$days" >> "$GITHUB_OUTPUT"
+
+    - name: Upload the run
+      if: steps.keep.outputs.dir != ''
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ${{ steps.keep.outputs.name }}
+        path: ${{ steps.keep.outputs.dir }}
+        retention-days: ${{ steps.keep.outputs.days }}
+        if-no-files-found: error
+
+    - name: Say where the run is kept
+      if: steps.keep.outputs.dir != ''
+      shell: bash
+      env:
+        NAME: ${{ steps.keep.outputs.name }}
+        DAYS: ${{ steps.keep.outputs.days }}
+      run: echo "Kept this run's transcript and summary as the artifact \`$NAME\` for $DAYS days." >> "$GITHUB_STEP_SUMMARY"
