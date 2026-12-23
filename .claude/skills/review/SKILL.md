@@ -49,7 +49,7 @@ Each part below is a field of the review report schema; use these names exactly.
 - **`spec`** — the Spec axis: `spec.criteria` holds one entry per acceptance criterion in the spec, each with the `criterion`, whether it is `met`, and the `evidence` (how the diff meets it, or what is missing).
 - **`verdict`** — `verdict.reason` says why. The outcome follows from the findings: `changes-required` when there is a `blocking` finding or an unmet criterion (name what must change), else `fixed` when `fixed` is non-empty, else `good-as-is`.
 
-Each text value is one plain line: no headings, no HTML, no absolute or `~` paths, nothing secret.
+Each text value is one plain line under 300 characters: no headings, no HTML, no absolute or `~` paths, nothing secret.
 
 Done when every field above has a value, `fixed` matches your commits, and the entries in `fixed` plus `left` account for every code-review finding.
 
