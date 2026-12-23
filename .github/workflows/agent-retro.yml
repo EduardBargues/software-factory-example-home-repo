@@ -82,6 +82,7 @@ jobs:
         uses: EduardBargues/software-factory-example-home-repo/.github/actions/retro-report@v0
         with:
           report: ${{ steps.retro.outputs.response }}
+          origin-file: ${{ steps.contract.outputs.origin-file }}
           github-token: ${{ secrets.FACTORY_PAT }}
 
       - name: Keep the run
