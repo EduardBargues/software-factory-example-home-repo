@@ -6,6 +6,17 @@ provisioning steps, not code, so the factory looks correct but the first run fai
 
 Replace `<name>` with the new repo and `<owner>` with the GitHub owner throughout.
 
+## Before you start: install the brakes on every clone
+
+Once per machine, make every `git clone` and `git init` install the pre-commit hook, so no local commit skips the **brakes**:
+
+```bash
+pre-commit init-templatedir ~/.git-template
+git config --global init.templateDir ~/.git-template
+```
+
+Worktrees share their clone's hooks. For a clone made before this, run `git init` in it once. A repo without a `.pre-commit-config.yaml` commits as before.
+
 ## 0. Scaffold the repo
 
 Start from the hub's **stack template** for the repo's stack, never from another child repo. `scripts/new-factory-repo.sh <name> --stack python` copies [`templates/python/`](../../templates/python/), fills in the name, owner and description, seeds `.sandcastle/`, locks the dependencies and writes an empty `.comment-baseline.json` with `check-comments --init`. The result pins the hub's Shared checks at `rev: v0`, ships no comments and passes `pre-commit run --all-files`. `--local-only` stops before GitHub.
