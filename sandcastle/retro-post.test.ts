@@ -17,7 +17,6 @@ const origin = (): RetroOrigin => ({
   runs: [{ name: "run-review-9-1-2", url: "https://x/actions/runs/1" }],
   local: ["run-explore-7-3.json"],
   missing: ["implement: run 4 kept no artifact"],
-  retroRun: null,
 });
 
 const proposal = (over: Partial<RetroProposal> = {}): RetroProposal => ({

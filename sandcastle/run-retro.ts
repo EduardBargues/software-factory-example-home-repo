@@ -414,7 +414,6 @@ try {
         })),
         local,
         missing,
-        retroRun: null,
       },
       summary: report.summary,
       proposals: report.proposals,

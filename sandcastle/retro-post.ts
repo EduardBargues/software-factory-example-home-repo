@@ -11,7 +11,6 @@ export type RetroOrigin = {
   runs: { name: string; url: string }[];
   local: string[];
   missing: string[];
-  retroRun: string | null;
 };
 
 export type RetroFiling = { origin: RetroOrigin; summary: string; proposals: RetroProposal[] };
@@ -89,7 +88,6 @@ export function renderRetroTicket(
       "",
       `- Ticket: ${origin.ticket ? ref(origin.repo, origin.ticket.number, origin.ticket.title) : "none (the PR names no closing issue)"}`,
       `- PR: ${origin.pr.url} (${origin.pr.outcome})`,
-      ...(origin.retroRun ? [`- Retro run: ${origin.retroRun}`] : []),
       "- Kept runs:",
       ...(origin.runs.length ? origin.runs.map((r) => `  - [${r.name}](${r.url})`) : ["  - none"]),
       ...(origin.local.length
