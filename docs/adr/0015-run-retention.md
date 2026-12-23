@@ -11,6 +11,7 @@ Every cloud agent run (explore, implement, review) keeps its session transcript 
 
 ## Consequences
 
+- **Trimmed before upload.** The transcript drops what nobody reads: `tool_use_result`, the CLI's second copy of each tool result (with the runner's absolute paths), and the opaque thinking signatures. Every tool call, tool result, text and usage figure stays. Transcripts shrink by 26–47%.
 - **Redaction before upload.** Known token shapes (Anthropic, GitHub, Slack, AWS keys, JWTs such as the OIDC token, whole private keys) are replaced by `<redacted:kind>` in both files. The summary must also pass the report leak check (no HTML, no local paths). A run whose summary fails, or whose transcript holds a secret the redaction cannot remove cleanly (a private key with no end marker), uploads nothing and says so in an error annotation and the job summary. Redaction is by pattern, so a secret of an unknown shape still gets through: keep secrets out of what the agent can read.
 - **Who can read it.** Artifacts are readable by anyone who can read the repo's Actions runs, which on a public repo is everyone signed in to GitHub. The transcript holds the tool results the logs leave out.
 - **Retention.** 30 days, at most the repo's own artifact retention setting, which caps it. A run worth keeping longer must be downloaded by hand. Changing the period is a one-line change, and it applies to new runs only.
