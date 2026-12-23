@@ -58,6 +58,10 @@ inputs:
     description: Optional JSON Schema for the agent's final answer. When set, the CLI enforces it in-session and `response` is the structured output as compact JSON; the step fails if there is none.
     required: false
     default: ""
+  max-turns:
+    description: Optional cap on the agent's turns (`--max-turns`). Empty means no cap.
+    required: false
+    default: ""
 
 outputs:
   response:
@@ -162,6 +166,7 @@ runs:
         AGENT_DISALLOWED: ${{ inputs.disallowed-tools }}
         AGENT_PERM: ${{ inputs.permission-mode }}
         AGENT_SCHEMA: ${{ inputs.json-schema }}
+        AGENT_MAX_TURNS: ${{ inputs.max-turns }}
         OIDC_AUDIENCE: https://api.anthropic.com
       run: |
         set +e -uo pipefail
@@ -204,6 +209,11 @@ runs:
         else
           schema=(); structured=false
         fi
+        if [ -n "$AGENT_MAX_TURNS" ]; then
+          turns=(--max-turns "$AGENT_MAX_TURNS")
+        else
+          turns=()
+        fi
         stop_token="runagent-$(openssl rand -hex 16)"
         echo "::group::agent steps"
         echo "::stop-commands::$stop_token"
@@ -213,7 +223,7 @@ runs:
           --allowedTools "$AGENT_ALLOWED" \
           --disallowedTools "$AGENT_DISALLOWED" \
           --output-format stream-json --verbose \
-          "${schema[@]}" 2>"$err" \
+          "${schema[@]}" "${turns[@]}" 2>"$err" \
           | tee -p "$events" \
           | jq -n -R -r --unbuffered -f "$ACTION_DIR/stream-log.jq"
         statuses=("${PIPESTATUS[@]}")

@@ -75,6 +75,7 @@ jobs:
           task: retro
           stack: ${{ inputs.stack }}
           json-schema: ${{ steps.contract.outputs.json-schema }}
+          max-turns: "80"
 
       - name: Validate and file the retro report
         id: post
