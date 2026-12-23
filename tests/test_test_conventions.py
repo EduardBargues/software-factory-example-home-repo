@@ -7,9 +7,7 @@ GOOD = "def test_when_ok():\n    given.x()\n    when.y()\n    then.z()\n"
 
 
 PERMITTED_IMPORTS = (
-    "from pkg import __version__\n"
-    "from tests.dsl import _scenario\n"
-    "from .dsl import _helper\n"
+    "from pkg import __version__\nfrom tests.dsl import _scenario\nfrom .dsl import _helper\n"
 )
 
 
