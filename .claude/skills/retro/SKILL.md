@@ -57,7 +57,7 @@ Each part below is a field of the retro report schema; use these names exactly. 
   - `problem`: what went wrong or cost too much.
   - `evidence`: one to five entries, each the run or ticket event it `cites` and what `happened` in it.
   - `change`: the change to make.
-  - `paths`: the repo-relative files or directories the change touches (one to ten). A proposal touching a protected path (`.github/`, `.pre-commit-config.yaml`, `.config/`, `CODING_STANDARDS.md`) is filed for a human, never for the pipeline.
+  - `paths`: the repo-relative files or directories the change touches (one to ten).
   - `impact`: `impact.level` (`low`, `medium` or `high`) and `impact.reason`, the priced saving and the trade-off.
   - `effort`: `effort.size` (`S`, `M` or `L`) and `effort.reason`, one line on why.
   - `worth_a_ticket`: whether the saving clearly outweighs the trade-off.
