@@ -19,6 +19,7 @@ Done when you hold the ticket's title, what to build and its acceptance criteria
 Read the repo's `CLAUDE.md` and `GLOSSARY.md`, then make the **smallest** change that correctly implements the ticket.
 
 - Match the surrounding code's conventions and use the `GLOSSARY.md` terms exactly.
+- Write no code comments or docstrings (hub ADR-0011); existing ones are grandfathered, not a convention to match.
 - Where a test seam exists, call the Skill tool with "tdd" and work red-green-refactor at that seam.
 - Aim for a correct first draft. The review task enforces `CODING_STANDARDS.md`, so leave polishing to it.
 - Run the typecheck and the test files you touch as you go, and the full suite once at the end.
