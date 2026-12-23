@@ -44,7 +44,7 @@ test("bodies are collapsed to one line and cut short; headings in them can't bre
   const out = renderTicketIndex([issue(1, { body: `## Fake\n${"x".repeat(900)}` })], 9, NOW);
   const body = out.split("\n")[5] ?? "";
   assert.ok(body.startsWith("Fake x"), body);
-  assert.ok(body.length <= 501, String(body.length));
+  assert.equal(body.length, 201, String(body.length));
   assert.ok(body.endsWith("…"));
 });
 

@@ -3,7 +3,7 @@ import { z } from "zod";
 export const TICKET_INDEX_FIELDS = "number,title,state,closedAt,body";
 export const TICKET_INDEX_LIMIT = 300;
 export const RECENT_DAYS = 90;
-const BODY_MAX = 500;
+const BODY_MAX = 200;
 
 const issues = z.array(
   z.object({
