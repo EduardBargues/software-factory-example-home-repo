@@ -2,7 +2,7 @@ import { messageOf } from "./errors.ts";
 import type { Gh } from "./gh.ts";
 import { protectedOf } from "./protected-paths.ts";
 import { inline } from "./report-core.ts";
-import { rankProposals, renderProposalBody } from "./retro-report.ts";
+import { rankProposals, renderProposalBody, splitByWorth } from "./retro-report.ts";
 import type { RetroProposal } from "./retro-report.ts";
 
 export type RetroOrigin = {
@@ -62,8 +62,7 @@ export function renderRetroTicket(
   { origin, summary }: RetroFiling,
   filed: readonly { proposal: RetroProposal; filed: Filed }[],
 ): Issue {
-  const worth = filed.filter((f) => f.proposal.worth_a_ticket);
-  const skipped = filed.filter((f) => !f.proposal.worth_a_ticket);
+  const { worth, skipped } = splitByWorth(filed, (f) => f.proposal);
   const list = (fs: typeof filed): string[] => fs.map((f) => entry(f.proposal, f.filed));
   const title = origin.ticket
     ? `Retro: #${origin.ticket.number} "${inline(origin.ticket.title)}"`

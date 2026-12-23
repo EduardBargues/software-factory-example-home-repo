@@ -123,6 +123,16 @@ export function renderProposalBody(p: RetroProposal): string {
   ].join("\n");
 }
 
+export function splitByWorth<T>(
+  items: readonly T[],
+  proposalOf: (x: T) => RetroProposal,
+): { worth: T[]; skipped: T[] } {
+  return {
+    worth: items.filter((x) => proposalOf(x).worth_a_ticket),
+    skipped: items.filter((x) => !proposalOf(x).worth_a_ticket),
+  };
+}
+
 const section = (heading: string, ps: readonly RetroProposal[]): string[] => [
   "",
   `## ${heading}`,
@@ -130,8 +140,7 @@ const section = (heading: string, ps: readonly RetroProposal[]): string[] => [
 ];
 
 function renderRanked(summary: string, ranked: readonly RetroProposal[]): string {
-  const worth = ranked.filter((p) => p.worth_a_ticket);
-  const skipped = ranked.filter((p) => !p.worth_a_ticket);
+  const { worth, skipped } = splitByWorth(ranked, (p) => p);
   return [
     inline(summary),
     ...section("Proposals", worth),
