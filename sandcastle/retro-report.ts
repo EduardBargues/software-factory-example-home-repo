@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { inline, leakErrors, parseJson, text, zodErrors } from "./report-core.ts";
+import { OWNER_REPO, inline, leakErrors, parseJson, text, zodErrors } from "./report-core.ts";
 import type { CheckerOptions } from "./report-core.ts";
 
 const RETRO_LAYERS = [
@@ -15,7 +15,7 @@ const RETRO_LAYERS = [
 const IMPACT_LEVELS = ["low", "medium", "high"] as const;
 const EFFORT_SIZES = ["S", "M", "L"] as const;
 
-const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+const REPO_RE = new RegExp(`^${OWNER_REPO}$`);
 
 const proposalShape = z.strictObject({
   title: text(120, "The proposal as a ticket title."),
