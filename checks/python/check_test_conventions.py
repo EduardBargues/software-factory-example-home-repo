@@ -30,15 +30,31 @@ def check_test(fn: ast.FunctionDef | ast.AsyncFunctionDef, path: str) -> list[st
     return errors
 
 
+def is_private(name: str) -> bool:
+    return name.startswith("_") and not (name.startswith("__") and name.endswith("__"))
+
+
+def check_import(node: ast.ImportFrom, path: str) -> list[str]:
+    module = node.module or ""
+    if node.level or module.split(".")[0] == "tests":
+        return []
+    return [
+        f"{path}:{node.lineno}: import only public names from the package, not '{alias.name}'"
+        for alias in node.names
+        if is_private(alias.name)
+    ]
+
+
 def check_file(path: str) -> list[str]:
     with open(path, encoding="utf-8") as source:
         tree = ast.parse(source.read(), filename=path)
-    return [
-        error
-        for node in ast.walk(tree)
-        if isinstance(node, TEST_DEFS) and node.name.startswith("test")
-        for error in check_test(node, path)
-    ]
+    errors: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            errors.extend(check_import(node, path))
+        elif isinstance(node, TEST_DEFS) and node.name.startswith("test"):
+            errors.extend(check_test(node, path))
+    return errors
 
 
 def main(argv: list[str] | None = None) -> int:
