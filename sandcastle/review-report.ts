@@ -17,7 +17,7 @@ const shape = z
       )
       .max(10)
       .describe(
-        "Every fix you committed on this branch (A); empty if you committed nothing. The runner checks it against the branch. List each finding here or in left, never both.",
+        "Every fix you committed on this branch (FIX); empty if you committed nothing. The runner checks it against the branch. List each finding here or in left, never both.",
       ),
     left: z
       .array(
@@ -25,7 +25,7 @@ const shape = z
           kind: z
             .enum(["blocking", "judgment", "risk"])
             .describe(
-              "blocking: a structural violation you will not fix (B). judgment: a human call you left unchanged (C). risk: a remaining risk for the human.",
+              "blocking: a CODING_STANDARDS.md violation you did not fix (BLOCK). judgment: a human call you left unchanged (LEAVE), never a CODING_STANDARDS.md violation. risk: a remaining risk for the human.",
             ),
           path: repoPath
             .nullable()
