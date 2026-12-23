@@ -1,5 +1,7 @@
 export const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
+export const firstLineOf = (e: unknown): string => messageOf(e).split("\n")[0] ?? "";
+
 export const exitStatusOf = (e: unknown): number => {
   const status: unknown =
     e !== null && typeof e === "object" && "status" in e ? e.status : undefined;

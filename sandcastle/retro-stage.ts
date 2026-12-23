@@ -1,6 +1,6 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { messageOf } from "./errors.ts";
+import { firstLineOf } from "./errors.ts";
 import { jsonLines } from "./gh.ts";
 import type { Gh } from "./gh.ts";
 import {
@@ -208,9 +208,7 @@ export function stageRetro(
         "databaseId,displayTitle,conclusion,headBranch",
       ]);
     } catch (err) {
-      lookupErrors.push(
-        `${task}: could not list its workflow runs (${messageOf(err).split("\n")[0]})`,
-      );
+      lookupErrors.push(`${task}: could not list its workflow runs (${firstLineOf(err)})`);
       return [];
     }
     return runs
@@ -261,7 +259,7 @@ export function stageRetro(
       ]);
       kept.push(a);
     } catch (err) {
-      missing.push(`${a.name}: download failed (${messageOf(err).split("\n")[0]})`);
+      missing.push(`${a.name}: download failed (${firstLineOf(err)})`);
     }
   }
   for (const f of local) copyFileSync(join(logsDir, f), join(stageDir, "runs", "local", f));
@@ -277,7 +275,7 @@ export function stageRetro(
     diff = gh(["pr", "diff", String(pr.number), "-R", repo]);
   } catch (err) {
     diff = "";
-    missing.push(`diff: gh pr diff failed (${messageOf(err).split("\n")[0]})`);
+    missing.push(`diff: gh pr diff failed (${firstLineOf(err)})`);
   }
   writeFileSync(join(stageDir, "diff.patch"), diff, "utf8");
   writeFileSync(join(stageDir, "runs.md"), renderRunsIndex({ kept, local, missing }), "utf8");

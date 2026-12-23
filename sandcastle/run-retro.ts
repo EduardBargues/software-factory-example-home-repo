@@ -5,7 +5,7 @@ import { seatbelt } from "@ai-hero/sandcastle/sandboxes/seatbelt";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { homedir } from "node:os";
-import { messageOf } from "./errors.ts";
+import { firstLineOf, messageOf } from "./errors.ts";
 import { gh } from "./gh.ts";
 import { postRetro } from "./retro-post.ts";
 import type { Posted } from "./retro-post.ts";
@@ -139,7 +139,7 @@ try {
   filed = postRetro({ origin, summary: report.summary, proposals: report.proposals }, gh);
 } catch (err) {
   console.error(`[retro] PR #${rawPr.number}: filing failed — ${messageOf(err)}`);
-  runRecord.fail(`filing failed: ${messageOf(err).split("\n")[0]}`);
+  runRecord.fail(`filing failed: ${firstLineOf(err)}`);
   process.exit(1);
 }
 runRecord.end(
