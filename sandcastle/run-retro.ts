@@ -7,7 +7,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { homedir } from "node:os";
 import { messageOf } from "./errors.ts";
-import { gh } from "./gh.ts";
+import { gh, jsonLines } from "./gh.ts";
 import {
   cycleRuns,
   cycleTargets,
@@ -29,6 +29,7 @@ import type {
   WorkflowRun,
 } from "./retro-cycle.ts";
 import { postRetro } from "./retro-post.ts";
+import type { Posted } from "./retro-post.ts";
 import { buildRetroReport, retroJsonSchema } from "./retro-report.ts";
 import { recordRunOnExit, repoOf } from "./run-summary.ts";
 import { hubSkills } from "./sandbox-provisioning.ts";
@@ -76,11 +77,7 @@ function parseArgs(argv: string[]): { repo: string | null; pr: string; post: boo
 const { pr: prArg, repo: repoArg, post } = parseArgs(process.argv.slice(2));
 const repoArgs = repoArg ? ["-R", repoArg] : [];
 const json = <T>(args: string[]): T => JSON.parse(gh(args)) as T;
-const jsonLines = <T>(args: string[]): T[] =>
-  gh(args)
-    .split("\n")
-    .filter((l) => l.trim())
-    .map((l) => JSON.parse(l) as T);
+const lines = <T>(args: string[]): T[] => jsonLines<T>(gh(args));
 
 type RawPr = {
   number: number;
@@ -125,7 +122,7 @@ const TIMELINE_JQ =
   '.[] | {event, at: (.created_at // .submitted_at // .author.date), actor: (.actor.login // .user.login // .author.name), label: .label.name, body, source: (if .source.issue then "#\\(.source.issue.number) \\(.source.issue.title)" else null end)}';
 
 const timelineOf = (n: number): TimelineEvent[] =>
-  jsonLines<TimelineEvent>([
+  lines<TimelineEvent>([
     "api",
     `repos/${repo}/issues/${n}/timeline`,
     "--paginate",
@@ -155,7 +152,7 @@ const pr: Pr = {
       body: c.body,
       at: c.createdAt,
     })),
-    ...jsonLines<Comment>([
+    ...lines<Comment>([
       "api",
       `repos/${repo}/pulls/${rawPr.number}/comments`,
       "--paginate",
@@ -266,7 +263,7 @@ function workflowRuns(task: CycleTask): WorkflowRun[] {
     .map((r) => ({ task, id: r.databaseId, conclusion: r.conclusion || "in progress" }));
 }
 
-const artifacts = jsonLines<Artifact>([
+const artifacts = lines<Artifact>([
   "api",
   `repos/${repo}/actions/artifacts?per_page=100`,
   "--paginate",
@@ -396,7 +393,7 @@ if (!post) {
   process.exit(0);
 }
 
-let filed: ReturnType<typeof postRetro>;
+let filed: Posted;
 try {
   filed = postRetro(
     {
@@ -427,6 +424,10 @@ try {
   runRecord.fail(`filing failed: ${messageOf(err).split("\n")[0]}`);
   process.exit(1);
 }
-runRecord.end("report", `filed ${filed.ticket.url} with ${filed.subIssues.length} sub-issues`);
+runRecord.end(
+  "report",
+  `filed ${filed.ticket.url} with ${filed.subIssues.length} sub-issues, ${filed.recurred.length} seen before`,
+);
 console.error(`[retro] filed ${filed.ticket.url}`);
 for (const s of filed.subIssues) console.error(`  - ${s.url}`);
+for (const s of filed.recurred) console.error(`  - ${s.url} (seen before: commented)`);

@@ -41,12 +41,35 @@ const proposal = (over: Partial<RetroProposal> = {}): RetroProposal => ({
 
 type Call = { args: string[]; create: boolean | undefined };
 
-function fakeGh(): { gh: Gh; calls: Call[] } {
+type OpenIssue = {
+  repo: string;
+  number: number;
+  title: string;
+  labels: string[];
+  state?: "open" | "closed";
+};
+
+function fakeGh(issues: OpenIssue[] = []): { gh: Gh; calls: Call[] } {
   const calls: Call[] = [];
   let next = 100;
   const gh: Gh = (args, opts) => {
     calls.push({ args, create: opts?.create });
     if (args.some((a) => a.endsWith("/sub_issues"))) return "{}";
+    const list = args[1]?.match(/^repos\/(.+)\/issues\?state=open&labels=retro/);
+    if (list)
+      return issues
+        .filter((o) => o.repo === list[1] && (o.state ?? "open") === "open")
+        .map((o) =>
+          JSON.stringify({
+            id: o.number * 10,
+            number: o.number,
+            url: `https://x/issues/${o.number}`,
+            title: o.title,
+            labels: o.labels,
+          }),
+        )
+        .join("\n");
+    if (args[3]?.endsWith("/comments")) return JSON.stringify({ url: `https://x/c/${next++}` });
     const n = next++;
     return JSON.stringify({ id: n * 10, number: n, url: `https://x/issues/${n}` });
   };
@@ -58,7 +81,10 @@ const field = (args: string[], key: string): string[] =>
     .filter((a, i) => args[i - 1] === "-f" && a.startsWith(`${key}=`))
     .map((a) => a.slice(key.length + 1));
 
-const creates = (calls: Call[]): Call[] => calls.filter((c) => c.args[3]?.endsWith("/issues"));
+const posts = (calls: Call[]): Call[] => calls.filter((c) => c.args[2] === "POST");
+
+const creates = (calls: Call[]): Call[] =>
+  posts(calls).filter((c) => c.args[3]?.endsWith("/issues"));
 
 test("--post files one sub-issue per proposal in its own repo, then the retro ticket, then links each", () => {
   const { gh, calls } = fakeGh();
@@ -76,7 +102,7 @@ test("--post files one sub-issue per proposal in its own repo, then the retro ti
   };
   const out = postRetro(filing, gh);
   assert.deepEqual(
-    calls.map((c) => c.args[3]),
+    posts(calls).map((c) => c.args[3]),
     [
       "repos/owner/child/issues",
       "repos/owner/hub/issues",
@@ -85,9 +111,11 @@ test("--post files one sub-issue per proposal in its own repo, then the retro ti
       "repos/owner/child/issues/102/sub_issues",
     ],
   );
-  assert.ok(calls.every((c) => c.create === true));
+  assert.ok(posts(calls).every((c) => c.create === true));
   assert.deepEqual(
-    calls.slice(3).map((c) => c.args.at(-1)),
+    posts(calls)
+      .slice(3)
+      .map((c) => c.args.at(-1)),
     ["sub_issue_id=1000", "sub_issue_id=1010"],
   );
   assert.equal(out.ticket.number, 102);
@@ -197,7 +225,7 @@ test("a retro with no proposals files the retro ticket saying so, and no sub-iss
   assert.match(body, /- Ticket: none \(the PR names no closing issue\)/);
 });
 
-test("a failed filing names every issue it already filed", () => {
+test("a failed filing names every issue and comment it already posted", () => {
   const { gh: ok } = fakeGh();
   const gh: Gh = (args, opts) => {
     if (args.some((a) => a.endsWith("/sub_issues"))) throw new Error("HTTP 422: cannot link");
@@ -205,6 +233,102 @@ test("a failed filing names every issue it already filed", () => {
   };
   assert.throws(
     () => postRetro({ origin: origin(), summary: "s", proposals: [proposal()] }, gh),
-    /^Error: HTTP 422: cannot link; already filed: https:\/\/x\/issues\/100, https:\/\/x\/issues\/101$/,
+    /^Error: HTTP 422: cannot link; already posted: https:\/\/x\/issues\/100, https:\/\/x\/issues\/101$/,
+  );
+});
+
+const SUB_LABELS = ["retro", "impact:medium", "effort:S"];
+
+test("a proposal matching an open retro sub-issue comments its evidence and origin there instead of filing", () => {
+  const { gh, calls } = fakeGh([
+    { repo: "owner/child", number: 40, title: "lint bans  bare except", labels: SUB_LABELS },
+  ]);
+  const out = postRetro(
+    {
+      origin: origin(),
+      summary: "s",
+      proposals: [proposal({ evidence: [{ cites: "review run 1", happened: "fixed it again" }] })],
+    },
+    gh,
+  );
+  assert.deepEqual(
+    posts(calls).map((c) => c.args[3]),
+    ["repos/owner/child/issues", "repos/owner/child/issues/40/comments"],
+  );
+  assert.ok(posts(calls).every((c) => c.create === true));
+  const comment = field(posts(calls)[1]!.args, "body")[0] ?? "";
+  assert.match(
+    comment,
+    /^Seen again in the retro of owner\/child#7 "Poll skips closed issues", PR owner\/child#9 .+, listed in https:\/\/x\/issues\/100\.\n/,
+  );
+  assert.ok(comment.includes("  - review run 1: fixed it again"), comment);
+  assert.deepEqual(out.subIssues, []);
+  assert.deepEqual(
+    out.recurred.map((s) => `${s.repo}#${s.number}`),
+    ["owner/child#40"],
+  );
+  const ticket = field(creates(calls).at(-1)!.args, "body")[0] ?? "";
+  assert.ok(
+    ticket.includes(
+      '1. owner/child#40 "lint bans bare except" — impact medium · effort S · seen before',
+    ),
+    ticket,
+  );
+});
+
+test("a proposal matching only a closed retro sub-issue, a retro ticket or another repo's issue files a new one", () => {
+  const { gh, calls } = fakeGh([
+    { repo: "owner/child", number: 41, title: "Lint bans bare except", labels: ["retro"] },
+    {
+      repo: "owner/child",
+      number: 43,
+      title: "Lint bans bare except",
+      labels: SUB_LABELS,
+      state: "closed",
+    },
+    { repo: "owner/hub", number: 42, title: "Lint bans bare except", labels: SUB_LABELS },
+  ]);
+  const out = postRetro({ origin: origin(), summary: "s", proposals: [proposal()] }, gh);
+  assert.ok(
+    calls.some((c) => c.args[1]?.startsWith("repos/owner/child/issues?state=open&labels=retro")),
+  );
+  assert.deepEqual(
+    posts(calls).map((c) => c.args[3]),
+    [
+      "repos/owner/child/issues",
+      "repos/owner/child/issues",
+      "repos/owner/child/issues/101/sub_issues",
+    ],
+  );
+  assert.deepEqual(out.recurred, []);
+  assert.equal(out.subIssues.length, 1);
+});
+
+test("two proposals with one title in the same retro file one sub-issue and comment on it", () => {
+  const { gh, calls } = fakeGh();
+  const out = postRetro(
+    {
+      origin: origin(),
+      summary: "s",
+      proposals: [proposal(), proposal({ title: "LINT bans bare except" })],
+    },
+    gh,
+  );
+  assert.deepEqual(
+    posts(calls).map((c) => c.args[3]),
+    [
+      "repos/owner/child/issues",
+      "repos/owner/child/issues",
+      "repos/owner/child/issues/100/comments",
+      "repos/owner/child/issues/101/sub_issues",
+    ],
+  );
+  assert.deepEqual(
+    out.subIssues.map((s) => s.number),
+    [100],
+  );
+  assert.deepEqual(
+    out.recurred.map((s) => s.number),
+    [100],
   );
 });
