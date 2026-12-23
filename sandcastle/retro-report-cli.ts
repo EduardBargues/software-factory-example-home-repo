@@ -11,7 +11,7 @@ import { stageRetro, viewPr } from "./retro-stage.ts";
 const USAGE =
   "usage: retro-report-cli.ts schema | render <report-file> <body-file> | stage <pr> <repo> <origin-file> | post <report-file> <origin-file>";
 
-const [command, a, b, c] = process.argv.slice(2);
+const [command, ...args] = process.argv.slice(2);
 
 function validated(reportFile: string): Extract<RetroResult, { ok: true }> {
   const result = buildRetroReport(readFileSync(reportFile, "utf8"), {
@@ -28,19 +28,22 @@ function validated(reportFile: string): Extract<RetroResult, { ok: true }> {
 
 if (command === "schema") {
   process.stdout.write(`${retroJsonSchema}\n`);
-} else if (command === "render" && a && b) {
-  const result = validated(a);
-  writeFileSync(b, `${result.body}\n`, "utf8");
+} else if (command === "render" && args.length === 2) {
+  const [reportFile, bodyFile] = args as [string, string];
+  const result = validated(reportFile);
+  writeFileSync(bodyFile, `${result.body}\n`, "utf8");
   process.stdout.write(`${result.proposals.length}\n`);
-} else if (command === "stage" && a && b && c) {
-  const origin = stageRetro(gh, viewPr(gh, a, b), {
+} else if (command === "stage" && args.length === 3) {
+  const [pr, repo, originFile] = args as [string, string, string];
+  const origin = stageRetro(gh, viewPr(gh, pr, repo), {
     stageDir: join(".factory", "retro"),
     logsDir: join(".sandcastle", "logs"),
   });
-  writeFileSync(c, `${JSON.stringify(origin)}\n`, "utf8");
-} else if (command === "post" && a && b) {
-  const result = validated(a);
-  const origin = JSON.parse(readFileSync(b, "utf8")) as RetroOrigin;
+  writeFileSync(originFile, `${JSON.stringify(origin)}\n`, "utf8");
+} else if (command === "post" && args.length === 2) {
+  const [reportFile, originFile] = args as [string, string];
+  const result = validated(reportFile);
+  const origin = JSON.parse(readFileSync(originFile, "utf8")) as RetroOrigin;
   const posted = postRetro({ origin, summary: result.summary, proposals: result.proposals }, gh);
   console.error(
     `filed ${posted.ticket.url} with ${posted.subIssues.length} sub-issues, ${posted.recurred.length} seen before`,
