@@ -69,7 +69,7 @@ A PR moves **draft → in review → ready for human review** or **changes requi
 
 ## Feedback loop
 
-- **Retro (`/retro`)** — the task that audits a session or a ticket's **cycle** (explore → implement → review, ending when the PR is merged or closed) and ends in a **retro report**: every finding as a proposal naming the cheapest layer where a change would have caught it, ranked by impact over effort (ADR-0016).
+- **Retro (`/retro`)** — the task that audits an interactive session or a ticket's **cycle** (explore → implement → review, ending when the PR is merged or closed) and ends in a **retro report**: every finding as a proposal naming the cheapest layer where a change would have caught it, ranked by impact over effort (ADR-0016).
 - **Lint baseline** — the committed per-file count of a lint rule's known violations. Counts may only go down, and any new violation fails. The lint rule ratchet works it down to zero. _Avoid: allowlist, ignore file._
 - **Lint rule ratchet** — the workflow to roll a new lint rule over an existing repo: each day fix one failing case, until the rule is safe everywhere.
 - **Regression guard** — a test added with a bug fix. It stops the bug from returning.

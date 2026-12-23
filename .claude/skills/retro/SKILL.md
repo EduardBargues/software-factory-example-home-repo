@@ -1,9 +1,9 @@
 ---
 name: retro
-description: "Run a retrospective over a coding session or a ticket's cycle and rank improvements to the factory by impact over effort, as a retro report. Use when the user asks for a retro, or when a factory retro run names this skill."
+description: "Run a retrospective over an interactive session or a ticket's cycle and rank improvements to the factory by impact over effort, as a retro report. Use when the user asks for a retro, or when a factory retro run names this skill."
 ---
 
-Audit one session or **cycle** (a ticket's explore → implement → review, ending when its PR is merged or closed) and produce the **retro report**: improvements to the coding agent's **environment** that make future runs cheaper or safer.
+Audit one interactive session or **cycle** (a ticket's explore → implement → review, ending when its PR is merged or closed) and produce the **retro report**: improvements to the coding agent's **environment** that make future runs cheaper or safer.
 
 ## 1. Read the inputs
 
