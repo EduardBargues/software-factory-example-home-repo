@@ -115,7 +115,29 @@ export type ExploreResult =
   | { ok: true; comment: string; verdict: Verdict }
   | { ok: false; errors: string[] };
 
-export const exploreJsonSchema = JSON.stringify(shape.toJSONSchema({ target: "draft-07" }));
+const verdictIs = (rule: Record<string, unknown>) => ({
+  properties: { verdict: { properties: { value: rule } } },
+});
+
+const CONDITIONAL = ["if", "then", "else"] as const;
+
+const ifThen = (...parts: unknown[]): Record<string, unknown> =>
+  Object.fromEntries(parts.map((part, i) => [CONDITIONAL[i], part]));
+
+export const exploreJsonSchema = JSON.stringify({
+  ...shape.toJSONSchema({ target: "draft-07" }),
+  ...ifThen(
+    { properties: { duplicates: { minItems: 1 } }, required: ["duplicates"] },
+    verdictIs({ const: "needs-a-human" }),
+    ifThen(
+      {
+        properties: { readiness: { properties: { ready: { const: false } }, required: ["ready"] } },
+        required: ["readiness"],
+      },
+      verdictIs({ not: { const: "easy-call" } }),
+    ),
+  ),
+});
 
 export function renderReport(r: ExploreReport): string {
   return [
