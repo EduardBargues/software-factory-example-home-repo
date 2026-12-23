@@ -13,6 +13,7 @@ const TASKS: Record<string, string> = {
   explore: "run-explore.ts",
   implement: "run-implement.ts",
   review: "run-review.ts",
+  retro: "run-retro.ts",
   poll: "poll.ts",
 };
 
