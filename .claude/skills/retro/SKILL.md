@@ -47,7 +47,7 @@ Done when every candidate has a priced saving and a trade-off.
 
 ## 4. Fill the report
 
-Each part below is a field of the retro report schema; use these names exactly. Every candidate becomes a proposal: leave none out, however small, hard or low-value; the human picks which to tackle. A candidate with thin evidence is still listed, and says so.
+Each part below is a field of the retro report schema; use these names exactly. Every candidate becomes a proposal: leave none out, however small, hard or low-value; the human picks which to tackle. A candidate with thin evidence is still listed, and says so. A candidate already fixed since the cycle (check the target repo's history after the PR closed) is no proposal: name its fix in `summary`.
 
 - **`summary`** — the cycle and what you found, in one or two sentences.
 - **`proposals`** — one entry per candidate; empty when the cycle shows nothing to improve. Each has:
