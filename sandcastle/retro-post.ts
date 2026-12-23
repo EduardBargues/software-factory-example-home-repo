@@ -19,7 +19,7 @@ export type RetroFiling = { origin: RetroOrigin; summary: string; proposals: Ret
 export type Issue = { repo: string; title: string; body: string; labels: string[] };
 export type Filed = { repo: string; id: number; number: number; url: string };
 
-export const RETRO_LABEL = "retro";
+const RETRO_LABEL = "retro";
 
 const ref = (repo: string, number: number, title: string): string =>
   `${repo}#${number} "${inline(title)}"`;
@@ -29,7 +29,7 @@ const originRef = (o: RetroOrigin): string =>
     ? `${ref(o.repo, o.ticket.number, o.ticket.title)}, PR ${ref(o.repo, o.pr.number, o.pr.title)}`
     : `PR ${ref(o.repo, o.pr.number, o.pr.title)}`;
 
-export const retroLabels = (p: RetroProposal): string[] => [
+const retroLabels = (p: RetroProposal): string[] => [
   RETRO_LABEL,
   `impact:${p.impact.level}`,
   `effort:${p.effort.size}`,
@@ -55,8 +55,10 @@ export function renderSubIssue(p: RetroProposal, origin: RetroOrigin): Issue {
   };
 }
 
+const forHuman = (p: RetroProposal): boolean => protectedOf(p.paths).length > 0;
+
 const entry = (p: RetroProposal, filed: Filed): string =>
-  `1. ${ref(filed.repo, filed.number, p.title)} — impact ${p.impact.level} · effort ${p.effort.size}${protectedOf(p.paths).length ? " · for a human" : ""}`;
+  `1. ${ref(filed.repo, filed.number, p.title)} — impact ${p.impact.level} · effort ${p.effort.size}${forHuman(p) ? " · for a human" : ""}`;
 
 export function renderRetroTicket(
   { origin, summary }: RetroFiling,
