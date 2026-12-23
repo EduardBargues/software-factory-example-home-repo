@@ -1,10 +1,10 @@
-import { TASKS } from "./run-summary.ts";
+import { TARGET_KIND, TASKS } from "./run-summary.ts";
 
 export const REVIEW_MARKER = "## Automated review";
 export const FACTORY_AUTHOR = "software-factory";
 
 export type CycleTask = Exclude<(typeof TASKS)[number], "retro">;
-const CYCLE_TASKS: readonly CycleTask[] = TASKS.filter((t): t is CycleTask => t !== "retro");
+export const CYCLE_TASKS: readonly CycleTask[] = TASKS.filter((t): t is CycleTask => t !== "retro");
 
 export type Comment = { author: string; body: string; at: string };
 export type Commit = { oid: string; headline: string; at: string; authors: string[] };
@@ -69,12 +69,14 @@ export function afterReview(pr: Pr): {
   commits: Commit[];
   comments: Comment[];
 } {
-  const review = pr.comments.filter(isReview).at(-1);
-  if (!review) return { reviewAt: null, report: null, commits: [], comments: [] };
-  const after = (at: string): boolean => at > review.at;
+  const reviews = pr.comments.filter(isReview);
+  const first = reviews[0];
+  const latest = reviews.at(-1);
+  if (!first || !latest) return { reviewAt: null, report: null, commits: [], comments: [] };
+  const after = (at: string): boolean => at > first.at;
   return {
-    reviewAt: review.at,
-    report: review.body,
+    reviewAt: first.at,
+    report: latest.body,
     commits: pr.commits.filter((c) => after(c.at) && !c.authors.includes(FACTORY_AUTHOR)),
     comments: pr.comments.filter((c) => after(c.at) && !isReview(c)),
   };
@@ -127,6 +129,8 @@ export function renderPr(pr: Pr): string {
     "",
     "## After review (human)",
     "",
+    "Commits by commit date after the first review report; a commit made earlier and pushed later shows only in the timeline.",
+    "",
     "### Commits",
     list(after.commits.map(commitLine)),
     "",
@@ -151,7 +155,7 @@ export function renderTicket(t: Ticket): string {
   ].filter((l): l is string => l !== null);
   const edits = t.edits.flatMap((e) => [
     "",
-    `### ${e.at} by ${e.editor ?? "?"} (earlier version)`,
+    `### ${e.at} by ${e.editor ?? "?"} (body as of this edit)`,
     "",
     e.diff ?? "(empty)",
   ]);
@@ -179,33 +183,44 @@ export function renderTicket(t: Ticket): string {
   ].join("\n");
 }
 
+export type CycleTarget = { task: CycleTask; target: number; prefix: string };
+
+export function cycleTargets(ticket: number | null, pr: number): CycleTarget[] {
+  return CYCLE_TASKS.flatMap((task) => {
+    const target = TARGET_KIND[task] === "pr" ? pr : ticket;
+    return target === null ? [] : [{ task, target, prefix: `run-${task}-${target}-` }];
+  });
+}
+
 export function cycleRuns(input: {
-  ticket: number;
+  ticket: number | null;
   pr: number;
   artifacts: readonly Artifact[];
   workflowRuns: readonly WorkflowRun[];
   local: readonly string[];
 }): { kept: Artifact[]; missing: string[] } {
-  const targetOf = (task: CycleTask): number => (task === "review" ? input.pr : input.ticket);
+  const targets = cycleTargets(input.ticket, input.pr);
   const ours = input.artifacts.filter((a) => {
     const m = ARTIFACT_RE.exec(a.name);
-    const task = CYCLE_TASKS.find((t) => t === m?.[1]);
-    return task !== undefined && Number(m?.[2]) === targetOf(task);
+    return targets.some((t) => t.task === m?.[1] && t.target === Number(m?.[2]));
   });
   const withArtifact = new Set(ours.map((a) => a.runId));
   const missing = [
     ...ours.filter((a) => a.expired).map((a) => `${a.name}: the artifact expired`),
     ...input.workflowRuns
       .filter((r) => !withArtifact.has(r.id))
-      .map((r) => `${r.task} run ${r.id} (${r.conclusion}): no kept artifact`),
-    ...CYCLE_TASKS.filter((task) => {
-      const prefix = `run-${task}-${targetOf(task)}-`;
-      return (
-        !ours.some((a) => a.name.startsWith(prefix)) &&
-        !input.workflowRuns.some((r) => r.task === task) &&
-        !input.local.some((f) => f.startsWith(prefix))
-      );
-    }).map((task) => `${task}: no run found for #${targetOf(task)}`),
+      .map(
+        (r) =>
+          `${r.task} run ${r.id} (${r.conclusion}): no kept artifact (the agent may not have run)`,
+      ),
+    ...targets
+      .filter(
+        ({ task, prefix }) =>
+          !ours.some((a) => a.name.startsWith(prefix)) &&
+          !input.workflowRuns.some((r) => r.task === task) &&
+          !input.local.some((f) => f.startsWith(prefix)),
+      )
+      .map(({ task, target }) => `${task}: no run found for #${target}`),
   ];
   const kept = ours.filter((a) => !a.expired).sort((a, b) => a.runId - b.runId);
   return { kept, missing };

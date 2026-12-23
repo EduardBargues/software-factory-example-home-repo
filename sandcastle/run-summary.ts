@@ -5,7 +5,12 @@ import { zodErrors } from "./report-core.ts";
 
 export const TASKS = ["explore", "implement", "review", "retro"] as const;
 
-const PR_TASKS: readonly string[] = ["review", "retro"];
+export const TARGET_KIND = {
+  explore: "issue",
+  implement: "issue",
+  review: "pr",
+  retro: "pr",
+} as const satisfies Record<(typeof TASKS)[number], "issue" | "pr">;
 
 const OUTCOMES = {
   explore: ["verdict"],
@@ -51,7 +56,7 @@ export const runSummarySchema = z
         message: `a ${s.task} run ends in ${[...allowed, "failure"].join(", ")}`,
       });
     }
-    if (s.target.kind !== (PR_TASKS.includes(s.task) ? "pr" : "issue")) {
+    if (s.target.kind !== TARGET_KIND[s.task]) {
       ctx.addIssue({
         code: "custom",
         path: ["target", "kind"],

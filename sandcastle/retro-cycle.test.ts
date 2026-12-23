@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   afterReview,
   cycleRuns,
+  cycleTargets,
   renderPr,
   renderRunsIndex,
   renderTicket,
@@ -111,7 +112,7 @@ test("the staged PR holds its outcome, review report and what the human did afte
   assert.match(md, /## Review report\n\n## Automated review/);
   assert.match(
     md,
-    /## After review \(human\)\n\n### Commits\n- 9a9a9a9a 2026-12-23T14:30:00Z Dev Person: Rename the env var\n/,
+    /## After review \(human\)\n\nCommits by commit date[^\n]*\n\n### Commits\n- 9a9a9a9a 2026-12-23T14:30:00Z Dev Person: Rename the env var\n/,
   );
   assert.match(md, /### Comments\n- 2026-12-23T15:09:00Z dev: Closing: this was a smoke test\.\n/);
   assert.match(md, /## Timeline\n- 2026-12-23T15:09:28Z closed by dev\n/);
@@ -126,7 +127,7 @@ test("the staged ticket holds its edits, label changes, comments, links and its 
   assert.match(md, /- 2026-12-23T13:55:40Z cross-referenced by bot from #144 Read poll interval\n/);
   assert.match(
     md,
-    /## Body edits\n\n### 2026-12-23T13:40:00Z by dev \(earlier version\)\n\n## What to build\nRead it\./,
+    /## Body edits\n\n### 2026-12-23T13:40:00Z by dev \(body as of this edit\)\n\n## What to build\nRead it\./,
   );
   assert.match(md, /- Blocking: #142 Scratch: startup logs the interval \(CLOSED\)/);
   assert.match(md, /## Parent #98: Spec: configurable polling\n\nThe grilling thread decided/);
@@ -184,7 +185,7 @@ test("a missing or expired run is named, and the cycle still stages", () => {
   );
   assert.deepEqual(missing, [
     "run-explore-141-100-1: the artifact expired",
-    "implement run 102 (failure): no kept artifact",
+    "implement run 102 (failure): no kept artifact (the agent may not have run)",
   ]);
 });
 
@@ -223,4 +224,30 @@ test("the runs index lists kept, local and missing runs", () => {
       "",
     ].join("\n"),
   );
+});
+
+test("a human commit between two reviews counts as after review; the report is the latest", () => {
+  const p = pr();
+  p.comments.push({ author: "dev", body: `${REVIEW}\nSecond pass.`, at: "2026-12-23T14:40:00Z" });
+  const after = afterReview(p);
+  assert.equal(after.reviewAt, "2026-12-23T14:02:33Z");
+  assert.deepEqual(
+    after.commits.map((c) => c.oid),
+    ["9a9a9a9a"],
+  );
+  assert.match(after.report ?? "", /Second pass\.$/);
+});
+
+test("with no ticket, only the PR's review runs are looked for", () => {
+  assert.deepEqual(cycleTargets(null, 144), [
+    { task: "review", target: 144, prefix: "run-review-144-" },
+  ]);
+  const { missing } = cycleRuns({
+    ticket: null,
+    pr: 144,
+    artifacts: [],
+    workflowRuns: [],
+    local: [],
+  });
+  assert.deepEqual(missing, ["review: no run found for #144"]);
 });
