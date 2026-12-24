@@ -14,7 +14,7 @@ import { buildRetroReport, retroJsonSchema } from "./retro-report.ts";
 import { recordRunOnExit, repoOf } from "./run-summary.ts";
 import { hubSkills } from "./sandbox-provisioning.ts";
 
-const MODEL = process.env.SANDCASTLE_RETRO_MODEL ?? "claude-opus-5-5";
+const MODEL = process.env.SANDCASTLE_RETRO_MODEL ?? "claude-opus-5-6";
 const STACK = "python";
 const MAX_TURNS = Number(process.env.SANDCASTLE_RETRO_MAX_TURNS ?? 80);
 

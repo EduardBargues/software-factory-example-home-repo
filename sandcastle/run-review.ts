@@ -19,7 +19,7 @@ import {
 import { buildReviewReport, reviewJsonSchema } from "./review-report.ts";
 import { protectedPathsTouched } from "./protected-paths.ts";
 
-const MODEL = process.env.SANDCASTLE_REVIEW_MODEL ?? "claude-opus-5-5";
+const MODEL = process.env.SANDCASTLE_REVIEW_MODEL ?? "claude-opus-5-6";
 const STACK = "python";
 
 const MAX_TURNS = Number(process.env.SANDCASTLE_REVIEW_MAX_TURNS ?? 250);
