@@ -1,7 +1,6 @@
 import argparse
 import json
 import os
-import subprocess
 import sys
 from pathlib import Path
 
@@ -11,6 +10,7 @@ from checks.common.comment_detection import (
     DetectionError,
     comments_in,
 )
+from checks.common.git_base import git, merge_base, text_at
 
 FIX = f"""How to fix: code comments are banned, docstrings included (home repo ADR-0011).
 There is no exception for WHY: comments. Decide what each comment is; the first match wins:
@@ -25,10 +25,6 @@ There is no exception for WHY: comments. Decide what each comment is; the first 
 Exempt tool directives (their own syntax only; any prose after them counts):
   {", ".join(EXEMPT_DIRECTIVES)}
 Never edit the baseline to make room: counts may only go down."""
-
-
-def git(*args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(["git", *args], capture_output=True, text=True, check=False)
 
 
 def tracked_files() -> list[str]:
@@ -61,34 +57,13 @@ def write_baseline(baseline: Path, counts: dict[str, int]) -> None:
     baseline.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
 
 
-def default_branch() -> str | None:
-    candidates = []
-    if pr_base := os.environ.get("GITHUB_BASE_REF"):
-        candidates.append(f"origin/{pr_base}")
-    if origin_head := git(
-        "symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD"
-    ).stdout.strip():
-        candidates.append(origin_head)
-    candidates += ["origin/main", "origin/master"]
-    for ref in candidates:
-        if git("rev-parse", "--verify", "-q", f"{ref}^{{commit}}").returncode == 0:
-            return ref
-    return None
-
-
 def base_ref() -> str:
-    if override := os.environ.get("COMMENT_BASELINE_BASE"):
-        return override
-    if branch := default_branch():
-        merge_base = git("merge-base", "HEAD", branch)
-        if merge_base.returncode == 0 and merge_base.stdout.strip():
-            return merge_base.stdout.strip()
-    return "HEAD"
+    return os.environ.get("COMMENT_BASELINE_BASE") or merge_base()
 
 
 def base_baseline(base: str, baseline: Path) -> dict[str, int] | None:
-    shown = git("show", f"{base}:./{baseline.as_posix()}")
-    return read_baseline(shown.stdout) if shown.returncode == 0 else None
+    text = text_at(base, baseline)
+    return read_baseline(text) if text is not None else None
 
 
 def renames(base: str) -> dict[str, str]:

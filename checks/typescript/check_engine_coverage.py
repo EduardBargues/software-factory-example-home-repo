@@ -3,7 +3,7 @@ import os
 import re
 from pathlib import Path
 
-from checks.common.check_comments import base_ref, git
+from checks.common.git_base import git, merge_base, text_at
 
 ENGINE = Path("sandcastle")
 BASELINE = ENGINE / "coverage-baseline.json"
@@ -42,8 +42,8 @@ def line_percent(composition_roots: set[str]) -> float:
 
 
 def base_percent(base: str) -> float | None:
-    shown = git("show", f"{base}:./{BASELINE}")
-    return float(json.loads(shown.stdout)["line_percent"]) if shown.returncode == 0 else None
+    text = text_at(base, BASELINE)
+    return float(json.loads(text)["line_percent"]) if text is not None else None
 
 
 def main() -> int:
@@ -56,7 +56,7 @@ def main() -> int:
     text = BASELINE.read_text(encoding="utf-8")
     committed = json.loads(text)
     baseline = float(committed["line_percent"])
-    base = base_ref()
+    base = merge_base()
     previous = base_percent(base)
     if previous is not None and baseline < previous:
         print(
