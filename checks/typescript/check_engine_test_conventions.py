@@ -26,6 +26,10 @@ class InvalidSeamsError(Exception):
     pass
 
 
+class InvalidRatchetListError(Exception):
+    pass
+
+
 def imports(code: list[Token]) -> Iterator[tuple[int, str, list[Token]]]:
     start = 0
     for index, token in enumerate(code):
@@ -159,8 +163,14 @@ def check_seams(seams: list[str]) -> list[str]:
 
 
 def ratchet_entries(text: str) -> list[str]:
-    files: list[str] = json.loads(text)["files"]
-    return files
+    ratchet_list: object = json.loads(text)
+    files: object = ratchet_list.get("files") if isinstance(ratchet_list, dict) else None
+    if not isinstance(files, list):
+        raise InvalidRatchetListError
+    entries = [entry for entry in files if isinstance(entry, str)]
+    if len(entries) != len(files):
+        raise InvalidRatchetListError
+    return entries
 
 
 def check_ratchet_list(entries: list[str]) -> list[str]:
@@ -189,7 +199,10 @@ def find_errors() -> list[str]:
         seams = read_seams()
     except InvalidSeamsError:
         return [f"seams in {CONFIG} must be a list of files under {ENGINE}/"]
-    entries = ratchet_entries(RATCHET_LIST.read_text(encoding="utf-8"))
+    try:
+        entries = ratchet_entries(RATCHET_LIST.read_text(encoding="utf-8"))
+    except InvalidRatchetListError:
+        return [f'{RATCHET_LIST} must be {{"files": [<test file>, ...]}}']
     errors = check_seams(seams) + check_ratchet_list(entries)
     by_module = {posixpath.dirname(seam): seam for seam in seams}
     for name in engine_files():

@@ -48,6 +48,10 @@ class _Given:
         scenario.write({str(RATCHET_LIST): ratchet_text(files)})
         scenario.git("add", "-A")
 
+    def a_ratchet_list_reading(self, scenario: Scenario, *, text: str) -> None:
+        scenario.write({str(RATCHET_LIST): text})
+        scenario.git("add", "-A")
+
     def a_deleted_ratchet_list(self, scenario: Scenario) -> None:
         scenario.git("rm", "-q", str(RATCHET_LIST))
 

@@ -361,6 +361,14 @@ def test_when_the_ratchet_list_is_deleted(scenario: Scenario) -> None:
     then.it_failed(scenario, saying=["sandcastle/unmigrated-tests.json is missing", "Restore it"])
 
 
+@pytest.mark.parametrize("text", ['["a.test.ts"]', '{"files": null}', '{"files": [1]}'])
+def test_when_the_ratchet_list_has_another_format(scenario: Scenario, text: str) -> None:
+    given.an_engine(scenario, files={PATH: GOOD}, seams=[SEAM])
+    given.a_ratchet_list_reading(scenario, text=text)
+    when.the_check_runs(scenario)
+    then.it_failed(scenario, saying=["sandcastle/unmigrated-tests.json must be"])
+
+
 def test_when_the_ratchet_list_is_first_committed(scenario: Scenario) -> None:
     given.an_engine_without_a_ratchet_list(scenario, files={"old.test.ts": OLD})
     given.a_staged_ratchet_list(scenario, files=["old.test.ts"])
