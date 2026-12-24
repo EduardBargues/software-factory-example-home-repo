@@ -31,12 +31,15 @@ PINNED_USES_VERSION = re.compile(
 type Found = tuple[int, str]
 
 
-def tokens(language: str, source: str) -> Iterator[tuple[int, _TokenType, str]]:
-    lexer = LEXERS[language](stripnl=False, ensurenl=True)
+def lexer_tokens(lexer: type[Lexer], source: str) -> Iterator[tuple[int, _TokenType, str]]:
     line = 1
-    for kind, value in lexer.get_tokens(source):
+    for kind, value in lexer(stripnl=False, ensurenl=True).get_tokens(source):
         yield line, kind, value
         line += value.count("\n")
+
+
+def tokens(language: str, source: str) -> Iterator[tuple[int, _TokenType, str]]:
+    return lexer_tokens(LEXERS[language], source)
 
 
 def lexed(language: str, source: str) -> list[Found]:

@@ -80,6 +80,7 @@ def test_when_only_a_lookalike_stands_in_for_then(scenario: Scenario, lookalike:
         ("t.assert.ok(scenario.done)", "assert through the `then` DSL, not a bare assert"),
         ("gh.mock.callCount()", "assert through `then`, not a mock .callCount"),
         ("gh.mock?.calls[0]", "assert through `then`, not a mock .calls"),
+        ("check({ posted: gh.mock.calls })", "assert through `then`, not a mock .calls"),
     ],
 )
 def test_when_an_engine_test_body_asserts_outside_then(
@@ -119,6 +120,44 @@ def test_when_a_scenario_matches_a_regular_expression(scenario: Scenario) -> Non
     given.an_engine(scenario, files={PATH: source}, seams=[SEAM])
     when.the_check_runs(scenario)
     then.it_passed(scenario)
+
+
+@pytest.mark.parametrize(
+    "argument",
+    [
+        "`see (${ticket})`, `see (${pr})`",
+        "`${JSON.stringify({ ticket: 1 })} (`",
+        "`${tickets.map((ticket) => { return `#${ticket}`; })}`",
+        'tickets.filter((ticket) => /["(`]/.test(ticket))',
+    ],
+)
+def test_when_a_scenario_holds_brackets_in_text(scenario: Scenario, argument: str) -> None:
+    source = GOOD.replace("a_report()", f"a_report({argument})")
+    given.an_engine(scenario, files={PATH: source}, seams=[SEAM])
+    when.the_check_runs(scenario)
+    then.it_passed(scenario)
+
+
+def test_when_a_scenario_name_holds_brackets_in_text(scenario: Scenario) -> None:
+    source = GOOD.replace('"when retro posts a report"', "`when retro posts (${label({ id: 1 })})`")
+    given.an_engine(scenario, files={PATH: source}, seams=[SEAM])
+    when.the_check_runs(scenario)
+    then.it_passed(scenario)
+
+
+def test_when_brackets_in_text_precede_a_broken_rule(scenario: Scenario) -> None:
+    source = GOOD.replace("a_report()", "a_report(`see (${ticket})`, `see (${pr})`)").replace(
+        "then.the_ticket_was_filed(scenario)", "t.assert.ok(scenario.done)"
+    )
+    given.an_engine(scenario, files={PATH: f"{source}{GOOD}"}, seams=[SEAM])
+    when.the_check_runs(scenario)
+    then.it_failed(
+        scenario,
+        saying=[
+            f"sandcastle/{PATH}:4: the test must use `then.`",
+            f"sandcastle/{PATH}:7: assert through the `then` DSL",
+        ],
+    )
 
 
 @pytest.mark.parametrize(

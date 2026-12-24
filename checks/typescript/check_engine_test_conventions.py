@@ -4,12 +4,9 @@ import re
 import tomllib
 from collections.abc import Iterator
 from pathlib import Path
-from typing import NamedTuple
-
-from pygments.token import Comment, Error, String, is_token_subtype
 
 from checks.common.git_base import merge_base, text_at
-from checks.common.lexed_comments import tokens
+from checks.typescript.engine_code import EDGE, Token, arguments, code_tokens
 from checks.typescript.engine_files import DSL_FILE, ENGINE, TEST_FILE, engine_files
 
 CONFIG = Path("pyproject.toml")
@@ -22,53 +19,10 @@ TEST_FUNCTIONS = ("test", "it")
 TEST_NAME = re.compile(r"[\"'`]when \S")
 DSL = ("given", "when", "then")
 MOCK_RECORDS = ("calls", "callCount", "accesses", "accessCount")
-BRACKETS = {"(": 1, "[": 1, "{": 1, "${": 1, ")": -1, "]": -1, "}": -1}
 
 
 class InvalidSeamsError(Exception):
     pass
-
-
-class Token(NamedTuple):
-    line: int
-    text: str
-    is_text: bool = False
-    is_error: bool = False
-
-    def reads(self, *texts: str) -> bool:
-        return not self.is_text and self.text in texts
-
-
-EDGE = Token(0, "")
-
-
-def code_tokens(source: str) -> list[Token]:
-    found = [
-        Token(
-            line,
-            value,
-            is_token_subtype(kind, String) and value not in BRACKETS,
-            is_token_subtype(kind, Error),
-        )
-        for line, kind, value in tokens("typescript", source)
-        if not is_token_subtype(kind, Comment)
-    ]
-    return [EDGE, *(token for token in found if token.is_text or token.text.strip()), EDGE, EDGE]
-
-
-def arguments(code: list[Token], opening: int) -> list[list[Token]]:
-    found: list[list[Token]] = [[]]
-    depth = 0
-    for token in code[opening:]:
-        depth += 0 if token.is_text else BRACKETS.get(token.text, 0)
-        if depth == 0:
-            break
-        if depth == 1 and token.reads(","):
-            found.append([])
-        else:
-            found[-1].append(token)
-    found[0] = found[0][1:]
-    return [argument for argument in found if argument]
 
 
 def imports(code: list[Token]) -> Iterator[tuple[int, str, list[Token]]]:
@@ -77,11 +31,11 @@ def imports(code: list[Token]) -> Iterator[tuple[int, str, list[Token]]]:
         previous = code[index - 1]
         if token.reads("import", "export"):
             start = index
-        if token.is_text and previous.reads("from", "import"):
+        if token.is_string and previous.reads("from", "import"):
             yield code[start].line, token.text[1:-1], code[start:index]
         elif token.reads("(") and previous.reads("import", "require"):
             target = code[index + 1]
-            quoted = target.is_text and target.text[0] in "\"'"
+            quoted = target.is_string and target.text[0] in "\"'"
             yield token.line, target.text[1:-1] if quoted else target.text, []
 
 
