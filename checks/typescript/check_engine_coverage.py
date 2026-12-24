@@ -1,25 +1,21 @@
 import json
 import os
 import re
-from pathlib import Path
 
-from checks.common.git_base import git, merge_base, text_at
+from checks.common.git_base import merge_base, text_at
+from checks.typescript.engine_files import DSL_FILE, ENGINE, TEST_FILE, engine_files
 
-ENGINE = Path("sandcastle")
 BASELINE = ENGINE / "coverage-baseline.json"
 REPORT = ENGINE / "coverage.lcov"
 PERCENT = re.compile(r'("line_percent"\s*:\s*)[^,\s}]+')
-TEST_CODE = re.compile(r"(^|/)tests/|\.test\.ts$|(^|[/-])dsl\.ts$")
 
 
-def engine_files() -> list[str]:
-    listed = git("ls-files", "-z", "--", f"{ENGINE}/*.ts").stdout.split("\0")
-    names = [
-        Path(path).relative_to(ENGINE).as_posix()
-        for path in listed
-        if path and Path(path).is_file()
+def module_files() -> list[str]:
+    return [
+        name
+        for name in engine_files()
+        if name.endswith(".ts") and not (TEST_FILE.search(name) or DSL_FILE.search(name))
     ]
-    return [name for name in names if not TEST_CODE.search(name)]
 
 
 def take_covered_lines() -> dict[str, int]:
@@ -37,7 +33,7 @@ def take_covered_lines() -> dict[str, int]:
 
 def line_percent(composition_roots: set[str]) -> float:
     covered = take_covered_lines()
-    files = [name for name in engine_files() if name not in composition_roots]
+    files = [name for name in module_files() if name not in composition_roots]
     total = sum(len((ENGINE / name).read_bytes().splitlines()) for name in files)
     return sum(covered.get(name, 0) for name in files) * 10_000 // total / 100
 

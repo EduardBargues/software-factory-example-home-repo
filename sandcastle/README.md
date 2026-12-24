@@ -213,7 +213,7 @@ environment, so a key exported in your shell can't silently shadow it. With no c
 Source it from your secret manager — **never hardcode or commit it**. Credentials are
 **per-dev**; they are never shared or pulled from the hub.
 
-## Modules and seams
+## Modules, seams and scenarios
 
 New engine code, and each **module** as it migrates (ADR-0018), follows the same rule as the Python
 stack's coding standards:
@@ -228,7 +228,43 @@ stack's coding standards:
 - **Shared code belongs to no module.** Code several modules use has no seam file, and any module
   may import it.
 
-Review enforces this until an automated check does.
+Review enforces this for production code until an automated check does.
+
+A module is a directory. For retro:
+
+```
+retro/
+├ <seam>.ts                 the seam file, declared in the hub's pyproject.toml
+├ …                         files only this module uses
+├ dsl.ts                    given / when / then (or several: <part>-dsl.ts)
+└ tests/<scenarios>.test.ts one or more files, named for what they cover
+```
+
+Every engine test is a **scenario** that drives the module through its seam: **given** preconditions
+inside the system (future tense), **when** an external action through the seam (present), **then**
+assertions (past). **when → then** may repeat to assert an intermediate state. The DSL fakes only
+external dependencies (`gh`, the `claude` CLI, `git`, the SDK), never our own code, and a scenario
+records two things:
+
+- **World**: everything that crossed the boundary (calls to `gh`, messages, stdout, exit code).
+- **State**: what the system stored (files and data).
+
+Each `then` helper reads only one of them; review enforces that split. Shared code has no tests of
+its own: the modules' scenarios cover it. A composition root has none either.
+
+`check-engine-test-conventions` enforces the mechanical rules on every engine test file:
+
+- it lives in its module's `tests/` folder and is named `*.test.ts`;
+- each test name is a literal starting with `when `;
+- each test uses `given.`, `when.` and `then.`, with no `assert` and no mock assertion
+  (`.mock.calls`, `.mock.callCount()`) in its body;
+- it imports only `node:test`, its module's DSL and its module's seam.
+
+Declare each module's one seam file, relative to `sandcastle/`, in the hub's `pyproject.toml`:
+`[tool.check-engine-test-conventions]`, `seams = ["<module>/<seam>.ts"]`.
+
+`unmigrated-tests.json` is the ratchet list: the check skips the test files on it, and it may only
+shrink. When you migrate or delete a listed file, remove its entry in the same commit.
 
 ## TypeScript, run by Node directly
 

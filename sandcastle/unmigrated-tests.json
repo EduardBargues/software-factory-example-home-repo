@@ -1,0 +1,21 @@
+{
+  "files": [
+    "credential.test.ts",
+    "explore-report.test.ts",
+    "gh.test.ts",
+    "node-version.test.ts",
+    "poll.test.ts",
+    "protected-paths.test.ts",
+    "retro-cycle.test.ts",
+    "retro-post.test.ts",
+    "retro-report.test.ts",
+    "retro-stage.test.ts",
+    "review-report.test.ts",
+    "run-retention.test.ts",
+    "run-summary.test.ts",
+    "sandbox-provisioning.test.ts",
+    "sweep-report.test.ts",
+    "task-skills.test.ts",
+    "ticket-index.test.ts"
+  ]
+}
