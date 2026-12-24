@@ -45,11 +45,11 @@ Canonical, repo-independent vocabulary for the factory. Shared across every repo
 
 ## PR lifecycle
 
-A PR moves **draft → in review → ready for human review** or **changes required → merged or closed**. Merging and closing stay human decisions.
+A PR moves **draft → in review → merged by the factory**, **ready for human review** or **changes required → merged or closed**. The factory merges a two-way-door PR whose review verdict is `good-as-is` or `fixed` (ADR-0017); every other merge and every close stays a human decision.
 
 - **Draft PR** — a PR not yet offered for human review. Implement opens every PR as one.
 - **In review** — a PR whose review run is in progress.
-- **Ready for human review** — a PR whose review verdict is `good-as-is` or `fixed`; it waits for human review. Review fixes don't make a separate state. _Avoid: reviewed, PR ready._
+- **Ready for human review** — a one-way-door PR whose review verdict is `good-as-is` or `fixed`; it waits for human review. Review fixes don't make a separate state. _Avoid: reviewed, PR ready._
 - **Changes required** — a PR whose review verdict is `changes-required`. It stays a draft PR, labelled `review:changes-required`, until a human acts on it. _Avoid: blocked (that is an explore verdict)._
 
 ## Quality & control
@@ -64,21 +64,13 @@ A PR moves **draft → in review → ready for human review** or **changes requi
 - **Coding standard (`CODING_STANDARDS.md`)** — a **fuzzy** rule the **review** run enforces, for a thing no check can express. Per-repo. Grown and pruned via `/retro`; no run edits it.
 - **No-op** — a standard line you can delete with no change to agent output. Cut it.
 - **Sediment** — stale, duplicate, or contradictory standards. Prune them.
-- **Trust ladder** — removing human gates one at a time, per **child repo** and **task**, as the **override rate** shows the agent reliably handles a hand-off. Only for two-way doors: a one-way door always keeps **human review**. The goal is a human who reviews the factory (its metrics and retro proposals), not the code.
-- **Override rate** — the share of a task's **runs** in one repo whose outcome a human overturned: changing an explore verdict or editing the ticket after explore; or committing, requesting changes on, or closing a PR after a `good-as-is` or `fixed` **review verdict**. Closing a PR counts only while its ticket stays open: a ticket closed as not planned or superseded means the plan changed, not that the agent failed. The primary measure on the **trust ladder**. _Avoid: accuracy, success rate._
-- **Audit sample** — the random share of a repo's two-way-door PRs that still get **human review** once a **trust ladder** gate is lowered. It never reaches zero, so the **override rate** stays measured; it steps down only with human approval and resets to all PRs on an **escaped bug**. _Avoid: spot check._
-- **Headline metric** — one of the few metrics a human reads and the **trust ladder** acts on: override rate, escaped bugs and reverts, cost per cycle, **human intervention**, easy-call rate, **retro yield**, recurring retro proposals. _Avoid: KPI._
-- **Human intervention** — the weighted count of what a human did on a PR after its **review verdict**: each commit counts five, each comment or review one. Measures effort, not waiting time. _Avoid: human time, review time._
-- **Retro yield** — tickets a repo's retros filed per ticket closed. Expected to fall below one as the factory matures; never capped. _Avoid: ticket ratio._
-- **Diagnostic metric** — a metric the factory computes every cycle for `/retro` to cite as evidence, which no human reads directly. Becomes a **headline metric** only through a retro proposal.
-- **Escaped bug** — a **bug** found after merge and traced back to the PR that introduced it. The backstop to the **override rate**: it counts what every **brake** missed. _Avoid: regression (that is what a **regression guard** prevents)._
-- **PR scorecard** — the short, fixed summary the review run posts on a PR that still needs **human review**: door, size against explore's estimate, automated checks, tests changed, review verdict and fixes, files outside the predicted blast radius, and the current **override rate**. Read instead of the diff; a file outside the blast radius is the cue to open it. _Avoid: PR summary, report._
-- **Factory scorecard** — the one pinned home-repo issue showing, per repo and task, the **headline metrics** and their trend, the current **audit sample** share, and any step-down awaiting approval. Rebuilt from the retro records whenever a **cycle** ends. Holds no backlog. _Avoid: dashboard, weekly report._
+- **Trust ladder** — removing human gates one at a time as `/retro` shows the agent reliably handles a hand-off.
 - **Two-way door / one-way door** — a reversible vs hard-to-reverse change; drives blast-radius and auto-merge eligibility.
 
 ## Feedback loop
 
 - **Retro (`/retro`)** — the task that audits an interactive session or a ticket's **cycle** (explore → implement → review, ending when the PR is merged or closed, or earlier when explore's verdict is not `easy-call`) and ends in a **retro report**: every finding as a proposal naming the cheapest layer where a change would have caught it, ranked by impact over effort (ADR-0016).
+- **Factory aspect (`factory-aspect:*`)** — a quality of the factory that a factory ticket improves: `autonomy` (needs the human less), `quality` (more correct changes), `reliability` (fewer failed, timed-out or stuck runs), `speed` (shorter cycles), `cost` (fewer tokens or dollars), `security` (resists leaks, injection and excess permissions), `legibility` (easier for the human to understand). A ticket carries every aspect it improves; product tickets carry none. _Avoid: category, area, theme._
 - **Out-of-scope record** — the durable note, one per rejected idea, of what was rejected and why, with every ticket or retro proposal that asked for it. Explore and `/retro` read them so a rejected idea is not raised again. Not for things already built. _Avoid: wontfix list, rejection log._
 - **Lint baseline** — the committed per-file count of a lint rule's known violations. Counts may only go down, and any new violation fails. The lint rule ratchet works it down to zero. _Avoid: allowlist, ignore file._
 - **Lint rule ratchet** — the workflow to roll a new lint rule over an existing repo: each day fix one failing case, until the rule is safe everywhere.
