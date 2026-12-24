@@ -24,7 +24,7 @@ def test_when_no_test_loads_an_engine_file(scenario: Scenario) -> None:
     then.it_failed(scenario, saying=["25.00%", "80.00%"])
 
 
-def test_when_tests_load_files_that_are_not_modules(scenario: Scenario) -> None:
+def test_when_tests_load_test_code_and_files_outside_the_engine(scenario: Scenario) -> None:
     given.an_engine(
         scenario,
         lines={
