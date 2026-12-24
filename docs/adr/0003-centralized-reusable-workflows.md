@@ -22,7 +22,7 @@ the same problem the home-repo pattern already solves for *skills and docs*.
 
 - **Phase 1 (this ADR):** move the byte-identical pieces — the `run-agent` and
   `load-shared-skills` composite actions, and the `auto-label` and `morning-rebase`
-  reusable workflows. Children keep thin caller workflows (which own the `on:`
+  reusable workflows (ADR-0020 later removed `auto-label`). Children keep thin caller workflows (which own the `on:`
   triggers) and reference the home repo `@<tag>`.
 - **Phase 2 (later):** graduate explore/implement/review to reusable workflows with
   **inputs** for the repo-specific bits (agent prompt, brake setup).

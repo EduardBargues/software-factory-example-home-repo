@@ -36,7 +36,7 @@ no force-push, no deletions. (A CI-free repo like this home repo omits the requi
 
 ## 2. Factory labels — REQUIRED
 
-`auto-label` cannot apply a label that doesn't exist, so create them first:
+Neither a human nor a run can apply a label that doesn't exist, so create them first:
 
 ```bash
 for l in agent:explore agent:implement agent:review agent:rebase agent:grill-with-docs; do
