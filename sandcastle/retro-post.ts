@@ -98,8 +98,10 @@ export function renderRetroTicket(
       "",
       ...(filed.length
         ? [
-            ...(worth.length ? list(worth) : ["None worth a ticket."]),
-            ...(skipped.length ? ["", "### Not worth a ticket", "", ...list(skipped)] : []),
+            "### Worth building",
+            "",
+            ...(worth.length ? list(worth) : ["None worth building."]),
+            ...(skipped.length ? ["", "### Not worth building", "", ...list(skipped)] : []),
           ]
         : ["No proposals: the cycle shows nothing to improve."]),
       "",

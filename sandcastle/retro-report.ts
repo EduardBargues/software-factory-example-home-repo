@@ -141,15 +141,15 @@ export function splitByWorth<T>(
 const section = (heading: string, ps: readonly RetroProposal[]): string[] => [
   "",
   `## ${heading}`,
-  ...(ps.length ? ps.flatMap((p) => ["", renderProposal(p)]) : ["None."]),
+  ...(ps.length ? ps.flatMap((p) => ["", renderProposal(p)]) : ["None worth building."]),
 ];
 
 function renderRanked(summary: string, ranked: readonly RetroProposal[]): string {
   const { worth, skipped } = splitByWorth(ranked, (p) => p);
   return [
     inline(summary),
-    ...section("Proposals", worth),
-    ...(skipped.length ? section("Not worth a ticket", skipped) : []),
+    ...section("Worth building", worth),
+    ...(skipped.length ? section("Not worth building", skipped) : []),
   ].join("\n");
 }
 
