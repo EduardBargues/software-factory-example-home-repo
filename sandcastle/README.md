@@ -241,7 +241,8 @@ type checker. To work on the engine, run `npm ci` in `sandcastle/` first so the 
 
 The engine tests also measure line coverage, and `check-engine-coverage` compares it with
 `coverage-baseline.json`, which may only rise: the hook raises it when coverage improves, and a run
-below it fails. Files no test loads count as uncovered; test files, `tests/` folders and DSL files
+below it fails. Each check uses up `coverage.lcov`, so run the tests again before checking by hand.
+Files no test loads count as uncovered; test files, `tests/` folders and DSL files
 (`dsl.ts`, `*-dsl.ts`) don't count at all. When an entry point becomes a **composition root**, add
 its path to `composition_roots` there to leave it out; one that still holds logic stays counted.
 

@@ -80,6 +80,7 @@ def test_when_engine_coverage_rises(scenario: Scenario) -> None:
     when.the_check_runs(scenario)
     then.it_failed(scenario, saying=["80.00% -> 90.00%", "Stage it and commit again"])
     then.the_baseline_was(scenario, percent=90.0, composition_roots=["retro-cli.ts"])
+    given.a_test_run_covering(scenario, covered={"a.ts": (9, 10)})
     when.the_check_runs(scenario)
     then.it_passed(scenario)
 
@@ -137,6 +138,15 @@ def test_when_the_engine_tests_have_not_run(scenario: Scenario) -> None:
     given.an_engine(scenario, lines={"a.ts": 10}, baseline=80.0)
     when.the_check_runs(scenario)
     then.it_failed(scenario, saying=["sandcastle/coverage.lcov", "npm --prefix sandcastle test"])
+
+
+def test_when_the_engine_tests_have_not_run_since_the_last_check(scenario: Scenario) -> None:
+    given.an_engine(scenario, lines={"a.ts": 10}, baseline=70.0)
+    given.a_test_run_covering(scenario, covered={"a.ts": (7, 10)})
+    when.the_check_runs(scenario)
+    then.it_passed(scenario)
+    when.the_check_runs(scenario)
+    then.it_failed(scenario, saying=["no fresh sandcastle/coverage.lcov"])
 
 
 def test_when_the_baseline_is_deleted(scenario: Scenario) -> None:

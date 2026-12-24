@@ -22,7 +22,7 @@ def engine_files() -> list[str]:
     return [name for name in names if not TEST_CODE.search(name)]
 
 
-def covered_lines() -> dict[str, int]:
+def take_covered_lines() -> dict[str, int]:
     covered: dict[str, int] = {}
     source = ""
     for line in REPORT.read_text(encoding="utf-8").splitlines():
@@ -31,11 +31,12 @@ def covered_lines() -> dict[str, int]:
             source = value
         elif key == "LH":
             covered[source] = int(value)
+    REPORT.unlink()
     return covered
 
 
 def line_percent(composition_roots: set[str]) -> float:
-    covered = covered_lines()
+    covered = take_covered_lines()
     files = [name for name in engine_files() if name not in composition_roots]
     total = sum(len((ENGINE / name).read_bytes().splitlines()) for name in files)
     return sum(covered.get(name, 0) for name in files) * 10_000 // total / 100
@@ -51,7 +52,7 @@ def main() -> int:
         print(f"engine-coverage: {BASELINE} is missing. Restore it from the default branch.")
         return 1
     if not REPORT.is_file():
-        print(f"engine-coverage: no {REPORT}. Run `npm --prefix {ENGINE} test` first.")
+        print(f"engine-coverage: no fresh {REPORT}. Run `npm --prefix {ENGINE} test` first.")
         return 1
     text = BASELINE.read_text(encoding="utf-8")
     committed = json.loads(text)
