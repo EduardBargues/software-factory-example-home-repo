@@ -29,6 +29,7 @@ def test_when_an_engine_test_follows_the_conventions(scenario: Scenario) -> None
     [
         'test("retro posts a report", async () => ',
         'test("when", async () => ',
+        'test("when ", async () => ',
         'test("whenever", async () => ',
         "test(name, async () => ",
         "test(`posts ${name}`, async () => ",
@@ -80,6 +81,7 @@ def test_when_only_a_lookalike_stands_in_for_then(scenario: Scenario, lookalike:
         ("t.assert.ok(scenario.done)", "assert through the `then` DSL, not a bare assert"),
         ("gh.mock.callCount()", "assert through `then`, not a mock .callCount"),
         ("gh.mock?.calls[0]", "assert through `then`, not a mock .calls"),
+        ("gh.mock!.calls[0]", "assert through `then`, not a mock .calls"),
         ("check({ posted: gh.mock.calls })", "assert through `then`, not a mock .calls"),
     ],
 )

@@ -17,7 +17,7 @@ NODE_TEST_FILE = re.compile(
 TEST_RUNNER = "node:test"
 TEST_FUNCTIONS = ("test", "it")
 TEST_MODIFIERS = ("only", "skip", "todo", "expectFailure")
-TEST_NAME = re.compile(r"[\"'`]when \S")
+TEST_NAME = re.compile(r"([\"'`])when (?!\1)\S")
 DSL = ("given", "when", "then")
 MOCK_RECORDS = ("calls", "callCount", "accesses", "accessCount")
 
@@ -74,7 +74,7 @@ def check_body(body: list[Token], path: str) -> list[str]:
     for index, token in enumerate(body):
         if token.reads("assert"):
             errors.append(f"{path}:{token.line}: assert through the `then` DSL, not a bare assert")
-        before = [earlier for earlier in body[:index][-4:] if not earlier.reads("?")][-2:]
+        before = [earlier for earlier in body[:index][-4:] if not earlier.reads("?", "!")][-2:]
         if token.reads(*MOCK_RECORDS) and [part.text for part in before] == ["mock", "."]:
             errors.append(f"{path}:{token.line}: assert through `then`, not a mock .{token.text}")
     return errors
