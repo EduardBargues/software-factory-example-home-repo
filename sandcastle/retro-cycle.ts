@@ -50,6 +50,7 @@ export type Pr = {
 };
 
 export type Artifact = { id: number; name: string; expired: boolean; runId: number };
+export type LocalRun = { summary: string; transcript: string | null };
 export type WorkflowRun = { task: CycleTask; id: number; conclusion: string };
 
 const ARTIFACT_RE = /^run-([a-z]+)-(\d+)-\d+-\d+$/;
@@ -233,21 +234,24 @@ export function cycleRuns(input: {
   return { kept, missing };
 }
 
+const localLine = ({ summary, transcript }: LocalRun): string =>
+  `- runs/local/${summary} · ${transcript ? `runs/local/${transcript}` : "no transcript kept"}`;
+
 export function renderRunsIndex(runs: {
   kept: readonly Artifact[];
-  local: readonly string[];
+  local: readonly LocalRun[];
   missing: readonly string[];
 }): string {
   return [
     "# Runs of this cycle",
     "",
-    "Each kept run is a folder under `runs/` with its run summary and trimmed transcript (ADR-0015); local runs keep a run summary only.",
+    "Each kept run is a folder under `runs/` with its run summary and trimmed transcript (ADR-0015). Each local run is the same pair of files under `runs/local/`.",
     "",
     "## Kept cloud runs",
     list(runs.kept.map((a) => `- runs/${a.name}/`)),
     "",
     "## Local runs",
-    list(runs.local.map((f) => `- runs/local/${f}`)),
+    list(runs.local.map(localLine)),
     "",
     "## Missing runs",
     list(runs.missing.map((m) => `- ${m}`)),

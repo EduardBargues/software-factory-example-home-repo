@@ -126,7 +126,7 @@ const result = await run({
   maxIterations: 1,
 });
 
-runRecord.usage(result);
+runRecord.session(result);
 const report = buildExploreReport(result.stdout ?? "", { repoRoot: REPO_ROOT, home: homedir() });
 if (!report.ok) {
   console.error(

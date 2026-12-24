@@ -1,6 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Gh } from "./gh.ts";
@@ -62,7 +69,9 @@ test("stageRetro stages a closed PR's cycle in the stage dir and returns its ori
   const logsDir = join(root, ".sandcastle", "logs");
   mkdirSync(logsDir, { recursive: true });
   writeFileSync(join(logsDir, "run-explore-7-1.json"), "{}");
+  writeFileSync(join(logsDir, "run-explore-7-1.jsonl"), "{}");
   writeFileSync(join(logsDir, "run-explore-8-1.json"), "{}");
+  writeFileSync(join(logsDir, "run-explore-8-1.jsonl"), "{}");
   const { gh, calls } = fakeGh();
 
   const origin = stageRetro(gh, rawPr(), { stageDir, logsDir });
@@ -85,7 +94,14 @@ test("stageRetro stages a closed PR's cycle in the stage dir and returns its ori
   for (const f of ["ticket.md", "pr.md", "diff.patch", "runs.md"]) {
     assert.ok(existsSync(join(stageDir, f)), f);
   }
-  assert.ok(existsSync(join(stageDir, "runs", "local", "run-explore-7-1.json")));
+  assert.deepEqual(readdirSync(join(stageDir, "runs", "local")).sort(), [
+    "run-explore-7-1.json",
+    "run-explore-7-1.jsonl",
+  ]);
+  assert.match(
+    readFileSync(join(stageDir, "runs.md"), "utf8"),
+    /- runs\/local\/run-explore-7-1\.json · runs\/local\/run-explore-7-1\.jsonl/,
+  );
   assert.match(readFileSync(join(stageDir, "ticket.md"), "utf8"), /Poll skips closed issues/);
   assert.equal(readFileSync(join(stageDir, "diff.patch"), "utf8"), "diff --git a/x b/x\n");
   assert.ok(

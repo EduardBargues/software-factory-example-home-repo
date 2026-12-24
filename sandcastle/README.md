@@ -150,7 +150,9 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   repo, ticket or PR, model, start time, duration, outcome (`verdict`, `committed`, `pr-opened`,
   `review-ready`, `review-blocked` or `failure`) with its detail, whether it posted, and the token
   figures summed from the session transcript (and cost when the transcript reports it). A run that
-  exits non-zero, or dies before it ends, records `failure`. Cloud runs write the same schema
+  exits non-zero, or dies before it ends, records `failure`. The session transcript goes beside it as
+  `run-<task>-<n>-<started>.jsonl`, trimmed and redacted by `transcript.ts` like a cloud run's. A
+  transcript with a secret it cannot redact is not written, and the run says so. Cloud runs write the same schema
   (`runner: "cloud"`) through `run-retention.ts` (+ `run-retention-cli.ts`), used by the hub's
   `.github/actions/keep-run@v0`: it redacts secrets from the summary and the transcript `run-agent`
   recorded, and uploads both as an artifact for `RETENTION_DAYS` (ADR-0015).

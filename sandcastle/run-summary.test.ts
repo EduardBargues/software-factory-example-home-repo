@@ -1,4 +1,4 @@
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -154,6 +154,52 @@ test("a run that records why it failed keeps that reason", () => {
   assert.equal(s.outcome, "failure");
   assert.equal(s.detail, "invalid report: risks[2]: contains a local/absolute path");
   assert.equal(s.posted, false);
+});
+
+function runWithSession(session: string): { files: string[]; dir: string; said: string[] } {
+  const dir = mkdtempSync(join(tmpdir(), "run-summary-"));
+  const sessionFilePath = join(mkdtempSync(join(tmpdir(), "session-")), "s.jsonl");
+  writeFileSync(sessionFilePath, session);
+  const said: string[] = [];
+  const log = mock.method(console, "error", (line: string) => said.push(line));
+  const r = recordRun({
+    task: "explore",
+    repo: "acme/child-repo",
+    target: { kind: "issue", number: 30 },
+    model: "m",
+    posted: false,
+    dir,
+  });
+  r.session({ iterations: [{ sessionFilePath }] });
+  r.end("verdict", "easy-call");
+  r.write(0);
+  log.mock.restore();
+  return { files: readdirSync(dir).sort(), dir, said };
+}
+
+test("a local run keeps its trimmed, redacted transcript beside its summary", () => {
+  const github = `ghp_${"F".repeat(36)}`;
+  const message = { content: [{ type: "tool_result", content: `token ${github}` }] };
+  const { files, dir, said } = runWithSession(
+    JSON.stringify({ type: "user", message, toolUseResult: { stdout: `token ${github}` } }),
+  );
+  const [summary = "", transcript = ""] = files;
+  assert.equal(files.length, 2);
+  assert.equal(transcript, summary.replace(/\.json$/, ".jsonl"));
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, transcript), "utf8")), {
+    type: "user",
+    message: { content: [{ type: "tool_result", content: "token <redacted:github>" }] },
+  });
+  assert.deepEqual(said, []);
+});
+
+test("a transcript with an unredactable secret is not written, and the run says so", () => {
+  const { files, said } = runWithSession(`-----BEGIN ${"PRIVATE"} KEY-----\\nMIIfa`);
+  assert.equal(files.length, 1);
+  assert.match(files[0] ?? "", /\.json$/);
+  assert.deepEqual(said, [
+    "[explore] transcript not kept: it holds a private key with no end marker",
+  ]);
 });
 
 test("a retro run targets a PR and ends in a report", () => {

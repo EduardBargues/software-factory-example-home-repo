@@ -18,13 +18,14 @@ import type {
   CycleTask,
   Edit,
   Link,
+  LocalRun,
   Pr,
   Ticket,
   TimelineEvent,
   WorkflowRun,
 } from "./retro-cycle.ts";
 import type { RetroOrigin } from "./retro-post.ts";
-import { repoOf } from "./run-summary.ts";
+import { repoOf, transcriptOf } from "./run-summary.ts";
 
 export type RawPr = {
   number: number;
@@ -241,8 +242,14 @@ export function stageRetro(
 
   const targets = cycleTargets(ticketNumber, pr.number);
   const local = existsSync(logsDir)
-    ? readdirSync(logsDir).filter((f) => targets.some((t) => f.startsWith(t.prefix)))
+    ? readdirSync(logsDir).filter(
+        (f) => f.endsWith(".json") && targets.some((t) => f.startsWith(t.prefix)),
+      )
     : [];
+  const localRuns: LocalRun[] = local.map((summary) => {
+    const transcript = transcriptOf(summary);
+    return { summary, transcript: existsSync(join(logsDir, transcript)) ? transcript : null };
+  });
 
   const runs = cycleRuns({
     ticket: ticketNumber,
@@ -277,7 +284,11 @@ export function stageRetro(
       missing.push(`${a.name}: download failed (${firstLineOf(err)})`);
     }
   }
-  for (const f of local) copyFileSync(join(logsDir, f), join(stageDir, "runs", "local", f));
+  for (const { summary, transcript } of localRuns) {
+    for (const f of transcript ? [summary, transcript] : [summary]) {
+      copyFileSync(join(logsDir, f), join(stageDir, "runs", "local", f));
+    }
+  }
 
   writeFileSync(
     join(stageDir, "ticket.md"),
@@ -293,7 +304,11 @@ export function stageRetro(
     missing.push(`diff: gh pr diff failed (${firstLineOf(err)})`);
   }
   writeFileSync(join(stageDir, "diff.patch"), diff, "utf8");
-  writeFileSync(join(stageDir, "runs.md"), renderRunsIndex({ kept, local, missing }), "utf8");
+  writeFileSync(
+    join(stageDir, "runs.md"),
+    renderRunsIndex({ kept, local: localRuns, missing }),
+    "utf8",
+  );
 
   console.error(
     `[retro] PR #${pr.number} — staged ticket #${ticketNumber ?? "?"}, ${kept.length} kept run(s), ${local.length} local run(s), ${missing.length} missing.`,

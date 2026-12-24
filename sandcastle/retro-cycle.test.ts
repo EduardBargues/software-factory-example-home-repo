@@ -204,7 +204,10 @@ test("a task with no cloud or local run at all is named as missing", () => {
 test("the runs index lists kept, local and missing runs", () => {
   const md = renderRunsIndex({
     kept: [art("run-review-144-103-1")],
-    local: ["run-explore-141-x.json"],
+    local: [
+      { summary: "run-explore-141-x.json", transcript: "run-explore-141-x.jsonl" },
+      { summary: "run-explore-141-y.json", transcript: null },
+    ],
     missing: ["explore: no run found for #141"],
   });
   assert.equal(
@@ -212,13 +215,14 @@ test("the runs index lists kept, local and missing runs", () => {
     [
       "# Runs of this cycle",
       "",
-      "Each kept run is a folder under `runs/` with its run summary and trimmed transcript (ADR-0015); local runs keep a run summary only.",
+      "Each kept run is a folder under `runs/` with its run summary and trimmed transcript (ADR-0015). Each local run is the same pair of files under `runs/local/`.",
       "",
       "## Kept cloud runs",
       "- runs/run-review-144-103-1/",
       "",
       "## Local runs",
-      "- runs/local/run-explore-141-x.json",
+      "- runs/local/run-explore-141-x.json · runs/local/run-explore-141-x.jsonl",
+      "- runs/local/run-explore-141-y.json · no transcript kept",
       "",
       "## Missing runs",
       "- explore: no run found for #141",

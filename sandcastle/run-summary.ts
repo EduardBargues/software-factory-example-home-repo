@@ -1,7 +1,9 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
+import { firstLineOf } from "./errors.ts";
 import { zodErrors } from "./report-core.ts";
+import { cleanTranscript } from "./transcript.ts";
 
 export const TASKS = ["explore", "implement", "review", "retro"] as const;
 
@@ -131,14 +133,25 @@ type Start = Pick<RunSummary, "task" | "repo" | "target" | "model"> & {
 export type RunRecorder = {
   end(outcome: RunSummary["outcome"], detail: string): void;
   fail(detail: string): void;
-  usage(result: { iterations?: readonly { sessionFilePath?: string }[] }): void;
+  session(result: { iterations?: readonly { sessionFilePath?: string }[] }): void;
   write(exitCode: number): string | null;
 };
+
+export const transcriptOf = (summaryFile: string): string =>
+  summaryFile.replace(/\.json$/, ".jsonl");
+
+function writeTranscript(file: string, session: string): string | null {
+  const { text, unredactable } = cleanTranscript(session);
+  if (unredactable.length) return `it holds ${unredactable.join(", ")}`;
+  writeFileSync(file, text, "utf8");
+  return null;
+}
 
 export function recordRun(start: Start, now: () => Date = () => new Date()): RunRecorder {
   const began = now();
   let ended: { outcome: RunSummary["outcome"]; detail: string } | null = null;
-  let usage: ReturnType<typeof usageFromSession> = {};
+  let session: string | null = null;
+  let noSession = "the run captured no session";
   let written: string | null = null;
   const rec: RunRecorder = {
     end(outcome, detail) {
@@ -147,12 +160,14 @@ export function recordRun(start: Start, now: () => Date = () => new Date()): Run
     fail(detail) {
       ended = { outcome: "failure", detail };
     },
-    usage(result) {
+    session(result) {
       const file = result.iterations?.at(-1)?.sessionFilePath;
       if (!file) return;
       try {
-        usage = usageFromSession(readFileSync(file, "utf8"));
-      } catch {}
+        session = readFileSync(file, "utf8");
+      } catch (err) {
+        noSession = `could not read the session (${firstLineOf(err)})`;
+      }
     },
     write(exitCode) {
       if (written) return written;
@@ -172,7 +187,7 @@ export function recordRun(start: Start, now: () => Date = () => new Date()): Run
         outcome: finish.outcome,
         detail: finish.detail.slice(0, 300),
         posted: start.posted && finish.outcome !== "failure",
-        ...usage,
+        ...(session === null ? {} : usageFromSession(session)),
       };
       const errors = checkRunSummary(summary);
       if (errors.length) {
@@ -185,6 +200,9 @@ export function recordRun(start: Start, now: () => Date = () => new Date()): Run
       const stamp = summary.started_at.replace(/[:.]/g, "-");
       written = join(start.dir, `run-${start.task}-${start.target.number}-${stamp}.json`);
       writeFileSync(written, `${JSON.stringify(summary, null, 2)}\n`, "utf8");
+      const skipped =
+        session === null ? noSession : writeTranscript(transcriptOf(written), session);
+      if (skipped) console.error(`[${start.task}] transcript not kept: ${skipped}`);
       return written;
     },
   };
