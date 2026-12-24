@@ -16,4 +16,5 @@ Every cloud agent run (explore, implement, review) keeps its session transcript 
 - **Who can read it.** Artifacts are readable by anyone who can read the repo's Actions runs, which on a public repo is everyone signed in to GitHub. The transcript holds the tool results the logs leave out.
 - **Retention.** 30 days, at most the repo's own artifact retention setting, which caps it. A run worth keeping longer must be downloaded by hand. Changing the period is a one-line change, and it applies to new runs only.
 - **What is lost.** A run the agent did not finish (cancelled or timed out) is kept as a `failure` with the part of the transcript it wrote. A runner that dies before the last step keeps nothing.
+- **Local runs.** A local run keeps the same transcript, trimmed and redacted by the same code (`sandcastle/transcript.ts`), beside its run summary in `.sandcastle/logs/`. It is never uploaded and has no retention period. If the transcript holds a secret the redaction cannot remove, only the summary is kept.
 - **Out of scope.** Aggregating runs across artifacts. `/retro` reads them one at a time.

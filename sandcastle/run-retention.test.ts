@@ -5,9 +5,10 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { RETENTION_DAYS, keepRun, redactSecrets, trimTranscript } from "./run-retention.ts";
+import { RETENTION_DAYS, keepRun } from "./run-retention.ts";
 import type { JobEnd } from "./run-retention.ts";
 import { checkRunSummary } from "./run-summary.ts";
+import { redactSecrets, trimTranscript } from "./transcript.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 

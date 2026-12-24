@@ -240,6 +240,7 @@ try {
   process.exit(1);
 }
 
+runRecord.session(result);
 const commits = result.commits ?? [];
 
 if (result.preservedWorktreePath) {
@@ -265,7 +266,6 @@ if (touched.length > 0) {
   process.exit(1);
 }
 
-runRecord.usage(result);
 const report = buildReviewReport(result.stdout ?? "", {
   repoRoot: REPO_ROOT,
   home: homedir(),

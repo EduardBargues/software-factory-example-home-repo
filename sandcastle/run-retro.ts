@@ -111,7 +111,7 @@ const result = await run({
   maxIterations: 1,
 });
 
-runRecord.usage(result);
+runRecord.session(result);
 const report = buildRetroReport(result.stdout ?? "", { repoRoot: REPO_ROOT, home: homedir() });
 if (!report.ok) {
   console.error(`[retro] PR #${prNumber}: the agent's retro report is INVALID — nothing filed:`);

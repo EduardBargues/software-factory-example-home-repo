@@ -197,7 +197,7 @@ try {
   process.exit(1);
 }
 
-runRecord.usage(result);
+runRecord.session(result);
 const prBody = (result.stdout ?? "").trim();
 const commits = result.commits ?? [];
 
