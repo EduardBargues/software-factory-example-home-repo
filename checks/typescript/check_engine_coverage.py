@@ -58,7 +58,7 @@ def main() -> int:
     baseline = float(committed["line_percent"])
     base = merge_base()
     previous = base_percent(base)
-    if previous is not None and baseline < previous:
+    if previous is not None and not baseline >= previous:
         print(
             f"engine-coverage: {BASELINE} says {baseline:.2f}%, but {base} has {previous:.2f}%. "
             "The baseline may only rise; restore it."

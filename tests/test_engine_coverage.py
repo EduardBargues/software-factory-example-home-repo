@@ -100,6 +100,14 @@ def test_when_a_commit_lowers_the_baseline(scenario: Scenario) -> None:
     then.it_failed(scenario, saying=["80.00%", "70.00%", "may only rise"])
 
 
+def test_when_a_commit_replaces_the_baseline_with_nan(scenario: Scenario) -> None:
+    given.an_engine(scenario, lines={"a.ts": 10}, baseline=80.0)
+    given.a_staged_baseline(scenario, percent=float("nan"))
+    given.a_test_run_covering(scenario, covered={"a.ts": (7, 10)})
+    when.the_check_runs(scenario)
+    then.it_failed(scenario, saying=["80.00%", "may only rise"])
+
+
 def test_when_ci_finds_a_branch_that_lowered_the_baseline(scenario: Scenario) -> None:
     given.an_engine(scenario, lines={"a.ts": 10}, baseline=80.0)
     given.a_feature_branch_with_the_baseline(scenario, percent=70.0)
