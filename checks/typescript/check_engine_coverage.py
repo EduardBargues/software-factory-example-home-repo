@@ -8,7 +8,7 @@ from checks.common.git_base import git, merge_base, text_at
 ENGINE = Path("sandcastle")
 BASELINE = ENGINE / "coverage-baseline.json"
 REPORT = ENGINE / "coverage.lcov"
-PERCENT = re.compile(r'(?<="line_percent": )[\d.]+')
+PERCENT = re.compile(r'("line_percent"\s*:\s*)[^,\s}]+')
 TEST_CODE = re.compile(r"(^|/)tests/|\.test\.ts$|(^|[/-])dsl\.ts$")
 
 
@@ -73,7 +73,7 @@ def main() -> int:
         )
         return 1
     if percent > baseline and not os.environ.get("CI"):
-        BASELINE.write_text(PERCENT.sub(str(percent), text), encoding="utf-8")
+        BASELINE.write_text(PERCENT.sub(rf"\g<1>{percent}", text), encoding="utf-8")
         print(
             f"engine-coverage: raised {BASELINE} {baseline:.2f}% -> {percent:.2f}%. "
             "Stage it and commit again."

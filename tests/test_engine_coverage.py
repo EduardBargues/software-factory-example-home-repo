@@ -84,6 +84,15 @@ def test_when_engine_coverage_rises(scenario: Scenario) -> None:
     then.it_passed(scenario)
 
 
+def test_when_engine_coverage_rises_over_a_baseline_without_spaces(scenario: Scenario) -> None:
+    given.an_engine(scenario, lines={"a.ts": 10}, baseline=80.0)
+    given.a_baseline_written_without_spaces(scenario, percent=80.0)
+    given.a_test_run_covering(scenario, covered={"a.ts": (9, 10)})
+    when.the_check_runs(scenario)
+    then.it_failed(scenario, saying=["80.00% -> 90.00%"])
+    then.the_baseline_text_was(scenario, '{"line_percent":90.0,"composition_roots":[]}')
+
+
 def test_when_ci_finds_coverage_above_the_baseline(scenario: Scenario) -> None:
     given.an_engine(scenario, lines={"a.ts": 10}, baseline=80.0)
     given.a_test_run_covering(scenario, covered={"a.ts": (9, 10)})

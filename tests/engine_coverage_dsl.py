@@ -40,6 +40,11 @@ class _Given:
         scenario.write({str(BASELINE): baseline_text(percent, [])})
         scenario.git("add", "-A")
 
+    def a_baseline_written_without_spaces(self, scenario: Scenario, *, percent: float) -> None:
+        payload = {"line_percent": percent, "composition_roots": []}
+        scenario.write({str(BASELINE): json.dumps(payload, separators=(",", ":"))})
+        scenario.commit()
+
     def a_deleted_baseline(self, scenario: Scenario) -> None:
         scenario.git("rm", "-q", str(BASELINE))
 
@@ -76,6 +81,9 @@ class _Then:
     ) -> None:
         text = BASELINE.read_text(encoding="utf-8")
         assert text == baseline_text(percent, composition_roots or [])
+
+    def the_baseline_text_was(self, scenario: Scenario, text: str) -> None:
+        assert BASELINE.read_text(encoding="utf-8") == text
 
 
 given = _Given()
