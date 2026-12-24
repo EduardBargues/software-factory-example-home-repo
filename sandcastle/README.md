@@ -239,6 +239,13 @@ engine tests run as hub pre-commit hooks and in the hub's CI. TypeScript and `@t
 dev dependencies: `bootstrap.ts` installs with `npm ci --omit=dev`, so no run ships the
 type checker. To work on the engine, run `npm ci` in `sandcastle/` first so the hooks find `tsc`.
 
+The engine tests also measure line coverage, and `check-engine-coverage` compares it with
+`coverage-baseline.json`, which may only rise: the hook raises it when coverage improves, and a run
+below it fails. Each check uses up `coverage.lcov`, so run the tests again before checking by hand.
+Files no test loads count as uncovered; test files, `tests/` folders and DSL files
+(`dsl.ts`, `*-dsl.ts`) don't count at all. When an entry point becomes a **composition root**, add
+its path to `composition_roots` there to leave it out; one that still holds logic stays counted.
+
 Oxlint lints the engine with its default rules, and any warning fails the hook. Biome only
 formats it (`biome.json` at the hub root: spaces, line width 100, Biome's linter off). Both run as
 hub pre-commit hooks and in CI. Their `language: node` hooks need a recent npm: npm 11.12 fails

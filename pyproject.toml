@@ -12,6 +12,7 @@ check-comments = "checks.common.check_comments:main"
 check-file-size = "checks.common.check_file_size:main"
 check-test-conventions = "checks.python.check_test_conventions:main"
 bump-coverage-baseline = "checks.python.bump_coverage_baseline:main"
+check-engine-coverage = "checks.typescript.check_engine_coverage:main"
 
 [dependency-groups]
 dev = [

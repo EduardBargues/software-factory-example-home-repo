@@ -61,6 +61,12 @@ class Scenario:
         self.git("add", "-A")
         self.git("commit", "-q", "-m", "change")
 
+    def start_feature_branch_in_a_clone(self) -> None:
+        clone = self.tmp_path / "clone"
+        self.git("clone", "-q", str(Path.cwd()), str(clone))
+        self.monkeypatch.chdir(clone)
+        self.git("checkout", "-q", "-b", "feature")
+
     def run_check(self, *args: str) -> Outcome:
         code = main(list(args))
         self.outcome = Outcome(code, self.capsys.readouterr().out)
@@ -113,10 +119,7 @@ class _Given:
     def a_feature_branch_that_raised_the_baseline(
         self, scenario: Scenario, *, path: str, text: str, counts: dict[str, int]
     ) -> None:
-        clone = scenario.tmp_path / "clone"
-        scenario.git("clone", "-q", str(Path.cwd()), str(clone))
-        scenario.monkeypatch.chdir(clone)
-        scenario.git("checkout", "-q", "-b", "feature")
+        scenario.start_feature_branch_in_a_clone()
         scenario.write({path: text, BASELINE: json.dumps({"files": counts})})
         scenario.commit()
 
