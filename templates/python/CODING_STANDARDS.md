@@ -9,7 +9,16 @@ brake (for what no check can express). Grown and pruned via `/retro`.
 - **Adapters are pure functions over primitives** — a client/token + plain values in, plain values out; no injected callables or ports, no held state, no side effect beyond the one vendor call.
 - **The domain orchestrates; the entry point wires.** Cross-adapter logic lives in a use-case; the entry point owns the I/O wiring. The domain reaches a vendor only *through* an adapter, never a vendor SDK directly for behaviour. Prefer a maintained library over a CLI subprocess unless the adapter records why.
 
-A structural violation of the above is a **blocking** review finding, not a deferrable nicety.
+## Architecture — modules & seams
+
+- **Each module has one seam file, and code outside the module imports only that file.** This holds for production code and tests alike. It holds no logic beyond handing over to the files behind it.
+- **Keep the seam small.** It exposes only the operations callers outside the module use, plus the types they need. Each operation is a complete step a caller would name (stage, post), never a helper exposed for a test. Judge what it exposes, not its line count.
+- **A composition root enters a module through its seam file**, and only wires real dependencies into it.
+- **Shared code belongs to no module.** Code several modules use has no seam file, and any module may import it.
+
+*(Enforced by review until an automated check covers production imports; `check-test-conventions` covers tests once seams are declared.)*
+
+A structural violation of either architecture section is a **blocking** review finding, not a deferrable nicety.
 
 ## Domain modeling
 

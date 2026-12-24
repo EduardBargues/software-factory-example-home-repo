@@ -213,6 +213,23 @@ environment, so a key exported in your shell can't silently shadow it. With no c
 Source it from your secret manager — **never hardcode or commit it**. Credentials are
 **per-dev**; they are never shared or pulled from the hub.
 
+## Modules and seams
+
+New engine code, and each **module** as it migrates (ADR-0018), follows the same rule as the Python
+stack's coding standards:
+
+- **Each module has one seam file, and code outside the module imports only that file**, in
+  production code and tests alike. It holds no logic beyond handing over to the files behind it.
+- **Keep the seam small.** It exposes only the operations callers outside the module use, plus the
+  types they need. Each operation is a complete step a caller would name (stage, post), never a
+  helper exposed for a test. Judge what it exposes, not its line count.
+- **A composition root** (a runner script, a CLI) enters a module through its seam file, and only
+  wires real dependencies into it.
+- **Shared code belongs to no module.** Code several modules use has no seam file, and any module
+  may import it.
+
+Review enforces this until an automated check does.
+
 ## TypeScript, run by Node directly
 
 The engine is TypeScript that Node ≥ 24 runs through its built-in type stripping, with no build
