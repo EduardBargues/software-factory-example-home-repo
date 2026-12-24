@@ -41,7 +41,7 @@ Done when every category is checked against the inputs.
 
 - **Saving**: what the change removes, in a unit that costs: dollars, failed or redone turns, or human time. Price tokens by kind from the run summary's `cost_usd` and the model's prices: a cache read costs about a tenth of an input token. A raw token count, a size in KB or a share of a token count is not an impact.
 - **Trade-off**: what the change gives up (signal the agent reads, coverage, flexibility). Cutting a staged input or a check loses information until you show it doesn't.
-- **Worth a ticket** only when the saving clearly outweighs the trade-off. A saving of a few percent of the run's cost, with nothing failed or redone, is not.
+- **Worth building** only when the saving clearly outweighs the trade-off. A saving of a few percent of the run's cost, with nothing failed or redone, is not.
 
 Done when every candidate has a priced saving and a trade-off.
 
@@ -62,7 +62,7 @@ Each part below is a field of the retro report schema; use these names exactly. 
   - `effort`: `effort.size` (`S`, `M` or `L`) and `effort.reason`, one line on why.
   - `worth_a_ticket`: whether the saving clearly outweighs the trade-off.
 
-Proposals rank by impact over effort: those worth a ticket first, then higher impact per unit of effort (`low`/`medium`/`high` = 1/2/3, `S`/`M`/`L` = 1/2/3), ties to the higher impact. The rest follow under "Not worth a ticket".
+Proposals rank by impact over effort: those worth building first, then higher impact per unit of effort (`low`/`medium`/`high` = 1/2/3, `S`/`M`/`L` = 1/2/3), ties to the higher impact. The rest follow under "Not worth building".
 
 Each text value is one plain line under 300 characters (`title` under 120, `summary` under 500): no headings, no HTML, no absolute or `~` paths, nothing secret.
 
@@ -70,7 +70,7 @@ Done when every candidate from step 2 is a proposal with every field filled.
 
 ## 5. Return it
 
-- **By hand**: print the report as markdown: the `summary`, then the ranked proposals under "Proposals" and "Not worth a ticket", each with its title, impact and effort on one line, then its layer, repo, problem, evidence, change and paths.
+- **By hand**: print the report as markdown: the `summary`, then the ranked proposals under "Worth building" (or "None worth building." when none is) and "Not worth building", each with its title, impact and effort on one line, then its layer, repo, problem, evidence, change and paths.
 - **In the factory**: return it in the form the factory asks for (its structured output). The runner validates and ranks it.
 
 ## Reference

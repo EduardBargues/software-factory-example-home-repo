@@ -148,10 +148,12 @@ test("the retro ticket names its origin and lists the sub-issues by impact over 
       [
         "## Proposals by impact over effort",
         "",
+        "### Worth building",
+        "",
         '1. owner/hub#100 "High" — impact high · effort S',
         '1. owner/child#101 "Low" — impact low · effort S',
         "",
-        "### Not worth a ticket",
+        "### Not worth building",
         "",
         '1. owner/child#102 "Skip" — impact medium · effort S',
       ].join("\n"),
@@ -170,6 +172,19 @@ test("the retro ticket names its origin and lists the sub-issues by impact over 
   ]) {
     assert.ok(body.includes(s), s);
   }
+});
+
+test("a retro ticket with nothing worth building says so above the rest", () => {
+  const ticket = renderRetroTicket({ origin: origin(), summary: "s", proposals: [] }, [
+    {
+      proposal: proposal({ worth_a_ticket: false }),
+      filed: { repo: "owner/child", id: 1, number: 5, url: "u" },
+    },
+  ]);
+  assert.match(
+    ticket.body,
+    /\n### Worth building\n\nNone worth building\.\n\n### Not worth building\n\n1\. owner\/child#5 /,
+  );
 });
 
 test("each sub-issue shows impact and effort on its first line and carries them as labels", () => {

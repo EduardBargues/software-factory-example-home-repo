@@ -51,7 +51,7 @@ test("a report with no proposals is valid", () => {
     buildRetroReport(JSON.stringify({ summary: "Clean cycle.", proposals: [] }), OPTS),
   );
   assert.deepEqual(r.proposals, []);
-  assert.match(r.body, /\n## Proposals\nNone\.$/);
+  assert.match(r.body, /\n## Worth building\nNone worth building\.$/);
 });
 
 test("a proposal can name ticket-writing or ticket quality as its layer", () => {
@@ -117,7 +117,7 @@ test("a local path in any text fails the leak check", () => {
   assert.deepEqual(errs(r), ["summary: contains a local/absolute path"]);
 });
 
-test("proposals rank worth a ticket first, then by impact over effort, then impact", () => {
+test("proposals rank worth building first, then by impact over effort, then impact", () => {
   const ps = [
     proposal({ title: "low-S", impact: { level: "low", reason: "r" } }),
     proposal({
@@ -155,7 +155,7 @@ test("renders each proposal with impact and effort on its first line", () => {
     [
       "One review catch could move to an automated check.",
       "",
-      "## Proposals",
+      "## Worth building",
       "",
       "### Lint bans bare except",
       "**Impact: medium** — one redone review turn per occurrence, about $0.40 · **Effort: S** — one line of lint config",
@@ -168,7 +168,7 @@ test("renders each proposal with impact and effort on its first line", () => {
       "- **Change:** Enable ruff rule E722 in pyproject.toml.",
       "- **Paths:** `pyproject.toml`",
       "",
-      "## Not worth a ticket",
+      "## Not worth building",
       "",
       "### Shorter ticket index",
       "**Impact: low** — about a cent per run; starves duplicate matching · **Effort: M** — index format and its tests",
@@ -181,6 +181,15 @@ test("renders each proposal with impact and effort on its first line", () => {
       "- **Change:** Enable ruff rule E722 in pyproject.toml.",
       "- **Paths:** `pyproject.toml`",
     ].join("\n"),
+  );
+});
+
+test("a report with nothing worth building says so above the rest", () => {
+  const r = clean();
+  r.proposals = [proposal({ title: "Skip", worth_a_ticket: false })];
+  assert.match(
+    renderRetroReport(r),
+    /\n## Worth building\nNone worth building\.\n\n## Not worth building\n\n### Skip\n/,
   );
 });
 

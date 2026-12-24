@@ -105,7 +105,7 @@ The factory improves by turning each miss into a durable guardrail. Don't just f
 
 **Run `/retro`.** It is a human-invoked shared skill. Point it at the run's kept artifact, its Actions logs, or the merged PR. It audits the agent's environment and proposes improvements: navigation, automated checks, coding standards, steering files, tool economy, no-ops and information access.
 
-**File only what is worth a ticket.** `/retro` prices each finding (dollars, failed or redone turns, human time, never raw tokens) against what the change gives up, and lists the rest under "Not worth a ticket". File tickets only from the first list.
+**Not every finding is worth building.** `/retro` prices each finding (dollars, failed or redone turns, human time, never raw tokens) against what the change gives up, and lists the rest under "Not worth building". When you run it by hand, file tickets only from the first list, "Worth building".
 
 **Route each finding to the cheapest layer:**
 
