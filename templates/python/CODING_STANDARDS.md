@@ -11,8 +11,8 @@ brake (for what no check can express). Grown and pruned via `/retro`.
 
 ## Architecture — modules & seams
 
-- **Each module has one seam file, and code outside the module imports only that file.** This holds for production code and tests alike. The seam file exposes **one function** and holds no logic beyond handing over to the files behind it.
-- **Keep the seam small.** Judge what it exposes, not its line count: a short file can still expose too much.
+- **Each module has one seam file, and code outside the module imports only that file.** This holds for production code and tests alike. It holds no logic beyond handing over to the files behind it.
+- **Keep the seam small.** It exposes only the operations callers outside the module use, plus the types they need. Each operation is a complete step a caller would name (stage, post), never a helper exposed for a test. Judge what it exposes, not its line count.
 - **A composition root enters a module through its seam file**, and only wires real dependencies into it.
 - **Shared code belongs to no module.** Code several modules use has no seam file, and any module may import it.
 
