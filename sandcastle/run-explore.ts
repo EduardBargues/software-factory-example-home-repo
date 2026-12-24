@@ -12,7 +12,7 @@ import { recordRunOnExit, repoOf } from "./run-summary.ts";
 import { hubSkills } from "./sandbox-provisioning.ts";
 import { renderTicketIndex, TICKET_INDEX_FIELDS, TICKET_INDEX_LIMIT } from "./ticket-index.ts";
 
-const MODEL = process.env.SANDCASTLE_EXPLORE_MODEL ?? "claude-haiku-4-5-20251001";
+const MODEL = process.env.SANDCASTLE_EXPLORE_MODEL ?? "claude-haiku-5-5";
 const STACK = "python";
 
 const HERE = dirname(fileURLToPath(import.meta.url));

@@ -18,7 +18,7 @@ import {
 } from "./sandbox-provisioning.ts";
 import { protectedPathsTouched } from "./protected-paths.ts";
 
-const MODEL = process.env.SANDCASTLE_IMPLEMENT_MODEL ?? "claude-opus-4-8";
+const MODEL = process.env.SANDCASTLE_IMPLEMENT_MODEL ?? "claude-opus-5-5";
 const STACK = "python";
 
 const MAX_TURNS = Number(process.env.SANDCASTLE_IMPLEMENT_MAX_TURNS ?? 250);

@@ -111,7 +111,7 @@ jobs:
           workspace-id: ${{ secrets.ANTHROPIC_WORKSPACE_ID }}
           claude-auth: ${{ inputs.claude-auth }}
           oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          model: claude-sonnet-4-6
+          model: claude-sonnet-5-5
           permission-mode: acceptEdits
           allowed-tools: Read Grep Glob Edit Write Bash Skill
           disallowed-tools: WebFetch WebSearch
