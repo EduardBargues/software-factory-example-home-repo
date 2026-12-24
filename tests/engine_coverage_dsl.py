@@ -49,10 +49,7 @@ class _Given:
         scenario.git("rm", "-q", str(BASELINE))
 
     def a_feature_branch_with_the_baseline(self, scenario: Scenario, *, percent: float) -> None:
-        clone = scenario.tmp_path / "clone"
-        scenario.git("clone", "-q", str(Path.cwd()), str(clone))
-        scenario.monkeypatch.chdir(clone)
-        scenario.git("checkout", "-q", "-b", "feature")
+        scenario.start_feature_branch_in_a_clone()
         scenario.write({str(BASELINE): baseline_text(percent, [])})
         scenario.commit()
 
