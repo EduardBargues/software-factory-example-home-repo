@@ -84,7 +84,7 @@ The seed sets two env vars the engine reads, so the engine is repo-agnostic:
 | `SANDCASTLE_TARGET_REPO` | the repo to run the task on (git root) | `cwd` |
 | `SANDCASTLE_CONFIG_DIR`  | the child's `.sandcastle/` — holds the per-dev `.env` | `<target>/.sandcastle` |
 | `SANDCASTLE_PROMPT`      | explicit prompt-file override, **test-only** — the prompt is normally pulled from the hub (above) | *(the pulled `prompts/python/explore.prompt.md`)* |
-| `SANDCASTLE_<TASK>_MODEL` | override the agent model **per task** (`SANDCASTLE_EXPLORE_MODEL`, `SANDCASTLE_IMPLEMENT_MODEL`, `SANDCASTLE_REVIEW_MODEL`) | *per-task default — explore `claude-haiku-4-5`, implement/review `claude-opus-4-8` (see below)* |
+| `SANDCASTLE_<TASK>_MODEL` | override the agent model **per task** (`SANDCASTLE_EXPLORE_MODEL`, `SANDCASTLE_IMPLEMENT_MODEL`, `SANDCASTLE_REVIEW_MODEL`) | *per-task default — explore `claude-haiku-5-5`, implement/review `claude-opus-5-6` (see below)* |
 | `SANDCASTLE_IMPLEMENT_MAX_TURNS` | cap the implement agent's loop (one turn = one model step + its tool round); hitting it force-stops the agent mid-feature, so the default is generous because implement edits, runs the brakes, fixes what they flag, commits and writes the PR body. The run is also bounded by sandcastle's 10-minute idle timeout (cloud bounds it by a 30-minute wall-clock), and the cap can be swept without a code edit | `250` |
 
 After onboarding, `onboard.ts` delegates to the internal dispatcher `bootstrap.ts` (`npm ci`
@@ -239,17 +239,19 @@ reviewed, tagged ref.
 Each runner mirrors its child-repo cloud workflow, changing only *where* it runs:
 
 - **explore** ← `.github/workflows/agent-explore.yml`: runs the hub's `explore` task skill
-  (hub skills via `--add-dir`), model `claude-haiku-4-5-20251001`,
+  (hub skills via `--add-dir`), model `claude-haiku-5-5`,
   `--permission-mode plan`, allowed `Read Grep Glob Skill`, disallowed
   `Bash Edit Write WebFetch WebSearch NotebookEdit`, input `.factory/ticket.md`
   (`# Ticket #<n>` / `## Title` / `## Body`), output posted as an issue comment plus `sf:local`
   + `verdict:*` labels.
 - **implement** ← `.github/workflows/agent-implement.yml`: runs the hub's `implement` task skill
-  (hub skills via `--add-dir`), model **`claude-opus-4-8`** locally
-  (a deliberate divergence — cloud uses `claude-sonnet-4-6`; the local runner authenticates with a
+  (hub skills via `--add-dir`), model **`claude-opus-5-6`** locally
+  (a deliberate divergence — cloud uses `claude-sonnet-5-6`; the local runner authenticates with a
   Claude **subscription**, gated by usage windows rather than per-token price, so the stronger model
   is the economical choice and needs fewer turns to land a brakes-green commit; opus draws harder on the
-  same subscription windows a developer uses for interactive Claude Code; `SANDCASTLE_IMPLEMENT_MODEL`
+  same subscription windows a developer uses for interactive Claude Code; a cloud repo whose Claude
+  credential is a subscription token has the same economics, but nothing reads the credential to pick
+  the model; `SANDCASTLE_IMPLEMENT_MODEL`
   overrides), `--permission-mode acceptEdits`, allowed `Read Grep Glob Edit Write Bash Skill`, disallowed
   `WebFetch WebSearch`, same `.factory/ticket.md` input, commit author
   `software-factory <software-factory@users.noreply.github.com>`, output = a draft PR on `main`
@@ -260,8 +262,8 @@ Each runner mirrors its child-repo cloud workflow, changing only *where* it runs
   installs under `core.hooksPath` (the inherited `.git/hooks/pre-commit` is unusable in Seatbelt — it
   execs the dev's host-Python hook, which the sandbox kills with "signal 6"). `sf:local` is stamped on
   the PR so the cloud review gate skips it.
-- **review** ← `.github/workflows/agent-review.yml`: runs the hub's `review` task skill, model **`claude-opus-4-8`** locally (same
-  subscription-economics divergence as implement; cloud uses `claude-sonnet-4-6`;
+- **review** ← `.github/workflows/agent-review.yml`: runs the hub's `review` task skill, model **`claude-opus-5-6`** locally (same
+  subscription-economics divergence as implement; cloud uses `claude-sonnet-5-6`;
   `SANDCASTLE_REVIEW_MODEL` overrides), `--permission-mode acceptEdits`, allowed
   `Read Grep Glob Edit Write Bash Skill Agent`, disallowed
   `WebFetch WebSearch`, hub skills via `--add-dir`, inputs `.factory/diff.patch`
@@ -274,7 +276,7 @@ Each runner mirrors its child-repo cloud workflow, changing only *where* it runs
   pushes fixes **only if the agent made any** (the `HEAD != HEAD_SHA` guard). It stops at a **ready
   PR** — never auto-merge.
 - **retro** ← `.github/workflows/agent-retro.yml`: runs the hub's `retro` task skill over a closed
-  factory PR's cycle, model **`claude-opus-4-8`** (local and cloud), `--permission-mode plan`, allowed
+  factory PR's cycle, model **`claude-opus-5-6`** (local and cloud), `--permission-mode plan`, allowed
   `Read Grep Glob Skill`. Both stage the same inputs in `.factory/retro/` through `retro-stage.ts`
   (`retro-report-cli.ts stage` in the cloud) and file through `retro-post.ts`. Locally it is a dry run
   unless `--post`; the cloud always files. The cloud has no `.sandcastle/logs/`, so the cycle's local
