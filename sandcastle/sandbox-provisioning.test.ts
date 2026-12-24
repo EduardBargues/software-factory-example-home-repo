@@ -33,7 +33,14 @@ function git(cwd: string, ...args: string[]): string {
   ).trim();
 }
 
+function forgetCallersRepo(): void {
+  for (const name of Object.keys(process.env)) {
+    if (name.startsWith("GIT_")) delete process.env[name];
+  }
+}
+
 function withScratch(fn: (dir: string) => void): void {
+  forgetCallersRepo();
   const root = join(dirname(fileURLToPath(import.meta.url)), ".test-scratch");
   mkdirSync(root, { recursive: true });
   const dir = mkdtempSync(join(root, "sandbox-provisioning-"));
@@ -65,6 +72,20 @@ function moveTag(hub: string): void {
   git(hub, "commit", "-q", "--allow-empty", "-m", "next");
   git(hub, "tag", "-f", HUB_HOOKS_REF);
 }
+
+test("run from a commit hook, the tests leave the caller's repo alone", () => {
+  withScratch((dir) => {
+    const caller = join(dir, "caller");
+    mkdirSync(caller);
+    git(caller, "init", "-q");
+    process.env.GIT_DIR = join(caller, ".git");
+    withScratch((inner) => {
+      moveTag(fakeHub(inner));
+    });
+    assert.equal(git(caller, "rev-list", "--all", "--count"), "0");
+    assert.equal(git(caller, "tag"), "");
+  });
+});
 
 test("the hub ref resolves to the commit the tag points at", () => {
   withScratch((dir) => {
