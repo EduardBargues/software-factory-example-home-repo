@@ -95,3 +95,9 @@ repos:
         language: system
         files: ^(sandcastle/.*\.(ts|json)|prompts/.*\.md|\.claude/skills/[^/]+/SKILL\.md)$
         pass_filenames: false
+      - id: check-engine-coverage
+        name: coverage baseline (sandcastle engine, may only rise)
+        entry: uv run check-engine-coverage
+        language: system
+        files: ^(sandcastle/.*\.(ts|json)|prompts/.*\.md|\.claude/skills/[^/]+/SKILL\.md)$
+        pass_filenames: false
