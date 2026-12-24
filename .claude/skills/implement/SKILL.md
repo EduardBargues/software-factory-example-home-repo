@@ -23,6 +23,7 @@ Read the repo's `CLAUDE.md` and `GLOSSARY.md`, then make the **smallest** change
 - When the change alters behaviour a test can observe, call the Skill tool with "tdd" before your first edit, then work red → green: run each new test and see it fail before writing the code that passes it.
 - Aim for a correct first draft. The review task enforces `CODING_STANDARDS.md`, so leave polishing to it.
 - Run the typecheck and the test files you touch as you go, and the full suite once at the end.
+- When two fixes that rest on the same assumption have failed the same check (a test, the typecheck, a brake), attack the premise. Write the premise down: the one sentence every failed fix assumed. Test it before the next fix: find an observation that would come out differently if the premise were false, and make it. Do not start the next fix before the premise is written down and tested.
 
 Done when every acceptance criterion is met by the change, every new test was seen failing first, and the full suite passes.
 

@@ -29,6 +29,7 @@ Communication to and from subagents should be sparse. Communicate primarily thro
 4. Use a fresh **implementer subagent** for each ticket, each in its own worktree on its own branch. Each implementer subagent:
    - confirms its worktree is based on the integration branch before starting, and resets onto it if not;
    - calls the Skill tool with `tdd` to build the ticket;
+   - attacks the premise when two fixes that rest on the same assumption have failed the same check (a test, the typecheck, a brake): writes the premise down, the one sentence every failed fix assumed, and tests it before the next fix by finding an observation that would come out differently if the premise were false, and making it. The next fix starts only once the premise is written down and tested;
    - merges the integration branch tip into its own branch before reporting done
 
 5. Once an **implementer subagent** completes, merge its work to the integration branch with a **merger subagent**.
