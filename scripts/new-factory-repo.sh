@@ -148,6 +148,7 @@ agent:rebase|5319e7|Rebase this PR onto its base now (on-demand morning-rebase)
 agent:grill-with-docs|d4c5f9|Request a grilling session (grill-bot picks this up)
 LABELS
 run "$SCRIPT_DIR/provision-local-factory-labels.sh" "$OWNER/$NAME"
+run gh label delete wontfix --repo "$OWNER/$NAME" --yes || echo "warning: could not delete the default wontfix label; delete it by hand" >&2
 
 cat <<EOF
 
