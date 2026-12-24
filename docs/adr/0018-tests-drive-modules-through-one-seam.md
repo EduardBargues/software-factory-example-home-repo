@@ -1,0 +1,15 @@
+# Tests drive each module only through its single seam
+
+Every test in the factory, Python or TypeScript, is a **scenario** that drives one **module** through its single **seam**: given preconditions, when an external action through the seam, then assertions on the recorded **world** or **state**. Files that share a scope, or depend on each other for it, form one module; code several modules use belongs to none and has no tests of its own. Scripts and CLIs are thin **composition roots** that wire real dependencies into the seam, so a module reached both locally and from a cloud workflow (retro: `run-retro.ts` and `retro-report-cli.ts`) is tested once. Only external dependencies (`gh`, the `claude` CLI, `git`, the SDK) are faked, never our own code. The aim is a test suite a human can read as the factory's behaviour, in glossary words.
+
+## Considered options
+
+- **Keep testing helpers one by one.** Rejected: 145 engine tests nobody can follow, coupled to internals, and each refactor rewrites them.
+- **One seam per caller** (a local and a cloud entry point per module). Rejected: every scenario would be written twice.
+- **Exactly one test file per module.** Rejected: several named files, or a `tests/` subfolder, read better for a large module.
+- **Enforce outside-vs-inside assertions mechanically.** Rejected for now: kept as a convention (a `then` reads either the world or the state) until it proves it drifts.
+
+## Consequences
+
+- Deleting helper tests can lose coverage, so a coverage baseline that only rises lands before the first migration, and unmigrated test files sit on a ratchet list that only shrinks.
+- Composition roots are excluded from coverage, as Python's `__main__` already is.
