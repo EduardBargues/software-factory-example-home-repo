@@ -115,6 +115,21 @@ def test_when_a_badly_named_test_is_declared_under_another_name(
     then.it_failed(scenario, saying=[f"sandcastle/{PATH}:4: name the test"])
 
 
+@pytest.mark.parametrize(
+    "extra",
+    [
+        "test.beforeEach(() => {});",
+        f'test.describe("posting", () => {{ test("when it posts", async () => {BODY}); }});',
+        'const names = ["a"].map((it) => it.trim());',
+        'const names = ["a"].map((it) => it("b"));',
+    ],
+)
+def test_when_a_test_file_calls_more_than_tests(scenario: Scenario, extra: str) -> None:
+    given.an_engine(scenario, files={PATH: f"{GOOD}{extra}\n"}, seams=[SEAM])
+    when.the_check_runs(scenario)
+    then.it_passed(scenario)
+
+
 def test_when_a_scenario_matches_a_regular_expression(scenario: Scenario) -> None:
     source = GOOD.replace("a_report()", 'a_report(/["`(]/.test("posts"))')
     given.an_engine(scenario, files={PATH: source}, seams=[SEAM])
@@ -259,7 +274,10 @@ def test_when_a_test_file_cannot_be_read_as_typescript(scenario: Scenario) -> No
     then.it_failed(scenario, saying=[f"sandcastle/{PATH}:9: the check can't read this line"])
 
 
-OLD = 'import assert from "node:assert";\ntest("parses", () => { assert(1); });\n'
+OLD = """\
+import { test } from "node:test"; import assert from "node:assert";
+test("parses", () => { assert(1); });
+"""
 
 
 def test_when_a_test_file_is_on_the_ratchet_list(scenario: Scenario) -> None:

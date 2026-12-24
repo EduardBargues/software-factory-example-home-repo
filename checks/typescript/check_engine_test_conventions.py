@@ -16,6 +16,7 @@ NODE_TEST_FILE = re.compile(
 )
 TEST_RUNNER = "node:test"
 TEST_FUNCTIONS = ("test", "it")
+TEST_MODIFIERS = ("only", "skip", "todo", "expectFailure")
 TEST_NAME = re.compile(r"[\"'`]when \S")
 DSL = ("given", "when", "then")
 MOCK_RECORDS = ("calls", "callCount", "accesses", "accessCount")
@@ -39,14 +40,14 @@ def imports(code: list[Token]) -> Iterator[tuple[int, str, list[Token]]]:
             yield token.line, target.text[1:-1] if quoted else target.text, []
 
 
-def test_functions(code: list[Token]) -> set[str]:
-    names = set(TEST_FUNCTIONS)
+def imported_test_functions(code: list[Token]) -> set[str]:
+    names: set[str] = set()
     for _, target, clause in imports(code):
         if target != TEST_RUNNER:
             continue
         for index, token in enumerate(clause):
             is_default = clause[index - 1].reads("import") and token.text.isidentifier()
-            if is_default and not token.reads("type"):
+            if token.reads(*TEST_FUNCTIONS) or (is_default and not token.reads("type")):
                 names.add(token.text)
             if token.reads("as") and clause[index - 1].reads("default", *TEST_FUNCTIONS):
                 names.add(clause[index + 1].text)
@@ -54,15 +55,17 @@ def test_functions(code: list[Token]) -> set[str]:
 
 
 def test_calls(code: list[Token]) -> Iterator[tuple[int, list[list[Token]]]]:
-    names = test_functions(code)
+    imported = imported_test_functions(code)
     for index, token in enumerate(code):
-        if not token.reads(*names):
+        is_member = code[index - 1].reads(".")
+        if not token.reads(*(TEST_FUNCTIONS if is_member else imported)):
             continue
-        opening = index + 3 if code[index + 1].reads(".") else index + 1
+        is_modified = code[index + 1].reads(".") and code[index + 2].reads(*TEST_MODIFIERS)
+        opening = index + 3 if is_modified else index + 1
         if opening >= len(code) or not code[opening].reads("("):
             continue
         args = arguments(code, opening)
-        if len(args) > 1 or not code[index - 1].reads("."):
+        if len(args) > 1 or not is_member:
             yield token.line, args
 
 
