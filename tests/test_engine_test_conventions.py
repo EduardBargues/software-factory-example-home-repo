@@ -250,12 +250,20 @@ def test_when_an_engine_test_lives_outside_a_module(scenario: Scenario, path: st
 
 
 @pytest.mark.parametrize(
-    "path", ["retro/posting-test.ts", "retro/test/posting.ts", "test-a.ts", "retro/a.test.mts"]
+    "path",
+    [
+        "retro/posting-test.ts",
+        "retro/test/posting.ts",
+        "test-a.ts",
+        "retro/a.test.mts",
+        "retro/tests/a.test.mts",
+        "retro/tests/posting.ts",
+    ],
 )
-def test_when_node_runs_a_test_under_another_file_name(scenario: Scenario, path: str) -> None:
+def test_when_an_engine_test_file_is_misnamed(scenario: Scenario, path: str) -> None:
     given.an_engine(scenario, files={path: GOOD}, seams=[SEAM])
     when.the_check_runs(scenario)
-    then.it_failed(scenario, saying=[f"sandcastle/{path}:1: Node runs this file as a test"])
+    then.it_failed(scenario, saying=[f"sandcastle/{path}:1: name the test file"])
 
 
 def test_when_a_test_file_holds_no_scenario(scenario: Scenario) -> None:

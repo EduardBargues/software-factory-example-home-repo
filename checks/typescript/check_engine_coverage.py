@@ -3,7 +3,7 @@ import os
 import re
 
 from checks.common.git_base import merge_base, text_at
-from checks.typescript.engine_files import DSL_FILE, ENGINE, TEST_FILE, engine_files
+from checks.typescript.engine_files import ENGINE, TEST_CODE, engine_files
 
 BASELINE = ENGINE / "coverage-baseline.json"
 REPORT = ENGINE / "coverage.lcov"
@@ -11,11 +11,7 @@ PERCENT = re.compile(r'("line_percent"\s*:\s*)[^,\s}]+')
 
 
 def module_files() -> list[str]:
-    return [
-        name
-        for name in engine_files()
-        if name.endswith(".ts") and not (TEST_FILE.search(name) or DSL_FILE.search(name))
-    ]
+    return [name for name in engine_files() if name.endswith(".ts") and not TEST_CODE.search(name)]
 
 
 def take_covered_lines() -> dict[str, int]:

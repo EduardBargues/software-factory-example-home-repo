@@ -7,7 +7,7 @@ from pathlib import Path
 
 from checks.common.git_base import merge_base, text_at
 from checks.typescript.engine_code import EDGE, Token, arguments, code_tokens
-from checks.typescript.engine_files import DSL_FILE, ENGINE, TEST_FILE, engine_files
+from checks.typescript.engine_files import DSL_FILE, ENGINE, TEST_CODE, TEST_FILE, engine_files
 
 CONFIG = Path("pyproject.toml")
 RATCHET_LIST = ENGINE / "unmigrated-tests.json"
@@ -122,7 +122,7 @@ def check_imports(code: list[Token], name: str, seams: dict[str, str]) -> list[s
 def check_file(name: str, seams: dict[str, str]) -> list[str]:
     path = f"{ENGINE}/{name}"
     if not TEST_FILE.search(name):
-        return [f"{path}:1: Node runs this file as a test; name it <scenarios>.test.ts"]
+        return [f"{path}:1: name the test file <scenarios>.test.ts"]
     code = code_tokens((ENGINE / name).read_text(encoding="utf-8"))
     errors = [
         f"{path}:{token.line}: the check can't read this line" for token in code if token.is_error
@@ -193,7 +193,7 @@ def find_errors() -> list[str]:
     errors = check_seams(seams) + check_ratchet_list(entries)
     by_module = {posixpath.dirname(seam): seam for seam in seams}
     for name in engine_files():
-        is_test = name.endswith(".ts") and TEST_FILE.search(name) and not DSL_FILE.search(name)
+        is_test = name.endswith(".ts") and TEST_CODE.search(name) and not DSL_FILE.search(name)
         if (is_test or NODE_TEST_FILE.search(name)) and name not in entries:
             errors.extend(check_file(name, by_module))
     return errors
