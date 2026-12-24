@@ -91,6 +91,9 @@ in the existing label flow — they are **not** new labels.
 | **ready-to-explore** | **`agent:explore`** | clear enough for explore to reach a verdict; Blocked-by set |
 | **ready-to-implement** | **`agent:implement`** (via explore's **`easy-call`**) | acceptance criteria verifiable, decisions settled, Design present where it matters |
 
+Every new ticket is published as `drafted`; a human applies `agent:explore` to start it, and no
+triage label marks readiness ([ADR-0020](../adr/0020-no-triage-labels.md)).
+
 A **thin, not-yet-its-turn** ticket is a legitimate `drafted` ticket, not a defect — refine it when it
 reaches the frontier.
 

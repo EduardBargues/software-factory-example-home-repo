@@ -36,7 +36,7 @@ no force-push, no deletions. (A CI-free repo like this home repo omits the requi
 
 ## 2. Factory labels — REQUIRED
 
-`auto-label` cannot apply a label that doesn't exist, so create them first:
+Neither a human nor a run can apply a label that doesn't exist, so create them first:
 
 ```bash
 for l in agent:explore agent:implement agent:review agent:rebase agent:grill-with-docs; do
@@ -52,6 +52,13 @@ definition — idempotent, a second run is a no-op:
 
 ```bash
 scripts/provision-local-factory-labels.sh <owner>/<name>     # --dry-run to preview
+```
+
+Delete GitHub's default `wontfix`: the factory rejects a ticket by closing it as "not planned"
+([ADR-0020](../adr/0020-no-triage-labels.md)). `new-factory-repo.sh` does this too.
+
+```bash
+gh label delete wontfix --repo <owner>/<name> --yes
 ```
 
 ## 3. Secrets

@@ -57,9 +57,10 @@ tickets — not as prose a human then has to re-file.
   `to-tickets`, surfacing their two built-in human checkpoints **in the thread** (the spec
   *seam check*, then the ticket *breakdown quiz*). The **spec is published onto the original
   issue** (which becomes the **parent/map**); the tickets become its **sub-issues** with
-  **native cross-repo blocking edges** (ADR-0004). The bot labels **only the current frontier**
-  (unblocked children) `agent:explore` — reconciling the skills' `ready-for-agent` vocabulary
-  to the factory's entry label — then posts a **closing summary in the thread** and sets `grilled`.
+  **native cross-repo blocking edges** (ADR-0004). The bot applies no `agent:*` label: it
+  lists the **current frontier** (unblocked children) in a **closing summary in the thread**, for a
+  human to start, and sets `grilled`. *(Amended by ADR-0020; originally the bot was to label
+  the frontier `agent:explore`.)*
 - **Auth** — Claude auth at deploy is a **two-option decision, deferred to the deploy ticket**:
   (1) a **subscription OAuth token** (`claude setup-token` → `CLAUDE_CODE_OAUTH_TOKEN`) keeps
   `claude -p` on a Claude *subscription* (no per-token billing), but the token is **one person's**

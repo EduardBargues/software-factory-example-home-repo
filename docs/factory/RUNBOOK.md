@@ -9,8 +9,8 @@ How to **operate and debug** the factory pipeline in any child repo. To stand a 
 ## 1. The automated flow
 
 ```
-issue opened by a collaborator
-        │  auto-label  (checks author is triage+)         [optional]
+ticket published (drafted)
+        │  a HUMAN applies agent:explore
         ▼
   agent:explore ──► read-only verdict comment
         │  on VERDICT: easy-call                          [optional auto-advance]
@@ -26,7 +26,7 @@ issue opened by a collaborator
 
 | Stage | Workflow | Task skill | Trigger | Hands off by |
 |---|---|---|---|---|
-| entry gate | `auto-label.yml` | — | `issues: opened` | adds `agent:explore` (if the author is triage+) |
+| entry gate | — | — | human | applies `agent:explore` |
 | explore | `agent-explore.yml` (a thin caller of the hub's `agent-explore.yml`) | `explore` | `issues: labeled` | adds `agent:implement` on `easy-call` |
 | implement | `agent-implement.yml` (a thin caller of the hub's `agent-implement.yml`) | `implement` | `issues: labeled` | opens a draft PR (`Closes #N`), adds `agent:review` |
 | review | `agent-review.yml` (a thin caller of the hub's `agent-review.yml`) | `review` | `pull_request: labeled` | marks the PR ready, or labels it `review:changes-required` and keeps it draft |
@@ -35,7 +35,7 @@ issue opened by a collaborator
 
 To run a stage by hand, run its task skill in a Claude Code session (`/explore <ticket>`, `/implement <ticket>`, `/review <branch or PR>`, `/retro <PR>`) from the home repo, or from a child repo with the home repo added.
 
-The two steps marked optional are **trust-ladder** rungs, and each child chooses them. Where they are off, a person applies `agent:explore` and, after reading the verdict, `agent:implement`. `-terraform` has both on; grill-bot has both off.
+A human always starts a ticket by applying `agent:explore` ([ADR-0020](../adr/0020-no-triage-labels.md)). The step marked optional is a **trust-ladder** rung, and each child chooses it. Where it is off, a person applies `agent:implement` after reading the verdict. `-terraform` has it on; grill-bot has it off.
 
 - Only `easy-call` advances. `needs-a-human` and `blocked` stop at the explore comment.
 - Explore skips a ticket with open blockers and says so in a comment. Re-apply `agent:explore` once they close.

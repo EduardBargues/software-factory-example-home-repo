@@ -79,7 +79,7 @@ All three: **public**, personal account (`EduardBargues`), Claude-only (`CLAUDE.
 **Phase D — GitHub (explicit authorization required for each)**
 1. Create the two new **public** repos under `EduardBargues`.
 2. Push all three; wire `FACTORY_PAT` + OIDC federation (Anthropic WIF per repo; AWS WIF for app deploy + terraform sandbox) — a **wizard** walks the dashboard/CLI steps.
-3. Enable branch protection + the collaborator-gated `auto-label` on the new repo.
+3. Enable branch protection on the new repo.
 
 ## 8. Open setup tasks (human-only, wizard candidates)
 
