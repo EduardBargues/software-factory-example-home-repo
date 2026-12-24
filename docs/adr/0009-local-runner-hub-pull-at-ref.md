@@ -81,3 +81,5 @@ it with no child-side change; a breaking change cuts `v1`, adopted per child.
   `prompts/<stack>/…` + the `skills-lock.json` → `factory-lock.json` rename) is **ADR-0007 / T4
   #52**; the cloud `skip-if-sf:local` coexistence guard is T10/T11. This ADR covers only the
   pull-at-ref distribution of the local engine.
+
+> **Update (ADR-0019):** `v0` is no longer moved by hand. A merge to the hub's `main` that passes the brakes moves it, so the control point is the merge.
