@@ -157,3 +157,11 @@ test("when the report names a path on the developer's machine, it is invalid and
     posted: false,
   });
 });
+
+test("when the report's summary names a local path, it is invalid", async (t) => {
+  const s = given.the_pr_will_be_closed(t);
+  given.the_agent_will_sum_up(s, "see /opt/dev/notes");
+  await when.the_developer_runs_retro(s, "9");
+  then.it_exited_with(s, 1);
+  then.it_rejected_only(s, ["summary"]);
+});

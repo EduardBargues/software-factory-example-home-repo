@@ -118,14 +118,14 @@ test("when a posted retro has no proposals and its PR no ticket, only the retro 
 test("when a proposal touches a protected path, it is filed for a human", async (t) => {
   const s = given.the_pr_will_be_closed(t);
   given.the_agent_will_propose(s, {
-    paths: ["src/app.py", ".github/workflows/ci.yml", "CODING_STANDARDS.md"],
+    paths: ["src/app.py", ".github/workflows/ci.yml", ".config/x", "CODING_STANDARDS.md"],
   });
   await when.the_developer_runs_retro(s, "9", "--post");
   then.an_issue_was_filed(s, {
     title: "Lint bans bare except",
     labels: SUB_ISSUE_LABELS,
     saying: [
-      "\n**For a human.** It touches a protected path (`.github/workflows/ci.yml`, `CODING_STANDARDS.md`)",
+      "\n**For a human.** It touches a protected path (`.github/workflows/ci.yml`, `.config/x`, `CODING_STANDARDS.md`)",
     ],
   });
   then.an_issue_was_filed(s, {

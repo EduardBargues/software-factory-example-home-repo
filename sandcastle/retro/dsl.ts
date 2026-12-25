@@ -49,8 +49,8 @@ const PROPOSAL: RetroProposal = {
   worth_a_ticket: true,
 };
 
-const report = (proposals: readonly unknown[]): string =>
-  JSON.stringify({ summary: "Clean cycle.", proposals });
+const report = (proposals: readonly unknown[], summary = "Clean cycle."): string =>
+  JSON.stringify({ summary, proposals });
 
 const logsDir = (s: Scenario): string => join(s.configDir, "logs");
 const reportFile = (s: Scenario): string => join(s.root, "report.json");
@@ -112,6 +112,9 @@ export const given = {
     ...proposals: Record<string, unknown>[]
   ): void {
     s.agentSays = report(proposals.map((p) => ({ ...PROPOSAL, ...p })));
+  },
+  the_agent_will_sum_up(s: Scenario, summary: string): void {
+    s.agentSays = report([], summary);
   },
   the_agent_will_say(s: Scenario, text: string): void {
     s.agentSays = text;
