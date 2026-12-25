@@ -3,7 +3,7 @@ import { given, when, outcome as then } from "../dsl.ts";
 
 test("when a developer dry-runs retro, it prints the report and files nothing", async (t) => {
   const s = given.the_pr_will_be_closed(t);
-  given.the_agent_will_propose(s, {});
+  given.the_agent_will_propose_a_change(s);
   await when.the_developer_runs_retro(s, "9");
   then.it_exited_with(s, 0);
   then.the_pr_was_read_from(s, []);

@@ -171,7 +171,7 @@ test("when only a retro ticket, a closed sub-issue or another repo's issue match
     { repo: "owner/hub", number: 42, title, labels: SUB_ISSUE_LABELS },
     { repo: "owner/child", number: 43, title, labels: SUB_ISSUE_LABELS, state: "closed" },
   );
-  given.the_agent_will_propose(s, {});
+  given.the_agent_will_propose_a_change(s);
   await when.the_developer_runs_retro(s, "9", "--post");
   then.github_received(s, [
     "repos/owner/child/issues",
@@ -195,7 +195,7 @@ test("when two proposals share a title, one is filed and the other commented on 
 
 test("when filing fails part-way, retro names what it already posted", async (t) => {
   const s = given.the_pr_will_be_closed(t);
-  given.the_agent_will_propose(s, {});
+  given.the_agent_will_propose_a_change(s);
   given.github_will_refuse_to(s, "link a sub-issue", "gh: Validation Failed (HTTP 422)");
   await when.the_developer_runs_retro(s, "9", "--post");
   const failure =
@@ -220,7 +220,7 @@ test("when nothing could be filed, retro says nothing was posted", async (t) => 
 
 test("when GitHub times out while an issue is filed, it is not asked twice", async (t) => {
   const s = given.the_pr_will_be_closed(t);
-  given.the_agent_will_propose(s, {});
+  given.the_agent_will_propose_a_change(s);
   given.github_will_refuse_to(s, "file an issue", "gh: Gateway Timeout (HTTP 504)");
   await when.the_developer_runs_retro(s, "9", "--post");
   then.it_exited_with(s, 1);
@@ -235,7 +235,7 @@ test("when GitHub times out while a comment is posted, it is not asked twice", a
     title: "Lint bans bare except",
     labels: SUB_ISSUE_LABELS,
   });
-  given.the_agent_will_propose(s, {});
+  given.the_agent_will_propose_a_change(s);
   given.github_will_refuse_to(s, "comment on an issue", "gh: Gateway Timeout (HTTP 504)");
   await when.the_developer_runs_retro(s, "9", "--post");
   then.it_exited_with(s, 1);
@@ -244,7 +244,7 @@ test("when GitHub times out while a comment is posted, it is not asked twice", a
 
 test("when GitHub times out while a sub-issue is linked, it is not asked twice", async (t) => {
   const s = given.the_pr_will_be_closed(t);
-  given.the_agent_will_propose(s, {});
+  given.the_agent_will_propose_a_change(s);
   given.github_will_refuse_to(s, "link a sub-issue", "gh: Gateway Timeout (HTTP 504)");
   await when.the_developer_runs_retro(s, "9", "--post");
   then.it_exited_with(s, 1);

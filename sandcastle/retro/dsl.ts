@@ -53,6 +53,9 @@ const PROPOSAL: RetroProposal = {
 const report = (proposals: readonly unknown[], summary = "Clean cycle."): string =>
   JSON.stringify({ summary, proposals });
 
+const proposing = (changes: readonly object[]): string =>
+  report(changes.map((change) => ({ ...PROPOSAL, ...change })));
+
 const logsDir = (s: Scenario): string => join(s.configDir, "logs");
 const reportFile = (s: Scenario): string => join(s.root, "report.json");
 const bodyFile = (s: Scenario): string => join(s.root, "body.md");
@@ -106,14 +109,17 @@ export const given = {
   the_env_file_will_hold(s: Scenario, text: string): void {
     write(join(s.configDir, ".env"), text);
   },
+  the_agent_will_propose_a_change(s: Scenario): void {
+    s.agentSays = proposing([{}]);
+  },
   the_agent_will_propose(s: Scenario, ...proposals: Partial<RetroProposal>[]): void {
-    s.agentSays = report(proposals.map((p) => ({ ...PROPOSAL, ...p })));
+    s.agentSays = proposing(proposals);
   },
   the_agent_will_send_malformed_proposals(
     s: Scenario,
     ...proposals: Record<string, unknown>[]
   ): void {
-    s.agentSays = report(proposals.map((p) => ({ ...PROPOSAL, ...p })));
+    s.agentSays = proposing(proposals);
   },
   the_agent_will_sum_up(s: Scenario, summary: string): void {
     s.agentSays = report([], summary);

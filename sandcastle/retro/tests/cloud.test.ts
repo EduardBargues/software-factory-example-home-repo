@@ -10,7 +10,7 @@ test("when the cloud asks for the report schema, it gets the one reports are che
 
 test("when the cloud stages a cycle and posts its report, it prints only the retro ticket's URL", async (t) => {
   const s = given.the_pr_will_be_closed(t);
-  given.the_agent_will_propose(s, {});
+  given.the_agent_will_propose_a_change(s);
   await when.the_cloud_stages_the_cycle(s);
   then.it_exited_with(s, 0);
   then.the_pr_was_read_from(s, ["-R", "owner/child"]);
@@ -46,7 +46,7 @@ test("when the cloud posts an invalid report, nothing is filed", async (t) => {
 
 test("when the cloud's filing fails, the error names what was already posted", async (t) => {
   const s = given.the_pr_will_be_closed(t);
-  given.the_agent_will_propose(s, {});
+  given.the_agent_will_propose_a_change(s);
   given.github_will_refuse_to(s, "link a sub-issue", "gh: Validation Failed (HTTP 422)");
   await when.the_cloud_stages_the_cycle(s);
   await when.the_cloud_posts_the_report(s);
