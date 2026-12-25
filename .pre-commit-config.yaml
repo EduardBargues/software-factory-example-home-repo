@@ -111,5 +111,5 @@ repos:
         name: task skills and task prompts (report fields, prompt length)
         entry: node sandcastle/task-skills-cli.ts
         language: system
+        files: ^(sandcastle/.*\.(ts|json)|prompts/.*\.md|\.claude/skills/[^/]+/SKILL\.md)$
         pass_filenames: false
-        always_run: true
