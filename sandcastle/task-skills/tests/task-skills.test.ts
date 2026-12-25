@@ -2,13 +2,13 @@ import { test } from "node:test";
 import { given, when, outcome as then } from "../dsl.ts";
 
 test("when every task skill and task prompt follows the rules", (t) => {
-  const scenario = given.a_copy_of_the_hub(t);
+  const scenario = given.a_hub_following_the_rules(t);
   when.the_check_runs(scenario);
   then.it_passed(scenario);
 });
 
 test("when the explore skill omits a required report field", (t) => {
-  const scenario = given.a_copy_of_the_hub(t);
+  const scenario = given.a_hub_following_the_rules(t);
   given.a_skill_that_omits(scenario, "explore", ["door.type"]);
   when.the_check_runs(scenario);
   then.it_failed(scenario, [
@@ -17,7 +17,7 @@ test("when the explore skill omits a required report field", (t) => {
 });
 
 test("when the review skill omits a required report field", (t) => {
-  const scenario = given.a_copy_of_the_hub(t);
+  const scenario = given.a_hub_following_the_rules(t);
   given.a_skill_that_omits(scenario, "review", ["spec.criteria"]);
   when.the_check_runs(scenario);
   then.it_failed(scenario, [
@@ -26,7 +26,7 @@ test("when the review skill omits a required report field", (t) => {
 });
 
 test("when the retro skill omits a required proposal field", (t) => {
-  const scenario = given.a_copy_of_the_hub(t);
+  const scenario = given.a_hub_following_the_rules(t);
   given.a_skill_that_omits(scenario, "retro", ["impact.reason"]);
   when.the_check_runs(scenario);
   then.it_failed(scenario, [
@@ -35,7 +35,7 @@ test("when the retro skill omits a required proposal field", (t) => {
 });
 
 test("when a skill omits a list field and a field of its items", (t) => {
-  const scenario = given.a_copy_of_the_hub(t);
+  const scenario = given.a_hub_following_the_rules(t);
   given.a_skill_that_omits(scenario, "retro", ["evidence", "cites"]);
   when.the_check_runs(scenario);
   then.it_failed(scenario, [
@@ -45,7 +45,7 @@ test("when a skill omits a list field and a field of its items", (t) => {
 });
 
 test("when a task prompt is over the line limit", (t) => {
-  const scenario = given.a_copy_of_the_hub(t);
+  const scenario = given.a_hub_following_the_rules(t);
   given.a_task_prompt(scenario, "explore", `Run the \`explore\` skill.\n${"line\n".repeat(15)}`);
   when.the_check_runs(scenario);
   then.it_failed(scenario, [
@@ -54,7 +54,7 @@ test("when a task prompt is over the line limit", (t) => {
 });
 
 test("when no task prompt names its task skill", (t) => {
-  const scenario = given.a_copy_of_the_hub(t);
+  const scenario = given.a_hub_following_the_rules(t);
   given.a_task_prompt(scenario, "explore", "Explore the ticket.\n");
   given.a_task_prompt(scenario, "implement", "Implement the ticket.\n");
   given.a_task_prompt(scenario, "review", "Review the PR.\n");
@@ -69,7 +69,7 @@ test("when no task prompt names its task skill", (t) => {
 });
 
 test("when a task skill and a task prompt are missing", (t) => {
-  const scenario = given.a_copy_of_the_hub(t);
+  const scenario = given.a_hub_following_the_rules(t);
   given.a_missing_skill(scenario, "review");
   given.a_missing_task_prompt(scenario, "implement");
   given.a_skill_that_omits(scenario, "retro", ["impact.reason"]);

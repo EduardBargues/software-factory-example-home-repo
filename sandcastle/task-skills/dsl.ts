@@ -1,11 +1,19 @@
 import type { TestContext } from "node:test";
 import assert from "node:assert/strict";
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { checkTaskSkills } from "./seam.ts";
 
-const HUB = dirname(dirname(import.meta.dirname));
+const REPORT_FIELDS: Record<string, string[]> = {
+  explore: `request where path note blast_radius blast_radius.level blast_radius.note door door.type
+    door.note size size.prs size.note readiness readiness.ready readiness.gaps risks duplicates
+    ticket reason verdict verdict.value verdict.reason`.split(/\s+/),
+  review: `fixed path note left kind spec spec.criteria criterion met evidence verdict
+    verdict.reason`.split(/\s+/),
+  retro: `summary proposals title layer repo problem evidence cites happened change paths impact
+    impact.level impact.reason effort effort.size effort.reason worth_a_ticket`.split(/\s+/),
+};
 
 type Scenario = {
   hub: string;
@@ -15,28 +23,37 @@ type Scenario = {
 const skillPath = (skill: string): string => `.claude/skills/${skill}/SKILL.md`;
 const promptPath = (task: string): string => `prompts/python/${task}.prompt.md`;
 
+const skillNaming = (fields: string[]): string =>
+  fields.map((field) => `- \`${field}\`\n`).join("");
+
+const longestAllowedPrompt = (task: string): string =>
+  `Run the \`${task}\` skill.\n${"line\n".repeat(14)}`;
+
+function write(hub: string, path: string, text: string): void {
+  mkdirSync(dirname(join(hub, path)), { recursive: true });
+  writeFileSync(join(hub, path), text);
+}
+
 export const given = {
-  a_copy_of_the_hub(t: TestContext): Scenario {
+  a_hub_following_the_rules(t: TestContext): Scenario {
     const hub = mkdtempSync(join(tmpdir(), "task-skills-"));
     t.after(() => rmSync(hub, { recursive: true }));
+    for (const [skill, fields] of Object.entries(REPORT_FIELDS)) {
+      write(hub, skillPath(skill), skillNaming(fields));
+    }
     for (const task of ["explore", "implement", "review", "retro"]) {
-      cpSync(join(HUB, skillPath(task)), join(hub, skillPath(task)));
-      cpSync(join(HUB, promptPath(task)), join(hub, promptPath(task)));
+      write(hub, promptPath(task), longestAllowedPrompt(task));
     }
     return { hub, world: { printed: [] } };
   },
 
   a_skill_that_omits(scenario: Scenario, skill: string, fields: string[]): void {
-    const path = join(scenario.hub, skillPath(skill));
-    const text = fields.reduce(
-      (kept, field) => kept.replaceAll(`\`${field}\``, "it"),
-      readFileSync(path, "utf8"),
-    );
-    writeFileSync(path, text);
+    const kept = (REPORT_FIELDS[skill] ?? []).filter((field) => !fields.includes(field));
+    write(scenario.hub, skillPath(skill), skillNaming(kept));
   },
 
   a_task_prompt(scenario: Scenario, task: string, text: string): void {
-    writeFileSync(join(scenario.hub, promptPath(task)), text);
+    write(scenario.hub, promptPath(task), text);
   },
 
   a_missing_skill(scenario: Scenario, skill: string): void {
