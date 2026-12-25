@@ -33,6 +33,11 @@ Format a round like so:
 
 Word each question so "yes" accepts your recommended answer.
 
+**Silence is agreement.** When the user's reply answers some of a round's questions, every question they don't mention is settled as your recommended answer. Don't re-ask it or ask for confirmation. Two exceptions stay open for the next round:
+
+- A question whose recommendation is undercut by another answer in the same reply: re-ask it with an updated recommendation.
+- The whole round, when the reply answers none of it (a clarifying question, a change of topic).
+
 Every question carries an **example**, however simple the question:
 
 - **One situation, every option.** Play all the options out in the same situation, in 1-3 short lines each, so the user compares outcomes.
