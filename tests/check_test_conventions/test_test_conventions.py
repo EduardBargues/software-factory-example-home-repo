@@ -1,8 +1,8 @@
 import pytest
 
-from tests.shared_checks_dsl import Workdir, given, then, when
+from tests.check_test_conventions.dsl import given, then, when
+from tests.workdir import Workdir
 
-CHECK = "check-test-conventions"
 GOOD = "def test_when_ok():\n    given.x()\n    when.y()\n    then.z()\n"
 
 
@@ -16,7 +16,7 @@ def test_when_a_test_follows_the_conventions(workdir: Workdir) -> None:
         workdir,
         {"tests/test_a.py": PERMITTED_IMPORTS + GOOD + "\n\ndef helper():\n    assert True\n"},
     )
-    when.the_check_runs(workdir, CHECK, "tests/test_a.py")
+    when.the_check_runs(workdir, "tests/test_a.py")
     then.it_passed(workdir)
 
 
@@ -40,7 +40,7 @@ def test_when_a_test_follows_the_conventions(workdir: Workdir) -> None:
 )
 def test_when_a_test_breaks_a_convention(workdir: Workdir, source: str, error: str) -> None:
     given.files(workdir, {"tests/test_a.py": source})
-    when.the_check_runs(workdir, CHECK, "tests/test_a.py")
+    when.the_check_runs(workdir, "tests/test_a.py")
     then.it_failed(workdir, saying=[error])
 
 
@@ -63,7 +63,7 @@ def test_when_a_test_imports_the_package_outside_its_seams(
     workdir: Workdir, source: str, imported: str
 ) -> None:
     given.files(workdir, {"pyproject.toml": SEAMS, "tests/test_a.py": source + GOOD})
-    when.the_check_runs(workdir, CHECK, "tests/test_a.py")
+    when.the_check_runs(workdir, "tests/test_a.py")
     then.it_failed(workdir, saying=[imported, "declared seams (pkg.domain, pkg.cli.run)"])
 
 
@@ -81,7 +81,7 @@ def test_when_a_test_imports_the_package_outside_its_seams(
 )
 def test_when_a_test_imports_the_package_through_its_seams(workdir: Workdir, source: str) -> None:
     given.files(workdir, {"pyproject.toml": SEAMS, "tests/test_a.py": source + GOOD})
-    when.the_check_runs(workdir, CHECK, "tests/test_a.py")
+    when.the_check_runs(workdir, "tests/test_a.py")
     then.it_passed(workdir)
 
 
@@ -97,7 +97,7 @@ def test_when_a_repo_declares_no_seams(workdir: Workdir, config: str) -> None:
         workdir,
         {"pyproject.toml": config, "tests/test_a.py": "from pkg.adapters import http\n" + GOOD},
     )
-    when.the_check_runs(workdir, CHECK, "tests/test_a.py")
+    when.the_check_runs(workdir, "tests/test_a.py")
     then.it_passed(workdir)
 
 
@@ -110,5 +110,5 @@ def test_when_the_seams_are_not_a_list_of_modules(workdir: Workdir, seams: str) 
             "tests/test_a.py": "from pkg.adapters import http\n" + GOOD,
         },
     )
-    when.the_check_runs(workdir, CHECK, "tests/test_a.py")
+    when.the_check_runs(workdir, "tests/test_a.py")
     then.it_failed(workdir, saying=["seams in pyproject.toml must be a list of module names"])

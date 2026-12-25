@@ -1,5 +1,5 @@
-from tests.dsl import Scenario
-from tests.engine_coverage_dsl import given, then, when
+from tests.check_engine_coverage.dsl import given, then, when
+from tests.workdir import Scenario
 
 
 def test_when_engine_coverage_falls_below_the_baseline(scenario: Scenario) -> None:

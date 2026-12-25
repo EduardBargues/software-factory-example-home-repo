@@ -3,7 +3,7 @@ import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
-ACTION = Path(__file__).resolve().parent.parent / ".github" / "actions" / "run-agent"
+ACTION = Path(__file__).resolve().parents[2] / ".github" / "actions" / "run-agent"
 JsonValue = str | int | float | bool | None | list["JsonValue"] | dict[str, "JsonValue"]
 Event = dict[str, JsonValue]
 
@@ -36,10 +36,10 @@ class _Given:
     def a_stream(self) -> Stream:
         return Stream()
 
-    def the_agent_said(self, stream: Stream, text: str) -> None:
+    def the_agent_will_say(self, stream: Stream, text: str) -> None:
         stream.add({"type": "assistant", "message": {"content": [{"type": "text", "text": text}]}})
 
-    def the_agent_called(
+    def the_agent_will_call(
         self,
         stream: Stream,
         tool_id: str,
@@ -53,7 +53,7 @@ class _Given:
             {"type": "assistant", "message": {"content": [block]}, "parent_tool_use_id": parent}
         )
 
-    def the_tool_returned(
+    def the_tool_will_return(
         self,
         stream: Stream,
         tool_id: str,
@@ -76,7 +76,7 @@ class _Given:
     def an_event(self, stream: Stream, event: Event) -> None:
         stream.add(event)
 
-    def the_run_ended(self, stream: Stream, **fields: JsonValue) -> None:
+    def the_run_will_end(self, stream: Stream, **fields: JsonValue) -> None:
         stream.add({"type": "result", "subtype": "success", "is_error": False, **fields})
 
 
@@ -89,14 +89,14 @@ class _When:
 
 
 class _Then:
-    def the_log_reads(self, stream: Stream, lines: list[str]) -> None:
+    def the_log_was(self, stream: Stream, lines: list[str]) -> None:
         assert stream.code == 0, stream.error
         assert stream.output.splitlines() == lines, stream.output
 
-    def the_log_omits(self, stream: Stream, text: str) -> None:
+    def the_log_omitted(self, stream: Stream, text: str) -> None:
         assert text not in stream.output, stream.output
 
-    def the_response_is(self, stream: Stream, text: str) -> None:
+    def the_response_was(self, stream: Stream, text: str) -> None:
         assert stream.code == 0, stream.error
         assert stream.output.rstrip("\n") == text, stream.output
 

@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 
 from checks.typescript.check_engine_coverage import main
-from tests.dsl import Outcome, Scenario
+from tests.workdir import Outcome, Scenario, ThenOutcome
 
 ENGINE = Path("sandcastle")
 BASELINE = ENGINE / "coverage-baseline.json"
@@ -64,15 +64,7 @@ class _When:
         self.the_check_runs(scenario)
 
 
-class _Then:
-    def it_passed(self, scenario: Scenario) -> None:
-        assert scenario.outcome == Outcome(0, ""), scenario.outcome.output
-
-    def it_failed(self, scenario: Scenario, *, saying: list[str]) -> None:
-        assert scenario.outcome.code == 1, scenario.outcome.output
-        for text in saying:
-            assert text in scenario.outcome.output, scenario.outcome.output
-
+class _Then(ThenOutcome):
     def the_baseline_was(
         self, scenario: Scenario, *, percent: float, composition_roots: list[str] | None = None
     ) -> None:

@@ -1,6 +1,7 @@
 import pytest
 
-from tests.dsl import Scenario, given, then, when
+from tests.check_comments.dsl import given, then, when
+from tests.workdir import Scenario
 
 SHA = "11d5960a326750d5838078e36cf38b85af677262"
 
@@ -92,7 +93,8 @@ CASES = [
     ids=[case[0] for case in CASES],
 )
 def test_when_a_file_is_scanned(scenario: Scenario, path: str, text: str, lines: list[int]) -> None:
-    given.a_repo_with(scenario, files={path: text})
+    given.a_repo_with_an_empty_baseline(scenario, files={path: text})
+    when.the_check_runs(scenario)
     then.the_comments_were_on(scenario, path=path, lines=lines)
 
 
@@ -110,7 +112,8 @@ def test_when_a_file_is_scanned(scenario: Scenario, path: str, text: str, lines:
     ],
 )
 def test_when_a_directive_is_in_another_language(scenario: Scenario, path: str, text: str) -> None:
-    given.a_repo_with(scenario, files={path: text})
+    given.a_repo_with_an_empty_baseline(scenario, files={path: text})
+    when.the_check_runs(scenario)
     then.the_comments_were_on(scenario, path=path, lines=[])
 
 
@@ -125,7 +128,8 @@ def test_when_a_directive_is_in_another_language(scenario: Scenario, path: str, 
 def test_when_a_directive_in_another_language_carries_prose(
     scenario: Scenario, path: str, text: str
 ) -> None:
-    given.a_repo_with(scenario, files={path: text})
+    given.a_repo_with_an_empty_baseline(scenario, files={path: text})
+    when.the_check_runs(scenario)
     then.the_comments_were_on(scenario, path=path, lines=[1])
 
 
@@ -150,4 +154,4 @@ def test_when_every_language_is_adopted(scenario: Scenario) -> None:
 def test_when_a_file_is_not_utf8(scenario: Scenario) -> None:
     given.a_repo_with_bytes(scenario, files={"a.sh": b"\xff\xfe# x\n"})
     when.the_ban_is_adopted(scenario)
-    then.the_check_failed(scenario, saying="cannot read a.sh")
+    then.it_failed(scenario, saying=["cannot read a.sh"])
