@@ -7,7 +7,7 @@ PATH = "retro/tests/posting.test.ts"
 SEAM = "retro/seam.ts"
 IMPORTS = """\
 import { test } from "node:test";
-import { given, when, then } from "../dsl.ts";
+import { given, when, outcome as then } from "../dsl.ts";
 import type { Report } from "../seam.ts";
 """
 BODY = """{
@@ -20,13 +20,6 @@ GOOD = f'{IMPORTS}test("when retro posts a report", async () => {BODY});\n'
 
 def test_when_an_engine_test_follows_the_conventions(scenario: Scenario) -> None:
     given.an_engine(scenario, files={PATH: GOOD}, seams=[SEAM])
-    when.the_check_runs(scenario)
-    then.it_passed(scenario)
-
-
-def test_when_an_engine_test_imports_outcome_as_then(scenario: Scenario) -> None:
-    source = GOOD.replace("{ given, when, then }", "{ given, when, outcome as then }")
-    given.an_engine(scenario, files={PATH: source}, seams=[SEAM])
     when.the_check_runs(scenario)
     then.it_passed(scenario)
 
@@ -192,6 +185,8 @@ def test_when_brackets_in_text_precede_a_broken_rule(scenario: Scenario) -> None
         ('import { parse } from "../parse.ts";', "../parse.ts"),
         ('import type { Parsed } from "../parse.ts";', "../parse.ts"),
         ('import { review } from "../../review/seam.ts";', "../../review/seam.ts"),
+        ('import { post } from "./../../review/seam.ts";', "./../../review/seam.ts"),
+        ('import { post } from "../posting/seam.ts";', "../posting/seam.ts"),
         ('import { given as g } from "../../review/dsl.ts";', "../../review/dsl.ts"),
         ('import { helper } from "./helper.ts";', "./helper.ts"),
         ('import "../setup.ts";', "../setup.ts"),
