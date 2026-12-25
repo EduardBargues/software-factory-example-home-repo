@@ -10,7 +10,7 @@ import type { RunOptions } from "@ai-hero/sandcastle";
 import { seatbelt } from "@ai-hero/sandcastle/sandboxes/seatbelt";
 import type { SeatbeltOptions } from "@ai-hero/sandcastle/sandboxes/seatbelt";
 import { fakeGitHub } from "./github-dsl.ts";
-import type { GitHub, OpenIssue, Request } from "./github-dsl.ts";
+import type { GitHubRecord, GitHubSetup, OpenIssue, Request } from "./github-dsl.ts";
 import type { RetroProposal } from "./report.ts";
 import { retroReport, runRetro } from "./seam.ts";
 
@@ -18,7 +18,7 @@ const HUB = join(import.meta.dirname, "..", "..");
 const HOME = "/opt/dev";
 
 type World = {
-  github: GitHub;
+  github: GitHubRecord;
   agentRuns: RunOptions[];
   sandboxes: SeatbeltOptions[];
   stdout: string;
@@ -32,6 +32,7 @@ type Scenario = {
   cwd: string;
   env: NodeJS.ProcessEnv;
   agentSays: string | Error;
+  github: GitHubSetup;
   world: World;
 };
 
@@ -71,8 +72,9 @@ export const given = {
       cwd: root,
       env: { CLAUDE_CODE_OAUTH_TOKEN: "oauth-token" },
       agentSays: report([]),
+      github: { issues: [], hasTicket: true, lostRun: false, refusals: [] },
       world: {
-        github: fakeGitHub(),
+        github: { calls: [], posts: [] },
         agentRuns: [],
         sandboxes: [],
         stdout: "",
@@ -82,10 +84,10 @@ export const given = {
     };
   },
   the_pr_will_name_no_ticket(s: Scenario): void {
-    s.world.github.hasTicket = false;
+    s.github.hasTicket = false;
   },
   a_run_will_have_expired(s: Scenario): void {
-    s.world.github.lostRun = true;
+    s.github.lostRun = true;
   },
   a_local_run_will_be_kept(s: Scenario, file: string): void {
     write(join(logsDir(s), file), "{}");
@@ -118,10 +120,10 @@ export const given = {
     s.agentSays = new Error(error);
   },
   github_will_hold(s: Scenario, ...issues: OpenIssue[]): void {
-    s.world.github.issues.push(...issues);
+    s.github.issues.push(...issues);
   },
   github_will_refuse_to(s: Scenario, asked: Request, error: string): void {
-    s.world.github.refusals.push({ asked, error });
+    s.github.refusals.push({ asked, error });
   },
 };
 
@@ -145,7 +147,9 @@ async function observe(s: Scenario, enter: () => number | Promise<number>): Prom
 }
 
 const reportCommand = (s: Scenario, ...args: string[]): Promise<void> =>
-  observe(s, () => retroReport(args, { gh: s.world.github.gh, root: s.cwd, home: HOME }));
+  observe(s, () =>
+    retroReport(args, { gh: fakeGitHub(s.github, s.world.github), root: s.cwd, home: HOME }),
+  );
 
 function agentRun(s: Scenario, options: RunOptions) {
   s.world.agentRuns.push(options);
@@ -165,7 +169,7 @@ export const when = {
     };
     await observe(s, () =>
       runRetro(args, {
-        gh: s.world.github.gh,
+        gh: fakeGitHub(s.github, s.world.github),
         sandcastle: { run: async (options) => agentRun(s, options), claudeCode, seatbelt: sandbox },
         env: s.env,
         loadEnvFile(path) {

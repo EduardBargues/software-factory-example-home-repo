@@ -17,15 +17,14 @@ export type Post = {
   create: boolean;
 };
 
-export type GitHub = {
-  gh: Gh;
-  calls: string[][];
-  posts: Post[];
+export type GitHubSetup = {
   issues: OpenIssue[];
   hasTicket: boolean;
   lostRun: boolean;
   refusals: { asked: Request; error: string }[];
 };
+
+export type GitHubRecord = { calls: string[][]; posts: Post[] };
 
 const REQUESTS = {
   "read the PR": (args: string[]) => args[0] === "pr" && args[1] === "view",
@@ -73,12 +72,12 @@ const fieldsOf = (args: string[], key: string): string[] =>
 
 const lines = (items: readonly unknown[]): string => items.map((i) => JSON.stringify(i)).join("\n");
 
-function answerRead(github: GitHub, args: string[]): string {
+function answerRead(setup: GitHubSetup, args: string[]): string {
   const [command, action = ""] = args;
   if (command === "pr" && action === "view") {
     return JSON.stringify({
       ...PR,
-      closingIssuesReferences: github.hasTicket ? [{ number: TICKET.number }] : [],
+      closingIssuesReferences: setup.hasTicket ? [{ number: TICKET.number }] : [],
     });
   }
   if (command === "pr" && action === "diff") return "diff --git a/x b/x\n";
@@ -87,14 +86,12 @@ function answerRead(github: GitHub, args: string[]): string {
   if (action === "graphql") return JSON.stringify({ data: { repository: { issue: TICKET } } });
   if (/\/issues\/\d+\/timeline$|\/pulls\/\d+\/comments$/.test(action)) return "";
   if (action.includes("/actions/artifacts")) {
-    return lines(
-      ARTIFACTS.map((a, i) => (github.lostRun && i === 1 ? { ...a, expired: true } : a)),
-    );
+    return lines(ARTIFACTS.map((a, i) => (setup.lostRun && i === 1 ? { ...a, expired: true } : a)));
   }
   const list = /^repos\/(.+)\/issues\?state=open&labels=retro&/.exec(action);
   if (!list) throw new Error(`the fake GitHub does not know: gh ${args.join(" ")}`);
   return lines(
-    github.issues
+    setup.issues
       .filter((i) => i.repo === list[1] && i.state !== "closed")
       .map(({ number, title, labels }) => ({
         id: number * 10,
@@ -106,11 +103,11 @@ function answerRead(github: GitHub, args: string[]): string {
   );
 }
 
-function answerPost(github: GitHub, args: string[], create: boolean): string {
+function answerPost(record: GitHubRecord, args: string[], create: boolean): string {
   const endpoint = args[3] ?? "";
-  const number = 100 + github.posts.filter((p) => p.endpoint.endsWith("/issues")).length;
+  const number = 100 + record.posts.filter((p) => p.endpoint.endsWith("/issues")).length;
   const [subIssueId] = fieldsOf(args, "sub_issue_id").map(Number);
-  github.posts.push({
+  record.posts.push({
     endpoint,
     title: fieldsOf(args, "title")[0] ?? "",
     body: fieldsOf(args, "body")[0] ?? "",
@@ -127,20 +124,11 @@ function answerPost(github: GitHub, args: string[], create: boolean): string {
   );
 }
 
-export function fakeGitHub(): GitHub {
-  const github: GitHub = {
-    gh(args, { create = false } = {}) {
-      github.calls.push(args);
-      const refusal = github.refusals.find((r) => REQUESTS[r.asked](args));
-      if (refusal) throw new Error(refusal.error);
-      return args[1] === "-X" ? answerPost(github, args, create) : answerRead(github, args);
-    },
-    calls: [],
-    posts: [],
-    issues: [],
-    hasTicket: true,
-    lostRun: false,
-    refusals: [],
+export function fakeGitHub(setup: GitHubSetup, record: GitHubRecord): Gh {
+  return (args, { create = false } = {}) => {
+    record.calls.push(args);
+    const refusal = setup.refusals.find((r) => REQUESTS[r.asked](args));
+    if (refusal) throw new Error(refusal.error);
+    return args[1] === "-X" ? answerPost(record, args, create) : answerRead(setup, args);
   };
-  return github;
 }
