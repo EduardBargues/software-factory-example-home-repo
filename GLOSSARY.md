@@ -81,8 +81,8 @@ A PR moves **draft → in review → merged by the factory**, **ready for human 
 
 ## Tests
 
-- **Module** — a set of files, classes, functions and methods with one scope, behind one **seam**, that can be assessed independently of the rest of the codebase. Files sharing a scope, or depending on each other for it, belong to the same module; code several modules use belongs to none. Its tests live with it and may span several named files. _Avoid: unit, component, package._
-- **Seam** — the entry point a **module** is driven through, by tests and by its callers. Tests act only through it; anything behind it is covered through the module's scenarios, never tested on its own. _Avoid: interface, API._
+- **Module** — a set of files, classes, functions and methods with one scope, behind one **seam**, that can be assessed independently of the rest of the codebase. Files sharing a scope, or depending on each other for it, belong to the same module; code several modules use belongs to none. It is a named folder holding its seam file and at least one file behind it. Its tests live with it and may span several named files. _Avoid: unit, component, package._
+- **Seam** — the entry point a **module** is driven through, by tests and by its callers: always the file `seam.ts` (engine) or `seam.py` (Python), which holds no logic. Tests act only through it; anything behind it is covered through the module's scenarios, never tested on its own. _Avoid: interface, API._
 - **Scenario** — one test: **given** preconditions inside the system (future tense), **when** an external action through the **seam** (present), **then** assertions (past). A scenario records two things, the **world** (everything that crossed the boundary: calls to `gh`, messages, stdout, exit code) and the **state** (what the system stored); each `then` reads only one. **when → then** may repeat to assert an intermediate state. _Avoid: unit test, test case._
 - **Composition root** — a thin entry point (a script, a CLI, `__main__`) that only wires real dependencies into a **module**'s **seam**. Scenarios drive the seam, not the root, and coverage leaves roots out. _Avoid: main, wrapper._
 
