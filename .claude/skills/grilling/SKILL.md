@@ -3,6 +3,8 @@ name: grilling
 description: Grill the user relentlessly about a plan, decision, or idea. Use when the user wants to stress-test their thinking, or uses any 'grill' trigger phrases.
 ---
 
+**Before the first round**, call the Skill tool with "domain-modeling" and follow it throughout: a grilling is where fuzzy vocabulary surfaces.
+
 Interview the user relentlessly until you reach a shared understanding. Map this as a **design tree**: every decision branches into the decisions that hang off it.
 
 Work the tree in **rounds**. The **frontier** is every decision whose prerequisites are already settled: the questions you can ask _now_ without guessing at answers you haven't heard yet. Ask the whole frontier in one round: number each question and give your recommended answer. Then wait for the user's answers before the next round.
@@ -12,16 +14,30 @@ Format a round like so:
 ```
 ❓ **Q1** - **<question title>**: <question body, might be multiple paragraphs, including multiple choices>
 
+*Example:* <one concrete situation, then how each option plays out in it>
+
 ➡️ <your recommended answer>
 
 ---
 
 ❓ **Q2** - **<question title>**: <question body, might be multiple paragraphs, including multiple choices>
 
+*Example:* <one concrete situation, then how each option plays out in it>
+
 ➡️ <your recommended answer>
 ```
 
 Word each question so "yes" accepts your recommended answer.
+
+Every question carries an **example**, however simple the question:
+
+- **One situation, every option.** Play all the options out in the same situation, in 1-3 short lines each, so the user compares outcomes.
+- **Real.** Take it from files, tickets or behaviour you have looked up, in this repo or any related repo in the session's context (a child repo, a sibling the project's docs point at). Name the repo when it isn't this one. When nothing comparable exists yet, invent one and label it "hypothetical".
+- **Code as a diff.** When an option would change code, include a snippet of that code: the current lines against the proposed ones as a compact `diff`, with `…` for every irrelevant stretch. Use two blocks, now and after, only when nearly every line changes.
+
+Aim for about 20 lines per question, example included, with at most 10 of code. Clarity wins over length: go over when trimming would make the question harder to understand.
+
+The first time a session uses a glossary or technical term, explain it in a few words in place: "the seam (the entry point tests call)".
 
 Each round the user answers reshapes the tree: settled decisions push the frontier outward and unblock questions that depended on them. Recompute the frontier and ask the next round. A question whose answer depends on another question still open in this round belongs to a _later_ round, not this one.
 
