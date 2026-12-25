@@ -231,15 +231,30 @@ stack's coding standards:
   wires real dependencies into it.
 - **Shared code belongs to no module.** Code several modules use has no seam file, and any module
   may import it.
+- **A module holds one use case, made of steps.** Each factory task is one use case. The seam offers the
+  whole use case for local runs, and the steps the cloud calls.
+- **A use case never talks to a technology directly.** It calls an **adapter**, one per technology,
+  which takes and returns typed values, makes no decisions and never calls another adapter.
+- **An adapter several modules use is shared code**, in `adapters/`. One that a single module uses
+  lives in that module's folder.
 
 Review enforces this for production code, and the two-file minimum, until an automated check does.
 
-For retro:
+The layout the migrations move towards, shown for retro. `local.ts`, `cloud.ts` and `adapters/` don't
+exist yet; today each task has its own `run-*.ts` and `*-cli.ts`:
 
 ```
+onboard.ts                  what a child's start.sh calls: setup, install, then local.ts
+local.ts                    runs a whole use case: local.ts retro 9 --post
+cloud.ts                    runs one step, for GitHub Actions: cloud.ts retro stage 9 …
+adapters/
+├ github.ts                 one file per technology, shared by the modules (GitHub through Octokit)
+└ github-fake.ts            GitHub's fake HTTP answers, imported only by DSLs
 retro/
 ├ seam.ts                   the seam file: all that code outside the module may import
-├ …                         at least one file with the logic, used only by this module
+├ retro.ts                  the use case: chains the steps
+├ stage.ts, file.ts         the steps, one file each
+├ report.ts                 the step that checks the report, and rules that touch no technology
 ├ dsl.ts                    given / when / outcome (or several: <part>-dsl.ts)
 └ tests/<scenarios>.test.ts one or more files, named for what they cover
 ```
@@ -254,14 +269,14 @@ import { given, when, outcome as then } from "../dsl.ts";
 Every engine test is a **scenario** that drives the module through its seam: **given** preconditions
 inside the system (future tense), **when** an external action through the seam (present), **then**
 assertions (past). **when → then** may repeat to assert an intermediate state. The DSL fakes only
-external dependencies (`gh`, the `claude` CLI, `git`, the SDK), never our own code, and a scenario
+external dependencies (GitHub's API, `gh`, the `claude` CLI, `git`, the SDK), never our own code, and a scenario
 records two things:
 
 - **World**: everything that crossed the boundary (calls to `gh`, messages, stdout, exit code).
 - **State**: what the system stored (files and data).
 
 Each `then` helper reads only one of them; review enforces that split. Shared code has no tests of
-its own: the modules' scenarios cover it. A composition root has none either.
+its own, adapters included: the modules' scenarios cover it. A composition root has none either.
 
 `check-engine-test-conventions` enforces the mechanical rules on every engine test file:
 
