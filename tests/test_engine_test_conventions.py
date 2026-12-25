@@ -230,6 +230,13 @@ def test_when_a_module_has_no_seam_file(scenario: Scenario) -> None:
     )
 
 
+def test_when_a_module_seam_file_is_left_out_of_the_commit(scenario: Scenario) -> None:
+    given.an_engine(scenario, files={PATH: GOOD}, seams=[])
+    given.an_unstaged_file(scenario, path=SEAM)
+    when.the_check_runs(scenario)
+    then.it_failed(scenario, saying=[f"the module has no seam file; add sandcastle/{SEAM}"])
+
+
 @pytest.mark.parametrize("path", ["posting.test.ts", "retro/posting.test.ts", "tests/a.test.ts"])
 def test_when_an_engine_test_lives_outside_a_module(scenario: Scenario, path: str) -> None:
     given.an_engine(scenario, files={path: GOOD}, seams=[SEAM])

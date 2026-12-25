@@ -37,6 +37,9 @@ class _Given:
         scenario.write({str(ENGINE / path): text})
         scenario.git("add", "-A")
 
+    def an_unstaged_file(self, scenario: Scenario, *, path: str) -> None:
+        scenario.write({str(ENGINE / path): "export {};\n"})
+
     def a_staged_deletion(self, scenario: Scenario, *, path: str) -> None:
         scenario.git("rm", "-q", str(ENGINE / path))
 

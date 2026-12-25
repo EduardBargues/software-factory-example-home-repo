@@ -108,15 +108,15 @@ def is_allowed(target: str, name: str, module: str) -> bool:
 def check_module(code: list[Token], name: str) -> list[str]:
     path = f"{ENGINE}/{name}"
     module = name.partition("/tests/")[0]
-    seam = ENGINE / module / SEAM_FILE
+    seam = f"{module}/{SEAM_FILE}"
     errors = [
         f"{path}:{line}: import only {TEST_RUNNER}, the module's DSL and its seam "
-        f"({seam}), not '{target}'"
+        f"({ENGINE}/{seam}), not '{target}'"
         for line, target, _ in imports(code)
         if not is_allowed(target, name, module)
     ]
-    if not seam.is_file():
-        errors.append(f"{path}:1: the module has no seam file; add {seam}")
+    if seam not in engine_files():
+        errors.append(f"{path}:1: the module has no seam file; add {ENGINE}/{seam}")
     return errors
 
 
