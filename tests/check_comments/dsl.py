@@ -9,6 +9,7 @@ BASELINE = ".comment-baseline.json"
 
 
 def run_check(scenario: Scenario, *args: str) -> Outcome:
+    scenario.monkeypatch.delenv("COMMENT_BASELINE_BASE", raising=False)
     scenario.run(main, list(args))
     return scenario.outcome
 

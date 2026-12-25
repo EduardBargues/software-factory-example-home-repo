@@ -6,7 +6,6 @@ from pathlib import Path
 
 import pytest
 
-CLEARED_ENV = ("CI", "GITHUB_BASE_REF", "COMMENT_BASELINE_BASE")
 GIT_IDENTITY = {
     "GIT_CONFIG_GLOBAL": os.devnull,
     "GIT_CONFIG_NOSYSTEM": "1",
@@ -59,8 +58,9 @@ class Scenario(Workdir):
         capsys: pytest.CaptureFixture[str],
     ) -> None:
         super().__init__(tmp_path, monkeypatch, capsys)
-        for name in [*CLEARED_ENV, *(key for key in os.environ if key.startswith("GIT_"))]:
-            monkeypatch.delenv(name, raising=False)
+        monkeypatch.delenv("GITHUB_BASE_REF", raising=False)
+        for name in [key for key in os.environ if key.startswith("GIT_")]:
+            monkeypatch.delenv(name)
         for name, value in GIT_IDENTITY.items():
             monkeypatch.setenv(name, value)
         self.git("init", "-q", "-b", "main")
