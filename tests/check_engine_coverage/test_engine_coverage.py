@@ -33,6 +33,7 @@ def test_when_tests_load_test_code_and_files_outside_the_engine(scenario: Scenar
             "retro/tests/post.ts": 10,
             "retro/dsl.ts": 10,
             "retro/retro-dsl.ts": 10,
+            "retro/github-fake.ts": 10,
         },
         baseline=60.0,
     )
@@ -43,7 +44,8 @@ def test_when_tests_load_test_code_and_files_outside_the_engine(scenario: Scenar
             "retro/tests/post.ts": (10, 10),
             "retro/dsl.ts": (10, 10),
             "retro/retro-dsl.ts": (10, 10),
-            "../../tmp/fake.ts": (90, 90),
+            "retro/github-fake.ts": (10, 10),
+            "../../tmp/a.ts": (90, 90),
         },
     )
     when.the_check_runs(scenario)

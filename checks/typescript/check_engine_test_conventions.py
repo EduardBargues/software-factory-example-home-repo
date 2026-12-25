@@ -5,7 +5,14 @@ from collections.abc import Iterator
 
 from checks.common.git_base import merge_base, text_at
 from checks.typescript.engine_code import EDGE, Token, arguments, code_tokens
-from checks.typescript.engine_files import DSL_FILE, ENGINE, TEST_CODE, TEST_FILE, engine_files
+from checks.typescript.engine_files import (
+    DSL_FILE,
+    ENGINE,
+    SUPPORT_FILE,
+    TEST_CODE,
+    TEST_FILE,
+    engine_files,
+)
 
 RATCHET_LIST = ENGINE / "unmigrated-tests.json"
 NODE_TEST_FILE = re.compile(
@@ -178,7 +185,7 @@ def find_errors() -> list[str]:
         return [f'{RATCHET_LIST} must be {{"files": [<test file>, ...]}}']
     errors = check_ratchet_list(entries)
     for name in engine_files():
-        is_test = name.endswith(".ts") and TEST_CODE.search(name) and not DSL_FILE.search(name)
+        is_test = name.endswith(".ts") and TEST_CODE.search(name) and not SUPPORT_FILE.search(name)
         if (is_test or NODE_TEST_FILE.search(name)) and name not in entries:
             errors.extend(check_file(name))
     return errors

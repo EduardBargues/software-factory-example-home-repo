@@ -9,36 +9,48 @@ export type RetroReportRequest =
   | { kind: "post"; reportFile: string; originFile: string }
   | Refused;
 
+const USAGE = "Usage: node run-retro.ts <pr-number> [--repo owner/name] [--dry-run | --post]";
 const REPORT_USAGE =
   "usage: retro-report-cli.ts schema | render <report-file> <body-file> | stage <pr> <repo> <origin-file> | post <report-file> <origin-file>";
 
+const PR_NUMBER = /^[1-9]\d*$/;
+const REPO = /^\w[\w.-]*\/[\w.-]+$/;
+
+const refused = (reason: string): Refused => ({ kind: "refused", reason });
+
 export function parseRetroRequest(args: readonly string[]): RetroRequest {
-  let kind: "dry-run" | "post" = "dry-run";
-  let repo: string | null = null;
-  let pr: string | null = null;
+  const modes = new Set<string>();
+  const repos: string[] = [];
+  const prs: string[] = [];
   for (let i = 0; i < args.length; i++) {
-    const a = args[i];
-    if (a === "--dry-run") continue;
-    if (a === "--post") kind = "post";
-    else if (a === "--repo") repo = args[++i] ?? null;
-    else if (a !== undefined && /^\d+$/.test(a)) pr = a;
-    else return { kind: "refused", reason: `Unknown argument: ${a}` };
+    const a = args[i] ?? "";
+    if (a === "--dry-run" || a === "--post") modes.add(a);
+    else if (a === "--repo") {
+      const repo = args[++i] ?? "";
+      if (!REPO.test(repo)) return refused("--repo needs owner/name");
+      repos.push(repo);
+    } else if (PR_NUMBER.test(a)) prs.push(a);
+    else return refused(`Unknown argument: ${a}`);
   }
-  return pr
-    ? { kind, pr, repo }
-    : {
-        kind: "refused",
-        reason: "Usage: node run-retro.ts <pr-number> [--repo owner/name] [--post]",
-      };
+  const [pr, ...morePrs] = prs;
+  const [repo = null, ...moreRepos] = repos;
+  if (pr === undefined) return refused(USAGE);
+  if (morePrs.length > 0) return refused(`Name one PR, not several: ${prs.join(", ")}`);
+  if (moreRepos.length > 0) return refused(`Name one repo, not several: ${repos.join(", ")}`);
+  if (modes.size > 1) return refused("Choose --dry-run or --post, not both");
+  return { kind: modes.has("--post") ? "post" : "dry-run", pr, repo };
 }
 
 export function parseRetroReportRequest(args: readonly string[]): RetroReportRequest {
-  const [kind, a, b, c, ...rest] = args;
-  if (kind === "schema") return { kind };
-  if (a !== undefined && b !== undefined && rest.length === 0) {
-    if (kind === "render" && c === undefined) return { kind, reportFile: a, bodyFile: b };
-    if (kind === "post" && c === undefined) return { kind, reportFile: a, originFile: b };
-    if (kind === "stage" && c !== undefined) return { kind, pr: a, repo: b, originFile: c };
+  const [kind, a, b, c] = args;
+  if (args.includes("")) return refused(REPORT_USAGE);
+  if (kind === "schema" && args.length === 1) return { kind };
+  if (a !== undefined && b !== undefined) {
+    if (kind === "render" && args.length === 3) return { kind, reportFile: a, bodyFile: b };
+    if (kind === "post" && args.length === 3) return { kind, reportFile: a, originFile: b };
+    if (kind === "stage" && c !== undefined && args.length === 4) {
+      if (PR_NUMBER.test(a) && REPO.test(b)) return { kind, pr: a, repo: b, originFile: c };
+    }
   }
-  return { kind: "refused", reason: REPORT_USAGE };
+  return refused(REPORT_USAGE);
 }

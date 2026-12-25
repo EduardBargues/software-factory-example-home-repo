@@ -188,6 +188,7 @@ def test_when_brackets_in_text_precede_a_broken_rule(scenario: Scenario) -> None
         ('import { post } from "./../../review/seam.ts";', "./../../review/seam.ts"),
         ('import { post } from "../posting/seam.ts";', "../posting/seam.ts"),
         ('import { given as g } from "../../review/dsl.ts";', "../../review/dsl.ts"),
+        ('import { fakeGitHub } from "../github-fake.ts";', "../github-fake.ts"),
         ('import { helper } from "./helper.ts";', "./helper.ts"),
         ('import "../setup.ts";', "../setup.ts"),
         ('export * from "../parse.ts";', "../parse.ts"),
@@ -212,6 +213,13 @@ def test_when_an_engine_test_imports_past_its_seam(
 def test_when_a_large_module_nests_its_tests_and_names_its_dsl(scenario: Scenario) -> None:
     source = GOOD.replace('"../dsl.ts"', '"../../posting-dsl.ts"').replace("../seam", "../../seam")
     given.an_engine(scenario, files={"retro/tests/posting/a.test.ts": source}, seams=[SEAM])
+    when.the_check_runs(scenario)
+    then.it_passed(scenario)
+
+
+def test_when_a_module_keeps_a_fake_beside_its_dsl(scenario: Scenario) -> None:
+    fake = "export const fakeGitHub = () => {};\n"
+    given.an_engine(scenario, files={PATH: GOOD, "retro/github-fake.ts": fake}, seams=[SEAM])
     when.the_check_runs(scenario)
     then.it_passed(scenario)
 

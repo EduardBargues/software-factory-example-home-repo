@@ -12,7 +12,8 @@ import { buildRetroReport, retroJsonSchema } from "./report.ts";
 import type { RetroRequest } from "./requests.ts";
 
 const DEFAULT_MODEL = "claude-opus-5-6";
-const DEFAULT_MAX_TURNS = 80;
+const DEFAULT_MAX_TURNS = "80";
+const POSITIVE_WHOLE = /^[1-9]\d*$/;
 const STACK = "python";
 const ENGINE_DIR = join(import.meta.dirname, "..");
 const HUB_PROMPT = join(ENGINE_DIR, "..", "prompts", STACK, "retro.prompt.md");
@@ -57,15 +58,21 @@ export async function runRetro(request: RetroRequest, deps: RetroDeps): Promise<
     return 2;
   }
   const { gh, sandcastle, env, home } = deps;
-  const model = env.SANDCASTLE_RETRO_MODEL ?? DEFAULT_MODEL;
-  const maxTurns = Number(env.SANDCASTLE_RETRO_MAX_TURNS ?? DEFAULT_MAX_TURNS);
-  const repoRoot = resolve(env.SANDCASTLE_TARGET_REPO ?? deps.root);
-  const configDir = resolve(env.SANDCASTLE_CONFIG_DIR ?? join(repoRoot, ".sandcastle"));
-  const promptFile = resolve(env.SANDCASTLE_PROMPT ?? HUB_PROMPT);
+  const repoRoot = resolve(env.SANDCASTLE_TARGET_REPO || deps.root);
+  const configDir = resolve(env.SANDCASTLE_CONFIG_DIR || join(repoRoot, ".sandcastle"));
   const logsDir = join(configDir, "logs");
   try {
     deps.loadEnvFile(join(configDir, ".env"));
   } catch {}
+  const model = env.SANDCASTLE_RETRO_MODEL || DEFAULT_MODEL;
+  const promptFile = resolve(env.SANDCASTLE_PROMPT || HUB_PROMPT);
+  const maxTurns = env.SANDCASTLE_RETRO_MAX_TURNS || DEFAULT_MAX_TURNS;
+  if (!POSITIVE_WHOLE.test(maxTurns)) {
+    console.error(
+      `[retro] SANDCASTLE_RETRO_MAX_TURNS must be a positive whole number, not "${maxTurns}"`,
+    );
+    return 2;
+  }
 
   const rawPr = viewPr(gh, request.pr, request.repo);
   const pr = rawPr.number;
@@ -100,7 +107,7 @@ export async function runRetro(request: RetroRequest, deps: RetroDeps): Promise<
   const result = await sandcastle.run({
     agent: sandcastle.claudeCode(model, {
       permissionMode: "plan",
-      maxTurns,
+      maxTurns: Number(maxTurns),
       extraArgs: [
         "--allowedTools",
         "Read Grep Glob Skill",

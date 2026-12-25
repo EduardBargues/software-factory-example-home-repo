@@ -85,6 +85,7 @@ The seed sets two env vars the engine reads, so the engine is repo-agnostic:
 | `SANDCASTLE_CONFIG_DIR`  | the child's `.sandcastle/` — holds the per-dev `.env` | `<target>/.sandcastle` |
 | `SANDCASTLE_PROMPT`      | explicit prompt-file override, **test-only** — the prompt is normally pulled from the hub (above) | *(the pulled `prompts/python/explore.prompt.md`)* |
 | `SANDCASTLE_<TASK>_MODEL` | override the agent model **per task** (`SANDCASTLE_EXPLORE_MODEL`, `SANDCASTLE_IMPLEMENT_MODEL`, `SANDCASTLE_REVIEW_MODEL`) | *per-task default — explore `claude-haiku-5-5`, implement/review `claude-opus-5-6` (see below)* |
+| `SANDCASTLE_RETRO_MODEL`, `SANDCASTLE_RETRO_MAX_TURNS` | retro's model and turn limit. Retro reads these and `SANDCASTLE_PROMPT` from the child's `.sandcastle/.env` too; the shell wins | `claude-opus-5-6`, `80` |
 | `SANDCASTLE_IMPLEMENT_MAX_TURNS` | cap the implement agent's loop (one turn = one model step + its tool round); hitting it force-stops the agent mid-feature, so the default is generous because implement edits, runs the brakes, fixes what they flag, commits and writes the PR body. The run is also bounded by sandcastle's 10-minute idle timeout (cloud bounds it by a 30-minute wall-clock), and the cap can be swept without a code edit | `250` |
 
 After onboarding, `onboard.ts` delegates to the internal dispatcher `bootstrap.ts` (`npm ci`
@@ -241,6 +242,7 @@ retro/
 ├ seam.ts                   the seam file: all that code outside the module may import
 ├ …                         at least one file with the logic, used only by this module
 ├ dsl.ts                    given / when / outcome (or several: <part>-dsl.ts)
+├ <dependency>-fake.ts      a fake for an external dependency, used only by the DSL (if needed)
 └ tests/<scenarios>.test.ts one or more files, named for what they cover
 ```
 
