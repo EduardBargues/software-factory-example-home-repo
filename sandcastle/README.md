@@ -231,15 +231,23 @@ stack's coding standards:
   wires real dependencies into it.
 - **Shared code belongs to no module.** Code several modules use has no seam file, and any module
   may import it.
+- **A use case never talks to a technology directly.** It calls an **adapter**, one per technology,
+  which takes and returns typed values, makes no decisions and never calls another adapter.
+- **An adapter several modules use is shared code**, in `adapters/`. One that a single module uses
+  lives in that module's folder.
 
 Review enforces this for production code, and the two-file minimum, until an automated check does.
 
-For retro:
+The layout each migration moves towards, for retro:
 
 ```
+adapters/
+├ github.ts                 one file per technology, shared by the modules
+└ github-fake.ts            the fake `gh`, imported only by DSLs
 retro/
 ├ seam.ts                   the seam file: all that code outside the module may import
-├ …                         at least one file with the logic, used only by this module
+├ <use-case>.ts             one file per use case (stage the cycle, file the retro)
+├ report.ts                 rules that touch no technology
 ├ dsl.ts                    given / when / outcome (or several: <part>-dsl.ts)
 └ tests/<scenarios>.test.ts one or more files, named for what they cover
 ```
@@ -261,7 +269,7 @@ records two things:
 - **State**: what the system stored (files and data).
 
 Each `then` helper reads only one of them; review enforces that split. Shared code has no tests of
-its own: the modules' scenarios cover it. A composition root has none either.
+its own, adapters included: the modules' scenarios cover it. A composition root has none either.
 
 `check-engine-test-conventions` enforces the mechanical rules on every engine test file:
 
