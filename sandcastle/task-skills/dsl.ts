@@ -35,7 +35,7 @@ function write(hub: string, path: string, text: string): void {
 }
 
 export const given = {
-  a_hub_following_the_rules(t: TestContext): Scenario {
+  the_hub_will_follow_the_rules(t: TestContext): Scenario {
     const hub = mkdtempSync(join(tmpdir(), "task-skills-"));
     t.after(() => rmSync(hub, { recursive: true }));
     for (const [skill, fields] of Object.entries(REPORT_FIELDS)) {
@@ -47,20 +47,20 @@ export const given = {
     return { hub, world: { printed: [] } };
   },
 
-  a_skill_that_omits(scenario: Scenario, skill: string, fields: string[]): void {
+  the_skill_will_omit(scenario: Scenario, skill: string, fields: string[]): void {
     const kept = (REPORT_FIELDS[skill] ?? []).filter((field) => !fields.includes(field));
     write(scenario.hub, skillPath(skill), skillNaming(kept));
   },
 
-  a_task_prompt(scenario: Scenario, task: string, text: string): void {
+  the_task_prompt_will_read(scenario: Scenario, task: string, text: string): void {
     write(scenario.hub, promptPath(task), text);
   },
 
-  a_missing_skill(scenario: Scenario, skill: string): void {
+  the_skill_will_be_missing(scenario: Scenario, skill: string): void {
     rmSync(join(scenario.hub, skillPath(skill)));
   },
 
-  a_missing_task_prompt(scenario: Scenario, task: string): void {
+  the_task_prompt_will_be_missing(scenario: Scenario, task: string): void {
     rmSync(join(scenario.hub, promptPath(task)));
   },
 };
