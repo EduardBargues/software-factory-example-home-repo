@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { checkTaskSkills } from "./seam.ts";
+import { checkTaskSkills } from "./interface.ts";
 
 const REPORT_FIELDS: Record<string, string[]> = {
   explore: `request where path note blast_radius blast_radius.level blast_radius.note door door.type
