@@ -209,9 +209,15 @@ export function recordRun(start: Start, now: () => Date = () => new Date()): Run
   return rec;
 }
 
-export function recordRunOnExit(start: Start): RunRecorder {
-  const rec = recordRun(start);
-  process.on("exit", (code) => {
+export type OnExit = (listener: (code: number) => void) => unknown;
+
+export function recordRunOnExit(
+  start: Start,
+  now?: () => Date,
+  onExit: OnExit = (listener) => process.on("exit", listener),
+): RunRecorder {
+  const rec = recordRun(start, now);
+  onExit((code) => {
     const file = rec.write(code);
     if (file) console.error(`[${start.task}] run summary: ${file}`);
   });

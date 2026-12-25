@@ -8,8 +8,8 @@ import {
   repoPath,
   text,
   zodErrors,
-} from "./report-core.ts";
-import type { CheckerOptions } from "./report-core.ts";
+} from "../report-core.ts";
+import type { CheckerOptions } from "../report-core.ts";
 
 const RETRO_LAYERS = [
   "ticket-writing",
@@ -85,10 +85,9 @@ const shape = z
   })
   .describe("The retro report. The runner validates it, ranks the proposals and renders them.");
 
-export type RetroReport = z.infer<typeof shape>;
 export type RetroProposal = z.infer<typeof proposalShape>;
 
-export type RetroResult =
+type RetroResult =
   | { ok: true; body: string; summary: string; proposals: RetroProposal[] }
   | { ok: false; errors: string[] };
 
@@ -153,10 +152,7 @@ function renderRanked(summary: string, ranked: readonly RetroProposal[]): string
   ].join("\n");
 }
 
-export const renderRetroReport = (r: RetroReport): string =>
-  renderRanked(r.summary, rankProposals(r.proposals));
-
-export function buildRetroReport(stdout: string, opts: CheckerOptions = {}): RetroResult {
+export function buildRetroReport(stdout: string, opts: Required<CheckerOptions>): RetroResult {
   const parsed = parseJson(stdout);
   if (parsed.error) return { ok: false, errors: [parsed.error] };
   const checked = shape.safeParse(parsed.data);

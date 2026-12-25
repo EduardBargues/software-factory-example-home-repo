@@ -348,7 +348,7 @@ Each runner mirrors its child-repo cloud workflow, changing only *where* it runs
 - **retro** ← `.github/workflows/agent-retro.yml`: runs the hub's `retro` task skill over a closed
   factory PR's cycle, model **`claude-opus-5-6`** (local and cloud), `--permission-mode plan`, allowed
   `Read Grep Glob Skill`. Both stage the same inputs in `.factory/retro/` through `retro-stage.ts`
-  (`retro-report-cli.ts stage` in the cloud) and file through `retro-post.ts`. Locally it is a dry run
+  (`retro-report-cli.ts stage` in the cloud) and file through `retro/seam.ts`. Locally it is a dry run
   unless `--post`; the cloud always files. The cloud has no `.sandcastle/logs/`, so the cycle's local
   runs show as missing there.
 

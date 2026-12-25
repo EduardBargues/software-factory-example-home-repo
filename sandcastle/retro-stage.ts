@@ -24,7 +24,7 @@ import type {
   TimelineEvent,
   WorkflowRun,
 } from "./retro-cycle.ts";
-import type { RetroOrigin } from "./retro-post.ts";
+import type { RetroOrigin } from "./retro/seam.ts";
 import { repoOf, transcriptOf } from "./run-summary.ts";
 
 export type RawPr = {

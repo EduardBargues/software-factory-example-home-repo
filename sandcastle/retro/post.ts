@@ -1,11 +1,11 @@
-import { firstLineOf } from "./errors.ts";
-import { jsonLines } from "./gh.ts";
-import type { Gh } from "./gh.ts";
-import { protectedOf } from "./protected-paths.ts";
-import { codeList, inline } from "./report-core.ts";
-import type { PrOutcome } from "./retro-cycle.ts";
-import { rankProposals, renderEvidence, renderProposalBody, splitByWorth } from "./retro-report.ts";
-import type { RetroProposal } from "./retro-report.ts";
+import { firstLineOf } from "../errors.ts";
+import { jsonLines } from "../gh.ts";
+import type { Gh } from "../gh.ts";
+import { protectedOf } from "../protected-paths.ts";
+import { codeList, inline } from "../report-core.ts";
+import type { PrOutcome } from "../retro-cycle.ts";
+import { rankProposals, renderEvidence, renderProposalBody, splitByWorth } from "./report.ts";
+import type { RetroProposal } from "./report.ts";
 
 export type RetroOrigin = {
   repo: string;
@@ -16,10 +16,10 @@ export type RetroOrigin = {
   missing: string[];
 };
 
-export type RetroFiling = { origin: RetroOrigin; summary: string; proposals: RetroProposal[] };
+type RetroFiling = { origin: RetroOrigin; summary: string; proposals: RetroProposal[] };
 
-export type Issue = { repo: string; title: string; body: string; labels: string[] };
-export type Filed = { repo: string; id: number; number: number; url: string };
+type Issue = { repo: string; title: string; body: string; labels: string[] };
+type Filed = { repo: string; id: number; number: number; url: string };
 
 const RETRO_LABEL = "retro";
 
@@ -42,7 +42,7 @@ const retroLabels = (p: RetroProposal): string[] => [
   `effort:${p.effort.size}`,
 ];
 
-export function renderSubIssue(p: RetroProposal, origin: RetroOrigin): Issue {
+function renderSubIssue(p: RetroProposal, origin: RetroOrigin): Issue {
   const touched = protectedOf(p.paths);
   return {
     repo: p.repo,
@@ -64,12 +64,12 @@ export function renderSubIssue(p: RetroProposal, origin: RetroOrigin): Issue {
 
 const forHuman = (p: RetroProposal): boolean => protectedOf(p.paths).length > 0;
 
-export type Listed = { proposal: RetroProposal; filed: Filed; recurred?: { title: string } };
+type Listed = { proposal: RetroProposal; filed: Filed; recurred?: { title: string } };
 
 const entry = ({ proposal: p, filed, recurred }: Listed): string =>
   `1. ${ref(filed.repo, filed.number, recurred?.title ?? p.title)} — impact ${p.impact.level} · effort ${p.effort.size}${forHuman(p) ? " · for a human" : ""}${recurred ? " · seen before" : ""}`;
 
-export function renderRecurrence(p: RetroProposal, origin: RetroOrigin, ticket: Filed): string {
+function renderRecurrence(p: RetroProposal, origin: RetroOrigin, ticket: Filed): string {
   return [
     `Seen again in the retro of ${originRef(origin)}, listed in ${ticket.url}.`,
     "",
@@ -77,10 +77,7 @@ export function renderRecurrence(p: RetroProposal, origin: RetroOrigin, ticket: 
   ].join("\n");
 }
 
-export function renderRetroTicket(
-  { origin, summary }: RetroFiling,
-  filed: readonly Listed[],
-): Issue {
+function renderRetroTicket({ origin, summary }: RetroFiling, filed: readonly Listed[]): Issue {
   const { worth, skipped } = splitByWorth(filed, (f) => f.proposal);
   const list = (fs: readonly Listed[]): string[] => fs.map(entry);
   const title = origin.ticket
@@ -180,7 +177,7 @@ function comment(gh: Gh, sub: Filed, body: string): string {
   return (JSON.parse(out) as { url: string }).url;
 }
 
-export type Posted = { ticket: Filed; subIssues: Filed[]; recurred: Filed[] };
+type Posted = { ticket: Filed; subIssues: Filed[]; recurred: Filed[] };
 
 export function postRetro(filing: RetroFiling, gh: Gh): Posted {
   const posted: string[] = [];

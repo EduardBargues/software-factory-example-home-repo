@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { exploreJsonSchema } from "../explore-report.ts";
-import { retroJsonSchema } from "../retro-report.ts";
+import { retroJsonSchema } from "../retro/seam.ts";
 import { reviewJsonSchema } from "../review-report.ts";
 
 const PROMPT_MAX_LINES = 15;

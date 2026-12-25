@@ -7,8 +7,6 @@
     "poll.test.ts",
     "protected-paths.test.ts",
     "retro-cycle.test.ts",
-    "retro-post.test.ts",
-    "retro-report.test.ts",
     "retro-stage.test.ts",
     "review-report.test.ts",
     "run-retention.test.ts",

@@ -1,4 +1,4 @@
 {
-  "line_percent": 61.02,
-  "composition_roots": ["task-skills-cli.ts"]
+  "line_percent": 66.33,
+  "composition_roots": ["retro-report-cli.ts", "run-retro.ts", "task-skills-cli.ts"]
 }

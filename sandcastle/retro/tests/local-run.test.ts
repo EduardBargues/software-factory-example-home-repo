@@ -1,0 +1,141 @@
+import { test } from "node:test";
+import { given, when, outcome as then } from "../dsl.ts";
+
+test("when a developer dry-runs retro, it prints the report and files nothing", async () => {
+  const s = given.a_closed_pr();
+  given.the_agent_will_propose(s, {});
+  await when.the_developer_runs_retro(s, "9");
+  then.it_exited_with(s, 0);
+  then.the_pr_was_read_from(s, []);
+  then.it_printed(s, "===== RETRO REPORT (PR #9) =====");
+  then.it_printed(s, "### Lint bans bare except");
+  then.it_printed(s, "\n## Missing runs\nNone.\n");
+  then.it_reported(s, "[retro] dry run — filed nothing.");
+  then.nothing_was_filed(s);
+  then.the_run_was_recorded(s, { outcome: "report", detail: "1 proposals", posted: false });
+  then.the_transcript_was_kept(s);
+});
+
+test("when a run of the cycle is missing, the dry run names it", async () => {
+  const s = given.a_closed_pr();
+  given.a_run_will_have_expired(s);
+  await when.the_developer_runs_retro(s, "9", "--dry-run");
+  then.it_printed(s, "\n## Missing runs\n- run-implement-7-2-1: the artifact expired\n");
+  then.nothing_was_filed(s);
+});
+
+test("when a developer posts a retro, it files the retro ticket", async () => {
+  const s = given.a_closed_pr();
+  given.github_will_hold(s, {
+    repo: "owner/child",
+    number: 40,
+    title: "Seen before",
+    labels: ["retro", "impact:low", "effort:S"],
+  });
+  given.the_agent_will_propose(s, {}, { title: "Seen before" });
+  await when.the_developer_runs_retro(s, "9", "--post");
+  then.it_exited_with(s, 0);
+  then.it_reported(
+    s,
+    [
+      "[retro] filed https://github.com/owner/child/issues/101",
+      "  - https://github.com/owner/child/issues/100",
+      "  - https://github.com/owner/child/issues/40 (seen before: commented)",
+    ].join("\n"),
+  );
+  then.the_run_was_recorded(s, {
+    outcome: "report",
+    detail: "filed https://github.com/owner/child/issues/101 with 1 sub-issues, 1 seen before",
+    posted: true,
+  });
+});
+
+test("when a developer names the repo, retro reads the PR there", async () => {
+  const s = given.a_closed_pr();
+  await when.the_developer_runs_retro(s, "--repo", "owner/child", "9");
+  then.it_exited_with(s, 0);
+  then.the_pr_was_read_from(s, ["-R", "owner/child"]);
+});
+
+test("when a developer names no PR, retro shows its usage", async () => {
+  const s = given.a_closed_pr();
+  await when.the_developer_runs_retro(s, "--post");
+  then.it_exited_with(s, 2);
+  then.it_reported(s, "Usage: node run-retro.ts <pr-number> [--repo owner/name] [--post]");
+  then.no_agent_ran(s);
+  then.no_run_was_recorded(s);
+});
+
+test("when a developer passes an unknown argument, retro names it", async () => {
+  const s = given.a_closed_pr();
+  await when.the_developer_runs_retro(s, "9", "--force");
+  then.it_exited_with(s, 2);
+  then.it_reported(s, "Unknown argument: --force");
+  then.no_agent_ran(s);
+});
+
+test("when nothing is configured, the agent runs read-only with the default limits", async () => {
+  const s = given.a_closed_pr();
+  await when.the_developer_runs_retro(s, "9");
+  then.the_agent_ran(s, { model: "claude-opus-5-6", turns: 80 });
+  then.the_sandbox_held_only(s, { CLAUDE_CODE_OAUTH_TOKEN: "oauth-token" });
+});
+
+test("when the environment overrides the model, turns and prompt, the agent runs with them", async () => {
+  const s = given.a_closed_pr();
+  given.the_environment_will_hold(s, {
+    ANTHROPIC_API_KEY: "api-key",
+    SANDCASTLE_RETRO_MODEL: "another-model",
+    SANDCASTLE_RETRO_MAX_TURNS: "5",
+    SANDCASTLE_PROMPT: "/prompts/other.md",
+  });
+  await when.the_developer_runs_retro(s, "9");
+  then.the_agent_ran(s, { model: "another-model", turns: 5, prompt: "/prompts/other.md" });
+  then.the_sandbox_held_only(s, { ANTHROPIC_API_KEY: "api-key" });
+});
+
+test("when the environment names the repo and its config folder, retro works there", async () => {
+  const s = given.a_closed_pr();
+  given.the_environment_will_name_the_repo_and_its_config_folder(s);
+  await when.the_developer_runs_retro(s, "9");
+  then.the_agent_ran(s, { model: "claude-opus-5-6", turns: 80 });
+  then.the_run_was_recorded(s, { outcome: "report", detail: "0 proposals", posted: false });
+});
+
+test("when only the .env file holds a credential, the agent runs with it", async () => {
+  const s = given.a_closed_pr();
+  given.the_environment_will_hold(s, {});
+  given.the_env_file_will_hold(s, "ANTHROPIC_API_KEY=file-key\n");
+  await when.the_developer_runs_retro(s, "9");
+  then.it_exited_with(s, 0);
+  then.the_sandbox_held_only(s, { ANTHROPIC_API_KEY: "file-key" });
+});
+
+test("when there is no credential, retro stops before the agent runs", async () => {
+  const s = given.a_closed_pr();
+  given.the_environment_will_hold(s, {});
+  await when.the_developer_runs_retro(s, "9");
+  then.it_exited_with(s, 3);
+  then.it_reported(s, "[retro] No sandbox credential found.");
+  then.no_agent_ran(s);
+  then.the_run_was_recorded(s, { outcome: "failure", detail: "exited with code 3", posted: false });
+});
+
+test("when the PR can't be read, retro stops and records no run", async () => {
+  const s = given.a_closed_pr();
+  given.github_will_refuse_to(s, "read the PR", "HTTP 404: Not Found");
+  await when.the_developer_runs_retro(s, "9");
+  then.it_exited_with(s, 1);
+  then.it_reported(s, "HTTP 404: Not Found");
+  then.no_run_was_recorded(s);
+});
+
+test("when the agent crashes, the run is recorded as a failure", async () => {
+  const s = given.a_closed_pr();
+  given.the_agent_will_crash(s, "idle timeout");
+  await when.the_developer_runs_retro(s, "9", "--post");
+  then.it_exited_with(s, 1);
+  then.it_reported(s, "idle timeout");
+  then.nothing_was_filed(s);
+  then.the_run_was_recorded(s, { outcome: "failure", detail: "exited with code 1", posted: false });
+});
