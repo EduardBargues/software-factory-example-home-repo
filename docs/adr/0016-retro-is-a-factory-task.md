@@ -13,6 +13,6 @@
 
 ## Consequences
 
-- The skill must name every required report field; `sandcastle/task-skills.test.ts` checks it.
+- The skill must name every required report field; the `check-task-skills` hook checks it.
 - Each proposal carries `worth_a_ticket`, so the write-back can file only those (or all, per its own ticket) without re-pricing.
 - Staging the cycle, running it locally (`run-retro.ts`), filing tickets and the cloud trigger are their own tickets under #226 "Retro runs after each ticket's cycle and files ranked proposals".
