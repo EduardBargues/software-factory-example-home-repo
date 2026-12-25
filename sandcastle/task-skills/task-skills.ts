@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { exploreJsonSchema } from "../explore-report.ts";
 import { retroJsonSchema } from "../retro-report.ts";
@@ -36,28 +36,34 @@ function requiredFields(schema: JsonSchema, prefix = ""): string[] {
   });
 }
 
+function fileProblems(hub: string, path: string, broken: (text: string) => string[]): string[] {
+  const file = join(hub, path);
+  if (!existsSync(file)) return [`${path}: the file is missing`];
+  return broken(readFileSync(file, "utf8")).map((problem) => `${path}: ${problem}`);
+}
+
 function skillProblems(hub: string, skill: string, jsonSchema: string): string[] {
-  const path = `.claude/skills/${skill}/SKILL.md`;
-  const text = readFileSync(join(hub, path), "utf8");
-  return requiredFields(JSON.parse(jsonSchema) as JsonSchema)
-    .filter((field) => !text.includes(`\`${field}\``))
-    .map((field) => `${path}: the skill does not name the required report field \`${field}\``);
+  return fileProblems(hub, `.claude/skills/${skill}/SKILL.md`, (text) =>
+    requiredFields(JSON.parse(jsonSchema) as JsonSchema)
+      .filter((field) => !text.includes(`\`${field}\``))
+      .map((field) => `the skill does not name the required report field \`${field}\``),
+  );
 }
 
 function promptProblems(hub: string, stack: string, task: string): string[] {
-  const path = `prompts/${stack}/${task}.prompt.md`;
-  const text = readFileSync(join(hub, path), "utf8");
-  const problems: string[] = [];
-  const lines = text.trimEnd().split("\n").length;
-  if (lines > PROMPT_MAX_LINES) {
-    problems.push(
-      `${path}: the task prompt has ${lines} lines (limit ${PROMPT_MAX_LINES}): move procedure into the \`${task}\` skill`,
-    );
-  }
-  if (!text.includes(`\`${task}\` skill`)) {
-    problems.push(`${path}: the task prompt does not name its task skill (\`${task}\` skill)`);
-  }
-  return problems;
+  return fileProblems(hub, `prompts/${stack}/${task}.prompt.md`, (text) => {
+    const problems: string[] = [];
+    const lines = text.trimEnd().split("\n").length;
+    if (lines > PROMPT_MAX_LINES) {
+      problems.push(
+        `the task prompt has ${lines} lines (limit ${PROMPT_MAX_LINES}): move procedure into the \`${task}\` skill`,
+      );
+    }
+    if (!text.includes(`\`${task}\` skill`)) {
+      problems.push(`the task prompt does not name its task skill (\`${task}\` skill)`);
+    }
+    return problems;
+  });
 }
 
 export function checkTaskSkills(hub: string, print: (line: string) => void): number {

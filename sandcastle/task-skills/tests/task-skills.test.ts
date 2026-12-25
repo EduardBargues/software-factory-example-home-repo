@@ -67,3 +67,16 @@ test("when no task prompt names its task skill", (t) => {
     "prompts/python/retro.prompt.md: the task prompt does not name its task skill (`retro` skill)",
   ]);
 });
+
+test("when a task skill and a task prompt are missing", (t) => {
+  const scenario = given.a_copy_of_the_hub(t);
+  given.a_missing_skill(scenario, "review");
+  given.a_missing_task_prompt(scenario, "implement");
+  given.a_skill_that_omits(scenario, "retro", ["impact.reason"]);
+  when.the_check_runs(scenario);
+  then.it_failed(scenario, [
+    "prompts/python/implement.prompt.md: the file is missing",
+    ".claude/skills/review/SKILL.md: the file is missing",
+    ".claude/skills/retro/SKILL.md: the skill does not name the required report field `impact.reason`",
+  ]);
+});

@@ -38,6 +38,14 @@ export const given = {
   a_task_prompt(scenario: Scenario, task: string, text: string): void {
     writeFileSync(join(scenario.hub, promptPath(task)), text);
   },
+
+  a_missing_skill(scenario: Scenario, skill: string): void {
+    rmSync(join(scenario.hub, skillPath(skill)));
+  },
+
+  a_missing_task_prompt(scenario: Scenario, task: string): void {
+    rmSync(join(scenario.hub, promptPath(task)));
+  },
 };
 
 export const when = {
