@@ -1,6 +1,7 @@
 import pytest
 
-from tests.dsl import Scenario, given, then, when
+from tests.check_comments.dsl import given, then, when
+from tests.workdir import Scenario
 
 SHA = "11d5960a326750d5838078e36cf38b85af677262"
 

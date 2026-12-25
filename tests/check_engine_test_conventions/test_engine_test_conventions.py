@@ -1,7 +1,7 @@
 import pytest
 
-from tests.dsl import Scenario
-from tests.engine_conventions_dsl import given, then, when
+from tests.check_engine_test_conventions.dsl import given, then, when
+from tests.workdir import Scenario
 
 PATH = "retro/tests/posting.test.ts"
 SEAM = "retro/seam.ts"

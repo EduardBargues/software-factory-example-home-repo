@@ -1,6 +1,7 @@
 import pytest
 
-from tests.dsl import Scenario, given, then, when
+from tests.check_comments.dsl import given, then, when
+from tests.workdir import Scenario
 
 
 def test_when_comments_and_docstrings_are_counted(scenario: Scenario) -> None:

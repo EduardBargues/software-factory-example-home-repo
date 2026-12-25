@@ -1,6 +1,6 @@
 import pytest
 
-from tests.run_agent_dsl import given, then, when
+from tests.run_agent_stream.dsl import given, then, when
 
 FAKE_TOKEN = "sk-ant-api03-Fake_Token-123"
 

@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.protected_paths_dsl import given, then, when
+from tests.protected_paths.dsl import given, then, when
 
 PROTECTED = {
     ".github/workflows/ci.yml": "x\n",

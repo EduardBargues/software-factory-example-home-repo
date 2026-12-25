@@ -2,8 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.dsl import Scenario
-from tests.shared_checks_dsl import Workdir
+from tests.workdir import Scenario, Workdir
 
 
 @pytest.fixture

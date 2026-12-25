@@ -1,6 +1,6 @@
 import pytest
 
-from tests.claude_auth_dsl import given, then, when
+from tests.claude_auth.dsl import given, then, when
 
 
 def test_when_a_repo_chose_nothing_it_uses_federation() -> None:

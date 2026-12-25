@@ -1,4 +1,5 @@
-from tests.dsl import Scenario, given, then, when
+from tests.check_comments.dsl import given, then, when
+from tests.workdir import Scenario
 
 COMMENTED = {"a.py": "# one\n# two\nvalue = 1\n", "clean.py": "value = 2\n"}
 

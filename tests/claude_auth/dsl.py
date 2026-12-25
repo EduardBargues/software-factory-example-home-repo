@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 SCRIPT = (
-    Path(__file__).resolve().parent.parent / ".github" / "actions" / "run-agent" / "claude-auth.sh"
+    Path(__file__).resolve().parents[2] / ".github" / "actions" / "run-agent" / "claude-auth.sh"
 )
 FEDERATION = (
     "ANTHROPIC_FEDERATION_RULE_ID",

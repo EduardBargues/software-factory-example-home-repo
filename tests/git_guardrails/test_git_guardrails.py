@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.git_guardrails_dsl import given, then, when
+from tests.git_guardrails.dsl import given, then, when
 
 DESTRUCTIVE = {
     "git reset --hard": "discards uncommitted work",

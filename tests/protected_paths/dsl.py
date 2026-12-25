@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 SCRIPT = (
-    Path(__file__).resolve().parent.parent / ".github" / "actions" / "protected-paths" / "check.sh"
+    Path(__file__).resolve().parents[2] / ".github" / "actions" / "protected-paths" / "check.sh"
 )
 
 

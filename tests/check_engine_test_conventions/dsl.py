@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 
 from checks.typescript.check_engine_test_conventions import main
-from tests.dsl import Outcome, Scenario
+from tests.workdir import Outcome, Scenario
 
 ENGINE = Path("sandcastle")
 RATCHET_LIST = ENGINE / "unmigrated-tests.json"

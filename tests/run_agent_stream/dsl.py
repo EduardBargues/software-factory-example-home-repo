@@ -3,7 +3,7 @@ import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
-ACTION = Path(__file__).resolve().parent.parent / ".github" / "actions" / "run-agent"
+ACTION = Path(__file__).resolve().parents[2] / ".github" / "actions" / "run-agent"
 JsonValue = str | int | float | bool | None | list["JsonValue"] | dict[str, "JsonValue"]
 Event = dict[str, JsonValue]
 
