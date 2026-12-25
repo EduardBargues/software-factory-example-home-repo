@@ -63,9 +63,6 @@ disallow_any_decorated = true
 disallow_any_unimported = true
 warn_unused_configs = true
 
-[tool.check-engine-test-conventions]
-seams = []
-
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "--cov=checks --cov-report=term-missing --cov-report=xml"

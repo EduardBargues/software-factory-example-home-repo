@@ -1,29 +1,23 @@
 import json
 import posixpath
 import re
-import tomllib
 from collections.abc import Iterator
-from pathlib import Path
 
 from checks.common.git_base import merge_base, text_at
 from checks.typescript.engine_code import EDGE, Token, arguments, code_tokens
 from checks.typescript.engine_files import DSL_FILE, ENGINE, TEST_CODE, TEST_FILE, engine_files
 
-CONFIG = Path("pyproject.toml")
 RATCHET_LIST = ENGINE / "unmigrated-tests.json"
 NODE_TEST_FILE = re.compile(
     r"(^|/)test/.*\.[cm]?[jt]s$|(^|/)test-[^/]*\.[cm]?[jt]s$|(^|[/._-])test\.[cm]?[jt]s$"
 )
+SEAM_FILE = "seam.ts"
 TEST_RUNNER = "node:test"
 TEST_FUNCTIONS = ("test", "it")
 TEST_MODIFIERS = ("only", "skip", "todo", "expectFailure")
 TEST_NAME = re.compile(r"([\"'`])when (?!\1)\S")
 DSL = ("given", "when", "then")
 MOCK_RECORDS = ("calls", "callCount", "accesses", "accessCount")
-
-
-class InvalidSeamsError(Exception):
-    pass
 
 
 class InvalidRatchetListError(Exception):
@@ -103,27 +97,30 @@ def check_test(line: int, args: list[list[Token]], path: str) -> list[str]:
     return errors + check_body(body, path)
 
 
-def is_allowed(target: str, name: str, module: str, seam: str | None) -> bool:
+def is_allowed(target: str, name: str, module: str) -> bool:
     if not target.startswith("."):
         return target == TEST_RUNNER
     imported = posixpath.normpath(posixpath.join(posixpath.dirname(name), target))
     is_dsl = posixpath.dirname(imported) == module and DSL_FILE.search(imported) is not None
-    return is_dsl or imported == seam
+    return is_dsl or imported == f"{module}/{SEAM_FILE}"
 
 
-def check_imports(code: list[Token], name: str, seams: dict[str, str]) -> list[str]:
+def check_module(code: list[Token], name: str) -> list[str]:
+    path = f"{ENGINE}/{name}"
     module = name.partition("/tests/")[0]
-    seam = seams.get(module)
-    shown = f"{ENGINE}/{seam}" if seam else f"none declared in {CONFIG}"
-    return [
-        f"{ENGINE}/{name}:{line}: import only {TEST_RUNNER}, the module's DSL and its seam "
-        f"({shown}), not '{target}'"
+    seam = ENGINE / module / SEAM_FILE
+    errors = [
+        f"{path}:{line}: import only {TEST_RUNNER}, the module's DSL and its seam "
+        f"({seam}), not '{target}'"
         for line, target, _ in imports(code)
-        if not is_allowed(target, name, module, seam)
+        if not is_allowed(target, name, module)
     ]
+    if not seam.is_file():
+        errors.append(f"{path}:1: the module has no seam file; add {seam}")
+    return errors
 
 
-def check_file(name: str, seams: dict[str, str]) -> list[str]:
+def check_file(name: str) -> list[str]:
     path = f"{ENGINE}/{name}"
     if not TEST_FILE.search(name):
         return [f"{path}:1: name the test file <scenarios>.test.ts"]
@@ -132,7 +129,7 @@ def check_file(name: str, seams: dict[str, str]) -> list[str]:
         f"{path}:{token.line}: the check can't read this line" for token in code if token.is_error
     ]
     if "/tests/" in name:
-        errors.extend(check_imports(code, name, seams))
+        errors.extend(check_module(code, name))
     else:
         errors.append(f"{path}:1: move the test to its module's tests/ folder")
     calls = list(test_calls(code))
@@ -140,26 +137,6 @@ def check_file(name: str, seams: dict[str, str]) -> list[str]:
         errors.append(f"{path}:1: the file holds no scenario")
     errors.extend(error for line, args in calls for error in check_test(line, args, path))
     return list(dict.fromkeys(errors))
-
-
-def read_seams() -> list[str]:
-    config = tomllib.loads(CONFIG.read_text(encoding="utf-8"))
-    seams: object = config.get("tool", {}).get("check-engine-test-conventions", {}).get("seams", [])
-    if not isinstance(seams, list):
-        raise InvalidSeamsError
-    names = [seam for seam in seams if isinstance(seam, str)]
-    if len(names) != len(seams):
-        raise InvalidSeamsError
-    return names
-
-
-def check_seams(seams: list[str]) -> list[str]:
-    modules = [posixpath.dirname(seam) for seam in seams]
-    return [
-        f"{CONFIG}: {ENGINE}/{module} declares more than one seam; a module has one seam"
-        for module in sorted(set(modules))
-        if modules.count(module) > 1
-    ]
 
 
 def ratchet_entries(text: str) -> list[str]:
@@ -196,19 +173,14 @@ def find_errors() -> list[str]:
     if not RATCHET_LIST.is_file():
         return [f"{RATCHET_LIST} is missing. Restore it from the default branch."]
     try:
-        seams = read_seams()
-    except InvalidSeamsError:
-        return [f"seams in {CONFIG} must be a list of files under {ENGINE}/"]
-    try:
         entries = ratchet_entries(RATCHET_LIST.read_text(encoding="utf-8"))
     except InvalidRatchetListError:
         return [f'{RATCHET_LIST} must be {{"files": [<test file>, ...]}}']
-    errors = check_seams(seams) + check_ratchet_list(entries)
-    by_module = {posixpath.dirname(seam): seam for seam in seams}
+    errors = check_ratchet_list(entries)
     for name in engine_files():
         is_test = name.endswith(".ts") and TEST_CODE.search(name) and not DSL_FILE.search(name)
         if (is_test or NODE_TEST_FILE.search(name)) and name not in entries:
-            errors.extend(check_file(name, by_module))
+            errors.extend(check_file(name))
     return errors
 
 

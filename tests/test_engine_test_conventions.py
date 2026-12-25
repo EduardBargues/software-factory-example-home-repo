@@ -4,11 +4,11 @@ from tests.dsl import Scenario
 from tests.engine_conventions_dsl import given, then, when
 
 PATH = "retro/tests/posting.test.ts"
-SEAM = "retro/retro.ts"
+SEAM = "retro/seam.ts"
 IMPORTS = """\
 import { test } from "node:test";
 import { given, when, then } from "../dsl.ts";
-import type { Report } from "../retro.ts";
+import type { Report } from "../seam.ts";
 """
 BODY = """{
   const scenario = given.a_report();
@@ -184,7 +184,7 @@ def test_when_brackets_in_text_precede_a_broken_rule(scenario: Scenario) -> None
         ('import { tmpdir } from "node:os";', "node:os"),
         ('import { parse } from "../parse.ts";', "../parse.ts"),
         ('import type { Parsed } from "../parse.ts";', "../parse.ts"),
-        ('import { review } from "../../review/review.ts";', "../../review/review.ts"),
+        ('import { review } from "../../review/seam.ts";', "../../review/seam.ts"),
         ('import { given as g } from "../../review/dsl.ts";', "../../review/dsl.ts"),
         ('import { helper } from "./helper.ts";', "./helper.ts"),
         ('import "../setup.ts";', "../setup.ts"),
@@ -198,9 +198,7 @@ def test_when_brackets_in_text_precede_a_broken_rule(scenario: Scenario) -> None
 def test_when_an_engine_test_imports_past_its_seam(
     scenario: Scenario, statement: str, imported: str
 ) -> None:
-    given.an_engine(
-        scenario, files={PATH: f"{statement}\n{GOOD}"}, seams=[SEAM, "review/review.ts"]
-    )
+    given.an_engine(scenario, files={PATH: f"{statement}\n{GOOD}"}, seams=[SEAM, "review/seam.ts"])
     when.the_check_runs(scenario)
     then.it_reported_only(
         scenario,
@@ -210,36 +208,19 @@ def test_when_an_engine_test_imports_past_its_seam(
 
 
 def test_when_a_large_module_nests_its_tests_and_names_its_dsl(scenario: Scenario) -> None:
-    source = GOOD.replace('"../dsl.ts"', '"../../posting-dsl.ts"').replace(
-        "../retro", "../../retro"
-    )
+    source = GOOD.replace('"../dsl.ts"', '"../../posting-dsl.ts"').replace("../seam", "../../seam")
     given.an_engine(scenario, files={"retro/tests/posting/a.test.ts": source}, seams=[SEAM])
     when.the_check_runs(scenario)
     then.it_passed(scenario)
 
 
-def test_when_a_module_has_not_declared_its_seam(scenario: Scenario) -> None:
-    given.an_engine(scenario, files={PATH: GOOD}, seams=[])
+def test_when_a_module_has_no_seam_file(scenario: Scenario) -> None:
+    given.an_engine(scenario, files={PATH: GOOD, "retro/retro.ts": "export {};\n"}, seams=[])
     when.the_check_runs(scenario)
     then.it_reported_only(
         scenario,
-        line=f"sandcastle/{PATH}:3: import only node:test, the module's DSL and its seam "
-        "(none declared in pyproject.toml), not '../retro.ts'",
+        line=f"sandcastle/{PATH}:1: the module has no seam file; add sandcastle/{SEAM}",
     )
-
-
-def test_when_a_module_declares_two_seams(scenario: Scenario) -> None:
-    given.an_engine(scenario, files={PATH: GOOD}, seams=[SEAM, "retro/parse.ts"])
-    when.the_check_runs(scenario)
-    then.it_failed(scenario, saying=["sandcastle/retro", "one seam", "pyproject.toml"])
-
-
-@pytest.mark.parametrize("seams", ["retro/retro.ts", [1]])
-def test_when_the_engine_seams_are_not_a_list_of_files(scenario: Scenario, seams: object) -> None:
-    given.an_engine(scenario, files={PATH: GOOD}, seams=[SEAM])
-    given.declared_seams(scenario, seams=seams)
-    when.the_check_runs(scenario)
-    then.it_failed(scenario, saying=["seams in pyproject.toml must be a list"])
 
 
 @pytest.mark.parametrize("path", ["posting.test.ts", "retro/posting.test.ts", "tests/a.test.ts"])

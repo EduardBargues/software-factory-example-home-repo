@@ -21,14 +21,10 @@ class _Given:
         seams: list[str],
         unmigrated: list[str] | None = None,
     ) -> None:
-        self.declared_seams(scenario, seams=seams)
+        scenario.write({str(ENGINE / seam): "export {};\n" for seam in seams})
         scenario.write({str(ENGINE / name): text for name, text in files.items()})
         scenario.write({str(RATCHET_LIST): ratchet_text(unmigrated or [])})
         scenario.commit()
-
-    def declared_seams(self, scenario: Scenario, *, seams: object) -> None:
-        config = f"[tool.check-engine-test-conventions]\nseams = {json.dumps(seams)}\n"
-        scenario.write({"pyproject.toml": config})
 
     def an_engine_without_a_ratchet_list(
         self, scenario: Scenario, *, files: dict[str, str]
