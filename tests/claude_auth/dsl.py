@@ -26,15 +26,15 @@ class _Given:
     def a_repo(self) -> Repo:
         return Repo()
 
-    def it_chose(self, repo: Repo, choice: str) -> None:
+    def it_will_choose(self, repo: Repo, choice: str) -> None:
         repo.env["CLAUDE_AUTH"] = choice
 
-    def it_has_federation_secrets(self, repo: Repo, *, except_for: str = "") -> None:
+    def it_will_have_federation_secrets(self, repo: Repo, *, except_for: str = "") -> None:
         repo.env.update(
             {name: f"{name.lower()}-value" for name in FEDERATION if name != except_for}
         )
 
-    def it_has_a_subscription_token(self, repo: Repo) -> None:
+    def it_will_have_a_subscription_token(self, repo: Repo) -> None:
         repo.env["CLAUDE_CODE_OAUTH_TOKEN"] = "sk-ant-oat01-Fake_Token-123"
 
 
@@ -51,15 +51,15 @@ class _When:
 
 
 class _Then:
-    def it_uses(self, repo: Repo, mode: str) -> None:
+    def it_used(self, repo: Repo, mode: str) -> None:
         assert (repo.code, repo.output, repo.error) == (0, f"{mode}\n", "")
 
-    def it_fails_saying(self, repo: Repo, text: str) -> None:
+    def it_failed_saying(self, repo: Repo, text: str) -> None:
         assert repo.code != 0
         assert repo.output == ""
         assert text in repo.error
 
-    def it_never_prints_the_token(self, repo: Repo) -> None:
+    def it_never_printed_the_token(self, repo: Repo) -> None:
         assert "sk-ant-" not in repo.output + repo.error
 
 

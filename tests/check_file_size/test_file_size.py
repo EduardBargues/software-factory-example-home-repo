@@ -12,7 +12,7 @@ def test_when_a_file_is_over_the_budget(workdir: Workdir) -> None:
     given.files(workdir, {"a.py": "x" * 24_001, "b.ts": "x" * 10})
     when.the_check_runs(workdir, "a.py", "b.ts")
     then.it_failed(workdir, saying=["a.py: ~6000 tokens (budget 6000)", "Split each file"])
-    then.the_output_omits(workdir, "b.ts")
+    then.the_output_omitted(workdir, "b.ts")
 
 
 def test_when_the_budget_is_an_argument(workdir: Workdir) -> None:

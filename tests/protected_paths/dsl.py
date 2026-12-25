@@ -52,10 +52,10 @@ class _Given:
         repo.base = repo.git("rev-parse", "HEAD")
         return repo
 
-    def the_agent_commits(self, repo: Repo, files: dict[str, str | None]) -> None:
+    def the_agent_will_commit(self, repo: Repo, files: dict[str, str | None]) -> None:
         repo.commit(files)
 
-    def the_agent_renames(self, repo: Repo, old: str, new: str) -> None:
+    def the_agent_will_rename(self, repo: Repo, old: str, new: str) -> None:
         repo.git("mv", old, new)
         repo.git("commit", "--quiet", "-m", "rename")
 
@@ -74,10 +74,10 @@ class _When:
 
 
 class _Then:
-    def it_passes(self, repo: Repo) -> None:
+    def it_passed(self, repo: Repo) -> None:
         assert (repo.code, repo.output, repo.error) == (0, "", "")
 
-    def it_fails_naming(self, repo: Repo, *paths: str) -> None:
+    def it_failed_naming(self, repo: Repo, *paths: str) -> None:
         assert repo.code == 1
         assert repo.output.splitlines() == sorted(paths)
         assert "protected paths" in repo.error

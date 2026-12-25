@@ -8,7 +8,7 @@ class _When:
 
 
 class _Then(ThenOutcome):
-    def the_output_omits(self, workdir: Workdir, text: str) -> None:
+    def the_output_omitted(self, workdir: Workdir, text: str) -> None:
         assert text not in workdir.outcome.output, workdir.outcome.output
 
 

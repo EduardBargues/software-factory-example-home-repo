@@ -35,7 +35,7 @@ class _When:
 
 
 class _Then(ThenOutcome):
-    def the_file_reads(self, workdir: Workdir, path: str, text: str) -> None:
+    def the_file_was(self, workdir: Workdir, path: str, text: str) -> None:
         assert Path(path).read_text(encoding="utf-8") == text
 
 

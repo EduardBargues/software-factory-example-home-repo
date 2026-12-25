@@ -15,7 +15,7 @@ def test_when_coverage_improved(workdir: Workdir) -> None:
             "Commit the updated pyproject.toml and push again.",
         ],
     )
-    then.the_file_reads(workdir, "pyproject.toml", PYPROJECT.replace("80", "85"))
+    then.the_file_was(workdir, "pyproject.toml", PYPROJECT.replace("80", "85"))
 
 
 def test_when_coverage_is_above_the_cap(workdir: Workdir) -> None:
@@ -37,7 +37,7 @@ def test_when_coverage_did_not_improve(workdir: Workdir) -> None:
     given.a_coverage_report(workdir, statements=50, percent="80.99")
     when.the_check_runs(workdir)
     then.it_passed(workdir)
-    then.the_file_reads(workdir, "pyproject.toml", PYPROJECT)
+    then.the_file_was(workdir, "pyproject.toml", PYPROJECT)
 
 
 def test_when_there_are_too_few_statements(workdir: Workdir) -> None:
@@ -53,7 +53,7 @@ def test_when_running_in_ci(workdir: Workdir) -> None:
     given.ci(workdir)
     when.the_check_runs(workdir)
     then.it_passed(workdir)
-    then.the_file_reads(workdir, "pyproject.toml", PYPROJECT)
+    then.the_file_was(workdir, "pyproject.toml", PYPROJECT)
 
 
 def test_when_there_is_no_coverage_data(workdir: Workdir) -> None:
