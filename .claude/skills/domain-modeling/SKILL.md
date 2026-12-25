@@ -49,6 +49,10 @@ When the user uses a term that conflicts with the existing language in `GLOSSARY
 
 When the user uses vague or overloaded terms, propose a precise canonical term. "You're saying 'account': do you mean the Customer or the User? Those are different things."
 
+### Treat friction as a fuzzy term
+
+Friction is a sign that a term is fuzzy, and the user may not realise it. It shows when they ask what you mean, answer a different question from the one you asked, or use a word differently from the glossary. Suspect the vocabulary first: name the term, propose a sharper definition, and once it is settled, ask your question again in the settled words. "I think 'session' is the problem: you mean a Run, one execution of a task. Is that right?"
+
 ### Discuss concrete scenarios
 
 When domain relationships are being discussed, stress-test them with specific scenarios. Invent scenarios that probe edge cases and force the user to be precise about the boundaries between concepts.
@@ -60,6 +64,8 @@ When the user states how something works, check whether the code agrees. If you 
 ### Update GLOSSARY.md inline
 
 When a term is resolved, update `GLOSSARY.md` right there. Don't batch these up: capture them as they happen. Use the format in [GLOSSARY-FORMAT.md](./GLOSSARY-FORMAT.md).
+
+When you have no write access, list each change in your message instead, ready to paste: "Glossary change: **Run**: …".
 
 `GLOSSARY.md` should be totally devoid of implementation details. Do not treat `GLOSSARY.md` as a spec, a scratch pad, or a repository for implementation decisions. It is a glossary and nothing else.
 
