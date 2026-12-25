@@ -9,7 +9,7 @@ import { claudeCode } from "@ai-hero/sandcastle";
 import type { RunOptions } from "@ai-hero/sandcastle";
 import { noSandbox } from "@ai-hero/sandcastle/sandboxes/no-sandbox";
 import type { SeatbeltOptions } from "@ai-hero/sandcastle/sandboxes/seatbelt";
-import { fakeGitHub } from "./github-dsl.ts";
+import { fakeGitHub, timesAsked } from "./github-dsl.ts";
 import type { GitHubRecord, GitHubSetup, OpenIssue, Request } from "./github-dsl.ts";
 import type { RetroProposal } from "./report.ts";
 import { retroReport, runRetro } from "./seam.ts";
@@ -261,7 +261,9 @@ export const outcome = {
       posts.map((p) => p.endpoint),
       endpoints,
     );
-    assert.ok(posts.every((p) => p.create));
+  },
+  github_was_asked_only_once_to(s: Scenario, asked: Request): void {
+    assert.equal(timesAsked(s.world.github, asked), 1);
   },
   the_sub_issues_were_linked(s: Scenario, ids: number[]): void {
     const linked = s.world.github.posts.map((p) => p.subIssueId).filter((id) => id !== null);

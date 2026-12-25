@@ -196,10 +196,10 @@ test("when two proposals share a title, one is filed and the other commented on 
 test("when filing fails part-way, retro names what it already posted", async (t) => {
   const s = given.the_pr_will_be_closed(t);
   given.the_agent_will_propose(s, {});
-  given.github_will_refuse_to(s, "link a sub-issue", "HTTP 422: cannot link\nmore detail");
+  given.github_will_refuse_to(s, "link a sub-issue", "gh: Validation Failed (HTTP 422)");
   await when.the_developer_runs_retro(s, "9", "--post");
   const failure =
-    "HTTP 422: cannot link; already posted: https://github.com/owner/child/issues/100, https://github.com/owner/child/issues/101";
+    "Command failed: gh api -X POST repos/owner/child/issues/101/sub_issues -F sub_issue_id=1000; already posted: https://github.com/owner/child/issues/100, https://github.com/owner/child/issues/101";
   then.it_exited_with(s, 1);
   then.it_reported(s, `[retro] PR #9: filing failed — ${failure}\n`);
   then.the_run_was_recorded(s, {
@@ -211,8 +211,42 @@ test("when filing fails part-way, retro names what it already posted", async (t)
 
 test("when nothing could be filed, retro says nothing was posted", async (t) => {
   const s = given.the_pr_will_be_closed(t);
-  given.github_will_refuse_to(s, "file an issue", "HTTP 403: Forbidden");
+  given.github_will_refuse_to(s, "file an issue", "gh: Forbidden (HTTP 403)");
   await when.the_developer_runs_retro(s, "9", "--post");
   then.it_exited_with(s, 1);
-  then.it_reported(s, "HTTP 403: Forbidden; already posted: nothing");
+  then.it_reported(s, "gh: Forbidden (HTTP 403)\n");
+  then.it_reported(s, "; already posted: nothing\n");
+});
+
+test("when GitHub times out while an issue is filed, it is not asked twice", async (t) => {
+  const s = given.the_pr_will_be_closed(t);
+  given.the_agent_will_propose(s, {});
+  given.github_will_refuse_to(s, "file an issue", "gh: Gateway Timeout (HTTP 504)");
+  await when.the_developer_runs_retro(s, "9", "--post");
+  then.it_exited_with(s, 1);
+  then.github_was_asked_only_once_to(s, "file an issue");
+});
+
+test("when GitHub times out while a comment is posted, it is not asked twice", async (t) => {
+  const s = given.the_pr_will_be_closed(t);
+  given.github_will_hold(s, {
+    repo: "owner/child",
+    number: 40,
+    title: "Lint bans bare except",
+    labels: SUB_ISSUE_LABELS,
+  });
+  given.the_agent_will_propose(s, {});
+  given.github_will_refuse_to(s, "comment on an issue", "gh: Gateway Timeout (HTTP 504)");
+  await when.the_developer_runs_retro(s, "9", "--post");
+  then.it_exited_with(s, 1);
+  then.github_was_asked_only_once_to(s, "comment on an issue");
+});
+
+test("when GitHub times out while a sub-issue is linked, it is not asked twice", async (t) => {
+  const s = given.the_pr_will_be_closed(t);
+  given.the_agent_will_propose(s, {});
+  given.github_will_refuse_to(s, "link a sub-issue", "gh: Gateway Timeout (HTTP 504)");
+  await when.the_developer_runs_retro(s, "9", "--post");
+  then.it_exited_with(s, 1);
+  then.github_was_asked_only_once_to(s, "link a sub-issue");
 });

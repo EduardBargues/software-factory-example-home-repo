@@ -47,11 +47,11 @@ test("when the cloud posts an invalid report, nothing is filed", async (t) => {
 test("when the cloud's filing fails, the error names what was already posted", async (t) => {
   const s = given.the_pr_will_be_closed(t);
   given.the_agent_will_propose(s, {});
-  given.github_will_refuse_to(s, "link a sub-issue", "HTTP 422: cannot link");
+  given.github_will_refuse_to(s, "link a sub-issue", "gh: Validation Failed (HTTP 422)");
   await when.the_cloud_stages_the_cycle(s);
   await when.the_cloud_posts_the_report(s);
   then.it_exited_with(s, 1);
-  then.it_reported(s, "HTTP 422: cannot link; already posted: https://github.com/owner/child/");
+  then.it_reported(s, "sub_issue_id=1000; already posted: https://github.com/owner/child/");
   then.it_printed_only(s, "");
 });
 

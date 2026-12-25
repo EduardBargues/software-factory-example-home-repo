@@ -1,3 +1,6 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { makeGh } from "../gh.ts";
 import type { Gh } from "../gh.ts";
 
 export type OpenIssue = {
@@ -14,7 +17,6 @@ export type Post = {
   body: string;
   labels: string[];
   subIssueId: number | null;
-  create: boolean;
 };
 
 export type GitHubSetup = {
@@ -29,6 +31,7 @@ export type GitHubRecord = { calls: string[][]; posts: Post[] };
 const REQUESTS = {
   "read the PR": (args: string[]) => args[0] === "pr" && args[1] === "view",
   "file an issue": (args: string[]) => /^repos\/.+\/issues$/.test(args[3] ?? ""),
+  "comment on an issue": (args: string[]) => args[3]?.endsWith("/comments") ?? false,
   "link a sub-issue": (args: string[]) => args[3]?.endsWith("/sub_issues") ?? false,
 };
 export type Request = keyof typeof REQUESTS;
@@ -72,6 +75,13 @@ const fieldsOf = (args: string[], key: string): string[] =>
 
 const lines = (items: readonly unknown[]): string => items.map((i) => JSON.stringify(i)).join("\n");
 
+function download(args: string[]): string {
+  const folder = args[args.indexOf("-D") + 1] ?? "";
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, "summary.json"), "{}", "utf8");
+  return "";
+}
+
 function answerRead(setup: GitHubSetup, args: string[]): string {
   const [command, action = ""] = args;
   if (command === "pr" && action === "view") {
@@ -82,7 +92,7 @@ function answerRead(setup: GitHubSetup, args: string[]): string {
   }
   if (command === "pr" && action === "diff") return "diff --git a/x b/x\n";
   if (command === "run" && action === "list") return "[]";
-  if (command === "run" && action === "download") return "";
+  if (command === "run" && action === "download") return download(args);
   if (action === "graphql") return JSON.stringify({ data: { repository: { issue: TICKET } } });
   if (/\/issues\/\d+\/timeline$|\/pulls\/\d+\/comments$/.test(action)) return "";
   if (action.includes("/actions/artifacts")) {
@@ -103,7 +113,7 @@ function answerRead(setup: GitHubSetup, args: string[]): string {
   );
 }
 
-function answerPost(record: GitHubRecord, args: string[], create: boolean): string {
+function answerPost(record: GitHubRecord, args: string[]): string {
   const endpoint = args[3] ?? "";
   const number = 100 + record.posts.filter((p) => p.endpoint.endsWith("/issues")).length;
   const [subIssueId] = fieldsOf(args, "sub_issue_id").map(Number);
@@ -113,7 +123,6 @@ function answerPost(record: GitHubRecord, args: string[], create: boolean): stri
     body: fieldsOf(args, "body")[0] ?? "",
     labels: fieldsOf(args, "labels[]"),
     subIssueId: subIssueId ?? null,
-    create,
   });
   const url = `https://github.com/${endpoint.slice("repos/".length)}`;
   if (endpoint.endsWith("/issues")) {
@@ -124,11 +133,23 @@ function answerPost(record: GitHubRecord, args: string[], create: boolean): stri
   );
 }
 
-export function fakeGitHub(setup: GitHubSetup, record: GitHubRecord): Gh {
-  return (args, { create = false } = {}) => {
-    record.calls.push(args);
-    const refusal = setup.refusals.find((r) => REQUESTS[r.asked](args));
-    if (refusal) throw new Error(refusal.error);
-    return args[1] === "-X" ? answerPost(record, args, create) : answerRead(setup, args);
-  };
+function refuse(args: string[], stderr: string): never {
+  console.error(stderr);
+  const message = `Command failed: gh ${args.join(" ")}\n${stderr}\n`;
+  throw Object.assign(new Error(message), { status: 1, stderr: `${stderr}\n` });
 }
+
+export function fakeGitHub(setup: GitHubSetup, record: GitHubRecord): Gh {
+  return makeGh({
+    exec(args) {
+      record.calls.push(args);
+      const refusal = setup.refusals.find((r) => REQUESTS[r.asked](args));
+      if (refusal) refuse(args, refusal.error);
+      return args[1] === "-X" ? answerPost(record, args) : answerRead(setup, args);
+    },
+    sleep() {},
+  });
+}
+
+export const timesAsked = ({ calls }: GitHubRecord, asked: Request): number =>
+  calls.filter(REQUESTS[asked]).length;

@@ -123,10 +123,10 @@ test("when there is no credential, retro stops before the agent runs", async (t)
 
 test("when the PR can't be read, retro stops and records no run", async (t) => {
   const s = given.the_pr_will_be_closed(t);
-  given.github_will_refuse_to(s, "read the PR", "HTTP 404: Not Found");
+  given.github_will_refuse_to(s, "read the PR", "no pull requests found");
   await when.the_developer_runs_retro(s, "9");
   then.it_exited_with(s, 1);
-  then.it_reported(s, "HTTP 404: Not Found");
+  then.it_reported(s, "no pull requests found");
   then.no_run_was_recorded(s);
 });
 
