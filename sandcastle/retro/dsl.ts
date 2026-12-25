@@ -12,12 +12,14 @@ import type { SeatbeltOptions } from "@ai-hero/sandcastle/sandboxes/seatbelt";
 import { fakeGitHub, timesAsked } from "./github-dsl.ts";
 import type { GitHubRecord, GitHubSetup, OpenIssue, Request } from "./github-dsl.ts";
 import type { RetroProposal } from "./report.ts";
-import { retroReport, runRetro } from "./seam.ts";
+import { parseRetroReportRequest, parseRetroRequest, runRetro, runRetroReport } from "./seam.ts";
+import type { RetroDeps, RetroReportRequest, RetroRequest } from "./seam.ts";
 
 const HUB = join(import.meta.dirname, "..", "..");
 const HOME = "/opt/dev";
 
 type World = {
+  request: RetroRequest | RetroReportRequest | null;
   github: GitHubRecord;
   agentRuns: RunOptions[];
   sandboxes: SeatbeltOptions[];
@@ -30,7 +32,7 @@ type Scenario = {
   root: string;
   configDir: string;
   cwd: string;
-  env: NodeJS.ProcessEnv;
+  env: RetroDeps["env"];
   agentSays: string | Error;
   sessionIsLost: boolean;
   github: GitHubSetup;
@@ -79,6 +81,7 @@ export const given = {
       sessionIsLost: false,
       github: { issues: [], hasTicket: true, lostRun: false, refusals: [] },
       world: {
+        request: null,
         github: { calls: [], posts: [] },
         agentRuns: [],
         sandboxes: [],
@@ -97,7 +100,7 @@ export const given = {
   a_local_run_will_be_kept(s: Scenario, file: string): void {
     write(join(logsDir(s), file), "{}");
   },
-  the_environment_will_hold(s: Scenario, env: NodeJS.ProcessEnv): void {
+  the_environment_will_hold(s: Scenario, env: RetroDeps["env"]): void {
     s.env = env;
   },
   the_environment_will_name_the_repo_and_its_config_folder(s: Scenario): void {
@@ -160,9 +163,9 @@ async function observe(s: Scenario, enter: () => number | Promise<number>): Prom
   }
 }
 
-const reportCommand = (s: Scenario, ...args: string[]): Promise<void> =>
+const reportCommand = (s: Scenario, request: RetroReportRequest): Promise<void> =>
   observe(s, () =>
-    retroReport(args, { gh: fakeGitHub(s.github, s.world.github), root: s.cwd, home: HOME }),
+    runRetroReport(request, { gh: fakeGitHub(s.github, s.world.github), root: s.cwd, home: HOME }),
   );
 
 function agentRun(s: Scenario, options: RunOptions) {
@@ -173,47 +176,79 @@ function agentRun(s: Scenario, options: RunOptions) {
   return { stdout: s.agentSays, iterations: [{ sessionFilePath }] };
 }
 
+async function retroRun(s: Scenario, request: RetroRequest): Promise<void> {
+  const exits: ((code: number) => void)[] = [];
+  const minutes = [0, 1];
+  const seatbelt = (options: SeatbeltOptions = {}) => {
+    s.world.sandboxes.push(options);
+    return noSandbox();
+  };
+  await observe(s, () =>
+    runRetro(request, {
+      gh: fakeGitHub(s.github, s.world.github),
+      sandcastle: { run: async (options) => agentRun(s, options), claudeCode, seatbelt },
+      env: s.env,
+      loadEnvFile(path) {
+        s.env = Object.assign(s.env, { ...parseEnv(readFileSync(path, "utf8")), ...s.env });
+      },
+      root: s.cwd,
+      home: HOME,
+      now: () => new Date(Date.UTC(2026, 11, 24, 10, minutes.shift())),
+      onExit: (listener) => exits.push(listener),
+    }),
+  );
+  await observe(s, () => {
+    const code = s.world.exitCode ?? 0;
+    for (const listener of exits) listener(code);
+    return code;
+  });
+}
+
 export const when = {
-  async the_developer_runs_retro(s: Scenario, ...args: string[]): Promise<void> {
-    const exits: ((code: number) => void)[] = [];
-    const minutes = [0, 1];
-    const seatbelt = (options: SeatbeltOptions = {}) => {
-      s.world.sandboxes.push(options);
-      return noSandbox();
-    };
-    await observe(s, () =>
-      runRetro(args, {
-        gh: fakeGitHub(s.github, s.world.github),
-        sandcastle: { run: async (options) => agentRun(s, options), claudeCode, seatbelt },
-        env: s.env,
-        loadEnvFile(path) {
-          s.env = Object.assign(s.env, { ...parseEnv(readFileSync(path, "utf8")), ...s.env });
-        },
-        root: s.cwd,
-        home: HOME,
-        now: () => new Date(Date.UTC(2026, 11, 24, 10, minutes.shift())),
-        onExit: (listener) => exits.push(listener),
-      }),
-    );
-    await observe(s, () => {
-      const code = s.world.exitCode ?? 0;
-      for (const listener of exits) listener(code);
-      return code;
-    });
+  the_developer_types(s: Scenario, ...args: string[]): void {
+    s.world.request = parseRetroRequest(args);
+  },
+  the_cloud_types(s: Scenario, ...args: string[]): void {
+    s.world.request = parseRetroReportRequest(args);
+  },
+  async the_developer_dry_runs_retro(s: Scenario, repo: string | null = null): Promise<void> {
+    await retroRun(s, { kind: "dry-run", pr: "9", repo });
+  },
+  async the_developer_posts_the_retro(s: Scenario): Promise<void> {
+    await retroRun(s, { kind: "post", pr: "9", repo: null });
+  },
+  async the_developer_runs_a_refused_retro(s: Scenario, reason: string): Promise<void> {
+    await retroRun(s, { kind: "refused", reason });
   },
   async the_cloud_stages_the_cycle(s: Scenario): Promise<void> {
-    await reportCommand(s, "stage", "9", "owner/child", originFile(s));
+    await reportCommand(s, {
+      kind: "stage",
+      pr: "9",
+      repo: "owner/child",
+      originFile: originFile(s),
+    });
   },
   async the_cloud_posts_the_report(s: Scenario): Promise<void> {
     write(reportFile(s), String(s.agentSays));
-    await reportCommand(s, "post", reportFile(s), originFile(s));
+    await reportCommand(s, {
+      kind: "post",
+      reportFile: reportFile(s),
+      originFile: originFile(s),
+    });
   },
   async the_cloud_renders_the_report(s: Scenario): Promise<void> {
     write(reportFile(s), String(s.agentSays));
-    await reportCommand(s, "render", reportFile(s), bodyFile(s));
+    await reportCommand(s, {
+      kind: "render",
+      reportFile: reportFile(s),
+      bodyFile: bodyFile(s),
+    });
   },
-  async the_cloud_runs_the_report_command(s: Scenario, ...args: string[]): Promise<void> {
-    await reportCommand(s, ...args);
+  async the_cloud_asks_for_the_schema(s: Scenario): Promise<void> {
+    await reportCommand(s, { kind: "schema" });
+  },
+  async the_cloud_runs_a_refused_command(s: Scenario, reason: string): Promise<void> {
+    await reportCommand(s, { kind: "refused", reason });
   },
 };
 
@@ -233,6 +268,9 @@ const recordedRuns = (s: Scenario): string[] => {
 };
 
 export const outcome = {
+  the_request_was(s: Scenario, request: RetroRequest | RetroReportRequest): void {
+    assert.deepEqual(s.world.request, request);
+  },
   it_exited_with(s: Scenario, code: number): void {
     assert.equal(s.world.exitCode, code, s.world.stderr);
   },
@@ -253,6 +291,9 @@ export const outcome = {
   },
   it_reported(s: Scenario, text: string): void {
     includes(s.world.stderr, text);
+  },
+  it_reported_only(s: Scenario, text: string): void {
+    assert.equal(s.world.stderr, text);
   },
   it_rejected_only(s: Scenario, fields: string[]): void {
     const errors = s.world.stderr.split("\n").filter((l) => l.startsWith("  - "));
@@ -275,6 +316,9 @@ export const outcome = {
       posts.map((p) => p.endpoint),
       endpoints,
     );
+  },
+  github_was_not_asked(s: Scenario): void {
+    assert.deepEqual(s.world.github.calls, []);
   },
   github_was_asked_only_once_to(s: Scenario, asked: Request): void {
     assert.equal(timesAsked(s.world.github, asked), 1);

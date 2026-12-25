@@ -5,13 +5,13 @@ import { STAGE_DIR, stageRetro, viewPr } from "../retro-stage.ts";
 import { filedLine, postRetro } from "./post.ts";
 import type { RetroOrigin } from "./post.ts";
 import { buildRetroReport, retroJsonSchema } from "./report.ts";
+import type { RetroReportRequest } from "./requests.ts";
 
-const USAGE =
-  "usage: retro-report-cli.ts schema | render <report-file> <body-file> | stage <pr> <repo> <origin-file> | post <report-file> <origin-file>";
+type Command<K> = Extract<RetroReportRequest, { kind: K }>;
 
-type Deps = { gh: Gh; root: string; home: string };
+export type RetroReportDeps = { gh: Gh; root: string; home: string };
 
-function validated(reportFile: string, { root, home }: Deps) {
+function validated(reportFile: string, { root, home }: Pick<RetroReportDeps, "root" | "home">) {
   const result = buildRetroReport(readFileSync(reportFile, "utf8"), {
     repoRoot: resolve(root),
     home,
@@ -22,7 +22,7 @@ function validated(reportFile: string, { root, home }: Deps) {
   return null;
 }
 
-function render(reportFile: string, bodyFile: string, deps: Deps): number {
+function render({ reportFile, bodyFile }: Command<"render">, deps: RetroReportDeps): number {
   const report = validated(reportFile, deps);
   if (!report) return 1;
   writeFileSync(bodyFile, `${report.body}\n`, "utf8");
@@ -30,7 +30,7 @@ function render(reportFile: string, bodyFile: string, deps: Deps): number {
   return 0;
 }
 
-function stage(pr: string, repo: string, originFile: string, { gh, root }: Deps): number {
+function stage({ pr, repo, originFile }: Command<"stage">, { gh, root }: RetroReportDeps): number {
   const origin = stageRetro(gh, viewPr(gh, pr, repo), {
     stageDir: join(root, STAGE_DIR),
     logsDir: join(root, ".sandcastle", "logs"),
@@ -39,7 +39,7 @@ function stage(pr: string, repo: string, originFile: string, { gh, root }: Deps)
   return 0;
 }
 
-function post(reportFile: string, originFile: string, deps: Deps): number {
+function post({ reportFile, originFile }: Command<"post">, deps: RetroReportDeps): number {
   const report = validated(reportFile, deps);
   if (!report) return 1;
   const origin = JSON.parse(readFileSync(originFile, "utf8")) as RetroOrigin;
@@ -50,17 +50,19 @@ function post(reportFile: string, originFile: string, deps: Deps): number {
   return 0;
 }
 
-export function retroReport(args: readonly string[], deps: Deps): number {
-  const [command, a, b, c, ...rest] = args;
-  if (command === "schema") {
-    console.log(retroJsonSchema);
-    return 0;
+export function runRetroReport(request: RetroReportRequest, deps: RetroReportDeps): number {
+  switch (request.kind) {
+    case "schema":
+      console.log(retroJsonSchema);
+      return 0;
+    case "render":
+      return render(request, deps);
+    case "stage":
+      return stage(request, deps);
+    case "post":
+      return post(request, deps);
+    case "refused":
+      console.error(request.reason);
+      return 2;
   }
-  if (a !== undefined && b !== undefined && rest.length === 0) {
-    if (command === "render" && c === undefined) return render(a, b, deps);
-    if (command === "post" && c === undefined) return post(a, b, deps);
-    if (command === "stage" && c !== undefined) return stage(a, b, c, deps);
-  }
-  console.error(USAGE);
-  return 2;
 }

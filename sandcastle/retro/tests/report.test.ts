@@ -60,7 +60,7 @@ test("when a report has no proposals, it says none is worth building", async (t)
 test("when no proposal is worth building, the report says so above the rest", async (t) => {
   const s = given.the_pr_will_be_closed(t);
   given.the_agent_will_propose(s, { title: "Skip", worth_a_ticket: false });
-  await when.the_developer_runs_retro(s, "9");
+  await when.the_developer_dry_runs_retro(s);
   then.it_printed(
     s,
     "\n## Worth building\nNone worth building.\n\n## Not worth building\n\n### Skip\n",
@@ -78,7 +78,7 @@ test("when proposals differ in worth, impact and effort, they rank by worth, imp
     { title: "skip-high-S", impact: high, worth_a_ticket: false },
     { title: "medium-M", effort: { size: "M", reason: "r" } },
   );
-  await when.the_developer_runs_retro(s, "9");
+  await when.the_developer_dry_runs_retro(s);
   then.the_proposals_were_printed_in_order(s, [
     "high-S",
     "high-L",
@@ -95,14 +95,14 @@ test("when a proposal's cheapest layer is the ticket itself, the report is valid
     { title: "Grill the edge cases", layer: "ticket-writing" },
     { title: "Explore rejects vague criteria", layer: "ticket-quality" },
   );
-  await when.the_developer_runs_retro(s, "9");
+  await when.the_developer_dry_runs_retro(s);
   then.it_exited_with(s, 0);
 });
 
 test("when the agent's output is not JSON, the report is invalid and nothing is filed", async (t) => {
   const s = given.the_pr_will_be_closed(t);
   given.the_agent_will_say(s, "## Proposals\nNone.");
-  await when.the_developer_runs_retro(s, "9", "--post");
+  await when.the_developer_posts_the_retro(s);
   then.it_exited_with(s, 1);
   then.it_reported(s, "[retro] PR #9: the agent's retro report is INVALID — nothing filed:");
   then.it_reported(s, "  - the agent output is not valid JSON");
@@ -125,7 +125,7 @@ test("when proposals are malformed, the report is invalid, naming each field", a
     { paths: [] },
     { paths: ["/etc/passwd"] },
   );
-  await when.the_developer_runs_retro(s, "9");
+  await when.the_developer_dry_runs_retro(s);
   then.it_exited_with(s, 1);
   then.it_rejected_only(s, [
     "proposals[0].impact",
@@ -147,7 +147,7 @@ test("when the report names a path on the developer's machine, it is invalid and
     problem: "see /Users/dev/notes",
     change: "see /opt/dev/notes",
   });
-  await when.the_developer_runs_retro(s, "9", "--post");
+  await when.the_developer_posts_the_retro(s);
   then.it_exited_with(s, 1);
   then.nothing_was_filed(s);
   then.the_run_was_recorded(s, {
@@ -161,7 +161,7 @@ test("when the report names a path on the developer's machine, it is invalid and
 test("when the report's summary names a local path, it is invalid", async (t) => {
   const s = given.the_pr_will_be_closed(t);
   given.the_agent_will_sum_up(s, "see /opt/dev/notes");
-  await when.the_developer_runs_retro(s, "9");
+  await when.the_developer_dry_runs_retro(s);
   then.it_exited_with(s, 1);
   then.it_rejected_only(s, ["summary"]);
 });

@@ -3,7 +3,7 @@ import { given, when, outcome as then } from "../dsl.ts";
 
 test("when the cloud asks for the report schema, it gets the one reports are checked against", async (t) => {
   const s = given.the_pr_will_be_closed(t);
-  await when.the_cloud_runs_the_report_command(s, "schema");
+  await when.the_cloud_asks_for_the_schema(s);
   then.it_exited_with(s, 0);
   then.it_printed_the_report_schema(s);
 });
@@ -55,17 +55,11 @@ test("when the cloud's filing fails, the error names what was already posted", a
   then.it_printed_only(s, "");
 });
 
-test("when the cloud runs an unknown command, it gets the usage", async (t) => {
+test("when the cloud's request was refused, it gets the reason and nothing is done", async (t) => {
   const s = given.the_pr_will_be_closed(t);
-  await when.the_cloud_runs_the_report_command(s, "file", "report.json");
+  await when.the_cloud_runs_a_refused_command(s, "usage: retro-report-cli.ts");
   then.it_exited_with(s, 2);
-  then.it_reported(s, "usage: retro-report-cli.ts schema | render <report-file> <body-file> |");
-});
-
-test("when a report command lacks a file, it gets the usage and files nothing", async (t) => {
-  const s = given.the_pr_will_be_closed(t);
-  await when.the_cloud_runs_the_report_command(s, "post", "report.json");
-  then.it_exited_with(s, 2);
-  then.it_reported(s, "usage: retro-report-cli.ts");
-  then.nothing_was_filed(s);
+  then.it_reported_only(s, "usage: retro-report-cli.ts\n");
+  then.it_printed_only(s, "");
+  then.github_was_not_asked(s);
 });

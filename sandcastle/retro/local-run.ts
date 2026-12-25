@@ -9,22 +9,32 @@ import type { OnExit } from "../run-summary.ts";
 import { hubSkills } from "../sandbox-provisioning.ts";
 import { filedLine, postRetro } from "./post.ts";
 import { buildRetroReport, retroJsonSchema } from "./report.ts";
+import type { RetroRequest } from "./requests.ts";
 
 const DEFAULT_MODEL = "claude-opus-5-6";
 const DEFAULT_MAX_TURNS = 80;
 const STACK = "python";
 const ENGINE_DIR = join(import.meta.dirname, "..");
 const HUB_PROMPT = join(ENGINE_DIR, "..", "prompts", STACK, "retro.prompt.md");
-const CREDENTIALS = ["CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"];
+const CREDENTIALS = ["CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"] as const;
 
-type Deps = {
+type Setting =
+  | "SANDCASTLE_RETRO_MODEL"
+  | "SANDCASTLE_RETRO_MAX_TURNS"
+  | "SANDCASTLE_TARGET_REPO"
+  | "SANDCASTLE_CONFIG_DIR"
+  | "SANDCASTLE_PROMPT";
+
+type Env = { [name in Setting | (typeof CREDENTIALS)[number]]?: string | undefined };
+
+export type RetroDeps = {
   gh: Gh;
   sandcastle: {
     run: (options: RunOptions) => Promise<Pick<RunResult, "stdout" | "iterations">>;
     claudeCode: typeof claudeCode;
     seatbelt: (options: SeatbeltOptions) => RunOptions["sandbox"];
   };
-  env: NodeJS.ProcessEnv;
+  env: Env;
   loadEnvFile: (path: string) => void;
   root: string;
   home: string;
@@ -32,26 +42,7 @@ type Deps = {
   onExit: OnExit;
 };
 
-type Request = { pr: string; repo: string | null; post: boolean };
-
-function requestFrom(args: readonly string[]): Request | { refusal: string } {
-  let repo: string | null = null;
-  let pr: string | null = null;
-  let post = false;
-  for (let i = 0; i < args.length; i++) {
-    const a = args[i];
-    if (a === "--dry-run") continue;
-    if (a === "--post") post = true;
-    else if (a === "--repo") repo = args[++i] ?? null;
-    else if (a !== undefined && /^\d+$/.test(a)) pr = a;
-    else return { refusal: `Unknown argument: ${a}` };
-  }
-  return pr
-    ? { pr, repo, post }
-    : { refusal: "Usage: node run-retro.ts <pr-number> [--repo owner/name] [--post]" };
-}
-
-function credentialsIn(env: NodeJS.ProcessEnv): Record<string, string> {
+function credentialsIn(env: Env): Record<string, string> {
   const found: Record<string, string> = {};
   for (const k of CREDENTIALS) {
     const v = env[k];
@@ -60,7 +51,11 @@ function credentialsIn(env: NodeJS.ProcessEnv): Record<string, string> {
   return found;
 }
 
-export async function runRetro(args: readonly string[], deps: Deps): Promise<number> {
+export async function runRetro(request: RetroRequest, deps: RetroDeps): Promise<number> {
+  if (request.kind === "refused") {
+    console.error(request.reason);
+    return 2;
+  }
   const { gh, sandcastle, env, home } = deps;
   const model = env.SANDCASTLE_RETRO_MODEL ?? DEFAULT_MODEL;
   const maxTurns = Number(env.SANDCASTLE_RETRO_MAX_TURNS ?? DEFAULT_MAX_TURNS);
@@ -72,12 +67,6 @@ export async function runRetro(args: readonly string[], deps: Deps): Promise<num
     deps.loadEnvFile(join(configDir, ".env"));
   } catch {}
 
-  const request = requestFrom(args);
-  if ("refusal" in request) {
-    console.error(request.refusal);
-    return 2;
-  }
-
   const rawPr = viewPr(gh, request.pr, request.repo);
   const pr = rawPr.number;
   const runRecord = recordRunOnExit(
@@ -86,7 +75,7 @@ export async function runRetro(args: readonly string[], deps: Deps): Promise<num
       repo: repoOf(rawPr.url),
       target: { kind: "pr", number: pr },
       model,
-      posted: request.post,
+      posted: request.kind === "post",
       dir: logsDir,
     },
     deps.now,
@@ -147,7 +136,7 @@ export async function runRetro(args: readonly string[], deps: Deps): Promise<num
   );
   console.log("\n==========================================\n");
 
-  if (!request.post) {
+  if (request.kind === "dry-run") {
     runRecord.end("report", `${proposals.length} proposals`);
     console.error("[retro] dry run — filed nothing. Re-run with --post to file the retro ticket.");
     return 0;

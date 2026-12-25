@@ -1,5 +1,6 @@
 import { homedir } from "node:os";
 import { gh } from "./gh.ts";
-import { retroReport } from "./retro/seam.ts";
+import { parseRetroReportRequest, runRetroReport } from "./retro/seam.ts";
 
-process.exitCode = retroReport(process.argv.slice(2), { gh, root: ".", home: homedir() });
+const request = parseRetroReportRequest(process.argv.slice(2));
+process.exitCode = runRetroReport(request, { gh, root: ".", home: homedir() });

@@ -4,9 +4,9 @@ import { claudeCode, run } from "@ai-hero/sandcastle";
 import { seatbelt } from "@ai-hero/sandcastle/sandboxes/seatbelt";
 import { homedir } from "node:os";
 import { gh } from "./gh.ts";
-import { runRetro } from "./retro/seam.ts";
+import { parseRetroRequest, runRetro } from "./retro/seam.ts";
 
-const code = await runRetro(process.argv.slice(2), {
+const code = await runRetro(parseRetroRequest(process.argv.slice(2)), {
   gh,
   sandcastle: { run, claudeCode, seatbelt },
   env: process.env,
