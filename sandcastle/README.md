@@ -218,8 +218,10 @@ Source it from your secret manager — **never hardcode or commit it**. Credenti
 New engine code, and each **module** as it migrates (ADR-0018), follows the same rule as the Python
 stack's coding standards:
 
-- **Each module has one seam file, and code outside the module imports only that file**, in
-  production code and tests alike. It holds no logic beyond handing over to the files behind it.
+- **Each module is a named folder whose seam file is `seam.ts`, and code outside the module imports
+  only that file**, in production code and tests alike. When other files sit behind it, it holds no
+  logic beyond handing over to them. A single-file module is still a named folder, and its one file
+  is `seam.ts`.
 - **Keep the seam small.** It exposes only the operations callers outside the module use, plus the
   types they need. Each operation is a complete step a caller would name (stage, post), never a
   helper exposed for a test. Judge what it exposes, not its line count.
@@ -230,11 +232,11 @@ stack's coding standards:
 
 Review enforces this for production code until an automated check does.
 
-A module is a directory. For retro:
+For retro:
 
 ```
 retro/
-├ <seam>.ts                 the seam file, declared in the hub's pyproject.toml
+├ seam.ts                   the seam file: all that code outside the module may import
 ├ …                         files only this module uses
 ├ dsl.ts                    given / when / then (or several: <part>-dsl.ts)
 └ tests/<scenarios>.test.ts one or more files, named for what they cover
@@ -258,10 +260,7 @@ its own: the modules' scenarios cover it. A composition root has none either.
 - each test name is a literal starting with `when `;
 - each test uses `given.`, `when.` and `then.`, with no `assert` and no mock assertion
   (`.mock.calls`, `.mock.callCount()`) in its body;
-- it imports only `node:test`, its module's DSL and its module's seam.
-
-Declare each module's one seam file, relative to `sandcastle/`, in the hub's `pyproject.toml`:
-`[tool.check-engine-test-conventions]`, `seams = ["<module>/<seam>.ts"]`.
+- it imports only `node:test`, its module's DSL and its module's `seam.ts`, which must exist.
 
 `unmigrated-tests.json` is the ratchet list: the check skips the test files on it, and it may only
 shrink. When you migrate or delete a listed file, remove its entry in the same commit.

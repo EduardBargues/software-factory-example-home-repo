@@ -11,12 +11,12 @@ brake (for what no check can express). Grown and pruned via `/retro`.
 
 ## Architecture — modules & seams
 
-- **Each module has one seam file, and code outside the module imports only that file.** This holds for production code and tests alike. It holds no logic beyond handing over to the files behind it.
+- **Each module is a named folder whose seam file is `seam.py`, and code outside the module imports only that file.** This holds for production code and tests alike. When other files sit behind it, it holds no logic beyond handing over to them. A single-file module is still a named folder, and its one file is `seam.py`.
 - **Keep the seam small.** It exposes only the operations callers outside the module use, plus the types they need. Each operation is a complete step a caller would name (stage, post), never a helper exposed for a test. Judge what it exposes, not its line count.
 - **A composition root enters a module through its seam file**, and only wires real dependencies into it.
 - **Shared code belongs to no module.** Code several modules use has no seam file, and any module may import it.
 
-*(Enforced by review until an automated check covers production imports; `check-test-conventions` covers tests once seams are declared.)*
+*(Enforced by review, the `seam.py` name included, until an automated check covers production imports; `check-test-conventions` covers tests once seams are declared.)*
 
 A structural violation of either architecture section is a **blocking** review finding, not a deferrable nicety.
 
