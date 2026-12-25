@@ -11,7 +11,10 @@ type Command<K> = Extract<RetroReportRequest, { kind: K }>;
 
 export type RetroReportDeps = { gh: Gh; root: string; home: string };
 
-function validated(reportFile: string, { root, home }: Pick<RetroReportDeps, "root" | "home">) {
+type Validating = Pick<RetroReportDeps, "root" | "home">;
+type Staging = Pick<RetroReportDeps, "gh" | "root">;
+
+function validated(reportFile: string, { root, home }: Validating) {
   const result = buildRetroReport(readFileSync(reportFile, "utf8"), {
     repoRoot: resolve(root),
     home,
@@ -22,7 +25,7 @@ function validated(reportFile: string, { root, home }: Pick<RetroReportDeps, "ro
   return null;
 }
 
-function render({ reportFile, bodyFile }: Command<"render">, deps: RetroReportDeps): number {
+function render({ reportFile, bodyFile }: Command<"render">, deps: Validating): number {
   const report = validated(reportFile, deps);
   if (!report) return 1;
   writeFileSync(bodyFile, `${report.body}\n`, "utf8");
@@ -30,7 +33,7 @@ function render({ reportFile, bodyFile }: Command<"render">, deps: RetroReportDe
   return 0;
 }
 
-function stage({ pr, repo, originFile }: Command<"stage">, { gh, root }: RetroReportDeps): number {
+function stage({ pr, repo, originFile }: Command<"stage">, { gh, root }: Staging): number {
   const origin = stageRetro(gh, viewPr(gh, pr, repo), {
     stageDir: join(root, STAGE_DIR),
     logsDir: join(root, ".sandcastle", "logs"),
