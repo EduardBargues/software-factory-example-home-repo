@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import { given, when, outcome as then } from "../dsl.ts";
 
-test("when a report mixes proposals, each is rendered under whether it is worth building", async () => {
-  const s = given.the_pr_will_be_closed();
+test("when a report mixes proposals, each is rendered under whether it is worth building", async (t) => {
+  const s = given.the_pr_will_be_closed(t);
   given.the_agent_will_propose(
     s,
     {
@@ -50,15 +50,15 @@ test("when a report mixes proposals, each is rendered under whether it is worth 
   );
 });
 
-test("when a report has no proposals, it says none is worth building", async () => {
-  const s = given.the_pr_will_be_closed();
+test("when a report has no proposals, it says none is worth building", async (t) => {
+  const s = given.the_pr_will_be_closed(t);
   await when.the_cloud_renders_the_report(s);
   then.it_exited_with(s, 0);
   then.the_body_file_held(s, "Clean cycle.\n\n## Worth building\nNone worth building.\n");
 });
 
-test("when no proposal is worth building, the report says so above the rest", async () => {
-  const s = given.the_pr_will_be_closed();
+test("when no proposal is worth building, the report says so above the rest", async (t) => {
+  const s = given.the_pr_will_be_closed(t);
   given.the_agent_will_propose(s, { title: "Skip", worth_a_ticket: false });
   await when.the_developer_runs_retro(s, "9");
   then.it_printed(
@@ -67,8 +67,8 @@ test("when no proposal is worth building, the report says so above the rest", as
   );
 });
 
-test("when proposals differ in worth, impact and effort, they rank by worth, impact over effort, then impact", async () => {
-  const s = given.the_pr_will_be_closed();
+test("when proposals differ in worth, impact and effort, they rank by worth, impact over effort, then impact", async (t) => {
+  const s = given.the_pr_will_be_closed(t);
   const high = { level: "high", reason: "r" } as const;
   given.the_agent_will_propose(
     s,
@@ -88,8 +88,8 @@ test("when proposals differ in worth, impact and effort, they rank by worth, imp
   ]);
 });
 
-test("when a proposal's cheapest layer is the ticket itself, the report is valid", async () => {
-  const s = given.the_pr_will_be_closed();
+test("when a proposal's cheapest layer is the ticket itself, the report is valid", async (t) => {
+  const s = given.the_pr_will_be_closed(t);
   given.the_agent_will_propose(
     s,
     { title: "Grill the edge cases", layer: "ticket-writing" },
@@ -99,8 +99,8 @@ test("when a proposal's cheapest layer is the ticket itself, the report is valid
   then.it_exited_with(s, 0);
 });
 
-test("when the agent's output is not JSON, the report is invalid and nothing is filed", async () => {
-  const s = given.the_pr_will_be_closed();
+test("when the agent's output is not JSON, the report is invalid and nothing is filed", async (t) => {
+  const s = given.the_pr_will_be_closed(t);
   given.the_agent_will_say(s, "## Proposals\nNone.");
   await when.the_developer_runs_retro(s, "9", "--post");
   then.it_exited_with(s, 1);
@@ -110,8 +110,8 @@ test("when the agent's output is not JSON, the report is invalid and nothing is 
   then.nothing_was_filed(s);
 });
 
-test("when proposals are malformed, the report is invalid, naming each field", async () => {
-  const s = given.the_pr_will_be_closed();
+test("when proposals are malformed, the report is invalid, naming each field", async (t) => {
+  const s = given.the_pr_will_be_closed(t);
   given.the_agent_will_send_malformed_proposals(
     s,
     { impact: undefined },
@@ -141,8 +141,8 @@ test("when proposals are malformed, the report is invalid, naming each field", a
   ]);
 });
 
-test("when the report names a path on the developer's machine, it is invalid and the run records why", async () => {
-  const s = given.the_pr_will_be_closed();
+test("when the report names a path on the developer's machine, it is invalid and the run records why", async (t) => {
+  const s = given.the_pr_will_be_closed(t);
   given.the_agent_will_propose(s, {
     problem: "see /Users/dev/notes",
     change: "see /opt/dev/notes",

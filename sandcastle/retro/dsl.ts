@@ -1,6 +1,7 @@
 import { mock } from "node:test";
+import type { TestContext } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { parseEnv } from "node:util";
@@ -61,8 +62,9 @@ function write(file: string, text: string): void {
 }
 
 export const given = {
-  the_pr_will_be_closed(): Scenario {
+  the_pr_will_be_closed(t: TestContext): Scenario {
     const root = mkdtempSync(join(tmpdir(), "retro-"));
+    t.after(() => rmSync(root, { recursive: true }));
     return {
       root,
       configDir: join(root, ".sandcastle"),
