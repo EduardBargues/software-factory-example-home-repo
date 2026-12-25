@@ -15,7 +15,6 @@
     "run-summary.test.ts",
     "sandbox-provisioning.test.ts",
     "sweep-report.test.ts",
-    "task-skills.test.ts",
     "ticket-index.test.ts"
   ]
 }
