@@ -14,7 +14,9 @@ Format a round like so:
 ```
 ❓ **Q1** - **<question title>**: <question body, might be multiple paragraphs, including multiple choices>
 
-*Example:* <one concrete situation, then how each option plays out in it>
+*Example* (<the real file, ticket or PR it comes from>): <one concrete situation, then how each option plays out in it>
+
+<`diff` of that file under your recommended answer, when the answer changes code>
 
 ➡️ <your recommended answer>
 
@@ -22,7 +24,9 @@ Format a round like so:
 
 ❓ **Q2** - **<question title>**: <question body, might be multiple paragraphs, including multiple choices>
 
-*Example:* <one concrete situation, then how each option plays out in it>
+*Example* (<the real file, ticket or PR it comes from>): <one concrete situation, then how each option plays out in it>
+
+<`diff` of that file under your recommended answer, when the answer changes code>
 
 ➡️ <your recommended answer>
 ```
@@ -32,8 +36,8 @@ Word each question so "yes" accepts your recommended answer.
 Every question carries an **example**, however simple the question:
 
 - **One situation, every option.** Play all the options out in the same situation, in 1-3 short lines each, so the user compares outcomes.
-- **Real.** Take it from files, tickets or behaviour you have looked up, in this repo or any related repo in the session's context (a child repo, a sibling the project's docs point at). Name the repo when it isn't this one. When nothing comparable exists yet, invent one and label it "hypothetical".
-- **Code as a diff.** When an option would change code, include a snippet of that code: the current lines against the proposed ones as a compact `diff`, with `…` for every irrelevant stretch. Use two blocks, now and after, only when nearly every line changes.
+- **Real.** Before writing a round, look up a source for each example: an existing file, ticket, PR or past run, in this repo or any related repo in the session's context (a child repo, a sibling the project's docs point at). Cite it in the example's brackets, naming the repo when it isn't this one, and build the situation from what it contains: a real ticket's number and title, a function's actual behaviour. A situation that hasn't happened yet still starts from a real source ("`open_grilling_session.py` opens a thread for this ticket and nobody replies"). Every ticket number and title is one you fetched this session; when you can't fetch any, say "a ticket" and build on a file. Write "hypothetical" in the brackets only when your search found no source.
+- **Code as a diff.** Ask of every question: would the recommended answer change code that exists? If so, the example includes a compact `diff` of that code, quoted from the file you read, with `…` for every irrelevant stretch. A question about behaviour ("when does a session close?") counts, since the behaviour lives in code. Describe the other options' code in words, or add a second `diff` when the difference between them is the point. Use two blocks, now and after, only when nearly every line changes.
 
 Aim for about 20 lines per question, example included, with at most 10 of code. Clarity wins over length: go over when trimming would make the question harder to understand.
 
