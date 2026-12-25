@@ -39,7 +39,8 @@ def test_when_a_comment_is_deleted(scenario: Scenario) -> None:
     when.the_check_runs(scenario)
     then.the_check_failed(scenario, saying="a.py: 2 -> 1")
     then.the_baseline_counted(scenario, counts={"a.py": 1})
-    then.the_next_commit_passed(scenario)
+    when.the_lowered_baseline_is_staged_and_checked(scenario)
+    then.the_check_passed(scenario)
 
 
 def test_when_ci_finds_a_stale_baseline(scenario: Scenario) -> None:
@@ -72,7 +73,8 @@ def test_when_a_file_is_deleted(scenario: Scenario) -> None:
     when.the_check_runs(scenario)
     then.the_check_failed(scenario, saying="a.py: 2 -> 0")
     then.the_baseline_counted(scenario, counts={})
-    then.the_next_commit_passed(scenario)
+    when.the_lowered_baseline_is_staged_and_checked(scenario)
+    then.the_check_passed(scenario)
 
 
 def test_when_a_file_is_renamed(scenario: Scenario) -> None:
@@ -81,7 +83,8 @@ def test_when_a_file_is_renamed(scenario: Scenario) -> None:
     when.the_check_runs(scenario)
     then.the_check_failed(scenario, saying="moved a.py -> b.py (2)")
     then.the_baseline_counted(scenario, counts={"b.py": 2})
-    then.the_next_commit_passed(scenario)
+    when.the_lowered_baseline_is_staged_and_checked(scenario)
+    then.the_check_passed(scenario)
 
 
 def test_when_a_renamed_file_is_heavily_edited(scenario: Scenario) -> None:

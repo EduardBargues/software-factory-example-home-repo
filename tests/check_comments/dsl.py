@@ -80,6 +80,10 @@ class _When:
         scenario.monkeypatch.setenv("CI", "true")
         run_check(scenario)
 
+    def the_lowered_baseline_is_staged_and_checked(self, scenario: Scenario) -> None:
+        scenario.git("add", "-A")
+        run_check(scenario)
+
 
 class _Then:
     def the_check_passed(self, scenario: Scenario) -> None:
@@ -106,10 +110,6 @@ class _Then:
         listed = re.findall(rf"{re.escape(path)}:(\d+)  ", scenario.outcome.output)
         assert [int(line) for line in listed] == lines, scenario.outcome.output
         assert scenario.outcome.code == (1 if lines else 0), scenario.outcome.output
-
-    def the_next_commit_passed(self, scenario: Scenario) -> None:
-        scenario.git("add", "-A")
-        assert run_check(scenario) == Outcome(0, ""), scenario.outcome.output
 
 
 given = _Given()
