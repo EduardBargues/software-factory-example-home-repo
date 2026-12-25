@@ -219,9 +219,11 @@ New engine code, and each **module** as it migrates (ADR-0018), follows the same
 stack's coding standards:
 
 - **Each module is a named folder whose seam file is `seam.ts`, and code outside the module imports
-  only that file**, in production code and tests alike. In a module with one file, that file is
-  `seam.ts` and holds the module's logic. Once the module has more files, the seam holds no logic
-  beyond handing over to them.
+  only that file**, in production code and tests alike. It holds no logic beyond handing over
+  to the files behind it.
+- **A module has at least two files**: `seam.ts` and at least one file behind it with the logic,
+  however small the module. Every module has the same shape, so an agent never has to decide where
+  the logic or the entry point goes.
 - **Keep the seam small.** It exposes only the operations callers outside the module use, plus the
   types they need. Each operation is a complete step a caller would name (stage, post), never a
   helper exposed for a test. Judge what it exposes, not its line count.
@@ -230,14 +232,14 @@ stack's coding standards:
 - **Shared code belongs to no module.** Code several modules use has no seam file, and any module
   may import it.
 
-Review enforces this for production code until an automated check does.
+Review enforces this for production code, and the two-file minimum, until an automated check does.
 
 For retro:
 
 ```
 retro/
 ├ seam.ts                   the seam file: all that code outside the module may import
-├ …                         files only this module uses
+├ …                         at least one file with the logic, used only by this module
 ├ dsl.ts                    given / when / outcome (or several: <part>-dsl.ts)
 └ tests/<scenarios>.test.ts one or more files, named for what they cover
 ```
