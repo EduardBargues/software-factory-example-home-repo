@@ -1,8 +1,8 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { Gh } from "../gh.ts";
-import { stageRetro, viewPr } from "../retro-stage.ts";
-import { postRetro } from "./post.ts";
+import { STAGE_DIR, stageRetro, viewPr } from "../retro-stage.ts";
+import { filedLine, postRetro } from "./post.ts";
 import type { RetroOrigin } from "./post.ts";
 import { buildRetroReport, retroJsonSchema } from "./report.ts";
 
@@ -32,7 +32,7 @@ function render(reportFile: string, bodyFile: string, deps: Deps): number {
 
 function stage(pr: string, repo: string, originFile: string, { gh, root }: Deps): number {
   const origin = stageRetro(gh, viewPr(gh, pr, repo), {
-    stageDir: join(root, ".factory", "retro"),
+    stageDir: join(root, STAGE_DIR),
     logsDir: join(root, ".sandcastle", "logs"),
   });
   writeFileSync(originFile, `${JSON.stringify(origin)}\n`, "utf8");
@@ -45,9 +45,7 @@ function post(reportFile: string, originFile: string, deps: Deps): number {
   const origin = JSON.parse(readFileSync(originFile, "utf8")) as RetroOrigin;
   const { summary, proposals } = report;
   const posted = postRetro({ origin, summary, proposals }, deps.gh);
-  console.error(
-    `filed ${posted.ticket.url} with ${posted.subIssues.length} sub-issues, ${posted.recurred.length} seen before`,
-  );
+  console.error(filedLine(posted));
   console.log(posted.ticket.url);
   return 0;
 }

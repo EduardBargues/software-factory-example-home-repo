@@ -3,11 +3,11 @@ import type { claudeCode, RunOptions, RunResult } from "@ai-hero/sandcastle";
 import type { SeatbeltOptions } from "@ai-hero/sandcastle/sandboxes/seatbelt";
 import { firstLineOf, messageOf } from "../errors.ts";
 import type { Gh } from "../gh.ts";
-import { stageRetro, viewPr } from "../retro-stage.ts";
+import { STAGE_DIR, stageRetro, viewPr } from "../retro-stage.ts";
 import { recordRunOnExit, repoOf } from "../run-summary.ts";
 import type { OnExit } from "../run-summary.ts";
 import { hubSkills } from "../sandbox-provisioning.ts";
-import { postRetro } from "./post.ts";
+import { filedLine, postRetro } from "./post.ts";
 import { buildRetroReport, retroJsonSchema } from "./report.ts";
 
 const DEFAULT_MODEL = "claude-opus-5-6";
@@ -15,7 +15,6 @@ const DEFAULT_MAX_TURNS = 80;
 const STACK = "python";
 const ENGINE_DIR = join(import.meta.dirname, "..");
 const HUB_PROMPT = join(ENGINE_DIR, "..", "prompts", STACK, "retro.prompt.md");
-const STAGE = join(".factory", "retro");
 const CREDENTIALS = ["CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"];
 
 type Deps = {
@@ -93,7 +92,7 @@ export async function runRetro(args: readonly string[], deps: Deps): Promise<num
     deps.now,
     deps.onExit,
   );
-  const origin = stageRetro(gh, rawPr, { stageDir: join(repoRoot, STAGE), logsDir });
+  const origin = stageRetro(gh, rawPr, { stageDir: join(repoRoot, STAGE_DIR), logsDir });
 
   const credentials = credentialsIn(env);
   if (Object.keys(credentials).length === 0) {
@@ -126,7 +125,7 @@ export async function runRetro(args: readonly string[], deps: Deps): Promise<num
     sandbox: sandcastle.seatbelt({ env: credentials, mounts: [skills.mount] }),
     cwd: repoRoot,
     branchStrategy: { type: "branch", branch: `sandcastle-retro/pr-${pr}` },
-    copyToWorktree: [STAGE],
+    copyToWorktree: [STAGE_DIR],
     promptFile,
     maxIterations: 1,
   });
@@ -156,10 +155,7 @@ export async function runRetro(args: readonly string[], deps: Deps): Promise<num
 
   try {
     const filed = postRetro({ origin, summary, proposals }, gh);
-    runRecord.end(
-      "report",
-      `filed ${filed.ticket.url} with ${filed.subIssues.length} sub-issues, ${filed.recurred.length} seen before`,
-    );
+    runRecord.end("report", filedLine(filed));
     console.error(`[retro] filed ${filed.ticket.url}`);
     for (const s of filed.subIssues) console.error(`  - ${s.url}`);
     for (const s of filed.recurred) console.error(`  - ${s.url} (seen before: commented)`);

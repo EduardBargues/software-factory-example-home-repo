@@ -139,3 +139,13 @@ test("when the agent crashes, the run is recorded as a failure", async (t) => {
   then.nothing_was_filed(s);
   then.the_run_was_recorded(s, { outcome: "failure", detail: "exited with code 1", posted: false });
 });
+
+test("when the agent's session is lost, the run is recorded without its transcript", async (t) => {
+  const s = given.the_pr_will_be_closed(t);
+  given.the_agent_session_will_be_lost(s);
+  await when.the_developer_runs_retro(s, "9");
+  then.it_exited_with(s, 0);
+  then.it_reported(s, "[retro] transcript not kept: could not read the session (ENOENT");
+  then.the_run_was_recorded(s, { outcome: "report", detail: "0 proposals", posted: false });
+  then.no_transcript_was_kept(s);
+});

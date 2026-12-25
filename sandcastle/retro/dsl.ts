@@ -32,6 +32,7 @@ type Scenario = {
   cwd: string;
   env: NodeJS.ProcessEnv;
   agentSays: string | Error;
+  sessionIsLost: boolean;
   github: GitHubSetup;
   world: World;
 };
@@ -72,6 +73,7 @@ export const given = {
       cwd: root,
       env: { CLAUDE_CODE_OAUTH_TOKEN: "oauth-token" },
       agentSays: report([]),
+      sessionIsLost: false,
       github: { issues: [], hasTicket: true, lostRun: false, refusals: [] },
       world: {
         github: { calls: [], posts: [] },
@@ -119,6 +121,9 @@ export const given = {
   the_agent_will_say(s: Scenario, text: string): void {
     s.agentSays = text;
   },
+  the_agent_session_will_be_lost(s: Scenario): void {
+    s.sessionIsLost = true;
+  },
   the_agent_will_crash(s: Scenario, error: string): void {
     s.agentSays = new Error(error);
   },
@@ -158,7 +163,7 @@ function agentRun(s: Scenario, options: RunOptions) {
   s.world.agentRuns.push(options);
   if (s.agentSays instanceof Error) throw s.agentSays;
   const sessionFilePath = join(s.root, "session.jsonl");
-  write(sessionFilePath, '{"type":"user"}');
+  if (!s.sessionIsLost) write(sessionFilePath, '{"type":"user"}');
   return { stdout: s.agentSays, iterations: [{ sessionFilePath }] };
 }
 
@@ -340,6 +345,12 @@ export const outcome = {
   },
   the_transcript_was_kept(s: Scenario): void {
     assert.equal(recordedRuns(s).filter((f) => f.endsWith(".jsonl")).length, 1);
+  },
+  no_transcript_was_kept(s: Scenario): void {
+    assert.deepEqual(
+      recordedRuns(s).filter((f) => f.endsWith(".jsonl")),
+      [],
+    );
   },
   no_run_was_recorded(s: Scenario): void {
     assert.deepEqual(recordedRuns(s), []);

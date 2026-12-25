@@ -4,7 +4,7 @@ import type { Gh } from "../gh.ts";
 import { protectedOf } from "../protected-paths.ts";
 import { codeList, inline } from "../report-core.ts";
 import type { PrOutcome } from "../retro-cycle.ts";
-import { rankProposals, renderEvidence, renderProposalBody, splitByWorth } from "./report.ts";
+import { renderEvidence, renderProposalBody, splitByWorth } from "./report.ts";
 import type { RetroProposal } from "./report.ts";
 
 export type RetroOrigin = {
@@ -179,6 +179,9 @@ function comment(gh: Gh, sub: Filed, body: string): string {
 
 type Posted = { ticket: Filed; subIssues: Filed[]; recurred: Filed[] };
 
+export const filedLine = ({ ticket, subIssues, recurred }: Posted): string =>
+  `filed ${ticket.url} with ${subIssues.length} sub-issues, ${recurred.length} seen before`;
+
 export function postRetro(filing: RetroFiling, gh: Gh): Posted {
   const posted: string[] = [];
   const file = (issue: Issue): Filed => {
@@ -192,7 +195,7 @@ export function postRetro(filing: RetroFiling, gh: Gh): Posted {
     return open.get(repo) ?? [];
   };
   try {
-    const listed: Listed[] = rankProposals(filing.proposals).map((proposal) => {
+    const listed: Listed[] = filing.proposals.map((proposal) => {
       const match = openIn(proposal.repo).find(
         (o) => sameTitle(o.title) === sameTitle(proposal.title),
       );

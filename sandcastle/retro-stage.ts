@@ -27,6 +27,8 @@ import type {
 import type { RetroOrigin } from "./retro/seam.ts";
 import { repoOf, transcriptOf } from "./run-summary.ts";
 
+export const STAGE_DIR = join(".factory", "retro");
+
 export type RawPr = {
   number: number;
   title: string;

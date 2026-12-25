@@ -97,7 +97,7 @@ const impactOf = (p: RetroProposal): number => IMPACT_LEVELS.indexOf(p.impact.le
 const impactPerEffort = (p: RetroProposal): number =>
   impactOf(p) / (EFFORT_SIZES.indexOf(p.effort.size) + 1);
 
-export function rankProposals(proposals: readonly RetroProposal[]): RetroProposal[] {
+function rankProposals(proposals: readonly RetroProposal[]): RetroProposal[] {
   return [...proposals].sort(
     (a, b) =>
       Number(b.worth_a_ticket) - Number(a.worth_a_ticket) ||
