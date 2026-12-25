@@ -11,7 +11,7 @@ brake (for what no check can express). Grown and pruned via `/retro`.
 
 ## Architecture — modules & seams
 
-- **Each module is a named folder whose seam file is `seam.py`, and code outside the module imports only that file.** This holds for production code and tests alike. When other files sit behind it, it holds no logic beyond handing over to them. A single-file module is still a named folder, and its one file is `seam.py`.
+- **Each module is a named folder whose seam file is `seam.py`, and code outside the module imports only that file.** This holds for production code and tests alike. In a module with one file, that file is `seam.py` and holds the module's logic. Once the module has more files, the seam holds no logic beyond handing over to them.
 - **Keep the seam small.** It exposes only the operations callers outside the module use, plus the types they need. Each operation is a complete step a caller would name (stage, post), never a helper exposed for a test. Judge what it exposes, not its line count.
 - **A composition root enters a module through its seam file**, and only wires real dependencies into it.
 - **Shared code belongs to no module.** Code several modules use has no seam file, and any module may import it.

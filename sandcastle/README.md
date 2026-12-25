@@ -219,9 +219,9 @@ New engine code, and each **module** as it migrates (ADR-0018), follows the same
 stack's coding standards:
 
 - **Each module is a named folder whose seam file is `seam.ts`, and code outside the module imports
-  only that file**, in production code and tests alike. When other files sit behind it, it holds no
-  logic beyond handing over to them. A single-file module is still a named folder, and its one file
-  is `seam.ts`.
+  only that file**, in production code and tests alike. In a module with one file, that file is
+  `seam.ts` and holds the module's logic. Once the module has more files, the seam holds no logic
+  beyond handing over to them.
 - **Keep the seam small.** It exposes only the operations callers outside the module use, plus the
   types they need. Each operation is a complete step a caller would name (stage, post), never a
   helper exposed for a test. Judge what it exposes, not its line count.
@@ -238,8 +238,15 @@ For retro:
 retro/
 ├ seam.ts                   the seam file: all that code outside the module may import
 ├ …                         files only this module uses
-├ dsl.ts                    given / when / then (or several: <part>-dsl.ts)
+├ dsl.ts                    given / when / outcome (or several: <part>-dsl.ts)
 └ tests/<scenarios>.test.ts one or more files, named for what they cover
+```
+
+A DSL exports `given`, `when` and `outcome`, never `then`: oxlint rejects a module that exports
+`then` (`unicorn/no-thenable`), because `await import()` would treat it as a promise. Tests rename it:
+
+```ts
+import { given, when, outcome as then } from "../dsl.ts";
 ```
 
 Every engine test is a **scenario** that drives the module through its seam: **given** preconditions

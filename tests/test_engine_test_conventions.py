@@ -24,6 +24,13 @@ def test_when_an_engine_test_follows_the_conventions(scenario: Scenario) -> None
     then.it_passed(scenario)
 
 
+def test_when_an_engine_test_imports_outcome_as_then(scenario: Scenario) -> None:
+    source = GOOD.replace("{ given, when, then }", "{ given, when, outcome as then }")
+    given.an_engine(scenario, files={PATH: source}, seams=[SEAM])
+    when.the_check_runs(scenario)
+    then.it_passed(scenario)
+
+
 @pytest.mark.parametrize(
     "call",
     [
