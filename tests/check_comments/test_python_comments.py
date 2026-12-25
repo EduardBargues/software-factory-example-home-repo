@@ -101,4 +101,4 @@ def test_when_a_script_has_no_extension(scenario: Scenario) -> None:
 def test_when_python_cannot_be_parsed(scenario: Scenario) -> None:
     given.a_repo_with(scenario, files={"a.py": "def broken(:\n"})
     when.the_ban_is_adopted(scenario)
-    then.the_check_failed(scenario, saying="cannot read a.py")
+    then.it_failed(scenario, saying=["cannot read a.py"])

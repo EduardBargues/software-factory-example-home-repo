@@ -3,7 +3,7 @@ import re
 from pathlib import Path
 
 from checks.common.check_comments import main
-from tests.workdir import Outcome, Scenario
+from tests.workdir import Outcome, Scenario, ThenOutcome
 
 BASELINE = ".comment-baseline.json"
 
@@ -85,18 +85,11 @@ class _When:
         run_check(scenario)
 
 
-class _Then:
-    def the_check_passed(self, scenario: Scenario) -> None:
-        assert scenario.outcome == Outcome(0, ""), scenario.outcome.output
-
-    def the_check_failed(self, scenario: Scenario, *, saying: str) -> None:
-        assert scenario.outcome.code == 1
-        assert saying in scenario.outcome.output, scenario.outcome.output
-
+class _Then(ThenOutcome):
     def the_new_comments_were_marked(
         self, scenario: Scenario, *, marked: list[str], unmarked: list[str]
     ) -> None:
-        self.the_check_failed(scenario, saying="Rationale")
+        self.it_failed(scenario, saying=["Rationale"])
         for comment in marked:
             assert f"NEW {comment}" in scenario.outcome.output, scenario.outcome.output
         for comment in unmarked:

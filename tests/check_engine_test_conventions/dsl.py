@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 
 from checks.typescript.check_engine_test_conventions import main
-from tests.workdir import Outcome, Scenario
+from tests.workdir import Outcome, Scenario, ThenOutcome
 
 ENGINE = Path("sandcastle")
 RATCHET_LIST = ENGINE / "unmigrated-tests.json"
@@ -68,15 +68,7 @@ class _When:
         scenario.outcome = Outcome(code, scenario.capsys.readouterr().out)
 
 
-class _Then:
-    def it_passed(self, scenario: Scenario) -> None:
-        assert scenario.outcome == Outcome(0, ""), scenario.outcome.output
-
-    def it_failed(self, scenario: Scenario, *, saying: list[str]) -> None:
-        assert scenario.outcome.code == 1, scenario.outcome.output
-        for text in saying:
-            assert text in scenario.outcome.output, scenario.outcome.output
-
+class _Then(ThenOutcome):
     def it_reported_only(self, scenario: Scenario, *, line: str) -> None:
         assert scenario.outcome == Outcome(1, line + "\n"), scenario.outcome.output
 
