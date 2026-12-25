@@ -1,6 +1,6 @@
 import { join, resolve } from "node:path";
 import type { claudeCode, RunOptions, RunResult } from "@ai-hero/sandcastle";
-import type { seatbelt } from "@ai-hero/sandcastle/sandboxes/seatbelt";
+import type { SeatbeltOptions } from "@ai-hero/sandcastle/sandboxes/seatbelt";
 import { firstLineOf, messageOf } from "../errors.ts";
 import type { Gh } from "../gh.ts";
 import { stageRetro, viewPr } from "../retro-stage.ts";
@@ -23,7 +23,7 @@ type Deps = {
   sandcastle: {
     run: (options: RunOptions) => Promise<Pick<RunResult, "stdout" | "iterations">>;
     claudeCode: typeof claudeCode;
-    seatbelt: typeof seatbelt;
+    seatbelt: (options: SeatbeltOptions) => RunOptions["sandbox"];
   };
   env: NodeJS.ProcessEnv;
   loadEnvFile: (path: string) => void;

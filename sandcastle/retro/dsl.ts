@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { parseEnv } from "node:util";
 import { claudeCode } from "@ai-hero/sandcastle";
 import type { RunOptions } from "@ai-hero/sandcastle";
-import { seatbelt } from "@ai-hero/sandcastle/sandboxes/seatbelt";
+import { noSandbox } from "@ai-hero/sandcastle/sandboxes/no-sandbox";
 import type { SeatbeltOptions } from "@ai-hero/sandcastle/sandboxes/seatbelt";
 import { fakeGitHub } from "./github-dsl.ts";
 import type { GitHubRecord, GitHubSetup, OpenIssue, Request } from "./github-dsl.ts";
@@ -163,14 +163,14 @@ export const when = {
   async the_developer_runs_retro(s: Scenario, ...args: string[]): Promise<void> {
     const exits: ((code: number) => void)[] = [];
     const minutes = [0, 1];
-    const sandbox = (options: SeatbeltOptions = {}) => {
+    const seatbelt = (options: SeatbeltOptions = {}) => {
       s.world.sandboxes.push(options);
-      return seatbelt(options);
+      return noSandbox();
     };
     await observe(s, () =>
       runRetro(args, {
         gh: fakeGitHub(s.github, s.world.github),
-        sandcastle: { run: async (options) => agentRun(s, options), claudeCode, seatbelt: sandbox },
+        sandcastle: { run: async (options) => agentRun(s, options), claudeCode, seatbelt },
         env: s.env,
         loadEnvFile(path) {
           s.env = Object.assign(s.env, { ...parseEnv(readFileSync(path, "utf8")), ...s.env });
