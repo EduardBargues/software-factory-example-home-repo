@@ -213,13 +213,17 @@ environment, so a key exported in your shell can't silently shadow it. With no c
 Source it from your secret manager — **never hardcode or commit it**. Credentials are
 **per-dev**; they are never shared or pulled from the hub.
 
-## Modules and seams
+## Modules, seams and scenarios
 
 New engine code, and each **module** as it migrates (ADR-0018), follows the same rule as the Python
 stack's coding standards:
 
-- **Each module has one seam file, and code outside the module imports only that file**, in
-  production code and tests alike. It holds no logic beyond handing over to the files behind it.
+- **Each module is a named folder whose seam file is `seam.ts`, and code outside the module imports
+  only that file**, in production code and tests alike. It holds no logic beyond handing over
+  to the files behind it.
+- **A module has at least two files**: `seam.ts` and at least one file behind it with the logic,
+  however small the module. Every module has the same shape, so an agent never has to decide where
+  the logic or the entry point goes.
 - **Keep the seam small.** It exposes only the operations callers outside the module use, plus the
   types they need. Each operation is a complete step a caller would name (stage, post), never a
   helper exposed for a test. Judge what it exposes, not its line count.
@@ -228,7 +232,47 @@ stack's coding standards:
 - **Shared code belongs to no module.** Code several modules use has no seam file, and any module
   may import it.
 
-Review enforces this until an automated check does.
+Review enforces this for production code, and the two-file minimum, until an automated check does.
+
+For retro:
+
+```
+retro/
+├ seam.ts                   the seam file: all that code outside the module may import
+├ …                         at least one file with the logic, used only by this module
+├ dsl.ts                    given / when / outcome (or several: <part>-dsl.ts)
+└ tests/<scenarios>.test.ts one or more files, named for what they cover
+```
+
+A DSL exports `given`, `when` and `outcome`, never `then`: oxlint rejects a module that exports
+`then` (`unicorn/no-thenable`), because `await import()` would treat it as a promise. Tests rename it:
+
+```ts
+import { given, when, outcome as then } from "../dsl.ts";
+```
+
+Every engine test is a **scenario** that drives the module through its seam: **given** preconditions
+inside the system (future tense), **when** an external action through the seam (present), **then**
+assertions (past). **when → then** may repeat to assert an intermediate state. The DSL fakes only
+external dependencies (`gh`, the `claude` CLI, `git`, the SDK), never our own code, and a scenario
+records two things:
+
+- **World**: everything that crossed the boundary (calls to `gh`, messages, stdout, exit code).
+- **State**: what the system stored (files and data).
+
+Each `then` helper reads only one of them; review enforces that split. Shared code has no tests of
+its own: the modules' scenarios cover it. A composition root has none either.
+
+`check-engine-test-conventions` enforces the mechanical rules on every engine test file:
+
+- it lives in its module's `tests/` folder and is named `*.test.ts`;
+- each test name is a literal starting with `when `;
+- each test uses `given.`, `when.` and `then.`, with no `assert` and no mock assertion
+  (`.mock.calls`, `.mock.callCount()`) in its body;
+- it imports only `node:test`, its module's DSL and its module's `seam.ts`, which must exist.
+
+`unmigrated-tests.json` is the ratchet list: the check skips the test files on it, and it may only
+shrink. When you migrate or delete a listed file, remove its entry in the same commit.
 
 ## TypeScript, run by Node directly
 
