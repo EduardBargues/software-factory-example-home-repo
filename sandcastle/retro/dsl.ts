@@ -61,7 +61,7 @@ function write(file: string, text: string): void {
 }
 
 export const given = {
-  a_closed_pr(): Scenario {
+  the_pr_will_be_closed(): Scenario {
     const root = mkdtempSync(join(tmpdir(), "retro-"));
     return {
       root,

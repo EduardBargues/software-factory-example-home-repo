@@ -7,7 +7,7 @@ const RETRO_TICKET = 'Retro: #7 "Poll skips closed issues"';
 const SUB_ISSUE_LABELS = ["retro", "impact:medium", "effort:S"];
 
 test("when a retro is posted, each proposal is filed in its own repo and linked to the retro ticket", async () => {
-  const s = given.a_closed_pr();
+  const s = given.the_pr_will_be_closed();
   given.the_agent_will_propose(
     s,
     {
@@ -44,7 +44,7 @@ From the retro of ${ORIGIN}.`,
 });
 
 test("when a retro is posted, its ticket names its origin and lists the proposals in order", async () => {
-  const s = given.a_closed_pr();
+  const s = given.the_pr_will_be_closed();
   given.a_local_run_will_be_kept(s, "run-explore-7-3.json");
   given.a_run_will_have_expired(s);
   given.the_agent_will_propose(
@@ -87,7 +87,7 @@ Clean cycle.
 });
 
 test("when no posted proposal is worth building, the retro ticket says so above the rest", async () => {
-  const s = given.a_closed_pr();
+  const s = given.the_pr_will_be_closed();
   given.the_agent_will_propose(s, { worth_a_ticket: false });
   await when.the_developer_runs_retro(s, "9", "--post");
   then.an_issue_was_filed(s, {
@@ -100,7 +100,7 @@ test("when no posted proposal is worth building, the retro ticket says so above 
 });
 
 test("when a posted retro has no proposals and its PR no ticket, only the retro ticket is filed", async () => {
-  const s = given.a_closed_pr();
+  const s = given.the_pr_will_be_closed();
   given.the_pr_will_name_no_ticket(s);
   await when.the_developer_runs_retro(s, "9", "--post");
   then.github_received(s, ["repos/owner/child/issues"]);
@@ -116,7 +116,7 @@ test("when a posted retro has no proposals and its PR no ticket, only the retro 
 });
 
 test("when a proposal touches a protected path, it is filed for a human", async () => {
-  const s = given.a_closed_pr();
+  const s = given.the_pr_will_be_closed();
   given.the_agent_will_propose(s, {
     paths: ["src/app.py", ".github/workflows/ci.yml", "CODING_STANDARDS.md"],
   });
@@ -136,7 +136,7 @@ test("when a proposal touches a protected path, it is filed for a human", async 
 });
 
 test("when a proposal matches an open retro sub-issue, its evidence is commented there instead", async () => {
-  const s = given.a_closed_pr();
+  const s = given.the_pr_will_be_closed();
   given.github_will_hold(s, {
     repo: "owner/child",
     number: 40,
@@ -163,7 +163,7 @@ test("when a proposal matches an open retro sub-issue, its evidence is commented
 });
 
 test("when only a retro ticket, a closed sub-issue or another repo's issue matches, a new one is filed", async () => {
-  const s = given.a_closed_pr();
+  const s = given.the_pr_will_be_closed();
   const title = "Lint bans bare except";
   given.github_will_hold(
     s,
@@ -181,7 +181,7 @@ test("when only a retro ticket, a closed sub-issue or another repo's issue match
 });
 
 test("when two proposals share a title, one is filed and the other commented on it", async () => {
-  const s = given.a_closed_pr();
+  const s = given.the_pr_will_be_closed();
   given.the_agent_will_propose(s, {}, { title: "LINT bans bare except" });
   await when.the_developer_runs_retro(s, "9", "--post");
   then.github_received(s, [
@@ -194,7 +194,7 @@ test("when two proposals share a title, one is filed and the other commented on 
 });
 
 test("when filing fails part-way, retro names what it already posted", async () => {
-  const s = given.a_closed_pr();
+  const s = given.the_pr_will_be_closed();
   given.the_agent_will_propose(s, {});
   given.github_will_refuse_to(s, "link a sub-issue", "HTTP 422: cannot link\nmore detail");
   await when.the_developer_runs_retro(s, "9", "--post");
@@ -210,7 +210,7 @@ test("when filing fails part-way, retro names what it already posted", async () 
 });
 
 test("when nothing could be filed, retro says nothing was posted", async () => {
-  const s = given.a_closed_pr();
+  const s = given.the_pr_will_be_closed();
   given.github_will_refuse_to(s, "file an issue", "HTTP 403: Forbidden");
   await when.the_developer_runs_retro(s, "9", "--post");
   then.it_exited_with(s, 1);

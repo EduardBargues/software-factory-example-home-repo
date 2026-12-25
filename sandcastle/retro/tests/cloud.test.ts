@@ -2,14 +2,14 @@ import { test } from "node:test";
 import { given, when, outcome as then } from "../dsl.ts";
 
 test("when the cloud asks for the report schema, it gets the one reports are checked against", async () => {
-  const s = given.a_closed_pr();
+  const s = given.the_pr_will_be_closed();
   await when.the_cloud_runs_the_report_command(s, "schema");
   then.it_exited_with(s, 0);
   then.it_printed_the_report_schema(s);
 });
 
 test("when the cloud stages a cycle and posts its report, it prints only the retro ticket's URL", async () => {
-  const s = given.a_closed_pr();
+  const s = given.the_pr_will_be_closed();
   given.the_agent_will_propose(s, {});
   await when.the_cloud_stages_the_cycle(s);
   then.it_exited_with(s, 0);
@@ -34,7 +34,7 @@ test("when the cloud stages a cycle and posts its report, it prints only the ret
 });
 
 test("when the cloud posts an invalid report, nothing is filed", async () => {
-  const s = given.a_closed_pr();
+  const s = given.the_pr_will_be_closed();
   given.the_agent_will_propose(s, { change: "see /opt/dev/notes" });
   await when.the_cloud_stages_the_cycle(s);
   await when.the_cloud_posts_the_report(s);
@@ -45,7 +45,7 @@ test("when the cloud posts an invalid report, nothing is filed", async () => {
 });
 
 test("when the cloud's filing fails, the error names what was already posted", async () => {
-  const s = given.a_closed_pr();
+  const s = given.the_pr_will_be_closed();
   given.the_agent_will_propose(s, {});
   given.github_will_refuse_to(s, "link a sub-issue", "HTTP 422: cannot link");
   await when.the_cloud_stages_the_cycle(s);
@@ -56,14 +56,14 @@ test("when the cloud's filing fails, the error names what was already posted", a
 });
 
 test("when the cloud runs an unknown command, it gets the usage", async () => {
-  const s = given.a_closed_pr();
+  const s = given.the_pr_will_be_closed();
   await when.the_cloud_runs_the_report_command(s, "file", "report.json");
   then.it_exited_with(s, 2);
   then.it_reported(s, "usage: retro-report-cli.ts schema | render <report-file> <body-file> |");
 });
 
 test("when a report command lacks a file, it gets the usage and files nothing", async () => {
-  const s = given.a_closed_pr();
+  const s = given.the_pr_will_be_closed();
   await when.the_cloud_runs_the_report_command(s, "post", "report.json");
   then.it_exited_with(s, 2);
   then.it_reported(s, "usage: retro-report-cli.ts");
