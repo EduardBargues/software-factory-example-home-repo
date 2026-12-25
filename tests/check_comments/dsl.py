@@ -1,8 +1,8 @@
 import json
+import re
 from pathlib import Path
 
 from checks.common.check_comments import main
-from checks.common.comment_detection import comments_in
 from tests.workdir import Outcome, Scenario
 
 BASELINE = ".comment-baseline.json"
@@ -26,6 +26,10 @@ class _Given:
     def a_repo_with_bytes(self, scenario: Scenario, *, files: dict[str, bytes]) -> None:
         for name, data in files.items():
             Path(name).write_bytes(data)
+        scenario.commit()
+
+    def a_repo_with_an_empty_baseline(self, scenario: Scenario, *, files: dict[str, str]) -> None:
+        scenario.write({**files, BASELINE: json.dumps({"files": {}})})
         scenario.commit()
 
     def an_adopted_repo_with(self, scenario: Scenario, *, files: dict[str, str]) -> None:
@@ -99,8 +103,9 @@ class _Then:
         assert baseline_counts() == counts
 
     def the_comments_were_on(self, scenario: Scenario, *, path: str, lines: list[int]) -> None:
-        found = comments_in(Path(path))
-        assert [comment.line for comment in found] == lines, found
+        listed = re.findall(rf"{re.escape(path)}:(\d+)  ", scenario.outcome.output)
+        assert [int(line) for line in listed] == lines, scenario.outcome.output
+        assert scenario.outcome.code == (1 if lines else 0), scenario.outcome.output
 
     def the_next_commit_passed(self, scenario: Scenario) -> None:
         scenario.git("add", "-A")
