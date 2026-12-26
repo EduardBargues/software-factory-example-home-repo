@@ -12,6 +12,17 @@ test("when the agent's report contradicts itself", async (t) => {
   then.the_ticket_got_no_comment(scenario);
 });
 
+test("when the agent calls a ticket easy but leaves a risk for a human", async (t) => {
+  const scenario = given.an_open_ticket_will_be_explored(t);
+  given.the_agent_will_call_it_easy_with_a_risk(scenario, "Which repo does a bare #42 mean?");
+  await when.the_ticket_is_explored(scenario);
+  then.it_failed(scenario, {
+    reason: "invalid-report",
+    errors: ["verdict.value: easy-call contradicts a non-empty risks list"],
+  });
+  then.the_ticket_got_no_comment(scenario);
+});
+
 test("when GitHub fails", async (t) => {
   const scenario = given.an_open_ticket_will_be_explored(t);
   given.github_will_fail(scenario, "503 Service Unavailable");

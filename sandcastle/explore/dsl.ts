@@ -192,6 +192,10 @@ export const given = {
     scenario.world.agent.answer = reporting({ readiness: NOT_READY });
   },
 
+  the_agent_will_call_it_easy_with_a_risk(scenario: Scenario, risk: string): void {
+    scenario.world.agent.answer = reporting({ risks: [risk] });
+  },
+
   claude_will_fail(scenario: Scenario, error: string): void {
     scenario.world.agent.error = error;
   },

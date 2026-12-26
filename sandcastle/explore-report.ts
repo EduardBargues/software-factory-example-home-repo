@@ -60,9 +60,11 @@ const shape = z
       })
       .describe("Whether the ticket meets the ticket-quality standard."),
     risks: z
-      .array(text(300, "One thing a human should resolve first."))
+      .array(text(300, "One thing a human must settle before implement."))
       .max(5)
-      .describe("Risks and open questions; the proposed split when the change is too big."),
+      .describe(
+        "What a human must settle before implement; the proposed split when the change is too big. Non-empty rules out easy-call.",
+      ),
     duplicates: z
       .array(
         z.strictObject({
@@ -79,7 +81,9 @@ const shape = z
       ),
     verdict: z
       .strictObject({
-        value: z.enum(VERDICTS).describe("easy-call requires readiness.ready true."),
+        value: z
+          .enum(VERDICTS)
+          .describe("easy-call requires readiness.ready true and empty risks."),
         reason: text(300, "Why; for blocked, what is needed."),
       })
       .describe("The explore classification of the ticket."),
@@ -99,6 +103,13 @@ export const exploreReportSchema = shape.superRefine((r, ctx) => {
       code: "custom",
       path: ["verdict", "value"],
       message: "easy-call contradicts readiness.ready=false",
+    });
+  }
+  if (r.verdict.value === "easy-call" && r.risks.length) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["verdict", "value"],
+      message: "easy-call contradicts a non-empty risks list",
     });
   }
   if (r.duplicates.length && r.verdict.value !== "needs-a-human") {
@@ -136,6 +147,10 @@ export const exploreJsonSchema = JSON.stringify({
         required: ["readiness"],
       },
       verdictIs({ not: { const: "easy-call" } }),
+      ifThen(
+        { properties: { risks: { minItems: 1 } }, required: ["risks"] },
+        verdictIs({ not: { const: "easy-call" } }),
+      ),
     ),
   ),
 });
