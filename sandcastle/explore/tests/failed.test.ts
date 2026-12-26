@@ -31,6 +31,15 @@ test("when GitHub fails", async (t) => {
   then.the_ticket_got_no_comment(scenario);
 });
 
+test("when GitHub refuses to start implement", async (t) => {
+  const scenario = given.an_open_ticket_will_be_explored(t);
+  given.the_agent_will_conclude(scenario, "easy-call");
+  given.github_will_refuse_the_label(scenario, "agent:implement");
+  await when.the_ticket_is_explored(scenario);
+  then.it_failed(scenario, { reason: "github-failed", error: "403 Resource not accessible" });
+  then.the_ticket_carries_only(scenario, "agent:explore", "sf:github", "verdict:easy-call");
+});
+
 test("when Claude fails", async (t) => {
   const scenario = given.an_open_ticket_will_be_explored(t);
   given.claude_will_fail(scenario, "usage limit reached");

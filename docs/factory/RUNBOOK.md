@@ -13,7 +13,7 @@ ticket published (drafted)
         │  a HUMAN applies agent:explore
         ▼
   agent:explore ──► read-only verdict comment
-        │  on VERDICT: easy-call                          [optional auto-advance]
+        │  on VERDICT: easy-call
         ▼
   agent:implement ──► builds, commits through the brakes, opens a DRAFT PR
         │  after the PR opens
@@ -35,7 +35,7 @@ ticket published (drafted)
 
 To run a stage by hand, run its task skill in a Claude Code session (`/explore <ticket>`, `/implement <ticket>`, `/review <branch or PR>`, `/retro <PR>`) from the home repo, or from a child repo with the home repo added.
 
-A human always starts a ticket by applying `agent:explore` ([ADR-0020](../adr/0020-no-triage-labels.md)). The step marked optional is a **trust-ladder** rung, and each child chooses it. Where it is off, a person applies `agent:implement` after reading the verdict. `-terraform` has it on; grill-bot has it off.
+A human always starts a ticket by applying `agent:explore` ([ADR-0020](../adr/0020-no-triage-labels.md)). From there an `easy-call` ticket advances to a reviewed PR on its own ([ADR-0017](../adr/0017-factory-merges-reviewed-two-way-doors.md)).
 
 - Only `easy-call` advances. `needs-a-human` and `blocked` stop at the explore comment.
 - Explore skips a ticket with open blockers and says so in a comment. Re-apply `agent:explore` once they close.
@@ -89,7 +89,7 @@ Two keyless or scoped token mechanisms, worth knowing when debugging a run. Sett
 |---|---|---|
 | Auth log: `match_subject_prefix` denied | the WIF subject pattern doesn't match the OIDC `sub` | set it to `repo:<owner>@<owner_id>/<repo>@<repo_id>:*` (numeric ids, trailing `:*`) |
 | `Claude Code is not installed on this repository` | the Claude GitHub App action was used | use the raw `claude -p` CLI through `run-agent` |
-| `easy-call` verdict doesn't auto-advance | auto-advance is off in this child, or the verdict line is malformed | apply `agent:implement` by hand; check the verdict comment |
+| `easy-call` verdict doesn't auto-advance | the explore run could not apply `agent:implement` (its **Advance to implement** step failed, usually an expired `FACTORY_PAT`), or the ticket already carried the label | rotate `FACTORY_PAT` if it expired, then remove `agent:implement` if present and add it by hand |
 | `pip` / `pip-audit` / pre-commit install 401 | a token-gated private index in the machine's pip config | `PIP_CONFIG_FILE` points at public PyPI (`.config/pip/pip.conf`) |
 | a stage silently didn't run | `GITHUB_TOKEN` applied the label instead of `FACTORY_PAT` | apply triggering labels with `FACTORY_PAT` |
 | implement or review fails with "touch the factory's protected paths" | the agent's commits changed `.github/`, `.pre-commit-config.yaml`, `.config/` or `CODING_STANDARDS.md`; nothing was pushed | make that change by hand in its own PR, then re-run the stage |

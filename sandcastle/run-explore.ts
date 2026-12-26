@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { homedir } from "node:os";
 import { buildExploreReport, exploreJsonSchema, VERDICTS } from "./explore-report.ts";
 import { gh } from "./gh.ts";
+import { handOffOf } from "./hand-off.ts";
 import { recordRunOnExit, repoOf } from "./run-summary.ts";
 import { hubSkills } from "./sandbox-provisioning.ts";
 import { renderTicketIndex, TICKET_INDEX_FIELDS, TICKET_INDEX_LIMIT } from "./ticket-index.ts";
@@ -145,7 +146,9 @@ console.log("\n======================================\n");
 
 if (post) {
   const footer = "\n\n<sub>— local sandcastle explore runner (coexisting pilot)</sub>";
-  gh(["issue", "comment", issue, ...repoArgs, "--body", report.comment + footer], { create: true });
+  const handOff = handOffOf(value);
+  const body = report.comment + handOff.note + footer;
+  gh(["issue", "comment", issue, ...repoArgs, "--body", body], { create: true });
 
   gh(["issue", "edit", issue, ...repoArgs, "--add-label", "sf:local"]);
   for (const v of VERDICTS) {
@@ -155,9 +158,8 @@ if (post) {
     } catch {}
   }
   gh(["issue", "edit", issue, ...repoArgs, "--add-label", `verdict:${value}`]);
-  console.error(
-    `[explore] posted comment + labels (sf:local, verdict:${value}) to #${number}. (agent:implement NOT applied)`,
-  );
+  if (handOff.label) gh(["issue", "edit", issue, ...repoArgs, "--add-label", handOff.label]);
+  console.error(`[explore] posted comment + labels to #${number} (verdict:${value}).`);
 } else {
   console.error("[explore] dry run — nothing posted. Re-run with --post to comment.");
 }

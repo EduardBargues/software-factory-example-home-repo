@@ -10,8 +10,18 @@ test("when the ticket is clear", async (t) => {
   then.the_agent_was_given_the_ticket(scenario, "Poll each repo once");
   then.the_agent_was_given_the_other_tickets(scenario, "#7 (open) Export orders as CSV");
   then.it_was_explored_with_the_whole_report(scenario, "easy-call");
-  then.the_ticket_got_one_comment_with(scenario, "VERDICT: easy-call", "`agent:implement`");
-  then.the_ticket_carries_only(scenario, "agent:explore", "sf:github", "verdict:easy-call");
+  then.the_ticket_got_one_comment_with(
+    scenario,
+    "VERDICT: easy-call",
+    "implement starts on its own",
+  );
+  then.the_ticket_carries_only(
+    scenario,
+    "agent:explore",
+    "agent:implement",
+    "sf:github",
+    "verdict:easy-call",
+  );
 });
 
 test("when the ticket needs a decision", async (t) => {
@@ -43,7 +53,13 @@ test("when the ticket was explored before", async (t) => {
   await when.the_ticket_is_explored(scenario);
   then.it_was_explored_with_the_whole_report(scenario, "easy-call");
   then.the_ticket_got_one_comment_with(scenario, "VERDICT: easy-call");
-  then.the_ticket_carries_only(scenario, "agent:explore", "sf:github", "verdict:easy-call");
+  then.the_ticket_carries_only(
+    scenario,
+    "agent:explore",
+    "agent:implement",
+    "sf:github",
+    "verdict:easy-call",
+  );
 });
 
 test("when the ticket that blocked it is closed", async (t) => {

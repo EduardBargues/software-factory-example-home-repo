@@ -21,6 +21,7 @@ type World = {
   pullRequests: { ref: TicketRef; title: string }[];
   comments: string[];
   githubError?: string;
+  refusedLabel?: string;
   agent: { answer: string; error?: string; ticket?: string; otherTickets?: string };
   exploration?: Exploration;
 };
@@ -98,6 +99,9 @@ const githubServing =
         world.comments.push(sent.body);
         return Response.json({ id: world.comments.length }, { status: 201 });
       case "POST /labels":
+        if (sent.labels.includes(world.refusedLabel)) {
+          return Response.json({ message: "Resource not accessible" }, { status: 403 });
+        }
         ticket.labels = [...new Set([...ticket.labels, ...sent.labels])];
         return Response.json(issue(ticket).labels);
       default:
@@ -198,6 +202,10 @@ export const given = {
 
   claude_will_fail(scenario: Scenario, error: string): void {
     scenario.world.agent.error = error;
+  },
+
+  github_will_refuse_the_label(scenario: Scenario, label: string): void {
+    scenario.world.refusedLabel = label;
   },
 
   github_will_fail(scenario: Scenario, error: string): void {

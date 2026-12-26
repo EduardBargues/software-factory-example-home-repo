@@ -198,7 +198,7 @@ function onboardCredential(reask: boolean): void {
 function printLabelsHelp(): void {
   say(
     `\n${B("You're set up.")} To give the factory work:\n` +
-      `  In a GitHub issue, apply  ${B("sf:local")}  +  ${B("agent:explore")}  (verdict comment) or\n` +
+      `  In a GitHub issue, apply  ${B("sf:local")}  +  ${B("agent:explore")}  (verdict comment; an easy call goes on to implement) or\n` +
       `  ${B("sf:local")}  +  ${B("agent:implement")}  (draft PR, then auto-reviewed → ready for your merge).\n` +
       "  The poller picks it up, runs it in the sandbox, and posts back. It never merges.\n" +
       `  (${B("sf:local")} also makes the cloud runner skip it — no double runs.)\n`,

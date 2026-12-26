@@ -102,8 +102,10 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
 - **`explore`** → `run-explore.ts`. Default is a **dry run** (prints the verdict, posts
   nothing) so a human reviews the AI verdict first. `--post` comments the verdict and applies
   the owner/provenance label `sf:local` plus the matching `verdict:*` label (swap-don't-stack).
-  It **never** applies `agent:implement` — that would trip the live cloud implementer
-  (coexistence, T3 #51). The agent returns **structured data**: `run-explore.ts` passes the
+  On `easy-call`, `--post` then applies `agent:implement`, so the poller goes on to implement
+  (ADR-0017); the cloud implementer skips the ticket because it carries `sf:local`.
+  If that last label fails, the run exits non-zero and the poller won't explore the ticket again: add
+  `agent:implement` by hand. The agent returns **structured data**: `run-explore.ts` passes the
   report's JSON Schema to Claude Code's `--json-schema`, so the CLI corrects a wrong shape
   in-session and stdout is the report JSON. The schema is defined once, in Zod, in
   `explore-report.ts`; the runner re-checks stdout against it (required fields, enums, length caps,
@@ -180,17 +182,17 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   dependency blockers (ADR-0004) are **skipped silently** and self-heal once blockers close; review
   PRs have no blocker pre-check. Every tick prints a **heartbeat**
   (`[poll 14:03:07] 0 PRs to review · 0 to implement · 0 to explore`) so idle ≠ silent.
-  **Authority boundary (ADR-0008):** the loop applies **no labels** and **never merges** — the only
-  hop that advances on its own is implement→review (the implement runner stamps `agent:review` on
-  its draft PR). The human gates stay **entry** (you apply `sf:local` + a stage trigger) and
-  **merge**. `--once` = one tick (at most one unit); `--dry-run` queries and prints the ordered plan
+  **Authority boundary (ADR-0008):** the loop itself applies **no labels** and **never merges**. Two
+  hops advance on their own: explore→implement (the explore runner stamps `agent:implement` on an
+  `easy-call` ticket) and implement→review (the implement runner stamps `agent:review` on its draft
+  PR). The human gates are **entry** (you apply `sf:local` + `agent:explore`) and **merge**. `--once` = one tick (at most one unit); `--dry-run` queries and prints the ordered plan
   plus the unit it **would** run, never starting a runner (read-only — safe against a live repo).
   Selection logic is unit-tested: `npm test` in this dir (built-in `node:test`, no deps).
 
 ## End-to-end QA
 
 [`scripts/e2e-local-factory.sh <workdir>`](../scripts/e2e-local-factory.sh) walks one fresh
-ticket through the real loop: no labels → explore → (human gate) → implement → review → ready PR,
+ticket through the real loop: no labels → explore → implement → review → ready PR,
 asserting each stage against GitHub state. It creates the ticket from a template in
 [`scripts/e2e-tickets/`](../scripts/e2e-tickets/) (the file name is the child repo), clones into
 `<workdir>`, and cleans up **only** what it created: closes its PR, deletes its ticket and clone.
