@@ -60,9 +60,15 @@ test("the JSON Schema carries the verdict rules, so the CLI enforces them in-ses
   assert.deepEqual(s.then, {
     properties: { verdict: { properties: { value: { const: "needs-a-human" } } } },
   });
-  assert.deepEqual(s.else.then, {
+  const notEasyCall = {
     properties: { verdict: { properties: { value: { not: { const: "easy-call" } } } } },
+  };
+  assert.deepEqual(s.else.then, notEasyCall);
+  assert.deepEqual(s.else.else.if, {
+    properties: { risks: { minItems: 1 } },
+    required: ["risks"],
   });
+  assert.deepEqual(s.else.else.then, notEasyCall);
 });
 
 test("renders the one fixed template, section by section", () => {
@@ -167,6 +173,7 @@ test("leak pass fails closed on local paths, the repo root, the home dir and HTM
     "see /Users/dev/code/child-repo/.sandcastle/worktrees/b/src/a.py",
     "<details>hidden</details>",
   ];
+  r.verdict = { value: "needs-a-human", reason: "risks to settle" };
   r.request = "edit ~/notes first";
   r.where[0]!.note = "mirror what /opt/x/child-repo does";
   assert.deepEqual(errorsOf(r), [
