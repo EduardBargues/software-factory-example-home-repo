@@ -1,64 +1,68 @@
 ---
 name: module-interface-design
-description: Design a code module's interface by hunting its edge cases, ending in types and scenarios. Use when creating a module, changing what a module's interface accepts, returns or guarantees, or testing a module that has no agreed scenario list.
+description: Design a code module's interface from what it does, its inputs, its dependencies and its scenarios. Use when creating a module, adding a use case to one, changing what a module's interface accepts or returns, or testing a module that has no agreed scenario list.
 ---
 
 # Module Interface Design
 
-A module's **interface** is everything a caller must know to use it: the types, but also what can go wrong and what is guaranteed. Hunt the edge cases until the interface is **bulletproof**: every situation a caller can meet has a type, a result or a guarantee. The scenarios follow from the interface, and the implementation follows from the scenarios.
+Design what the **consumer** (the code that calls the module) sees: what it asks for, what it passes and what feedback it gets. The scenarios you agree here are the tests.
 
-The questions are the same with a person or alone; who answers differs:
+The interface hides the technical details: authentication, retries, timeouts, the order of the calls. A consumer learns **that** something failed and what to do about it; **how** the module copes stays inside.
 
-- **With a person**: call the Skill tool with "grilling" and use its format. Look up every fact yourself and bring only the decisions. Settle one step before opening the next.
+The steps are the same with a person or alone; who answers differs:
+
+- **With a person**: call the Skill tool with "grilling" and use its format. Look up every fact yourself and bring only the decisions.
 - **Alone** (a factory run): answer from the ticket, the docs and the code. Where they don't settle a question, choose the strictest answer, usually to refuse, and list the choice under `## Interface choices` in the PR body.
 
-## 1. Agree the shape
+## 1. State what it does
 
-Read `GLOSSARY.md`, the ADRs and coding standards for the area, the ticket, and the code of every current caller. Call the Skill tool with "codebase-design" for the vocabulary, then settle:
+Read `GLOSSARY.md`, the ADRs and coding standards for the area, the ticket, and the code of every current consumer. Call the Skill tool with "codebase-design" for the vocabulary.
 
-- the **steps** the interface offers, and who calls each one;
-- the technologies behind it (GitHub, Claude, git, the file system).
+Say in one sentence what the module, or the new use case in it, does for its consumer. Offer one operation per use case. Split it into steps only when a consumer has to act between them.
 
-Done when every operation has a caller and every caller is served.
+Done when one sentence covers every current consumer.
 
-## 2. Question each step
+## 2. List the inputs
 
-Take the steps in the order a caller runs them. For each, list its inputs: what the caller passes, **and what each technology can answer**. Put all 12 questions to them:
+List what the consumer passes on each call, and give each input the narrowest type that fits. Ask of each one, and write down the feedback for every "no":
 
-| About | Question |
-|---|---|
-| **What comes in** | 1. What kinds of input exist, and which does this step take? |
-| | 2. Is the input in a state that makes sense? |
-| | 3. Can its identity be ambiguous? |
-| | 4. Can two inputs conflict? |
-| | 5. Can it contain duplicates? |
-| **What a technology answers** | 6. Did it say "none", or not answer? |
-| | 7. Is something still in progress? |
-| | 8. Can the answer be readable but invalid? |
-| | 9. Can it point somewhere it shouldn't? |
-| **What the step changes outside** | 10. What exists if it stops half-way? |
-| | 11. It timed out: did it happen anyway? |
-| | 12. What if it runs twice? |
+- Is it mandatory? Can it be empty?
+- What if it names something that doesn't exist?
+- What if it is outside the set the module supports?
+- What if it exists, but in a state the module can't work with?
 
-Each answer must land in the interface as one of:
+*Explore takes a ticket. It is mandatory, so the type has no empty value. A ticket in an unsupported repo gets the list of supported repos back.*
 
-- **a type**: narrowed until the value that makes no sense can't be written. *A credential is a token or a key, never both.*
-- **a result**: a named outcome the caller handles. *`partly-filed` lists what was already posted.*
-- **a guarantee**: a promise the caller relies on. *A second post for the same PR is refused.*
+Done when every input has a type and an answer to each question.
 
-Drop a question for a step when its answer changes none of the three. Give failures one shared result when the caller does the same thing about them. Refuse bad data where outside data enters; past that point the types rule it out.
+## 3. List the dependencies
 
-Done when all 12 questions have been put to every step, and each has landed in the interface or been dropped.
+List what the module needs besides its inputs: technologies (GitHub, Claude, the clock) and configuration. They are passed in ready to use, so credentials never appear in the interface.
 
-## 3. List the scenarios
+Done when everything the module reads or changes outside itself is an input or a dependency.
 
-Write one scenario for each ordinary path, each result and each guarantee, rather than one per combination of values. A scenario treats the module as a **black box**: it runs the whole use case or one step through the interface and fakes only the technologies.
+## 4. Brainstorm the scenarios
 
-With a person, show the final types and the scenario list, and continue once they confirm both.
+List each scenario with the feedback the consumer gets, as a "when / feedback" table: the ordinary paths first, then the answers from step 2, then one failure per dependency.
 
-Done when every result and every guarantee has a scenario.
+Assume here that dependencies work. Countermeasures for known failures (a retry, a timeout, a repeated write) belong to the implementation, each with its own scenario.
 
-## 4. Open a draft PR
+Done when every ordinary path, every "no" from step 2 and every dependency has a scenario.
+
+## 5. Shape the output
+
+Derive the output type from the scenarios:
+
+- Scenarios share a result when the consumer reacts the same way to them.
+- Each result carries only the data its feedback needs, typed rather than as text to parse. When a dependency fails, that includes its own error.
+
+*Explore ends as `explored` (carry on), `refused` (someone must fix something first) or `failed` (running it again may help).*
+
+With a person, show the final types and the scenario table, and continue once they confirm both.
+
+Done when every scenario maps to one result, and every result has a scenario.
+
+## 6. Open a draft PR
 
 On a new branch, commit:
 

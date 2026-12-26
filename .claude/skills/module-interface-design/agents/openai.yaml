@@ -1,3 +1,3 @@
 interface:
   display_name: "Module Interface Design"
-  short_description: "Find a module's edge cases before it is built"
+  short_description: "Agree a module's inputs, scenarios and output"
