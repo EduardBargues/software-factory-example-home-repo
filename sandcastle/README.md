@@ -103,7 +103,9 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   nothing) so a human reviews the AI verdict first. `--post` comments the verdict and applies
   the owner/provenance label `sf:local` plus the matching `verdict:*` label (swap-don't-stack).
   On `easy-call`, `--post` then applies `agent:implement`, so the poller goes on to implement
-  (ADR-0017); the cloud implementer skips the ticket because it carries `sf:local`. The agent returns **structured data**: `run-explore.ts` passes the
+  (ADR-0017); the cloud implementer skips the ticket because it carries `sf:local`.
+  If that last label fails, the run exits non-zero and the poller won't explore the ticket again: add
+  `agent:implement` by hand. The agent returns **structured data**: `run-explore.ts` passes the
   report's JSON Schema to Claude Code's `--json-schema`, so the CLI corrects a wrong shape
   in-session and stdout is the report JSON. The schema is defined once, in Zod, in
   `explore-report.ts`; the runner re-checks stdout against it (required fields, enums, length caps,
