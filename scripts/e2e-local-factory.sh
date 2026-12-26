@@ -344,12 +344,15 @@ printf '%s\n' "$BODY" | sed 's/^/    /'
 printf '\n'
 if [ "$VERDICT_LABEL" = "verdict:easy-call" ]; then
   ok "easy-call: the loop goes on to implement on its own"
-elif warn "verdict is $VERDICT_LABEL, not easy-call"; gate "Override it and apply agent:implement to #$ISSUE?"; then
-  doing "adding agent:implement to #$ISSUE"
-  gh issue edit "$ISSUE" -R "$REPO" --add-label agent:implement >/dev/null
-  ok "agent:implement applied"
 else
-  stop_loop; say "Stopped at the gate — explore verified. Loop stopped."; exit 0
+  warn "verdict is $VERDICT_LABEL, not easy-call"
+  if gate "Override it and apply agent:implement to #$ISSUE?"; then
+    doing "adding agent:implement to #$ISSUE"
+    gh issue edit "$ISSUE" -R "$REPO" --add-label agent:implement >/dev/null
+    ok "agent:implement applied"
+  else
+    stop_loop; say "Stopped at the gate — explore verified. Loop stopped."; exit 0
+  fi
 fi
 
 stage "Implement"
