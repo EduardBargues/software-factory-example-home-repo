@@ -21,10 +21,8 @@ A test drives a module through its **interface**: everything a caller must know 
 
 **Test only through agreed interfaces.** Before writing any test, write down the interfaces under test and confirm them with the user. In an unattended run (the factory), take them from the ticket and the repo's existing tests instead: writing them down is the agreement. You can't test everything, so agreeing them up front is how testing effort lands on the critical paths and complex logic instead of every edge case.
 
-- **The work creates or changes a module's interface, and no scenario list is agreed for it:** call the Skill tool with "module-interface-design". It ends with the types and the scenarios.
-- **Only the module's shape is in question** (how deep it is, where the seam belongs, what the interface should expose): call the Skill tool with "codebase-design" for the vocabulary. It is a reference to consult, not a session to run.
-
-For what to test and what to fake, the repo's coding standards and ADRs win over `codebase-design`: fake the technology, so our own adapters run for real.
+- **The work creates or changes a module's interface, and no scenario list is agreed for it:** call the Skill tool with "codebase-design" and follow its DESIGN-AN-INTERFACE.md. It ends with the types and the scenarios.
+- **Only the module's shape is in question** (how deep it is, where the seam belongs, what the interface should expose): call the Skill tool with "codebase-design" and consult its vocabulary.
 
 **Scenarios marked as expected to fail** are the agreed list, waiting for code. Take one at a time: fill in its helpers, remove its marker, see it fail for the reason you expect, then write the code that passes it. When building shows a scenario is wrong or missing, change the list and say so in the PR.
 

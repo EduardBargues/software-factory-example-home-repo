@@ -1,9 +1,6 @@
----
-name: module-interface-design
-description: Design a code module's interface from what it does, its inputs, its dependencies and its scenarios. Use when creating a module, adding a use case to one, changing what a module's interface accepts or returns, or testing a module that has no agreed scenario list.
----
+# Design an Interface
 
-# Module Interface Design
+A session that ends in a draft PR: types, and scenarios marked as expected to fail. Uses the vocabulary and testing rules in [SKILL.md](SKILL.md).
 
 Design what the **consumer** (the code that calls the module) sees: what it asks for, what it passes and what feedback it gets. The scenarios you agree here are the tests.
 
@@ -16,7 +13,7 @@ The steps are the same with a person or alone; who answers differs:
 
 ## 1. State what it does
 
-Read `GLOSSARY.md`, the ADRs and coding standards for the area, the ticket, and the code of every current consumer. Call the Skill tool with "codebase-design" for the vocabulary.
+Read `GLOSSARY.md`, the ADRs and coding standards for the area, the ticket, and the code of every current consumer.
 
 Say in one sentence what the module, or the new use case in it, does for its consumer. Offer one operation per use case. Split it into steps only when a consumer has to act between them.
 
