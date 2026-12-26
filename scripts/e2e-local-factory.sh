@@ -312,8 +312,16 @@ has_verdict() { labels_of | grep -q 'verdict:'; }
 wait_until "the explore verdict label on #$ISSUE" 1200 has_verdict
 VERDICT_LABEL="$(labels_of | tr ',' '\n' | grep '^verdict:')"
 ok "explore finished → $VERDICT_LABEL"
-labels_of | grep -q 'agent:implement' && fail "agent:implement was auto-applied (authority boundary broken)"
-ok "agent:implement NOT auto-applied"
+# shellcheck disable=SC2329
+has_implement() { labels_of | grep -q 'agent:implement'; }
+if [ "$VERDICT_LABEL" = "verdict:easy-call" ]; then
+  wait_until "agent:implement, applied by the explore run" 60 has_implement
+  ok "agent:implement applied by the explore run"
+else
+  sleep 10
+  has_implement && fail "agent:implement was applied on $VERDICT_LABEL"
+  ok "agent:implement NOT applied on $VERDICT_LABEL"
+fi
 doing "fetching the explore comment and checking it is only the report"
 BODY="$(gh api "repos/$REPO/issues/$ISSUE/comments" --paginate \
   -q "[.[] | select(.body | contains(\"$RUN_EXPLORE_FOOTER\"))] | last | .body")"
@@ -331,11 +339,12 @@ done
 ok "comment is only the report ($(printf '%s' "$BODY" | wc -c | tr -d ' ') chars; no local paths or transcript)"
 pause
 
-stage "Human gate: approve implementation"
+stage "Hand-off to implement"
 printf '%s\n' "$BODY" | sed 's/^/    /'
 printf '\n'
-[ "$VERDICT_LABEL" = "verdict:easy-call" ] || warn "verdict is $VERDICT_LABEL, not easy-call"
-if gate "Apply agent:implement to #$ISSUE (the human entry gate)?"; then
+if [ "$VERDICT_LABEL" = "verdict:easy-call" ]; then
+  ok "easy-call: the loop goes on to implement on its own"
+elif warn "verdict is $VERDICT_LABEL, not easy-call"; gate "Override it and apply agent:implement to #$ISSUE?"; then
   doing "adding agent:implement to #$ISSUE"
   gh issue edit "$ISSUE" -R "$REPO" --add-label agent:implement >/dev/null
   ok "agent:implement applied"

@@ -142,7 +142,7 @@ while IFS='|' read -r label color desc; do
   run gh label create "$label" --repo "$OWNER/$NAME" --color "$color" --description "$desc" --force
 done <<'LABELS'
 agent:explore|1f6feb|Read-only: a run investigates this issue and posts a ~20-line verdict
-agent:implement|2da44e|Build this ticket: a run opens a draft PR (apply after reading the explore verdict)
+agent:implement|2da44e|Build this ticket: a run opens a draft PR (explore applies it on an easy-call verdict)
 agent:review|8250df|Automated review: a run reviews the PR, fixes what it can, leaves judgment calls
 agent:rebase|5319e7|Rebase this PR onto its base now (on-demand morning-rebase)
 agent:grill-with-docs|d4c5f9|Request a grilling session (grill-bot picks this up)
@@ -171,6 +171,5 @@ cat <<EOF
        - **$NAME** — $DESCRIPTION Path: \`../$NAME\`. Clone from https://github.com/$OWNER/$NAME.git if missing.
 
   7. Smoke test — open a trivial issue ("add a line to the README") and apply agent:explore.
-     On an easy-call verdict, apply agent:implement and confirm it chains to review and a
-     ready PR. Then close it.
+     On an easy-call verdict, confirm it chains to implement, review and a ready PR on its own. Then close it.
 EOF

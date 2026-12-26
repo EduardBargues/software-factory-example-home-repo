@@ -40,7 +40,7 @@ Everything goes through the one seed; it passes your arguments to the engine:
 
 ```bash
 ./.sandcastle/start.sh explore <issue-number>                    # DRY RUN: prints the verdict, posts nothing
-./.sandcastle/start.sh explore <issue-number> --post             # also comments AND applies sf:local + verdict:* labels
+./.sandcastle/start.sh explore <issue-number> --post             # also comments, applies sf:local + verdict:*, and agent:implement on easy-call
 ./.sandcastle/start.sh explore <issue-number> --repo owner/name  # cross-repo
 
 ./.sandcastle/start.sh poll                      # watch this repo every 60s; Ctrl-C to stop
@@ -49,8 +49,8 @@ Everything goes through the one seed; it passes your arguments to the engine:
 ```
 
 - Default `explore` is a **dry run** so a human reviews the AI verdict before it posts.
-- `--post` applies the owner/provenance label `sf:local` + the matching `verdict:*` label. It
-  **never** applies `agent:implement` (coexistence — that would trip the cloud implementer).
+- `--post` applies the owner/provenance label `sf:local` + the matching `verdict:*` label. On
+  `easy-call` it also applies `agent:implement`, so the poller goes on to implement.
 - The **poller** reacts to a human applying `sf:local` + `agent:explore` (route a ticket here
   by applying `sf:local`); dedup is the `verdict:*` label; blocked tickets are skipped silently.
 
