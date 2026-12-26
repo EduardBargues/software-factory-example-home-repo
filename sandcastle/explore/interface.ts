@@ -1,6 +1,6 @@
 import type { Verdict } from "../explore-report.ts";
 
-export { explore, ticketFrom } from "./explore.ts";
+export { explore } from "./explore.ts";
 
 export type TicketRef = { repo: string; number: number };
 
@@ -37,5 +37,3 @@ export type Exploration =
   | { result: "failed"; failure: Failure };
 
 export type Explore = (ticket: TicketRef, dependencies: Dependencies) => Promise<Exploration>;
-
-export type TicketFrom = (event: unknown) => TicketRef;

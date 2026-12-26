@@ -44,10 +44,3 @@ test("when the local factory owns the ticket", { expectFailure: /not implemented
   then.it_was_refused(scenario, { reason: "owned-by-local-factory" });
   then.the_ticket_got_no_comment(scenario);
 });
-
-test("when the event has no ticket", { expectFailure: /not implemented/ }, (t) => {
-  const scenario = given.an_open_ticket_will_be_explored(t);
-  given.the_event_will_have_no_ticket(scenario);
-  when.the_ticket_is_read_from_the_event(scenario);
-  then.the_event_was_rejected(scenario, "the event has no ticket");
-});
