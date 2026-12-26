@@ -112,8 +112,10 @@ export const when = {
 };
 
 export const outcome = {
-  it_was_explored(scenario: Scenario, verdict: Verdict): void {
-    assert.deepEqual(scenario.world.exploration, { result: "explored", verdict });
+  it_was_explored_with_the_whole_report(scenario: Scenario, verdict: Verdict): void {
+    const report: ExploreReport = JSON.parse(scenario.world.agent.answer);
+    assert.equal(report.verdict.value, verdict);
+    assert.deepEqual(scenario.world.exploration, { result: "explored", report });
   },
 
   it_was_refused(scenario: Scenario, refusal: Refusal): void {
@@ -122,11 +124,6 @@ export const outcome = {
 
   it_failed(scenario: Scenario, failure: Failure): void {
     assert.deepEqual(scenario.world.exploration, { result: "failed", failure });
-  },
-
-  the_ticket_got_one_comment_with(scenario: Scenario, text: string): void {
-    assert.equal(scenario.world.comments.length, 1);
-    assert.ok(scenario.world.comments[0]?.includes(text), text);
   },
 
   the_ticket_got_no_comment(scenario: Scenario): void {

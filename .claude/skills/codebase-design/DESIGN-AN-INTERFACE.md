@@ -42,7 +42,9 @@ Done when everything the module reads or changes outside itself is an input or a
 
 List each scenario with the feedback the consumer gets, as a "when / feedback" table: the ordinary paths first, then the answers from step 2, then one failure per dependency.
 
-Assume here that dependencies work. Countermeasures for known failures (a retry, a timeout, a repeated write) belong to the implementation, each with its own scenario.
+**Fail fast**: when a dependency fails, the module stops and reports it, so the consumer can run it again or fix the cause. It never carries on with a guess.
+
+Beyond that, assume here that dependencies work. Countermeasures for known failures (a retry, a timeout, a repeated write) belong to the implementation, each with its own scenario.
 
 Done when every ordinary path, every "no" from step 2 and every dependency has a scenario.
 

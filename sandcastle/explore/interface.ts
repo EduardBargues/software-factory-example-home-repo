@@ -1,4 +1,4 @@
-import type { Verdict } from "../explore-report.ts";
+import type { ExploreReport } from "../explore-report.ts";
 
 export { explore } from "./explore.ts";
 
@@ -32,7 +32,7 @@ export type Failure =
   | { reason: "claude-failed"; error: string };
 
 export type Exploration =
-  | { result: "explored"; verdict: Verdict }
+  | { result: "explored"; report: ExploreReport }
   | { result: "refused"; refusal: Refusal }
   | { result: "failed"; failure: Failure };
 
