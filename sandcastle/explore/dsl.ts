@@ -126,6 +126,11 @@ export const outcome = {
     assert.deepEqual(scenario.world.exploration, { result: "failed", failure });
   },
 
+  the_ticket_got_one_comment_with(scenario: Scenario, text: string): void {
+    assert.equal(scenario.world.comments.length, 1);
+    assert.ok(scenario.world.comments[0]?.includes(text), text);
+  },
+
   the_ticket_got_no_comment(scenario: Scenario): void {
     assert.deepEqual(scenario.world.comments, []);
   },
