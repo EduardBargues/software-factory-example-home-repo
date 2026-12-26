@@ -60,7 +60,7 @@ const shape = z
       })
       .describe("Whether the ticket meets the ticket-quality standard."),
     risks: z
-      .array(text(300, "One thing a human should resolve first."))
+      .array(text(300, "One thing a human must settle before implement."))
       .max(5)
       .describe(
         "What a human must settle before implement; the proposed split when the change is too big. Non-empty rules out easy-call.",
