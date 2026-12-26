@@ -15,15 +15,16 @@ Tests verify behavior through public interfaces, not implementation details. Cod
 
 See [tests.md](tests.md) for examples and [mocking.md](mocking.md) for mocking guidelines.
 
-## Seams: where tests go
+## Interfaces: where tests go
 
-A **seam** is the public boundary you test at: the interface where you observe behavior without reaching inside. Tests live at seams, never against internals.
+A test drives a module through its **interface**: everything a caller must know to use it. It observes behaviour there and never reaches inside. The **seam** is the place that interface lives.
 
-**Test only at pre-agreed seams.** Before writing any test, write down the seams under test and confirm them with the user. In an unattended run (the factory), take the seams from the ticket's acceptance criteria and the repo's existing tests instead: writing them down is the agreement. No test is written at an unconfirmed seam. You can't test everything, so agreeing the seams up front is how testing effort lands on the critical paths and complex logic instead of every edge case.
+**Test only through agreed interfaces.** Before writing any test, write down the interfaces under test and confirm them with the user. In an unattended run (the factory), take them from the ticket and the repo's existing tests instead: writing them down is the agreement. You can't test everything, so agreeing them up front is how testing effort lands on the critical paths and complex logic instead of every edge case.
 
-Ask: "What's the public interface, and which seams should we test?" Give each proposed seam a one-line note on what it catches and what it misses.
+- **The work creates or changes a module's interface, and no scenario list is agreed for it:** call the Skill tool with "codebase-design" and follow its DESIGN-AN-INTERFACE.md. It ends with the types and the scenarios.
+- **Only the module's shape is in question** (how deep it is, where the seam belongs, what the interface should expose): call the Skill tool with "codebase-design" and consult its vocabulary.
 
-When the shape of that interface is itself in question (how deep the module is, where the seam belongs, what the interface should expose), call the Skill tool with "codebase-design" for the vocabulary. It is the shared source of the module, interface, depth, seam, adapter, leverage and locality terms, and it is a reference to consult, not a session to run.
+**Scenarios marked as expected to fail** are the agreed list, waiting for code. Take one at a time: fill in its helpers, remove its marker, see it fail for the reason you expect, then write the code that passes it. When building shows a scenario is wrong or missing, change the list and say so in the PR.
 
 ## Anti-patterns
 
@@ -35,5 +36,5 @@ When the shape of that interface is itself in question (how deep the module is, 
 ## Rules of the loop
 
 - **Red before green.** Write the failing test first, then only enough code to pass it. Don't anticipate future tests or add speculative features.
-- **One slice at a time.** One seam, one test, one minimal implementation per cycle.
+- **One slice at a time.** One interface, one test, one minimal implementation per cycle.
 - **Refactoring is not part of the loop.** It belongs to the review stage (see the `code-review` skill), not the red → green implementation cycle.

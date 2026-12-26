@@ -102,7 +102,7 @@ repos:
         files: ^(sandcastle/.*\.(ts|json)|prompts/.*\.md|\.claude/skills/[^/]+/SKILL\.md)$
         pass_filenames: false
       - id: check-engine-test-conventions
-        name: test conventions (sandcastle engine, given/when/then through the seam)
+        name: test conventions (sandcastle engine, given/when/then through the interface)
         entry: uv run check-engine-test-conventions
         language: system
         pass_filenames: false

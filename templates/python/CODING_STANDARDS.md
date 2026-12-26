@@ -9,16 +9,16 @@ brake (for what no check can express). Grown and pruned via `/retro`.
 - **Adapters are pure functions over primitives** — a client/token + plain values in, plain values out; no injected callables or ports, no held state, no side effect beyond the one vendor call.
 - **The domain orchestrates; the entry point wires.** Cross-adapter logic lives in a use-case; the entry point owns the I/O wiring. The domain reaches a vendor only *through* an adapter, never a vendor SDK directly for behaviour. Prefer a maintained library over a CLI subprocess unless the adapter records why.
 
-## Architecture — modules & seams
+## Architecture — deep modules & interfaces
 
-- **A module is the set of files with one scope**, assessable independently of the rest of the codebase. Files that share a scope, or depend on each other for it, belong to the same module.
-- **Each module is a named folder whose seam file is `seam.py`, and code outside the module imports only that file.** This holds for production code and tests alike. It holds no logic beyond handing over to the files behind it.
-- **A module has at least two files**: `seam.py` and at least one file behind it with the logic, however small the module. Every module has the same shape, so an agent never has to decide where the logic or the entry point goes.
-- **Keep the seam small.** It exposes only the operations callers outside the module use, plus the types they need. Each operation is a complete step a caller would name (stage, post), never a helper exposed for a test. Judge what it exposes, not its line count.
-- **A composition root** (a script, a CLI, `__main__`) **enters a module through its seam file**, and only wires real dependencies into it.
-- **Shared code belongs to no module.** Code several modules use has no seam file and no tests of its own, and any module may import it; the modules' scenarios cover it.
+- **A deep module is the set of files with one scope**, with a lot of behaviour behind a small interface, assessable independently of the rest of the codebase. Files that share a scope, or depend on each other for it, belong to the same one.
+- **Each deep module is a named folder whose interface is the file `interface.py`, and code outside it imports only that file.** This holds for production code and tests alike. It holds no logic beyond handing over to the files behind it.
+- **A deep module has at least two files**: `interface.py` and at least one file behind it with the logic, however small. Every deep module has the same shape, so an agent never has to decide where the logic or the entry point goes.
+- **Keep the interface small.** The interface file exposes only the operations outside callers use, plus the types they need. Each operation is a complete step a caller would name (stage, post), never a helper exposed for a test. Judge what it exposes, not its line count.
+- **A composition root** (a script, a CLI, `__main__`) **enters a deep module through its interface file**, and only wires real dependencies into it.
+- **Shared code belongs to no deep module.** Code several of them use has no interface file and no tests of its own, and any of them may import it; their scenarios cover it.
 
-*(Enforced by review, the `seam.py` name and the two-file minimum included, until an automated check covers production imports; `check-test-conventions` covers tests once seams are declared.)*
+*(Enforced by review, the `interface.py` name and the two-file minimum included, until an automated check covers production imports; `check-test-conventions` covers tests once interface files are declared.)*
 
 A structural violation of either architecture section is a **blocking** review finding, not a deferrable nicety.
 
@@ -29,10 +29,10 @@ A structural violation of either architecture section is a **blocking** review f
 
 ## Testing
 
-- **Tests are grouped by module** — each module's scenarios and DSL live in `tests/<module>/`: the DSL in `dsl.py`, the scenarios in one or more files named for what they cover. Only test code several modules use sits at the `tests/` root.
-- **A scenario drives one module through its seam** — **given** preconditions inside the system, **when** an external action through the seam, **then** assertions. **when → then** may repeat to assert an intermediate state.
-- **Each `then` reads the world or the state, never both** — the **world** is everything that crossed the boundary (vendor calls, messages, stdout, exit code); the **state** is what the system stored.
-- **The test DSL speaks the domain** — the `given`/`when`/`then` helpers in the module's `dsl.py` read in [`GLOSSARY.md`](GLOSSARY.md) vocabulary, conjugated by role: **given** future, **when** present, **then** past. *(The mechanical rules — `test_when_` naming, given/when/then usage, assert-only-via-`then`, no `_`-prefixed package imports in `tests/`, mocks via pytest-mock — are enforced by the hub's `check-test-conventions` Shared check and ruff.)*
-- **Tests import the package only through its declared seams** — declare each module's seam file in `pyproject.toml`: `[tool.check-test-conventions]`, `seams = ["<pkg>.<module>.seam"]`. *(Enforced by `check-test-conventions` once at least one seam is declared.)*
+- **Tests are grouped by deep module** — each one's scenarios and DSL live in `tests/<module>/`: the DSL in `dsl.py`, the scenarios in one or more files named for what they cover. Only test code several deep modules use sits at the `tests/` root.
+- **A scenario drives one deep module through its interface** — **given** preconditions inside the system, **when** an external action through that interface, **then** assertions. **when → then** may repeat to assert an intermediate state.
+- **Each `then` reads the world or the state, never both** — the **world** is everything that went outside (vendor calls, messages, stdout, exit code); the **state** is what the system stored.
+- **The test DSL speaks the domain** — the `given`/`when`/`then` helpers in the deep module's `dsl.py` read in [`GLOSSARY.md`](GLOSSARY.md) vocabulary, conjugated by role: **given** future, **when** present, **then** past. *(The mechanical rules — `test_when_` naming, given/when/then usage, assert-only-via-`then`, no `_`-prefixed package imports in `tests/`, mocks via pytest-mock — are enforced by the hub's `check-test-conventions` Shared check and ruff.)*
+- **Tests import the package only through its declared interfaces** — declare each deep module's interface file in `pyproject.toml`: `[tool.check-test-conventions]`, `seams = ["<pkg>.<module>.interface"]`. *(Enforced by `check-test-conventions` once at least one is declared.)*
 - **Tests are domain scenarios** — assert what the system *does*. Never test an internal helper in isolation, and put conditions that always co-occur under a single `given`.
 - **Mock the dependency, not our own code** *(hard factory rule)* — mock only the **external dependencies** our code calls (the SDK, subprocess, HTTP client), **never our own adapter functions**. The adapters then run for real and are covered **indirectly** by the scenarios; there are **no dedicated adapter tests**. Mocking an adapter function hides its bugs and leaves it uncovered. Coverage omits only composition roots, never the adapters. **A mock behaves like the real dependency**: take what it returns, raises or writes from a recorded response or the dependency's docs or types; a mock that drifts from them passes against behaviour that doesn't exist.

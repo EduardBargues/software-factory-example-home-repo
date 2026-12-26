@@ -11,7 +11,7 @@ RATCHET_LIST = ENGINE / "unmigrated-tests.json"
 NODE_TEST_FILE = re.compile(
     r"(^|/)test/.*\.[cm]?[jt]s$|(^|/)test-[^/]*\.[cm]?[jt]s$|(^|[/._-])test\.[cm]?[jt]s$"
 )
-SEAM_FILE = "seam.ts"
+INTERFACE_FILE = "interface.ts"
 TEST_RUNNER = "node:test"
 TEST_FUNCTIONS = ("test", "it")
 TEST_MODIFIERS = ("only", "skip", "todo", "expectFailure")
@@ -102,21 +102,21 @@ def is_allowed(target: str, name: str, module: str) -> bool:
         return target == TEST_RUNNER
     imported = posixpath.normpath(posixpath.join(posixpath.dirname(name), target))
     is_dsl = posixpath.dirname(imported) == module and DSL_FILE.search(imported) is not None
-    return is_dsl or imported == f"{module}/{SEAM_FILE}"
+    return is_dsl or imported == f"{module}/{INTERFACE_FILE}"
 
 
 def check_module(code: list[Token], name: str) -> list[str]:
     path = f"{ENGINE}/{name}"
     module = name.partition("/tests/")[0]
-    seam = f"{module}/{SEAM_FILE}"
+    interface = f"{module}/{INTERFACE_FILE}"
     errors = [
-        f"{path}:{line}: import only {TEST_RUNNER}, the module's DSL and its seam "
-        f"({ENGINE}/{seam}), not '{target}'"
+        f"{path}:{line}: import only {TEST_RUNNER}, the module's DSL and its interface "
+        f"({ENGINE}/{interface}), not '{target}'"
         for line, target, _ in imports(code)
         if not is_allowed(target, name, module)
     ]
-    if seam not in engine_files():
-        errors.append(f"{path}:1: the module has no seam file; add {ENGINE}/{seam}")
+    if interface not in engine_files():
+        errors.append(f"{path}:1: the module has no interface file; add {ENGINE}/{interface}")
     return errors
 
 

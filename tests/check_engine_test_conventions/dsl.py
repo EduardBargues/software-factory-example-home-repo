@@ -18,10 +18,10 @@ class _Given:
         scenario: Scenario,
         *,
         files: dict[str, str],
-        seams: list[str],
+        interfaces: list[str],
         unmigrated: list[str] | None = None,
     ) -> None:
-        scenario.write({str(ENGINE / seam): "export {};\n" for seam in seams})
+        scenario.write({str(ENGINE / interface): "export {};\n" for interface in interfaces})
         scenario.write({str(ENGINE / name): text for name, text in files.items()})
         scenario.write({str(RATCHET_LIST): ratchet_text(unmigrated or [])})
         scenario.commit()
@@ -29,7 +29,7 @@ class _Given:
     def an_engine_without_a_ratchet_list(
         self, scenario: Scenario, *, files: dict[str, str]
     ) -> None:
-        self.an_engine(scenario, files=files, seams=[])
+        self.an_engine(scenario, files=files, interfaces=[])
         scenario.git("rm", "-q", str(RATCHET_LIST))
         scenario.git("commit", "-q", "-m", "change")
 
