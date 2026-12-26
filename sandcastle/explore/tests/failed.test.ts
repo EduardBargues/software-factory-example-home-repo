@@ -1,0 +1,31 @@
+import { test } from "node:test";
+import { given, when, outcome as then } from "../dsl.ts";
+
+test("when the agent's report contradicts itself", {
+  expectFailure: /not implemented/,
+}, async (t) => {
+  const scenario = given.an_open_ticket_will_be_explored(t);
+  given.the_agent_will_contradict_itself(scenario);
+  await when.the_ticket_is_explored(scenario);
+  then.it_failed(scenario, {
+    reason: "invalid-report",
+    errors: ["verdict.value: easy-call contradicts readiness.ready=false"],
+  });
+  then.the_ticket_got_no_comment(scenario);
+});
+
+test("when GitHub fails", { expectFailure: /not implemented/ }, async (t) => {
+  const scenario = given.an_open_ticket_will_be_explored(t);
+  given.github_will_fail(scenario, "503 Service Unavailable");
+  await when.the_ticket_is_explored(scenario);
+  then.it_failed(scenario, { reason: "github-failed", error: "503 Service Unavailable" });
+  then.the_ticket_got_no_comment(scenario);
+});
+
+test("when Claude fails", { expectFailure: /not implemented/ }, async (t) => {
+  const scenario = given.an_open_ticket_will_be_explored(t);
+  given.claude_will_fail(scenario, "usage limit reached");
+  await when.the_ticket_is_explored(scenario);
+  then.it_failed(scenario, { reason: "claude-failed", error: "usage limit reached" });
+  then.the_ticket_got_no_comment(scenario);
+});

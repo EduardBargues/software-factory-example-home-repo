@@ -23,12 +23,12 @@ It is one of three **altitudes** — keep them distinct, and don't demand one's 
 - **map / epic** ([`wayfinder`](../../.claude/skills/wayfinder/SKILL.md)) — a low-res index of a large
   effort, decomposed into tickets wired with blocking edges.
 
-## Size — one behaviour, one seam, one PR
+## Size — one behaviour, one module, one PR
 
 - **behaviour** — one thing the system does, stateable as a **single user-facing verb**. If you can
   only describe it as a chain ("poll *and* resolve *and* open *and* register"), each link is a
   candidate behaviour.
-- **seam** — one place the change lives. Touching several layers (adapter + domain + entry point)
+- **module** — one place the change lives. Touching several layers (adapter + domain + entry point)
   for *separate* reasons is a split signal.
 - **PR** — implementable and reviewable in a single pass; a handful of files, not a sprawl.
 
@@ -74,8 +74,8 @@ Every build ticket has:
 Two rules across all of it:
 
 - **Domain language** — glossary terms, one word per concept, no synonyms (see [`GLOSSARY.md`](../../GLOSSARY.md)).
-- **No file paths or code** — they go stale. The one exception is a prototype-sourced decision snippet
-  (state machine, schema, type shape) inlined with a one-line note that it came from a prototype.
+- **No file paths or code** — they go stale. The one exception is a decision snippet from a prototype or a
+  module interface design (state machine, schema, types) inlined with a one-line note of its origin.
 
 A **frontier** ticket (about to be built) additionally carries a short **Design / decisions** section:
 the settled choices a run must honour.
