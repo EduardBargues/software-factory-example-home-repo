@@ -45,12 +45,12 @@ Each part below is a field of the explore report schema; use these names exactly
 
   When too big, put the proposed split, with its blocking edges, in `risks`.
 - **`readiness`** — `readiness.ready` is true only when the ticket meets the ticket-quality bar: a clear user-facing *what to build*, verifiable acceptance criteria, out-of-scope named, settled decisions where they matter, glossary terms, and no stale file paths. Otherwise list each missing piece in `readiness.gaps` (at least one, at most 5). A thin or ambiguous ticket is not ready: it needs a human to grill it into shape, not your guess.
-- **`risks`** — up to 5 things a human must settle before implement starts: an open question, a cost to accept, a prerequisite that hasn't landed. Empty when there are none. A note that needs no decision (a side effect to expect, something to check after the change) goes in `blast_radius.note` or `door.note`.
+- **`risks`** — up to 5 things a human must settle before implement starts: an open question, a cost to accept. Empty when there are none. A note that needs no decision (a side effect to expect, something to check after the change) goes in `blast_radius.note` or `door.note`.
 - **`duplicates`** — up to 5 tickets this one likely duplicates, from step 3, each a `ticket` reference (`#12`) and a `reason` naming the shared root cause; empty when none. You never close a ticket or mark it as a duplicate: a human does that after confirming.
 - **`verdict`** — `verdict.value` is one of:
   - `easy-call`: well-scoped, ready, ONE small PR, low risk, two-way door. Requires `readiness.ready` true and `risks` empty.
   - `needs-a-human`: judgment, ambiguity, security sensitivity, not ready, a decision left in `risks`, too big (the split is in `risks`), or a likely duplicate (any entry in `duplicates`).
-  - `blocked`: missing information or a hard blocker.
+  - `blocked`: missing information or a hard blocker, such as a prerequisite that hasn't landed.
 
   `verdict.reason` says why; for `blocked`, what is needed.
 
