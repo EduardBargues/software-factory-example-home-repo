@@ -113,7 +113,7 @@ export const exploreReportSchema = shape.superRefine((r, ctx) => {
 export type ExploreReport = z.infer<typeof exploreReportSchema>;
 
 export type ExploreResult =
-  | { ok: true; comment: string; verdict: Verdict }
+  | { ok: true; report: ExploreReport; comment: string; verdict: Verdict }
   | { ok: false; errors: string[] };
 
 const verdictIs = (rule: Record<string, unknown>) => ({
@@ -182,5 +182,6 @@ export function buildExploreReport(stdout: string, opts: CheckerOptions = {}): E
   if (!checked.success) return { ok: false, errors: zodErrors(checked.error) };
   const leaks = leakErrors(checked.data, opts);
   if (leaks.length) return { ok: false, errors: leaks };
-  return { ok: true, comment: renderReport(checked.data), verdict: checked.data.verdict.value };
+  const report = checked.data;
+  return { ok: true, report, comment: renderReport(report), verdict: report.verdict.value };
 }

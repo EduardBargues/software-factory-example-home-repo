@@ -1,9 +1,7 @@
 import { test } from "node:test";
 import { given, when, outcome as then } from "../dsl.ts";
 
-test("when the agent's report contradicts itself", {
-  expectFailure: /not implemented/,
-}, async (t) => {
+test("when the agent's report contradicts itself", async (t) => {
   const scenario = given.an_open_ticket_will_be_explored(t);
   given.the_agent_will_contradict_itself(scenario);
   await when.the_ticket_is_explored(scenario);
@@ -14,7 +12,7 @@ test("when the agent's report contradicts itself", {
   then.the_ticket_got_no_comment(scenario);
 });
 
-test("when GitHub fails", { expectFailure: /not implemented/ }, async (t) => {
+test("when GitHub fails", async (t) => {
   const scenario = given.an_open_ticket_will_be_explored(t);
   given.github_will_fail(scenario, "503 Service Unavailable");
   await when.the_ticket_is_explored(scenario);
@@ -22,7 +20,7 @@ test("when GitHub fails", { expectFailure: /not implemented/ }, async (t) => {
   then.the_ticket_got_no_comment(scenario);
 });
 
-test("when Claude fails", { expectFailure: /not implemented/ }, async (t) => {
+test("when Claude fails", async (t) => {
   const scenario = given.an_open_ticket_will_be_explored(t);
   given.claude_will_fail(scenario, "usage limit reached");
   await when.the_ticket_is_explored(scenario);

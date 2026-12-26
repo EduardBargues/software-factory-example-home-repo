@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import { given, when, outcome as then } from "../dsl.ts";
 
-test("when the repo is not supported", { expectFailure: /not implemented/ }, async (t) => {
+test("when the repo is not supported", async (t) => {
   const scenario = given.an_open_ticket_will_be_explored(t);
   given.the_ticket_will_be_in_the_repo(scenario, "acme/unknown");
   await when.the_ticket_is_explored(scenario);
@@ -12,7 +12,7 @@ test("when the repo is not supported", { expectFailure: /not implemented/ }, asy
   then.the_ticket_got_no_comment(scenario);
 });
 
-test("when the ticket does not exist", { expectFailure: /not implemented/ }, async (t) => {
+test("when the ticket does not exist", async (t) => {
   const scenario = given.an_open_ticket_will_be_explored(t);
   given.the_ticket_will_not_exist(scenario);
   await when.the_ticket_is_explored(scenario);
@@ -20,7 +20,7 @@ test("when the ticket does not exist", { expectFailure: /not implemented/ }, asy
   then.the_ticket_got_no_comment(scenario);
 });
 
-test("when the ticket is closed", { expectFailure: /not implemented/ }, async (t) => {
+test("when the ticket is closed", async (t) => {
   const scenario = given.an_open_ticket_will_be_explored(t);
   given.the_ticket_will_be_closed(scenario);
   await when.the_ticket_is_explored(scenario);
@@ -28,7 +28,7 @@ test("when the ticket is closed", { expectFailure: /not implemented/ }, async (t
   then.the_ticket_got_no_comment(scenario);
 });
 
-test("when another open ticket blocks it", { expectFailure: /not implemented/ }, async (t) => {
+test("when another open ticket blocks it", async (t) => {
   const scenario = given.an_open_ticket_will_be_explored(t);
   const blocker = { repo: "acme/shop", number: 7 };
   given.the_ticket_will_be_blocked_by(scenario, blocker);
@@ -37,7 +37,7 @@ test("when another open ticket blocks it", { expectFailure: /not implemented/ },
   then.the_ticket_got_no_comment(scenario);
 });
 
-test("when the local factory owns the ticket", { expectFailure: /not implemented/ }, async (t) => {
+test("when the local factory owns the ticket", async (t) => {
   const scenario = given.an_open_ticket_will_be_explored(t);
   given.the_ticket_will_carry(scenario, "sf:local");
   await when.the_ticket_is_explored(scenario);
