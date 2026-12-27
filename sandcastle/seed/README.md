@@ -40,7 +40,7 @@ Everything goes through the one seed; it passes your arguments to the engine:
 
 ```bash
 ./.sandcastle/start.sh explore <issue-number>                    # DRY RUN: prints the verdict, posts nothing
-./.sandcastle/start.sh explore <issue-number> --post             # also comments, applies sf:local + verdict:*, and agent:implement on easy-call
+./.sandcastle/start.sh explore <issue-number> --post             # also comments, applies sf:local + verdict:*, and agent:implement on easy-call (not for protected paths)
 ./.sandcastle/start.sh explore <issue-number> --repo owner/name  # cross-repo
 
 ./.sandcastle/start.sh poll                      # watch this repo every 60s; Ctrl-C to stop
