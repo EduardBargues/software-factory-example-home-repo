@@ -67,3 +67,10 @@ def test_when_only_a_python_test_changed(scenario: Scenario) -> None:
     result = when.the_changes_are_graded(scenario)
     then.there_was_nothing_to_grade(result, because=NO_CHANGE)
     then.the_working_tree_was_unchanged(scenario)
+
+
+def test_when_an_untracked_link_points_nowhere(scenario: Scenario) -> None:
+    given.an_untracked_link_to_nowhere(scenario)
+    result = when.the_changes_are_graded(scenario)
+    then.there_was_nothing_to_grade(result, because=NO_CHANGE)
+    then.the_working_tree_was_unchanged(scenario)

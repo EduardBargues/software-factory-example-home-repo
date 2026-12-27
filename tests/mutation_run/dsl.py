@@ -247,6 +247,10 @@ class _Given:
         ENGINE_PRICE.write_text(text.replace("a ||", "a &&"), encoding="utf-8")
         scenario.commit()
 
+    def an_untracked_link_to_nowhere(self, scenario: Scenario) -> None:
+        self._an_engine_on_a_branch(scenario, test="total(100)")
+        ENGINE_STOCK.symlink_to("missing.ts")
+
     def an_untracked_engine_file_no_test_runs(self, scenario: Scenario) -> None:
         self._an_engine_on_a_branch(scenario, test="assert.equal(total(100), 105)")
         scenario.write({str(ENGINE_STOCK): ENGINE_REFUND})

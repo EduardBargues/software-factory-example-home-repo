@@ -35,5 +35,5 @@ def _untracked(repo: Path) -> dict[str, list[int]]:
     return {
         name: list(range(1, len((repo / name).read_bytes().splitlines()) + 1))
         for name in names.split("\0")
-        if name
+        if name and (repo / name).is_file()
     }
