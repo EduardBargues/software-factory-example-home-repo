@@ -6,6 +6,7 @@ from checks.python.deep_modules import (
     is_inside,
     outermost_interface,
     package_root,
+    past_interface,
 )
 
 
@@ -32,4 +33,4 @@ def import_error(name: str, shown: str) -> str | None:
         )
     if is_inside(name, interface):
         return None
-    return f"import the deep module only through '{interface}', not {shown}"
+    return past_interface(interface, shown)

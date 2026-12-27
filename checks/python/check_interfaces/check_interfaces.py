@@ -6,13 +6,14 @@ from pathlib import Path
 from checks.common.git_base import git
 from checks.python.deep_modules import (
     INTERFACE_FILE,
+    TESTS,
     imported_names,
     is_inside,
     outermost_interface,
     package_root,
+    past_interface,
 )
 
-TESTS = "tests"
 FAKES = f"{TESTS}.fakes"
 COMPOSITION_ROOT = "__main__.py"
 DSL_FILE = re.compile(r"(^|_)dsl\.py$")
@@ -58,7 +59,7 @@ def import_error(name: str, shown: str, path: Path, *, is_root: bool) -> str | N
         return None
     if not is_root and interface == outermost_interface(root, package):
         return None
-    return f"import the deep module only through '{interface}', not {shown}"
+    return past_interface(interface, shown)
 
 
 def check_imports(path: Path, tree: ast.Module) -> Iterator[str]:

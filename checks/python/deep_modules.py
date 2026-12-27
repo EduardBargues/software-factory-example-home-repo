@@ -2,6 +2,7 @@ import ast
 from collections.abc import Sequence
 from pathlib import Path
 
+TESTS = "tests"
 INTERFACE = "interface"
 INTERFACE_FILE = f"{INTERFACE}.py"
 IMPORT_ROOTS = (Path(), Path("src"))
@@ -23,7 +24,7 @@ def imported_names(
 
 
 def package_root(package: str) -> Path | None:
-    if package == "tests":
+    if package == TESTS:
         return None
     for root in IMPORT_ROOTS:
         if any((root / package).rglob(INTERFACE_FILE)):
@@ -40,3 +41,7 @@ def outermost_interface(root: Path, parts: Sequence[str]) -> str | None:
 
 def is_inside(name: str, interface: str) -> bool:
     return name == interface or name.startswith(f"{interface}.")
+
+
+def past_interface(interface: str, shown: str) -> str:
+    return f"import the deep module only through '{interface}', not {shown}"
