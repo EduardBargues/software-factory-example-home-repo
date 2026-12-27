@@ -141,3 +141,15 @@ test("when the whole report is filed, the run summary links the retro ticket", a
     posted: true,
   });
 });
+
+test("when GitHub times out with an HTML page, the reason leaves the page out", async (t) => {
+  const scenario = given.a_report_to_file(t, "One catch.");
+  given.a_proposal(scenario, { title: "Lint bans bare except" });
+  given.github_times_out_with_a_page(scenario, { after: 2 });
+  await when.the_report_is_filed(scenario);
+  then.filing_stopped(scenario, {
+    posted: [RETRO_TICKET],
+    maybePosted: "Lint bans bare except",
+    reason: `can't file "Lint bans bare except": 504 with an HTML page`,
+  });
+});

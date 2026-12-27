@@ -103,7 +103,8 @@ function failureOf(error: unknown): Failure {
   if (!(error instanceof Error && "status" in error)) return { outcome: "rejected", reason };
   if (!("response" in error && error.response)) return { outcome: "unknown", reason };
   const outcome = Number(error.status) >= 500 ? "unknown" : "rejected";
-  return { outcome, reason: `${error.status} ${reason}` };
+  const answer = reason.startsWith("<") ? "with an HTML page" : reason;
+  return { outcome, reason: `${error.status} ${answer}` };
 }
 
 async function sendAgainAfter<T>(
