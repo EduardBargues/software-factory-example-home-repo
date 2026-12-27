@@ -93,6 +93,9 @@ The PR stays a **draft** while any marker is left, so `main` only gets working c
 - **One PR's worth of work**: the implementation continues on this branch with the `tdd` skill. An implement run that designed the interface alone does this in the same run.
 - **More than that**: the draft is only the agreed design. Split the work into tickets, each carrying its own types and scenarios, and each merged as its own small, working PR. Close the draft once every scenario has moved to a ticket.
 
-A PR that creates a new interface is a **one-way door**: say so under its Merge Danger, because later code builds on it.
+Under the PR's Merge Danger, the door follows from the interface:
+
+- **A deep module's interface, created or changed**: a **one-way door**, because later code builds on it. The PR adds or edits the scenarios that back it.
+- **Any other interface**: a two-way door, unless it breaks a consumer outside the repo. List it under `## Interface choices`.
 
 Done when the draft PR is open and the ticket links to it.
