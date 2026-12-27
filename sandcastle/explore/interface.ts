@@ -8,6 +8,7 @@ export type AgentRequest = {
   prompt: string;
   model: string;
   allowedTools: readonly string[];
+  maxTurns: number;
   jsonSchema: string;
 };
 

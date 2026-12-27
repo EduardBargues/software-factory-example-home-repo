@@ -1,4 +1,4 @@
 {
-  "line_percent": 63.42,
-  "composition_roots": ["task-skills-cli.ts"]
+  "line_percent": 64.07,
+  "composition_roots": ["claude-settings-cli.ts", "task-skills-cli.ts"]
 }

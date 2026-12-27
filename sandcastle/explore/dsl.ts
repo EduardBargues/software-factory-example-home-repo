@@ -6,7 +6,14 @@ import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import type { ExploreReport, Verdict } from "../explore-report.ts";
 import { explore } from "./interface.ts";
-import type { Dependencies, Exploration, Failure, Refusal, TicketRef } from "./interface.ts";
+import type {
+  AgentRequest,
+  Dependencies,
+  Exploration,
+  Failure,
+  Refusal,
+  TicketRef,
+} from "./interface.ts";
 
 type Ticket = {
   ref: TicketRef;
@@ -22,7 +29,13 @@ type World = {
   comments: string[];
   githubError?: string;
   refusedLabel?: string;
-  agent: { answer: string; error?: string; ticket?: string; otherTickets?: string };
+  agent: {
+    answer: string;
+    error?: string;
+    ticket?: string;
+    otherTickets?: string;
+    request?: AgentRequest;
+  };
   exploration?: Exploration;
 };
 
@@ -135,7 +148,8 @@ export const given = {
     };
     const dependencies: Dependencies = {
       github: githubServing(world),
-      claude: async () => {
+      claude: async (request) => {
+        world.agent.request = request;
         if (world.agent.error) throw new Error(world.agent.error);
         world.agent.ticket = readFileSync(join(checkout, ".factory/ticket.md"), "utf8");
         world.agent.otherTickets = readFileSync(join(checkout, ".factory/tickets.md"), "utf8");
@@ -241,6 +255,10 @@ export const outcome = {
 
   the_agent_was_given_the_other_tickets(scenario: Scenario, ...headings: string[]): void {
     assert.deepEqual(scenario.world.agent.otherTickets?.match(/(?<=^## ).*/gm), headings);
+  },
+
+  the_agent_ran_with(scenario: Scenario, settings: Partial<AgentRequest>): void {
+    assert.partialDeepStrictEqual(scenario.world.agent.request, settings);
   },
 
   the_ticket_got_one_comment_with(scenario: Scenario, ...texts: string[]): void {

@@ -72,3 +72,13 @@ test("when the ticket that blocked it is closed", async (t) => {
   then.it_was_explored_with_the_whole_report(scenario, "easy-call");
   then.the_ticket_got_one_comment_with(scenario, "VERDICT: easy-call");
 });
+
+test("when the agent starts, it gets the cloud settings for explore", async (t) => {
+  const scenario = given.an_open_ticket_will_be_explored(t);
+  await when.the_ticket_is_explored(scenario);
+  then.the_agent_ran_with(scenario, {
+    model: "claude-haiku-5-5",
+    allowedTools: ["Read", "Grep", "Glob", "Skill"],
+    maxTurns: 40,
+  });
+});

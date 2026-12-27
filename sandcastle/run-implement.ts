@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
 import { firstLineOf, messageOf, preservedWorktreeOf } from "./errors.ts";
 import { gh } from "./gh.ts";
+import { settingsOrExit } from "./local-settings.ts";
 import { recordRunOnExit, repoOf } from "./run-summary.ts";
 import {
   HUB_HOOKS_REF,
@@ -18,10 +19,8 @@ import {
 } from "./sandbox-provisioning.ts";
 import { protectedPathsTouched } from "./protected-paths.ts";
 
-const MODEL = process.env.SANDCASTLE_IMPLEMENT_MODEL ?? "claude-opus-5-6";
+const SETTINGS = settingsOrExit("implement");
 const STACK = "python";
-
-const MAX_TURNS = Number(process.env.SANDCASTLE_IMPLEMENT_MAX_TURNS ?? 250);
 
 const BOT_NAME = "software-factory";
 const BOT_EMAIL = "software-factory@users.noreply.github.com";
@@ -92,7 +91,7 @@ const runRecord = recordRunOnExit({
   task: "implement",
   repo: repoOf(url),
   target: { kind: "issue", number },
-  model: MODEL,
+  model: SETTINGS.model,
   posted: post,
   dir: join(CONFIG_DIR, "logs"),
 });
@@ -127,7 +126,7 @@ if (!haveToken) {
 }
 
 console.error(
-  `[implement] issue #${number} — sandcastle Seatbelt sandbox, model ${MODEL}, branch ${BRANCH}…`,
+  `[implement] issue #${number} — sandcastle Seatbelt sandbox, model ${SETTINGS.model}, branch ${BRANCH}…`,
 );
 
 let provisioning;
@@ -165,14 +164,14 @@ const baseSha = git(["rev-parse", "HEAD"]).trim();
 let result;
 try {
   result = await run({
-    agent: claudeCode(MODEL, {
-      permissionMode: "acceptEdits",
-      maxTurns: MAX_TURNS,
+    agent: claudeCode(SETTINGS.model, {
+      permissionMode: SETTINGS.permissionMode,
+      maxTurns: SETTINGS.maxTurns,
       extraArgs: [
         "--allowedTools",
-        "Read Grep Glob Edit Write Bash Skill",
+        SETTINGS.allowedTools.join(" "),
         "--disallowedTools",
-        "WebFetch WebSearch",
+        SETTINGS.deniedTools.join(" "),
         ...skills.args,
       ],
     }),

@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { homedir } from "node:os";
 import { firstLineOf, messageOf } from "./errors.ts";
 import { gh } from "./gh.ts";
+import { settingsOrExit } from "./local-settings.ts";
 import { postRetro } from "./retro-post.ts";
 import type { Posted } from "./retro-post.ts";
 import { stageRetro, viewPr } from "./retro-stage.ts";
@@ -14,10 +15,8 @@ import { buildRetroReport, retroJsonSchema } from "./retro-report.ts";
 import { recordRunOnExit, repoOf } from "./run-summary.ts";
 import { hubSkills } from "./sandbox-provisioning.ts";
 
-const MODEL = process.env.SANDCASTLE_RETRO_MODEL ?? "claude-opus-5-6";
+const SETTINGS = settingsOrExit("retro");
 const STACK = "python";
-const MAX_TURNS = Number(process.env.SANDCASTLE_RETRO_MAX_TURNS ?? 80);
-
 const HERE = dirname(fileURLToPath(import.meta.url));
 
 const REPO_ROOT = resolve(process.env.SANDCASTLE_TARGET_REPO ?? process.cwd());
@@ -64,7 +63,7 @@ const runRecord = recordRunOnExit({
   task: "retro",
   repo,
   target: { kind: "pr", number: prNumber },
-  model: MODEL,
+  model: SETTINGS.model,
   posted: post,
   dir: LOGS_DIR,
 });
@@ -87,17 +86,17 @@ if (Object.keys(authEnv).length === 0) {
   process.exit(3);
 }
 
-console.error(`[retro] PR #${prNumber} — sandcastle Seatbelt sandbox, model ${MODEL}…`);
+console.error(`[retro] PR #${prNumber} — sandcastle Seatbelt sandbox, model ${SETTINGS.model}…`);
 const skills = hubSkills(HERE);
 const result = await run({
-  agent: claudeCode(MODEL, {
-    permissionMode: "plan",
-    maxTurns: MAX_TURNS,
+  agent: claudeCode(SETTINGS.model, {
+    permissionMode: SETTINGS.permissionMode,
+    maxTurns: SETTINGS.maxTurns,
     extraArgs: [
       "--allowedTools",
-      "Read Grep Glob Skill",
+      SETTINGS.allowedTools.join(" "),
       "--disallowedTools",
-      "Bash Edit Write WebFetch WebSearch NotebookEdit",
+      SETTINGS.deniedTools.join(" "),
       ...skills.args,
       "--json-schema",
       retroJsonSchema,

@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { cloudSettings } from "../claude-settings/interface.ts";
 import { buildExploreReport, exploreJsonSchema } from "../explore-report.ts";
 import type { Verdict } from "../explore-report.ts";
 import { handOffOf, IMPLEMENT_STARTS } from "../hand-off.ts";
@@ -61,10 +62,12 @@ const run: Explore = async (ref, { github: fetch, claude, checkout, supportedRep
     renderTicketIndex(others, ref.number, now()),
   );
 
+  const { model, allowedTools, maxTurns } = cloudSettings("explore");
   const answer = await claudeAnswer(claude, {
     prompt: readFileSync(PROMPT_FILE, "utf8"),
-    model: "claude-haiku-5-5",
-    allowedTools: ["Read", "Grep", "Glob", "Skill"],
+    model,
+    allowedTools,
+    maxTurns,
     jsonSchema: exploreJsonSchema,
   });
   const built = buildExploreReport(answer, { repoRoot: checkout });
