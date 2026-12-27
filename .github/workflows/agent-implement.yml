@@ -123,6 +123,8 @@ jobs:
           done
           pre-commit install --install-hooks
 
+      - uses: EduardBargues/software-factory-example-home-repo/.github/actions/install-mutation-run@v0
+
       - name: Stage the ticket as data
         env:
           ISSUE_TITLE: ${{ github.event.issue.title }}
