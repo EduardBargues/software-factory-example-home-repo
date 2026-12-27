@@ -106,3 +106,15 @@ def test_when_the_code_behind_an_interface_sits_in_a_subfolder(scenario: Scenari
     )
     when.the_check_runs(scenario)
     then.it_passed(scenario)
+
+
+def test_when_the_code_behind_an_interface_sits_in_the_package_file(scenario: Scenario) -> None:
+    given.a_repo(
+        scenario,
+        files={
+            "pkg/orders/interface.py": "from pkg.orders import run\n",
+            "pkg/orders/__init__.py": RULES,
+        },
+    )
+    when.the_check_runs(scenario)
+    then.it_passed(scenario)

@@ -7,7 +7,8 @@ pytestmark = pytest.mark.xfail(strict=True, raises=NotImplementedError)
 
 ENGINE_INTERFACE = "enter the engine only through sandcastle/interface.ts"
 INDEPENDENT = "a use case never imports another use case"
-THIN = "an adapter never imports a use case"
+NO_USE_CASE_IN_ADAPTER = "an adapter never imports a use case"
+NO_USE_CASE_IN_COMMON = "common never imports a use case"
 
 
 @pytest.mark.parametrize(
@@ -94,14 +95,10 @@ def test_when_an_import_names_a_file_not_yet_migrated(scenario: Scenario, path: 
         ("use-cases/shared.ts", "./retro/retro.ts", INDEPENDENT),
         ("use-cases/explore/explore.ts", "../../interface.ts", INDEPENDENT),
         ("adapters/github.ts", "./claude.ts", "an adapter never imports another adapter"),
-        (
-            "adapters/github.ts",
-            "../use-cases/retro/retro.ts",
-            "an adapter never imports a use case",
-        ),
-        ("adapters/github.ts", "../interface.ts", THIN),
-        ("common/settings.ts", "../use-cases/retro/retro.ts", "common never imports a use case"),
-        ("common/settings.ts", "../interface.ts", "common never imports a use case"),
+        ("adapters/github.ts", "../use-cases/retro/retro.ts", NO_USE_CASE_IN_ADAPTER),
+        ("adapters/github.ts", "../interface.ts", NO_USE_CASE_IN_ADAPTER),
+        ("common/settings.ts", "../use-cases/retro/retro.ts", NO_USE_CASE_IN_COMMON),
+        ("common/settings.ts", "../interface.ts", NO_USE_CASE_IN_COMMON),
     ],
 )
 def test_when_a_file_behind_the_interface_imports_what_it_must_not_know(
@@ -145,6 +142,31 @@ def test_when_anything_but_a_dsl_imports_a_fake(scenario: Scenario, path: str) -
 
 
 def test_when_the_check_cannot_read_a_line(scenario: Scenario) -> None:
-    given.an_engine(scenario, files={"poll.ts": "export const run = 1;\n\\\n"})
+    given.an_engine(scenario, files={"poll.ts": 'export const run = 1;\nconst a = "open;\n'})
     when.the_check_runs(scenario)
-    then.it_reported_only(scenario, "poll.ts:2: the check can't read this line")
+    then.it_failed(scenario, saying=["sandcastle/poll.ts:2: the check can't read this line"])
+
+
+@pytest.mark.parametrize(
+    ("target", "shown"),
+    [
+        ("./use-cases/retro/retro.ts", "./use-cases/retro/retro.ts"),
+        ("./use-cases/${task}/file.ts", "./use-cases/"),
+    ],
+)
+def test_when_an_import_past_the_interface_is_a_template(
+    scenario: Scenario, target: str, shown: str
+) -> None:
+    given.an_engine(scenario, files={"local.ts": f"const late = await import(`{target}`);\n"})
+    when.the_check_runs(scenario)
+    then.it_reported_only(scenario, f"local.ts:1: {ENGINE_INTERFACE}, not '{shown}'")
+
+
+@pytest.mark.parametrize("fake", ["github/answers.ts", "answers.json"])
+def test_when_production_code_imports_any_file_among_the_fakes(
+    scenario: Scenario, fake: str
+) -> None:
+    target = f"./tests/fakes/{fake}"
+    given.an_engine(scenario, files={"poll.ts": f'import run from "{target}";\nrun();\n'})
+    when.the_check_runs(scenario)
+    then.it_reported_only(scenario, f"poll.ts:1: only a DSL may import a fake, not '{target}'")

@@ -167,3 +167,15 @@ def test_when_a_test_file_imports_past_an_interface_it_is_left_to_the_test_check
     given.a_repo(scenario, files={"tests/orders/dsl.py": "from pkg.orders.rules import run\n"})
     when.the_check_runs(scenario)
     then.it_passed(scenario)
+
+
+def test_when_a_script_in_a_modules_folder_imports_past_its_interface(scenario: Scenario) -> None:
+    given.two_deep_modules(scenario)
+    script = 'from pkg.orders.rules import run\n\nif __name__ == "__main__":\n    run()\n'
+    given.a_repo(scenario, files={"pkg/orders/cli.py": script})
+    when.the_check_runs(scenario)
+    then.it_reported_only(
+        scenario,
+        "pkg/orders/cli.py:1: import the deep module only through 'pkg.orders.interface', "
+        "not 'run' from 'pkg.orders.rules'",
+    )
