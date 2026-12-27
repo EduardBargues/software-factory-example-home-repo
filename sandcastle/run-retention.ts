@@ -72,7 +72,7 @@ export function keepRun(agentJson: string, transcript: string, end: JobEnd, now:
     duration_ms: agent.duration_ms ?? Math.max(0, now.getTime() - started),
     outcome,
     detail: redactSecrets(detail).text.slice(0, 300),
-    posted: end.posted && outcome !== "failure",
+    posted: end.posted,
     ...usageFromSession(transcript),
   };
   const errors = [...checkRunSummary(summary), ...leakErrors(summary)];

@@ -65,6 +65,11 @@ test("when a comment fails, retro names what it already posted", async (t) => {
     maybePosted: null,
     reason: `can't comment on ${SEEN_BEFORE}: ${REFUSED}`,
   });
+  then.the_run_ended_with(scenario, {
+    outcome: "failure",
+    detail: `filing stopped part-way through ${RETRO_TICKET}: can't comment on ${SEEN_BEFORE}: ${REFUSED}; already posted: ${RETRO_TICKET}`,
+    posted: true,
+  });
 });
 
 test("when GitHub times out on a comment, retro says it may have been created", async (t) => {
@@ -151,5 +156,17 @@ test("when GitHub times out with an HTML page, the reason leaves the page out", 
     posted: [RETRO_TICKET],
     maybePosted: "Lint bans bare except",
     reason: `can't file "Lint bans bare except": 504 with an HTML page`,
+  });
+});
+
+test("when the ticket's title holds HTML, the run summary gets it as plain text", async (t) => {
+  const scenario = given.a_report_to_file(t, "Clean cycle.");
+  given.the_ticket_is_titled(scenario, "Support <details>");
+  given.github_times_out_on_request(scenario, { after: 0 });
+  await when.the_report_is_filed(scenario);
+  then.the_run_ended_with(scenario, {
+    outcome: "failure",
+    detail: `filing failed: ${TIMED_OUT}; may have been created: Retro: #7 "Support details"`,
+    posted: false,
   });
 });

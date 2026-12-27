@@ -102,7 +102,7 @@ export const given = {
   a_report_to_file(t: TestContext, summary: string): FilingScenario {
     return {
       ...given.a_report(summary),
-      origin: ORIGIN,
+      origin: { ...ORIGIN },
       github: fakeGithub(t, [
         "GET issues",
         "POST issues",
@@ -115,6 +115,15 @@ export const given = {
 
   a_report_without_proposals(t: TestContext, summary: string): FilingScenario {
     return given.a_report_to_file(t, summary);
+  },
+
+  the_pr_names_no_ticket(scenario: FilingScenario): void {
+    scenario.origin = { ...scenario.origin, ticket: null };
+  },
+
+  the_ticket_is_titled({ origin }: FilingScenario, title: string): void {
+    assert.ok(origin.ticket);
+    origin.ticket = { ...origin.ticket, title };
   },
 
   github_is_unreachable({ github }: FilingScenario, { sends }: { sends: number }): void {

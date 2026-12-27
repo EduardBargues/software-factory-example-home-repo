@@ -153,7 +153,8 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   repo, ticket or PR, model, start time, duration, outcome (`verdict`, `committed`, `pr-opened`,
   `review-ready`, `review-blocked` or `failure`) with its detail, whether it posted, and the token
   figures summed from the session transcript (and cost when the transcript reports it). A run that
-  exits non-zero, or dies before it ends, records `failure`. The session transcript goes beside it as
+  exits non-zero, or dies before it ends, records `failure`. A retro whose filing stops part-way records
+  `failure` too, but says it posted and links the retro ticket. The session transcript goes beside it as
   `run-<task>-<n>-<started>.jsonl`, trimmed and redacted by `transcript.ts` like a cloud run's. A
   transcript with a secret it cannot redact is not written, and the run says so. Cloud runs write the same schema
   (`runner: "cloud"`) through `run-retention.ts` (+ `run-retention-cli.ts`), used by the hub's
@@ -255,6 +256,7 @@ use-cases/
 └ retro/
   ├ retro.ts                the use case: chains the steps
   ├ stage.ts, file.ts       the steps, one file each
+  ├ tickets.ts              how the retro ticket and its sub-issues read
   └ report.ts               the step that checks the report, and rules that touch no technology
 adapters/
 └ github.ts                 one file per technology (GitHub through Octokit)
@@ -374,7 +376,7 @@ the run before Claude starts.
   PR** — never auto-merge.
 - **retro** ← `.github/workflows/agent-retro.yml`: runs the hub's `retro` task skill over a closed
   factory PR's cycle. Both stage the same inputs in `.factory/retro/` through `retro-stage.ts`
-  (`retro-report-cli.ts stage` in the cloud) and file through `retro-post.ts`. Locally it is a dry run
+  (`retro-report-cli.ts stage` in the cloud) and file through `fileRetroReport` in `interface.ts`. Locally it is a dry run
   unless `--post`; the cloud always files. The cloud has no `.sandcastle/logs/`, so the cycle's local
   runs show as missing there.
 

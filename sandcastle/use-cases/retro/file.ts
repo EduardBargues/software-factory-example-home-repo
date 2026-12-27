@@ -15,15 +15,10 @@ import {
   renderSubIssue,
   renderUnlistedTicket,
   sameTitle,
-} from "../../retro-post.ts";
-import type { Listed, RetroOrigin } from "../../retro-post.ts";
+} from "./tickets.ts";
+import type { Listed, RetroFilingRequest } from "./tickets.ts";
+import { plainLine } from "../../report-core.ts";
 import type { RetroProposal } from "./report.ts";
-
-export type RetroFilingRequest = {
-  origin: RetroOrigin;
-  summary: string;
-  ranked: RetroProposal[];
-};
 
 export type RetroFilingDependencies = { github: typeof fetch };
 
@@ -59,7 +54,7 @@ const notFiled = (reason: string, maybePosted: string | null): RetroFilingResult
   reason,
   runEnd: {
     outcome: "failure",
-    detail: `filing failed: ${reason}${mayHaveBeenCreated(maybePosted)}`,
+    detail: plainLine(`filing failed: ${reason}${mayHaveBeenCreated(maybePosted)}`),
     posted: false,
   },
 });
@@ -106,7 +101,9 @@ export async function fileRetroReport(
     reason,
     runEnd: {
       outcome: "failure",
-      detail: `filing stopped part-way through ${ticket.url}: ${reason}${maybePosted === null ? "" : "; it may have been created"}; already posted: ${posted.join(", ")}`,
+      detail: plainLine(
+        `filing stopped part-way through ${ticket.url}: ${reason}${maybePosted === null ? "" : "; it may have been created"}; already posted: ${posted.join(", ")}`,
+      ),
       posted: true,
     },
   });

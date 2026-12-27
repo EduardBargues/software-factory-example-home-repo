@@ -2,14 +2,17 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { gh } from "./gh.ts";
-import { postRetro } from "./retro-post.ts";
-import type { RetroOrigin } from "./retro-post.ts";
+import { plainLine } from "./report-core.ts";
 import { stageRetro, viewPr } from "./retro-stage.ts";
-import { checkRetroReport, retroJsonSchema } from "./interface.ts";
-import type { CheckedRetroReport } from "./interface.ts";
+import { checkRetroReport, fileRetroReport, retroJsonSchema } from "./interface.ts";
+import type { CheckedRetroReport, RetroOrigin } from "./interface.ts";
 
 const USAGE =
   "usage: retro-report-cli.ts schema | stage <pr> <repo> <origin-file> | post <report-file> <origin-file>";
+
+const writeOutputs = (outputs: Record<string, string | boolean>): void => {
+  for (const [name, value] of Object.entries(outputs)) process.stdout.write(`${name}=${value}\n`);
+};
 
 const [command, ...args] = process.argv.slice(2);
 
@@ -24,6 +27,11 @@ function validated(
   if (result.kind === "invalid") {
     console.error("the retro report is INVALID:");
     for (const e of result.errors) console.error(`  - ${e}`);
+    writeOutputs({
+      outcome: "failure",
+      detail: plainLine(`invalid report: ${result.errors.join("; ")}`),
+      posted: false,
+    });
     process.exit(1);
   }
   return result;
@@ -42,11 +50,18 @@ if (command === "schema") {
   const [reportFile, originFile] = args as [string, string];
   const origin = JSON.parse(readFileSync(originFile, "utf8")) as RetroOrigin;
   const result = validated(reportFile, origin.repo);
-  const posted = postRetro({ origin, summary: result.summary, ranked: result.proposals }, gh);
-  console.error(
-    `filed ${posted.ticket.url} with ${posted.subIssues.length} sub-issues, ${posted.recurred.length} seen before`,
+  const { runEnd, ...filing } = await fileRetroReport(
+    { origin, summary: result.summary, ranked: result.proposals },
+    { github: fetch },
   );
-  process.stdout.write(`${posted.ticket.url}\n`);
+  console.error(runEnd.detail);
+  writeOutputs({
+    "ticket-url": filing.kind === "not-filed" ? "" : filing.ticket.url,
+    outcome: runEnd.outcome,
+    detail: runEnd.detail,
+    posted: runEnd.posted,
+  });
+  if (filing.kind !== "filed") process.exitCode = 1;
 } else {
   console.error(USAGE);
   process.exit(2);

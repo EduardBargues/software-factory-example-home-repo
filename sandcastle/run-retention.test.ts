@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -93,18 +93,19 @@ test("a finished run keeps a valid cloud summary with the result event's usage",
   assert.ok(!kept.transcript.text.includes(FAKE.github));
 });
 
-test("an agent or job that did not succeed is a failure that posted nothing", () => {
+test("an agent or job that did not succeed is a failure, and says whether it posted", () => {
+  const unposted = end({ posted: false });
   const cases: [string, JobEnd, string][] = [
-    [agent({ exit_code: 1 }), end(), "the agent exited with code 1"],
+    [agent({ exit_code: 1 }), unposted, "the agent exited with code 1"],
     [
       agent({ exit_code: undefined, duration_ms: undefined }),
-      end(),
+      unposted,
       "the agent did not finish (timed out or cancelled)",
     ],
     [agent(), end({ outcome: "" }), "the job reported no outcome"],
     [
       agent(),
-      end({ outcome: "failure", detail: "no valid explore report" }),
+      end({ outcome: "failure", detail: "no valid explore report", posted: false }),
       "no valid explore report",
     ],
     [
@@ -118,8 +119,14 @@ test("an agent or job that did not succeed is a failure that posted nothing", ()
     assert.ok(kept.ok, detail);
     assert.equal(kept.summary.outcome, "failure");
     assert.equal(kept.summary.detail, detail);
-    assert.equal(kept.summary.posted, false);
+    assert.equal(kept.summary.posted, e.posted);
   }
+  const partly = "filing stopped part-way";
+  const stopped = end({ outcome: "failure", detail: partly, posted: true, jobStatus: "failure" });
+  const kept = keepRun(agent(), transcript, stopped, NOW);
+  assert.ok(kept.ok);
+  assert.equal(kept.summary.detail, partly);
+  assert.equal(kept.summary.posted, true);
   const timedOut = keepRun(agent({ exit_code: undefined, duration_ms: undefined }), "", end(), NOW);
   assert.ok(timedOut.ok);
   assert.equal(timedOut.summary.duration_ms, 300_000);
@@ -201,4 +208,26 @@ test("the kept transcript drops the duplicate tool result copy and opaque thinki
   const kept = keepRun(agent(), JSON.stringify(user), end(), NOW);
   assert.ok(kept.ok);
   assert.ok(!kept.transcript.text.includes("tool_use_result"));
+});
+
+test("the cloud's step for an invalid retro report says why, as plain text for the kept summary", () => {
+  const dir = mkdtempSync(join(tmpdir(), "retro-report-"));
+  const [report, origin] = [join(dir, "report.json"), join(dir, "origin.json")];
+  writeFileSync(report, "<p>\nnot json");
+  writeFileSync(origin, JSON.stringify({ repo: "acme/shop" }));
+  const cli = join(HERE, "retro-report-cli.ts");
+  const step = spawnSync(process.execPath, [cli, "post", report, origin], { encoding: "utf8" });
+  assert.equal(step.status, 1);
+  const [outcome, detail = "", posted] = step.stdout.split("\n");
+  assert.equal(outcome, "outcome=failure");
+  assert.match(detail, /^detail=invalid report: the agent output is not valid JSON \([^<>]*\)$/);
+  assert.equal(posted, "posted=false");
+});
+
+test("the cloud's retro step refuses a call it does not know, with its usage", () => {
+  const cli = join(HERE, "retro-report-cli.ts");
+  const step = spawnSync(process.execPath, [cli, "post"], { encoding: "utf8" });
+  assert.equal(step.status, 2);
+  assert.equal(step.stdout, "");
+  assert.match(step.stderr, /^usage: retro-report-cli\.ts /);
 });

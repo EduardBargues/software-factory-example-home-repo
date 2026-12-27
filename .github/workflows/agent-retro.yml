@@ -84,9 +84,9 @@ jobs:
         if: always()
         uses: EduardBargues/software-factory-example-home-repo/.github/actions/keep-run@v0
         with:
-          outcome: ${{ steps.post.outputs.ticket-url != '' && 'report' || 'failure' }}
-          detail: ${{ steps.post.outputs.ticket-url || 'no retro ticket filed' }}
-          posted: ${{ steps.post.outcome == 'success' }}
+          outcome: ${{ steps.post.outputs.outcome || 'failure' }}
+          detail: ${{ steps.post.outputs.detail || 'no retro ticket filed' }}
+          posted: ${{ steps.post.outputs.posted == 'true' }}
           job-status: ${{ job.status }}
 
   record:
