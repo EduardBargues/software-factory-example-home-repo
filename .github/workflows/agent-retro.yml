@@ -88,3 +88,18 @@ jobs:
           detail: ${{ steps.post.outputs.ticket-url || 'no retro ticket filed' }}
           posted: ${{ steps.post.outcome == 'success' }}
           job-status: ${{ job.status }}
+
+  record:
+    needs: retro
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Write the ticket record
+        uses: EduardBargues/software-factory-example-home-repo/.github/actions/ticket-record@v0
+        with:
+          pr: ${{ github.event.pull_request.number }}
+          github-token: ${{ github.token }}

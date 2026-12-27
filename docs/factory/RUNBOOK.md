@@ -40,6 +40,7 @@ ticket published (drafted)
 | review | `agent-review.yml` (a thin caller of the hub's `agent-review.yml`) | `review` | `pull_request: labeled` | marks the PR ready, or labels it `review:changes-required` and keeps it draft |
 | merge | — | — | human | — |
 | retro | `agent-retro.yml` (a thin caller of the hub's `agent-retro.yml`) | `retro` | `pull_request: closed` on an `agent/implement/` branch, merged or not | files the retro ticket, with a sub-issue for each proposal worth building |
+| record | the `record` job in the hub's `agent-retro.yml` | — (plain code) | the retro ended, even if it failed | writes the **ticket record** to `ticket-records.jsonl` on the child repo's `metrics` branch |
 
 To run a stage by hand, run its task skill in a Claude Code session (`/explore <ticket>`, `/implement <ticket>`, `/review <branch or PR>`, `/retro <PR or ticket>`, or `/retro` alone for the current session) from the home repo, or from a child repo with the home repo added.
 
@@ -50,6 +51,7 @@ A human always starts a ticket by applying `agent:explore` ([ADR-0020](../adr/00
 - Explore and implement skip a ticket with open blockers and say so in a comment. Once they close, remove the stage's label and add it again. Implement fails when it can't read the blockers.
 - A ticket labelled `sf:local` belongs to the **local factory**, so the cloud tasks skip it silently (see [`sandcastle/README.md`](../../sandcastle/README.md)).
 - Labels accumulate as an **audit trail**; they are never removed.
+- When the `record` job fails, rerun it within 30 days, while the ticket's run artifacts exist. A rerun replaces the PR's record ([ADR-0024](../adr/0024-ticket-records-measure-the-factory.md)).
 - **Human merge is the final gate.** Auto-merge is off.
 
 ---
