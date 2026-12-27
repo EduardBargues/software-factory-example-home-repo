@@ -18,6 +18,7 @@ Done when you hold the ticket's title, what to build and its acceptance criteria
 
 Read the repo's `CLAUDE.md` and `GLOSSARY.md`, then make the **smallest** change that correctly implements the ticket.
 
+- Before your first edit, call the Skill tool with "pr" and settle whether the change is one PR or a **PR stack**. For a stack, plan its PRs before you build.
 - Match the surrounding code's conventions and use the `GLOSSARY.md` terms exactly.
 - Write no code comments or docstrings (hub ADR-0011); existing ones are grandfathered, not a convention to match.
 - When the change alters behaviour a test can observe, call the Skill tool with "tdd" before your first edit, then work red → green: run each new test and see it fail before writing the code that passes it.
@@ -36,11 +37,14 @@ The repo's pre-commit hook runs the brakes on every `git commit`. Stage your fil
 - Every commit goes through the hook: keep `--no-verify` and `core.hooksPath` untouched, and leave the brakes and their config as they are.
 - Stage only your change, never `.factory/` (a git-ignored scratch dir).
 
+For a PR stack, commit each PR's work on its own branch.
+
 Done when your change is committed with every brake green and the working tree is clean.
 
 ## 4. Write the PR body
 
-Call the Skill tool with "pr" and write the body with its three sections: **Summary** (the smallest view that makes the change clear), **Evidence** (the tests or brakes that now pass; a before/after where you can; the mutation score for a Python change) and **Merge Danger** (door and blast radius). Keep prose brief, no preamble, `GLOSSARY.md` terms. Leave secrets and anything sensitive out.
+Follow the "pr" skill and write the body with its three sections: **Summary** (the smallest view that makes the change clear), **Evidence** (the tests or brakes that now pass; a before/after where you can; the mutation score for a Python change) and **Merge Danger** (door and blast radius). Keep prose brief, no preamble, `GLOSSARY.md` terms. Leave secrets and anything sensitive out.
 
-- **By hand**: print the PR body, then tell the person to run the `review` task skill next (`/review`) before opening or labelling the PR.
+- **By hand, a PR stack**: open it as the "pr" skill says, and print the link to each PR, with the one-way door first.
+- **By hand, one PR**: print the PR body, then tell the person to run the `review` task skill next (`/review`) before opening or labelling the PR.
 - **In the factory**: output only the PR body as your final message. The runner pushes and opens the PR.
