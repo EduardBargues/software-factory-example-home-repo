@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { join } from "node:path";
+import { join, posix } from "node:path";
 
 export const PROTECTED_PATHS = [
   ".github",
@@ -10,10 +10,7 @@ export const PROTECTED_PATHS = [
 
 export const protectedOf = (paths: readonly string[]): string[] =>
   paths.filter((p) => {
-    const file = p
-      .replace(/:\d+(?:-\d+)?$/, "")
-      .replace(/^\.\//, "")
-      .replace(/\/+$/, "");
+    const file = posix.normalize(p.replace(/:\d+(?:-\d+)?$/, "")).replace(/\/$/, "");
     return PROTECTED_PATHS.some((root) => file === root || file.startsWith(`${root}/`));
   });
 

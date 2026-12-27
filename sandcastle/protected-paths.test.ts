@@ -43,6 +43,8 @@ test("protectedOf keeps only the paths under a protected root", () => {
     protectedOf([
       ".github/workflows/ci.yml",
       "./.github",
+      ".//.github/x.yml",
+      "src/../.config/x.toml",
       ".config/",
       "CODING_STANDARDS.md:4-9",
       ".pre-commit-config.yaml",
@@ -53,6 +55,8 @@ test("protectedOf keeps only the paths under a protected root", () => {
     [
       ".github/workflows/ci.yml",
       "./.github",
+      ".//.github/x.yml",
+      "src/../.config/x.toml",
       ".config/",
       "CODING_STANDARDS.md:4-9",
       ".pre-commit-config.yaml",
@@ -68,4 +72,9 @@ test("the protected roots are the ones the protected-paths check guards", () => 
   );
   const guarded = /-- \\\n\s*(.+?) \| sort/.exec(script)?.[1]?.split(/\s+/) ?? [];
   assert.deepEqual(guarded, [...PROTECTED_PATHS]);
+});
+
+test("the hub's own check runs, and commits that touch nothing pass", () => {
+  const hub = dirname(dirname(fileURLToPath(import.meta.url)));
+  assert.deepEqual(protectedPathsTouched(hub, hub, "HEAD", "HEAD"), []);
 });

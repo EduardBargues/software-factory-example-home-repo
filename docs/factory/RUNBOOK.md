@@ -13,7 +13,7 @@ ticket published (drafted)
         │  a HUMAN applies agent:explore
         ▼
   agent:explore ──► read-only verdict comment
-        │  on VERDICT: easy-call
+        │  on VERDICT: easy-call, no protected path
         ▼
   agent:implement ──► builds, commits through the brakes, opens a DRAFT PR
         │  after the PR opens
@@ -27,7 +27,7 @@ ticket published (drafted)
 | Stage | Workflow | Task skill | Trigger | Hands off by |
 |---|---|---|---|---|
 | entry gate | — | — | human | applies `agent:explore` |
-| explore | `agent-explore.yml` (a thin caller of the hub's `agent-explore.yml`) | `explore` | `issues: labeled` | adds `agent:implement` on `easy-call` |
+| explore | `agent-explore.yml` (a thin caller of the hub's `agent-explore.yml`) | `explore` | `issues: labeled` | adds `agent:implement` on `easy-call`, unless the change touches a protected path |
 | implement | `agent-implement.yml` (a thin caller of the hub's `agent-implement.yml`) | `implement` | `issues: labeled` | opens a draft PR (`Closes #N`), adds `agent:review` |
 | review | `agent-review.yml` (a thin caller of the hub's `agent-review.yml`) | `review` | `pull_request: labeled` | marks the PR ready, or labels it `review:changes-required` and keeps it draft |
 | merge | — | — | human | — |
@@ -38,6 +38,7 @@ To run a stage by hand, run its task skill in a Claude Code session (`/explore <
 A human always starts a ticket by applying `agent:explore` ([ADR-0020](../adr/0020-no-triage-labels.md)). From there an `easy-call` ticket advances to a reviewed PR on its own ([ADR-0017](../adr/0017-factory-merges-reviewed-two-way-doors.md)).
 
 - Only `easy-call` advances. `needs-a-human` and `blocked` stop at the explore comment.
+- An `easy-call` ticket whose report names a protected path (`.github/`, `.pre-commit-config.yaml`, `.config/` or `CODING_STANDARDS.md`) under **Where** doesn't advance either. The next-step comment names the path, and a human builds it.
 - Explore and implement skip a ticket with open blockers and say so in a comment. Once they close, remove the stage's label and add it again. Implement fails when it can't read the blockers.
 - A ticket labelled `sf:local` belongs to the **local factory**, so the cloud tasks skip it silently (see [`sandcastle/README.md`](../../sandcastle/README.md)).
 - Labels accumulate as an **audit trail**; they are never removed.
@@ -89,7 +90,7 @@ Two keyless or scoped token mechanisms, worth knowing when debugging a run. Sett
 |---|---|---|
 | Auth log: `match_subject_prefix` denied | the WIF subject pattern doesn't match the OIDC `sub` | set it to `repo:<owner>@<owner_id>/<repo>@<repo_id>:*` (numeric ids, trailing `:*`) |
 | `Claude Code is not installed on this repository` | the Claude GitHub App action was used | use the raw `claude -p` CLI through `run-agent` |
-| `easy-call` verdict doesn't auto-advance | the explore run could not apply `agent:implement` (its **Advance to implement** step failed, usually an expired `FACTORY_PAT`), or the ticket already carried the label | rotate `FACTORY_PAT` if it expired, then remove `agent:implement` if present and add it by hand |
+| `easy-call` verdict doesn't auto-advance | its next-step comment names a protected path; or the explore run could not apply `agent:implement` (its **Hand off the easy-call** step failed, usually an expired `FACTORY_PAT`), or the ticket already carried the label | for a protected path, build the ticket by hand; otherwise rotate `FACTORY_PAT` if it expired, then remove `agent:implement` if present and add it by hand |
 | `pip` / `pip-audit` / pre-commit install 401 | a token-gated private index in the machine's pip config | `PIP_CONFIG_FILE` points at public PyPI (`.config/pip/pip.conf`) |
 | a stage silently didn't run | `GITHUB_TOKEN` applied the label instead of `FACTORY_PAT` | apply triggering labels with `FACTORY_PAT` |
 | implement or review fails with "touch the factory's protected paths" | the agent's commits changed `.github/`, `.pre-commit-config.yaml`, `.config/` or `CODING_STANDARDS.md`; nothing was pushed | make that change by hand in its own PR, then re-run the stage |

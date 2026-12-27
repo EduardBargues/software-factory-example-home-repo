@@ -102,7 +102,8 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
 - **`explore`** → `run-explore.ts`. Default is a **dry run** (prints the verdict, posts
   nothing) so a human reviews the AI verdict first. `--post` comments the verdict and applies
   the owner/provenance label `sf:local` plus the matching `verdict:*` label (swap-don't-stack).
-  On `easy-call`, `--post` then applies `agent:implement`, so the poller goes on to implement
+  On `easy-call`, unless the report's `where` names a protected path, `--post` then applies
+  `agent:implement`, so the poller goes on to implement
   (ADR-0017); the cloud implementer skips the ticket because it carries `sf:local`.
   If that last label fails, the run exits non-zero and the poller won't explore the ticket again: add
   `agent:implement` by hand. The agent returns **structured data**: `run-explore.ts` passes the
@@ -184,7 +185,7 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   (`[poll 14:03:07] 0 PRs to review · 0 to implement · 0 to explore`) so idle ≠ silent.
   **Authority boundary (ADR-0008):** the loop itself applies **no labels** and **never merges**. Two
   hops advance on their own: explore→implement (the explore runner stamps `agent:implement` on an
-  `easy-call` ticket) and implement→review (the implement runner stamps `agent:review` on its draft
+  `easy-call` ticket that touches no protected path) and implement→review (the implement runner stamps `agent:review` on its draft
   PR). The human gates are **entry** (you apply `sf:local` + `agent:explore`) and **merge**. `--once` = one tick (at most one unit); `--dry-run` queries and prints the ordered plan
   plus the unit it **would** run, never starting a runner (read-only — safe against a live repo).
   Selection logic is unit-tested: `npm test` in this dir (built-in `node:test`, no deps).
