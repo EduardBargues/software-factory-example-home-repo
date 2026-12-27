@@ -223,3 +223,11 @@ test("the cloud's step for an invalid retro report says why, as plain text for t
   assert.match(detail, /^detail=invalid report: the agent output is not valid JSON \([^<>]*\)$/);
   assert.equal(posted, "posted=false");
 });
+
+test("the cloud's retro step refuses a call it does not know, with its usage", () => {
+  const cli = join(HERE, "retro-report-cli.ts");
+  const step = spawnSync(process.execPath, [cli, "post"], { encoding: "utf8" });
+  assert.equal(step.status, 2);
+  assert.equal(step.stdout, "");
+  assert.match(step.stderr, /^usage: retro-report-cli\.ts /);
+});

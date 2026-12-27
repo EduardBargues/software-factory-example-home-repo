@@ -16,15 +16,9 @@ import {
   renderUnlistedTicket,
   sameTitle,
 } from "./tickets.ts";
-import type { Listed, RetroOrigin } from "./tickets.ts";
+import type { Listed, RetroFilingRequest } from "./tickets.ts";
 import { plainLine } from "../../report-core.ts";
 import type { RetroProposal } from "./report.ts";
-
-export type RetroFilingRequest = {
-  origin: RetroOrigin;
-  summary: string;
-  ranked: RetroProposal[];
-};
 
 export type RetroFilingDependencies = { github: typeof fetch };
 

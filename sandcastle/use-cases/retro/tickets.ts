@@ -1,3 +1,4 @@
+import type { CreatedIssue, NewIssue } from "../../adapters/github.ts";
 import { protectedOf } from "../../protected-paths.ts";
 import { codeList, inline } from "../../report-core.ts";
 import type { PrOutcome } from "../../retro-cycle.ts";
@@ -14,10 +15,11 @@ export type RetroOrigin = {
   missing: string[];
 };
 
-export type RetroFiling = { origin: RetroOrigin; summary: string; ranked: RetroProposal[] };
-
-export type Issue = { repo: string; title: string; body: string; labels: string[] };
-export type Filed = { repo: string; id: number; number: number; url: string };
+export type RetroFilingRequest = {
+  origin: RetroOrigin;
+  summary: string;
+  ranked: RetroProposal[];
+};
 
 export const RETRO_LABEL = "retro";
 
@@ -55,7 +57,7 @@ const retroLabels = (p: RetroProposal): string[] => [
   `effort:${p.effort.size}`,
 ];
 
-export function renderSubIssue(p: RetroProposal, origin: RetroOrigin): Issue {
+export function renderSubIssue(p: RetroProposal, origin: RetroOrigin): NewIssue {
   const touched = protectedOf(p.paths);
   return {
     repo: p.repo,
@@ -77,7 +79,7 @@ export function renderSubIssue(p: RetroProposal, origin: RetroOrigin): Issue {
 
 const forHuman = (p: RetroProposal): boolean => protectedOf(p.paths).length > 0;
 
-type InTicket = { proposal: RetroProposal; filed: Filed; recurred?: { title: string } };
+type InTicket = { proposal: RetroProposal; filed: CreatedIssue; recurred?: { title: string } };
 export type Listed = InTicket | { proposal: RetroProposal; filed?: undefined };
 
 const price = (p: RetroProposal): string =>
@@ -97,7 +99,11 @@ const unfiled = (p: RetroProposal): string[] => [
 
 const inTicket = (l: Listed): l is InTicket => l.filed !== undefined;
 
-export function renderRecurrence(p: RetroProposal, origin: RetroOrigin, ticket: Filed): string {
+export function renderRecurrence(
+  p: RetroProposal,
+  origin: RetroOrigin,
+  ticket: CreatedIssue,
+): string {
   return [
     `Seen again in the retro of ${originRef(origin)}, listed in ${ticket.url}.`,
     "",
@@ -129,13 +135,13 @@ function renderList(listed: readonly Listed[]): string[] {
   ];
 }
 
-export const renderUnlistedTicket = ({ origin, summary, ranked }: RetroFiling): Issue =>
+export const renderUnlistedTicket = ({ origin, summary, ranked }: RetroFilingRequest): NewIssue =>
   renderTicket(origin, summary, ranked, []);
 
 export const renderRetroTicket = (
-  { origin, summary }: RetroFiling,
+  { origin, summary }: RetroFilingRequest,
   listed: readonly Listed[],
-): Issue =>
+): NewIssue =>
   renderTicket(
     origin,
     summary,
@@ -148,7 +154,7 @@ function renderTicket(
   summary: string,
   proposals: readonly RetroProposal[],
   list: readonly string[],
-): Issue {
+): NewIssue {
   const size = goalSize(splitByWorth(proposals, (p) => p).worth);
   const title = origin.ticket
     ? `Retro: #${origin.ticket.number} "${inline(origin.ticket.title)}"`

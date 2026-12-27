@@ -256,6 +256,7 @@ use-cases/
 └ retro/
   ├ retro.ts                the use case: chains the steps
   ├ stage.ts, file.ts       the steps, one file each
+  ├ tickets.ts              how the retro ticket and its sub-issues read
   └ report.ts               the step that checks the report, and rules that touch no technology
 adapters/
 └ github.ts                 one file per technology (GitHub through Octokit)
