@@ -13,6 +13,7 @@ test("when a PR merges, its record sums the ticket's kept runs, the retro includ
     pr: 193,
     outcome: "merged",
     finished_at: "2026-12-27T11:46:13Z",
+    stops: 0,
     agent_minutes: 11.1,
     cost_usd: 3.13,
     cost_complete: true,

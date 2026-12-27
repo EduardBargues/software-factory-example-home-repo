@@ -26,6 +26,7 @@ export type TicketRecord = {
   pr: number;
   outcome: "merged" | "closed";
   finished_at: string;
+  stops: number;
   agent_minutes: number;
   cost_usd: number;
   cost_complete: boolean;
@@ -55,6 +56,7 @@ export type RecordTicket = (
 const RECORDS = { branch: "metrics", path: "ticket-records.jsonl" };
 
 const THROWAWAY = /^(throwaway|scratch)\b/i;
+const STOPPING_VERDICTS = ["needs-a-human", "changes-required"];
 const TICKET_BRANCH = /issue-(\d+)$/;
 const RUN_ARTIFACT = /^run-([a-z]+)-(\d+)-\d+-\d+$/;
 
@@ -62,6 +64,7 @@ const keptRun = z.object({
   model: z.string(),
   started_at: z.iso.datetime(),
   duration_ms: z.number(),
+  detail: z.string(),
   cost_usd: z.number().optional(),
   tokens: z
     .object({
@@ -117,6 +120,8 @@ const numbersOf = (runs: KeptRun[]): TaskNumbers => ({
     cache_creation: tokensOf(runs, "cache_creation"),
   },
 });
+
+const isStop = ({ detail }: KeptRun): boolean => STOPPING_VERDICTS.includes(detail);
 
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
@@ -207,6 +212,7 @@ const run: RecordTicket = async (pr, { github }) => {
     pr: pr.number,
     outcome: pull.merged ? "merged" : "closed",
     finished_at: finishedAt,
+    stops: runs.filter(isStop).length,
     agent_minutes: minutesOf(runs),
     cost_usd: dollarsOf(runs),
     cost_complete: runs.length > 0 && expired.length === 0 && allCosted,
