@@ -14,7 +14,12 @@ type Scenario = {
   world: { checked?: CheckedReport; schema?: string };
 };
 
-type FilingScenario = Scenario & { origin: RetroOrigin; github: FakeGithub; filing?: Filing };
+type FilingScenario = Scenario & {
+  origin: RetroOrigin;
+  github: FakeGithub;
+  filing?: Filing;
+  stopped?: unknown;
+};
 
 type Price = {
   impact: RetroProposal["impact"]["level"];
@@ -117,6 +122,10 @@ export const given = {
     github.failures = ["refused"];
   },
 
+  github_refuses_the_first_sub_issue({ github }: FilingScenario): void {
+    github.failures = [null, "refused"];
+  },
+
   the_token_is_replaced({ github }: FilingScenario): void {
     github.replaceToken();
   },
@@ -179,6 +188,12 @@ export const when = {
     scenario.filing = await fileReport({ origin, summary, proposals }, { github: github.fetch });
   },
 
+  async the_report_is_filed_until_it_stops(scenario: FilingScenario): Promise<void> {
+    await when.the_report_is_filed(scenario).catch((stopped: unknown) => {
+      scenario.stopped = stopped;
+    });
+  },
+
   the_schema_is_requested(scenario: Scenario): void {
     scenario.world.schema = retroJsonSchema;
   },
@@ -220,6 +235,11 @@ export const outcome = {
       list.split("\n").filter((line) => /^(### |1\. |None |<details>)/.test(line)),
       lines,
     );
+  },
+
+  filing_stopped({ stopped }: FilingScenario, reason: string): void {
+    assert.ok(stopped instanceof Error);
+    assert.equal(stopped.message, reason);
   },
 
   github_was_written_in_order({ github }: FilingScenario, expected: string[]): void {

@@ -28,7 +28,7 @@ export type FakeGithub = {
   issues: FakeIssue[];
   writes: { did: string; body?: string }[];
   sends: number;
-  failures: Failure[];
+  failures: (Failure | null)[];
   replacesTokenOnFailure: boolean;
   replaceToken: () => void;
   keepTokenInGh: () => void;
