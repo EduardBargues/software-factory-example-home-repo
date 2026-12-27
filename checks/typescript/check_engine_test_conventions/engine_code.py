@@ -6,8 +6,6 @@ from pygments.token import Comment, Error, Punctuation, String, is_token_subtype
 
 from checks.common.lexed_comments import lexer_tokens
 
-BRACKETS = {"(": 1, "[": 1, "{": 1, "${": 1, ")": -1, "]": -1, "}": -1}
-
 
 class EngineLexer(JavascriptLexer):
     tokens: ClassVar[dict[str, list[object]]] = {
@@ -52,19 +50,4 @@ def code_tokens(source: str) -> list[Token]:
         for line, kind, value in lexer_tokens(EngineLexer, source)
         if not is_token_subtype(kind, Comment)
     ]
-    return [EDGE, *(token for token in found if token.is_string or token.text.strip()), EDGE, EDGE]
-
-
-def arguments(code: list[Token], opening: int) -> list[list[Token]]:
-    found: list[list[Token]] = [[]]
-    depth = 0
-    for token in code[opening:]:
-        depth += 0 if token.is_string else BRACKETS.get(token.text, 0)
-        if depth == 0:
-            break
-        if depth == 1 and token.reads(","):
-            found.append([])
-        else:
-            found[-1].append(token)
-    found[0] = found[0][1:]
-    return [argument for argument in found if argument]
+    return [EDGE, *(token for token in found if token.is_string or token.text.strip()), EDGE]

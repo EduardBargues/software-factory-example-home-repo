@@ -1,7 +1,7 @@
 import pytest
 
 from tests.check_engine_test_conventions.dsl import given, then, when
-from tests.workdir import Scenario
+from tests.workdir import Outcome, Scenario
 
 PATH = "tests/retro/posting.test.ts"
 INTERFACE = "interface.ts"
@@ -18,169 +18,65 @@ BODY = """{
 GOOD = f'{IMPORTS}test("when retro posts a report", async () => {BODY});\n'
 
 
+def refused_import(*, line: int, imported: str) -> str:
+    return (
+        f"sandcastle/{PATH}:{line}: import only node:test, node:assert, a DSL in "
+        "sandcastle/tests/retro/, a fake in sandcastle/tests/fakes/ and "
+        f"sandcastle/{INTERFACE}, not '{imported}'"
+    )
+
+
 def test_when_an_engine_test_follows_the_conventions(scenario: Scenario) -> None:
     given.an_engine(scenario, files={PATH: GOOD}, interfaces=[INTERFACE])
     when.the_check_runs(scenario)
     then.it_passed(scenario)
 
 
-@pytest.mark.parametrize(
-    "call",
-    [
-        'test("retro posts a report", async () => ',
-        'test("when", async () => ',
-        'test("when ", async () => ',
-        'test("whenever", async () => ',
-        "test(name, async () => ",
-        "test(`posts ${name}`, async () => ",
-        'test.only("posts", async () => ',
-        'test("posts", { skip: true }, async () => ',
-    ],
-)
-def test_when_an_engine_test_name_does_not_start_with_when(scenario: Scenario, call: str) -> None:
-    given.an_engine(scenario, files={PATH: f"{IMPORTS}{call}{BODY});\n"}, interfaces=[INTERFACE])
-    when.the_check_runs(scenario)
-    then.it_reported_only(
-        scenario, line=f"sandcastle/{PATH}:4: name the test with a literal: 'when <scenario>'"
-    )
+@pytest.mark.parametrize("library", ["node:assert", "node:assert/strict"])
+def test_plain_engine_test_passes(scenario: Scenario, library: str) -> None:
+    source = f"""\
+import {{ test }} from "node:test";
+import assert from "{library}";
+import {{ retro }} from "../../interface.ts";
+import {{ github }} from "../fakes/github.ts";
 
-
-@pytest.mark.parametrize(
-    ("step", "dsl"),
-    [
-        ("  const scenario = given.a_report();\n", "given"),
-        ("  await when.retro_posts(scenario);\n", "when"),
-        ("  then.the_ticket_was_filed(scenario);\n", "then"),
-    ],
-)
-def test_when_an_engine_test_skips_part_of_the_scenario(
-    scenario: Scenario, step: str, dsl: str
-) -> None:
-    given.an_engine(scenario, files={PATH: GOOD.replace(step, "")}, interfaces=[INTERFACE])
-    when.the_check_runs(scenario)
-    then.it_reported_only(
-        scenario, line=f"sandcastle/{PATH}:4: the test must use `{dsl}.` (given / when / then)"
-    )
-
-
-@pytest.mark.parametrize(
-    "lookalike", ['"then.it_passed"', "/then.it_passed/", "promise.then.name", "then"]
-)
-def test_when_only_a_lookalike_stands_in_for_then(scenario: Scenario, lookalike: str) -> None:
-    source = GOOD.replace("then.the_ticket_was_filed(scenario)", lookalike)
+test("posts a report", async (t) => {{
+  const post = t.mock.fn(github);
+  await retro(post);
+  assert.equal(post.mock.callCount(), 1);
+}});
+"""
     given.an_engine(scenario, files={PATH: source}, interfaces=[INTERFACE])
+
     when.the_check_runs(scenario)
-    then.it_failed(scenario, saying=["the test must use `then.`"])
+
+    assert scenario.outcome == Outcome(0, "")
 
 
 @pytest.mark.parametrize(
-    ("assertion", "message"),
+    "text",
     [
-        ("assert(scenario.done)", "assert through the `then` DSL, not a bare assert"),
-        ("assert.equal(scenario.code, 0)", "assert through the `then` DSL, not a bare assert"),
-        ("t.assert.ok(scenario.done)", "assert through the `then` DSL, not a bare assert"),
-        ("gh.mock.callCount()", "assert through `then`, not a mock .callCount"),
-        ("gh.mock?.calls[0]", "assert through `then`, not a mock .calls"),
-        ("gh.mock!.calls[0]", "assert through `then`, not a mock .calls"),
-        ("check({ posted: gh.mock.calls })", "assert through `then`, not a mock .calls"),
-    ],
-)
-def test_when_an_engine_test_body_asserts_outside_then(
-    scenario: Scenario, assertion: str, message: str
-) -> None:
-    source = GOOD.replace("\n});", f"\n  {assertion};\n}});")
-    given.an_engine(scenario, files={PATH: source}, interfaces=[INTERFACE])
-    when.the_check_runs(scenario)
-    then.it_reported_only(scenario, line=f"sandcastle/{PATH}:8: {message}")
-
-
-@pytest.mark.parametrize(
-    "call",
-    [
-        'it("posts", async () => ',
-        'post("posts", async () => ',
-        'runner("posts", async () => ',
-        'nodeTest.test("posts", async () => ',
-        'await t.test("posts", async () => ',
-    ],
-)
-def test_when_a_badly_named_test_is_declared_under_another_name(
-    scenario: Scenario, call: str
-) -> None:
-    source = (
-        'import runner, { it, test as post } from "node:test";\n'
-        'import * as nodeTest from "node:test";\n'
-        f'import {{ given, when, then }} from "./dsl.ts";\n{call}{BODY});\n'
-    )
-    given.an_engine(scenario, files={PATH: source}, interfaces=[INTERFACE])
-    when.the_check_runs(scenario)
-    then.it_failed(scenario, saying=[f"sandcastle/{PATH}:4: name the test"])
-
-
-@pytest.mark.parametrize(
-    "extra",
-    [
-        "test.beforeEach(() => {});",
-        f'test.describe("posting", () => {{ test("when it posts", async () => {BODY}); }});',
-        'const names = ["a"].map((it) => it.trim());',
-        'const names = ["a"].map((it) => it("b"));',
-    ],
-)
-def test_when_a_test_file_calls_more_than_tests(scenario: Scenario, extra: str) -> None:
-    given.an_engine(scenario, files={PATH: f"{GOOD}{extra}\n"}, interfaces=[INTERFACE])
-    when.the_check_runs(scenario)
-    then.it_passed(scenario)
-
-
-def test_when_a_scenario_matches_a_regular_expression(scenario: Scenario) -> None:
-    source = GOOD.replace("a_report()", 'a_report(/["`(]/.test("posts"))')
-    given.an_engine(scenario, files={PATH: source}, interfaces=[INTERFACE])
-    when.the_check_runs(scenario)
-    then.it_passed(scenario)
-
-
-@pytest.mark.parametrize(
-    "argument",
-    [
+        '/["`(]/.test("posts")',
         "`see (${ticket})`, `see (${pr})`",
         "`${JSON.stringify({ ticket: 1 })} (`",
         "`${tickets.map((ticket) => { return `#${ticket}`; })}`",
         'tickets.filter((ticket) => /["(`]/.test(ticket))',
     ],
 )
-def test_when_a_scenario_holds_brackets_in_text(scenario: Scenario, argument: str) -> None:
-    source = GOOD.replace("a_report()", f"a_report({argument})")
+def test_import_after_brackets_or_quotes_in_text_is_still_checked(
+    scenario: Scenario, text: str
+) -> None:
+    source = f'{GOOD}label({text});\nconst parse = await import("../parse.ts");\n'
     given.an_engine(scenario, files={PATH: source}, interfaces=[INTERFACE])
+
     when.the_check_runs(scenario)
-    then.it_passed(scenario)
 
-
-def test_when_a_scenario_name_holds_brackets_in_text(scenario: Scenario) -> None:
-    source = GOOD.replace('"when retro posts a report"', "`when retro posts (${label({ id: 1 })})`")
-    given.an_engine(scenario, files={PATH: source}, interfaces=[INTERFACE])
-    when.the_check_runs(scenario)
-    then.it_passed(scenario)
-
-
-def test_when_brackets_in_text_precede_a_broken_rule(scenario: Scenario) -> None:
-    source = GOOD.replace("a_report()", "a_report(`see (${ticket})`, `see (${pr})`)").replace(
-        "then.the_ticket_was_filed(scenario)", "t.assert.ok(scenario.done)"
-    )
-    given.an_engine(scenario, files={PATH: f"{source}{GOOD}"}, interfaces=[INTERFACE])
-    when.the_check_runs(scenario)
-    then.it_failed(
-        scenario,
-        saying=[
-            f"sandcastle/{PATH}:4: the test must use `then.`",
-            f"sandcastle/{PATH}:7: assert through the `then` DSL",
-        ],
-    )
+    assert scenario.outcome == Outcome(1, refused_import(line=10, imported="../parse.ts") + "\n")
 
 
 @pytest.mark.parametrize(
     ("statement", "imported"),
     [
-        ('import assert from "node:assert/strict";', "node:assert/strict"),
         ('import { tmpdir } from "node:os";', "node:os"),
         ('import { parse } from "../../parse.ts";', "../../parse.ts"),
         ('import type { Parsed } from "../../parse.ts";', "../../parse.ts"),
@@ -193,7 +89,8 @@ def test_when_brackets_in_text_precede_a_broken_rule(scenario: Scenario) -> None
         ('import { given as g } from "../review/dsl.ts";', "../review/dsl.ts"),
         ('import { given as g } from "../dsl.ts";', "../dsl.ts"),
         ('import { github } from "../../adapters/github.ts";', "../../adapters/github.ts"),
-        ('import { fake } from "../fakes/github.ts";', "../fakes/github.ts"),
+        ('import { fake } from "../fakes/github/answers.ts";', "../fakes/github/answers.ts"),
+        ('import { fake } from "./fakes/github.ts";', "./fakes/github.ts"),
         ('import { helper } from "./helper.ts";', "./helper.ts"),
         ('import "../setup.ts";', "../setup.ts"),
         ('export * from "../parse.ts";', "../parse.ts"),
@@ -212,11 +109,7 @@ def test_when_an_engine_test_imports_past_its_interface(
         interfaces=[INTERFACE, "retro/interface.ts"],
     )
     when.the_check_runs(scenario)
-    then.it_reported_only(
-        scenario,
-        line=f"sandcastle/{PATH}:1: import only node:test, a DSL in sandcastle/tests/retro/ and "
-        f"sandcastle/{INTERFACE}, not '{imported}'",
-    )
+    then.it_reported_only(scenario, line=refused_import(line=1, imported=imported))
 
 
 def test_when_a_large_use_case_nests_its_tests_and_names_its_dsl(scenario: Scenario) -> None:
@@ -264,9 +157,9 @@ def test_when_a_module_waiting_for_its_migration_imports_past_its_interface(
     when.the_check_runs(scenario)
     then.it_reported_only(
         scenario,
-        line="sandcastle/task-skills/tests/a.test.ts:3: import only node:test, a DSL in "
-        "sandcastle/task-skills/ and sandcastle/task-skills/interface.ts, "
-        "not '../../interface.ts'",
+        line="sandcastle/task-skills/tests/a.test.ts:3: import only node:test, "
+        "node:assert, a DSL in sandcastle/task-skills/, a fake in sandcastle/tests/fakes/ and "
+        "sandcastle/task-skills/interface.ts, not '../../interface.ts'",
     )
 
 
@@ -321,12 +214,6 @@ def test_when_an_engine_test_file_is_misnamed(scenario: Scenario, path: str) -> 
     given.an_engine(scenario, files={path: GOOD}, interfaces=[INTERFACE])
     when.the_check_runs(scenario)
     then.it_failed(scenario, saying=[f"sandcastle/{path}:1: name the test file"])
-
-
-def test_when_a_test_file_holds_no_scenario(scenario: Scenario) -> None:
-    given.an_engine(scenario, files={PATH: "export const helper = 1;\n"}, interfaces=[INTERFACE])
-    when.the_check_runs(scenario)
-    then.it_failed(scenario, saying=[f"sandcastle/{PATH}:1: the file holds no scenario"])
 
 
 def test_when_a_tests_folder_holds_recorded_data(scenario: Scenario) -> None:
@@ -409,7 +296,7 @@ def test_when_a_file_leaves_the_ratchet_list_unmigrated(scenario: Scenario) -> N
     given.an_engine(scenario, files={"old.test.ts": OLD}, interfaces=[], unmigrated=["old.test.ts"])
     given.a_staged_ratchet_list(scenario, files=[])
     when.the_check_runs(scenario)
-    then.it_failed(scenario, saying=["sandcastle/old.test.ts:2: name the test"])
+    then.it_failed(scenario, saying=["sandcastle/old.test.ts:1: move the test"])
 
 
 def test_when_a_listed_file_is_deleted_but_stays_listed(scenario: Scenario) -> None:

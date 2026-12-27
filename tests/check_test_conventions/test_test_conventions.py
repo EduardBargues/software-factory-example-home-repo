@@ -1,7 +1,8 @@
 import pytest
 
+from checks.python.check_test_conventions.interface import main
 from tests.check_test_conventions.dsl import given, then, when
-from tests.workdir import Workdir
+from tests.workdir import Outcome, Workdir
 
 GOOD = "def test_when_ok():\n    given.x()\n    when.y()\n    then.z()\n"
 
@@ -24,28 +25,33 @@ def test_when_a_test_follows_the_conventions(workdir: Workdir) -> None:
     then.it_passed(workdir)
 
 
-@pytest.mark.parametrize(
-    ("source", "error"),
-    [
-        (GOOD.replace("test_when_ok", "test_ok"), "'test_ok' must be named test_when_<scenario>"),
-        (GOOD.replace("test_when_ok", "test_when_"), "must be named test_when_<scenario>"),
-        (GOOD + "    assert 1\n", "tests/test_a.py:5: assert through the `then` DSL"),
-        (GOOD + "    m.assert_called()\n", "not a mock .assert_called()"),
-        (GOOD.replace("    when.y()\n", ""), "'test_when_ok' must use `when.`"),
-        (
-            "async def test_when_ok():\n    given.x()\n    then.z()\n",
-            "'test_when_ok' must use `when.`",
-        ),
-        (
-            "from pkg.mod import Public, _private\n" + GOOD,
-            "tests/test_a.py:1: import only public names from the package, not '_private'",
-        ),
-    ],
-)
-def test_when_a_test_breaks_a_convention(workdir: Workdir, source: str, error: str) -> None:
-    given.files(workdir, {"tests/test_a.py": source})
-    when.the_check_runs(workdir, "tests/test_a.py")
-    then.it_failed(workdir, saying=[error])
+def test_plain_test_passes(workdir: Workdir) -> None:
+    source = """\
+from unittest.mock import Mock
+
+from pkg.orders.interface import order
+
+def test_orders_once():
+    post = Mock()
+    assert order(post) == 1
+    post.assert_called_once()
+"""
+    workdir.write(PACKAGE | {"tests/test_a.py": source})
+
+    workdir.run(main, ["tests/test_a.py"])
+
+    assert workdir.outcome == Outcome(0, "")
+
+
+def test_importing_a_private_name_fails(workdir: Workdir) -> None:
+    workdir.write({"tests/test_a.py": "from pkg.mod import Public, _private\n"})
+
+    workdir.run(main, ["tests/test_a.py"])
+
+    assert workdir.outcome == Outcome(
+        1,
+        "tests/test_a.py:1: import only public names from the package, not '_private'\n",
+    )
 
 
 PACKAGE = {
