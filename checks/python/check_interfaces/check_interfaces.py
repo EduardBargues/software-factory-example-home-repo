@@ -17,7 +17,7 @@ FAKES = f"{TESTS}.fakes"
 COMPOSITION_ROOT = "__main__.py"
 DSL_FILE = re.compile(r"(^|_)dsl\.py$")
 TEST_CODE = re.compile(r"(^|/)tests/|(^|/)(test_[^/]*|conftest|([^/]*_)?dsl)\.py$")
-NOT_BEHIND = (INTERFACE_FILE, "__init__.py", COMPOSITION_ROOT)
+NOT_BEHIND = (INTERFACE_FILE, "__init__.py")
 
 
 def python_files() -> dict[Path, ast.Module]:
@@ -34,7 +34,18 @@ def package_of(path: Path) -> tuple[str, ...]:
     return folders[1:] if folders[:1] == ("src",) else folders
 
 
-def import_error(name: str, shown: str, path: Path) -> str | None:
+def is_main_guard(statement: ast.stmt) -> bool:
+    match statement:
+        case ast.If(test=ast.Compare(left=ast.Name(id="__name__"))):
+            return True
+    return False
+
+
+def is_composition_root(path: Path, tree: ast.Module) -> bool:
+    return path.name == COMPOSITION_ROOT or any(map(is_main_guard, tree.body))
+
+
+def import_error(name: str, shown: str, path: Path, *, is_root: bool) -> str | None:
     package = package_of(path)
     if is_inside(name, FAKES):
         may_import = DSL_FILE.search(path.name) or is_inside(".".join(package), FAKES)
@@ -46,16 +57,17 @@ def import_error(name: str, shown: str, path: Path) -> str | None:
     interface = outermost_interface(root, parts)
     if interface is None or is_inside(name, interface):
         return None
-    if path.name != COMPOSITION_ROOT and interface == outermost_interface(root, package):
+    if not is_root and interface == outermost_interface(root, package):
         return None
     return f"import the deep module only through '{interface}', not {shown}"
 
 
 def check_imports(path: Path, tree: ast.Module) -> Iterator[str]:
+    is_root = is_composition_root(path, tree)
     for node in ast.walk(tree):
         if isinstance(node, ast.Import | ast.ImportFrom):
             for name, shown in imported_names(node, package_of(path)):
-                if error := import_error(name, shown, path):
+                if error := import_error(name, shown, path, is_root=is_root):
                     yield f"{path}:{node.lineno}: {error}"
 
 
@@ -90,6 +102,7 @@ def check_shape(interface: Path, files: dict[Path, ast.Module]) -> Iterator[str]
         for path, tree in files.items()
         if path.is_relative_to(folder)
         and path.name not in NOT_BEHIND
+        and not is_composition_root(path, tree)
         and not TEST_CODE.search(path.relative_to(folder).as_posix())
     )
     if not has_code:

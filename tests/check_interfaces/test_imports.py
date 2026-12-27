@@ -167,7 +167,6 @@ def test_when_a_test_file_imports_past_an_interface_it_is_left_to_the_test_check
     then.it_passed(scenario)
 
 
-@pytest.mark.xfail(strict=True)
 def test_when_a_script_in_a_modules_folder_imports_past_its_interface(scenario: Scenario) -> None:
     given.two_deep_modules(scenario)
     script = 'from pkg.orders.rules import run\n\nif __name__ == "__main__":\n    run()\n'
