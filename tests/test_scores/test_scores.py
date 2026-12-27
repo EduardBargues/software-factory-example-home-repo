@@ -1,9 +1,5 @@
-import pytest
-
 from tests.test_scores.dsl import given, then, when
 from tests.workdir import Scenario
-
-pytestmark = pytest.mark.xfail(strict=True, raises=NotImplementedError)
 
 ALL_THREE = ["coverage=75", "changed_mutation_score=100.00", "mutation_score=50.00"]
 

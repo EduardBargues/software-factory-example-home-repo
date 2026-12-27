@@ -65,16 +65,13 @@ export type RecordTicket = (
   dependencies: TicketRecordDependencies,
 ) => Promise<TicketRecording>;
 
-const notImplemented = (): never => {
-  throw new Error("not implemented");
-};
-
 const RECORDS = { branch: "metrics", path: "ticket-records.jsonl" };
 
 const THROWAWAY = /^(throwaway|scratch)\b/i;
 const STOPPING_VERDICTS = ["needs-a-human", "changes-required"];
 const TICKET_BRANCH = /issue-(\d+)$/;
 const RUN_ARTIFACT = /^run-([a-z]+)-(\d+)-(\d+-\d+)$/;
+const PERCENTAGE = /^\d+(\.\d+)?$/;
 const FAILED = ["failure", "timed_out"];
 
 const keptRun = z.object({
@@ -149,10 +146,14 @@ const hasFailed = (job: Job, task: Task): boolean =>
   FAILED.includes(job.conclusion ?? "") ||
   (job.conclusion === "cancelled" && agentStarted(job, task));
 
-const scoresOf = (scores: MeasuredScores | undefined): TestScores =>
-  scores
-    ? notImplemented()
-    : { coverage: null, mutation_score: null, changed_mutation_score: null };
+const percentageOf = (score = ""): number | null =>
+  PERCENTAGE.test(score) && Number(score) <= 100 ? Number(score) : null;
+
+const scoresOf = (scores: MeasuredScores): TestScores => ({
+  coverage: percentageOf(scores.coverage),
+  mutation_score: percentageOf(scores.mutation_score),
+  changed_mutation_score: percentageOf(scores.changed_mutation_score),
+});
 
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
@@ -282,7 +283,7 @@ const run: RecordTicket = async (pr, { github }) => {
     failed_runs: sum(Object.values(tasks).map(({ failed_runs }) => failed_runs)),
     agent_minutes: minutesOf(runs),
     cost_usd: dollarsOf(runs),
-    ...scoresOf(pr.scores),
+    ...scoresOf((pull.merged && pr.scores) || {}),
     cost_complete: runs.length > 0 && expired.length === 0 && allCosted,
     tasks,
   };

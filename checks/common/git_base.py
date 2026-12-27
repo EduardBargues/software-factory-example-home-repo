@@ -16,10 +16,12 @@ def default_branch(cwd: Path | None = None) -> str | None:
     ).stdout.strip():
         candidates.append(origin_head)
     candidates += ["origin/main", "origin/master"]
-    for ref in candidates:
-        if git("rev-parse", "--verify", "-q", f"{ref}^{{commit}}", cwd=cwd).returncode == 0:
-            return ref
-    return None
+    return next((ref for ref in candidates if known_commit(ref, cwd)), None)
+
+
+def known_commit(ref: str, cwd: Path | None = None) -> str | None:
+    found = git("rev-parse", "--verify", "-q", "--end-of-options", f"{ref}^{{commit}}", cwd=cwd)
+    return found.stdout.strip() if found.returncode == 0 else None
 
 
 def known_merge_base(cwd: Path | None = None) -> str | None:

@@ -1,9 +1,11 @@
+import re
 from pathlib import Path
 
 from checks.python.test_scores.interface import main
 from tests.workdir import Outcome, Scenario
 
 PYPROJECT = Path("pyproject.toml")
+SCORE = re.compile(r"\w+=")
 PRICE = Path("src/shop/price.py")
 SETTINGS = """
 [tool.hatch.build.targets.wheel]
@@ -79,9 +81,8 @@ class _Then:
     def only_these_scores_were_given(
         self, scenario: Scenario, scores: list[str], *, saying: list[str], code: int
     ) -> None:
-        lines = scenario.outcome.output.splitlines()
-        assert lines[: len(scores)] == scores, scenario.outcome.output
-        assert not [line for line in lines[len(scores) :] if "=" in line.split(" ")[0]]
+        output = scenario.outcome.output
+        assert [line for line in output.splitlines() if SCORE.match(line)] == scores, output
         assert scenario.outcome.code == code
         for text in saying:
             assert text in scenario.outcome.output

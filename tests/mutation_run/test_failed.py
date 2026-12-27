@@ -1,5 +1,3 @@
-import pytest
-
 from tests.mutation_run.dsl import given, then, when
 from tests.workdir import Scenario
 
@@ -39,7 +37,6 @@ def test_when_the_engine_packages_are_not_installed(scenario: Scenario) -> None:
     then.the_working_tree_was_unchanged(scenario)
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError)
 def test_when_the_base_commit_is_unknown(scenario: Scenario) -> None:
     given.a_merged_line_no_test_checks(scenario)
     result = when.the_changes_since_a_commit_are_graded(scenario, "no-such-commit")
