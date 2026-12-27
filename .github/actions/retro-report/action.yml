@@ -27,8 +27,17 @@ outputs:
     description: The staged cycle's origin file, when `pr` is set, for the filing call's `origin-file` input.
     value: ${{ steps.stage.outputs.origin-file }}
   ticket-url:
-    description: The filed retro ticket's URL, when `report` is set, valid and filed.
+    description: The filed retro ticket's URL, when `report` is set and valid and the ticket was created, even if filing then stopped part-way and the action failed.
     value: ${{ steps.post.outputs.ticket-url }}
+  outcome:
+    description: The filing's outcome for keep-run's `outcome` input, report or failure. Empty when nothing was attempted.
+    value: ${{ steps.post.outputs.outcome }}
+  detail:
+    description: What was filed, or why filing stopped and what may have been created, for keep-run's `detail` input.
+    value: ${{ steps.post.outputs.detail }}
+  posted:
+    description: Whether anything was filed (true or false), for keep-run's `posted` input.
+    value: ${{ steps.post.outputs.posted }}
 
 runs:
   using: composite
@@ -75,6 +84,9 @@ runs:
         set -euo pipefail
         report="$(mktemp)"
         printf '%s' "$REPORT" > "$report"
-        url="$(node "$ENGINE_DIR/retro-report-cli.ts" post "$report" "$ORIGIN_FILE")"
-        echo "ticket-url=$url" >> "$GITHUB_OUTPUT"
-        echo "Filed the retro ticket: $url" >> "$GITHUB_STEP_SUMMARY"
+        outputs="$(mktemp)"
+        status=0
+        node "$ENGINE_DIR/retro-report-cli.ts" post "$report" "$ORIGIN_FILE" > "$outputs" || status=$?
+        cat "$outputs" >> "$GITHUB_OUTPUT"
+        sed -n 's/^detail=/Retro: /p' "$outputs" >> "$GITHUB_STEP_SUMMARY"
+        exit "$status"

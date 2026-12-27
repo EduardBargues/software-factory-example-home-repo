@@ -114,3 +114,11 @@ test("when only the developer's gh login holds a token, the retro ticket is file
   await when.the_report_is_filed(scenario);
   then.the_retro_ticket_was_filed(scenario, 100);
 });
+
+test("when the PR names no ticket, the retro ticket is named after the PR", async (t) => {
+  const scenario = given.a_report_without_proposals(t, "Clean cycle.");
+  given.the_pr_names_no_ticket(scenario);
+  await when.the_report_is_filed(scenario);
+  then.github_holds_only(scenario, 'Retro: PR #9 "Skip closed issues"');
+  then.the_retro_ticket_said(scenario, "- Ticket: none (the PR names no closing issue)");
+});

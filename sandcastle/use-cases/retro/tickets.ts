@@ -1,12 +1,9 @@
-import { firstLineOf } from "./errors.ts";
-import { jsonLines } from "./gh.ts";
-import type { Gh } from "./gh.ts";
-import { protectedOf } from "./protected-paths.ts";
-import { codeList, inline } from "./report-core.ts";
-import type { PrOutcome } from "./retro-cycle.ts";
-import { goalSize, renderEvidence, renderProposalBody, splitByWorth } from "./retro-report.ts";
-import type { GoalSize } from "./retro-report.ts";
-import type { RetroProposal } from "./interface.ts";
+import { protectedOf } from "../../protected-paths.ts";
+import { codeList, inline } from "../../report-core.ts";
+import type { PrOutcome } from "../../retro-cycle.ts";
+import { goalSize, renderEvidence, renderProposalBody, splitByWorth } from "../../retro-report.ts";
+import type { GoalSize } from "../../retro-report.ts";
+import type { RetroProposal } from "./report.ts";
 
 export type RetroOrigin = {
   repo: string;
@@ -192,115 +189,4 @@ function renderTicket(
   };
 }
 
-function create(gh: Gh, issue: Issue): Filed {
-  const out = gh(
-    [
-      "api",
-      "-X",
-      "POST",
-      `repos/${issue.repo}/issues`,
-      "-f",
-      `title=${issue.title}`,
-      "-f",
-      `body=${issue.body}`,
-      ...issue.labels.flatMap((l) => ["-f", `labels[]=${l}`]),
-      "--jq",
-      "{id, number, url: .html_url}",
-    ],
-    { create: true },
-  );
-  const { id, number, url } = JSON.parse(out) as { id: number; number: number; url: string };
-  return { repo: issue.repo, id, number, url };
-}
-
-type OpenSub = Filed & { title: string };
-
 export const sameTitle = (t: string): string => inline(t).toLowerCase();
-
-function openRetroSubIssues(gh: Gh, repo: string): OpenSub[] {
-  return jsonLines<OpenSub & { labels: string[] }>(
-    gh([
-      "api",
-      `repos/${repo}/issues?state=open&labels=${RETRO_LABEL}&per_page=100`,
-      "--paginate",
-      "--jq",
-      ".[] | select(.pull_request | not) | {id, number, url: .html_url, title, labels: [.labels[].name]}",
-    ]),
-  )
-    .filter(isRetroSubIssue)
-    .map(({ id, number, url, title }) => ({ repo, id, number, url, title }));
-}
-
-function comment(gh: Gh, sub: Filed, body: string): string {
-  const out = gh(
-    [
-      "api",
-      "-X",
-      "POST",
-      `repos/${sub.repo}/issues/${sub.number}/comments`,
-      "-f",
-      `body=${body}`,
-      "--jq",
-      "{url: .html_url}",
-    ],
-    { create: true },
-  );
-  return (JSON.parse(out) as { url: string }).url;
-}
-
-export type Posted = { ticket: Filed; subIssues: Filed[]; recurred: Filed[] };
-
-export function postRetro(filing: RetroFiling, gh: Gh): Posted {
-  const posted: string[] = [];
-  const file = (issue: Issue): Filed => {
-    const f = create(gh, issue);
-    posted.push(f.url);
-    return f;
-  };
-  const open = new Map<string, OpenSub[]>();
-  const openIn = (repo: string): OpenSub[] => {
-    if (!open.has(repo)) open.set(repo, openRetroSubIssues(gh, repo));
-    return open.get(repo) ?? [];
-  };
-  try {
-    const listed = filing.ranked.map((proposal): Listed => {
-      const match = openIn(proposal.repo).find(
-        (o) => sameTitle(o.title) === sameTitle(proposal.title),
-      );
-      if (!match && !proposal.worth_a_ticket) return { proposal };
-      if (!match) {
-        const filed = file(renderSubIssue(proposal, filing.origin));
-        openIn(proposal.repo).push({ ...filed, title: proposal.title });
-        return { proposal, filed };
-      }
-      const { repo, id, number, url, title } = match;
-      return { proposal, filed: { repo, id, number, url }, recurred: { title } };
-    });
-    const inTickets = listed.filter(inTicket);
-    const subs = inTickets.filter((l) => !l.recurred).map((l) => l.filed);
-    const repeats = inTickets.filter((l) => l.recurred);
-    const ticket = file(renderRetroTicket(filing, listed));
-    for (const l of repeats) {
-      posted.push(comment(gh, l.filed, renderRecurrence(l.proposal, filing.origin, ticket)));
-    }
-    for (const sub of subs) {
-      gh(
-        [
-          "api",
-          "-X",
-          "POST",
-          `repos/${ticket.repo}/issues/${ticket.number}/sub_issues`,
-          "-F",
-          `sub_issue_id=${sub.id}`,
-        ],
-        { create: true },
-      );
-    }
-    return { ticket, subIssues: subs, recurred: repeats.map((l) => l.filed) };
-  } catch (err) {
-    throw new Error(
-      `${firstLineOf(err)}; already posted: ${posted.length ? posted.join(", ") : "nothing"}`,
-      { cause: err },
-    );
-  }
-}

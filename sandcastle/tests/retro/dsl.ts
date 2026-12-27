@@ -117,6 +117,10 @@ export const given = {
     return given.a_report_to_file(t, summary);
   },
 
+  the_pr_names_no_ticket(scenario: FilingScenario): void {
+    scenario.origin = { ...scenario.origin, ticket: null };
+  },
+
   github_is_unreachable({ github }: FilingScenario, { sends }: { sends: number }): void {
     github.failures = Array.from({ length: sends }, () => "unreachable");
   },

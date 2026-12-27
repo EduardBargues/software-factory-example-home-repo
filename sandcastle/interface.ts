@@ -23,7 +23,7 @@ export type {
   RetroCheckRequest,
   RetroProposal,
 } from "./use-cases/retro/report.ts";
-export type { RetroOrigin } from "./retro-post.ts";
+export type { RetroOrigin } from "./use-cases/retro/tickets.ts";
 export { recordTicket } from "./use-cases/ticket-record/ticket-record.ts";
 export type {
   FinishedPr,

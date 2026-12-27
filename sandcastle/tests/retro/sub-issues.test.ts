@@ -135,3 +135,18 @@ test("when a report is filed, the retro ticket comes first, each sub-issue is li
     "- PR: https://github.com/acme/shop/pull/9 (merged)",
   );
 });
+
+test("when proposals improve several aspects, the retro ticket carries those of the ones worth building", async (t) => {
+  const scenario = given.a_report_to_file(t, "Three catches.");
+  given.a_proposal(scenario, { title: "Cheaper runs", aspects: ["cost", "autonomy"] });
+  given.a_proposal(scenario, { title: "Shorter prompt", aspects: ["cost"] });
+  given.a_proposal(scenario, { title: "Skipped", aspects: ["security"], worth_a_ticket: false });
+  await when.the_report_is_filed(scenario);
+  then.the_retro_ticket_was_labelled(scenario, [
+    "retro",
+    "impact:medium",
+    "effort:S",
+    "factory-aspect:autonomy",
+    "factory-aspect:cost",
+  ]);
+});

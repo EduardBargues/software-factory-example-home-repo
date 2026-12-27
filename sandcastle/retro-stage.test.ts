@@ -11,7 +11,9 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Gh } from "./gh.ts";
-import { stageRetro } from "./retro-stage.ts";
+import type { RetroProposal } from "./interface.ts";
+import { renderRetroReport } from "./retro-report.ts";
+import { stageRetro, viewPr } from "./retro-stage.ts";
 import type { RawPr } from "./retro-stage.ts";
 
 const rawPr = (): RawPr => ({
@@ -117,4 +119,121 @@ test("stageRetro with no logs dir stages no local runs", () => {
     logsDir: join(root, ".sandcastle", "logs"),
   });
   assert.deepEqual(origin.local, []);
+});
+
+test("a PR is viewed in the repo asked for, and its human activity and ticket edits are staged", () => {
+  const root = mkdtempSync(join(tmpdir(), "retro-stage-"));
+  const stageDir = join(root, ".factory", "retro");
+  const viewed: RawPr = {
+    ...rawPr(),
+    commits: [
+      {
+        oid: "abcdef1234567",
+        messageHeadline: "Fix the poll by hand",
+        committedDate: "2026-12-23T14:00:00Z",
+        authors: [{ login: "", name: "Ada" }],
+      },
+    ],
+    comments: [
+      { author: { login: "ada" }, body: "Please rename it", createdAt: "2026-12-23T14:30:00Z" },
+    ],
+  };
+  const edited = {
+    ...ticket,
+    userContentEdits: {
+      nodes: [{ createdAt: "2026-12-22T10:00:00Z", editor: { login: "ada" }, diff: "Narrower" }],
+    },
+  };
+  const { gh: ok } = fakeGh();
+  const gh: Gh = (args, opts) => {
+    if (args[0] === "pr" && args[1] === "view") {
+      assert.deepEqual(args.slice(2, 5), ["9", "-R", "owner/child"]);
+      return JSON.stringify(viewed);
+    }
+    if (args[1] === "graphql") return JSON.stringify({ data: { repository: { issue: edited } } });
+    return ok(args, opts);
+  };
+
+  stageRetro(gh, viewPr(gh, "9", "owner/child"), { stageDir, logsDir: join(root, "logs") });
+
+  assert.match(readFileSync(join(stageDir, "pr.md"), "utf8"), /Fix the poll by hand/);
+  assert.match(readFileSync(join(stageDir, "pr.md"), "utf8"), /Please rename it/);
+  assert.match(readFileSync(join(stageDir, "ticket.md"), "utf8"), /Narrower/);
+});
+
+test("a cycle still stages when gh can't list, download or diff, and names what is missing", () => {
+  const root = mkdtempSync(join(tmpdir(), "retro-stage-"));
+  const stageDir = join(root, ".factory", "retro");
+  const { gh: ok } = fakeGh();
+  const gh: Gh = (args, opts) => {
+    if (args[1] === "list" && args.includes("agent-explore")) throw new Error("HTTP 500: list");
+    if (args[1] === "download") throw new Error("HTTP 410: gone");
+    if (args[1] === "diff") throw new Error("HTTP 406: too large");
+    return ok(args, opts);
+  };
+
+  const origin = stageRetro(gh, rawPr(), { stageDir, logsDir: join(root, "logs") });
+
+  assert.deepEqual(origin.runs, []);
+  for (const missing of [
+    "explore: could not list its workflow runs (HTTP 500: list)",
+    "run-review-9-5-1: download failed (HTTP 410: gone)",
+    "diff: gh pr diff failed (HTTP 406: too large)",
+  ]) {
+    assert.ok(origin.missing.includes(missing), JSON.stringify(origin.missing));
+  }
+  assert.equal(readFileSync(join(stageDir, "diff.patch"), "utf8"), "");
+});
+
+const proposal = (over: Partial<RetroProposal> = {}): RetroProposal => ({
+  title: "Lint bans bare except",
+  layer: "automated-check",
+  repo: "owner/child",
+  problem: "Review fixed a bare except.",
+  evidence: [{ cites: "review run 1", happened: "fixed a bare except" }],
+  change: "Enable ruff rule E722.",
+  paths: ["pyproject.toml"],
+  impact: { level: "medium", reason: "one redone turn" },
+  effort: { size: "S", reason: "one line" },
+  aspects: ["quality"],
+  worth_a_ticket: true,
+  ...over,
+});
+
+test("a printed report spells out each proposal, those worth building first", () => {
+  const spelledOut = [
+    "**Impact: medium** — one redone turn · **Effort: S** — one line",
+    "",
+    "- **Layer:** automated-check",
+    "- **Repo:** owner/child",
+    "- **Problem:** Review fixed a bare except.",
+    "- **Evidence:**",
+    "  - review run 1: fixed a bare except",
+    "- **Change:** Enable ruff rule E722.",
+    "- **Paths:** `pyproject.toml`",
+  ];
+  const skipped = proposal({ title: "Skip", worth_a_ticket: false });
+  assert.equal(
+    renderRetroReport("Two catches.", [proposal(), skipped]),
+    [
+      "Two catches.",
+      "",
+      "## Worth building",
+      "",
+      "### Lint bans bare except",
+      ...spelledOut,
+      "",
+      "## Not worth building",
+      "",
+      "### Skip",
+      ...spelledOut,
+    ].join("\n"),
+  );
+});
+
+test("a printed report with nothing worth building says so above the rest", () => {
+  assert.match(
+    renderRetroReport("One catch.", [proposal({ title: "Skip", worth_a_ticket: false })]),
+    /\n## Worth building\nNone worth building\.\n\n## Not worth building\n\n### Skip\n/,
+  );
 });

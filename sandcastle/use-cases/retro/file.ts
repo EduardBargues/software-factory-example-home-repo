@@ -15,8 +15,8 @@ import {
   renderSubIssue,
   renderUnlistedTicket,
   sameTitle,
-} from "../../retro-post.ts";
-import type { Listed, RetroOrigin } from "../../retro-post.ts";
+} from "./tickets.ts";
+import type { Listed, RetroOrigin } from "./tickets.ts";
 import type { RetroProposal } from "./report.ts";
 
 export type RetroFilingRequest = {

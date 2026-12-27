@@ -5,14 +5,11 @@ import { seatbelt } from "@ai-hero/sandcastle/sandboxes/seatbelt";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { homedir } from "node:os";
-import { firstLineOf, messageOf } from "./errors.ts";
 import { gh } from "./gh.ts";
 import { localAgent, settingsOrExit } from "./local-agent.ts";
-import { postRetro } from "./retro-post.ts";
-import type { Posted } from "./retro-post.ts";
 import { stageRetro, viewPr } from "./retro-stage.ts";
 import { renderRetroReport } from "./retro-report.ts";
-import { checkRetroReport, retroJsonSchema } from "./interface.ts";
+import { checkRetroReport, fileRetroReport, retroJsonSchema } from "./interface.ts";
 import { recordRunOnExit, repoOf } from "./run-summary.ts";
 import { hubSkills } from "./sandbox-provisioning.ts";
 
@@ -124,18 +121,16 @@ if (!post) {
   process.exit(0);
 }
 
-let filed: Posted;
-try {
-  filed = postRetro({ origin, summary: report.summary, ranked: report.proposals }, gh);
-} catch (err) {
-  console.error(`[retro] PR #${prNumber}: filing failed — ${messageOf(err)}`);
-  runRecord.fail(`filing failed: ${firstLineOf(err)}`);
+const { runEnd, ...filing } = await fileRetroReport(
+  { origin, summary: report.summary, ranked: report.proposals },
+  { github: fetch },
+);
+if (filing.kind !== "filed") {
+  console.error(`[retro] PR #${prNumber}: ${runEnd.detail}`);
+  runRecord.fail(runEnd.detail, { posted: runEnd.posted });
   process.exit(1);
 }
-runRecord.end(
-  "report",
-  `filed ${filed.ticket.url} with ${filed.subIssues.length} sub-issues, ${filed.recurred.length} seen before`,
-);
-console.error(`[retro] filed ${filed.ticket.url}`);
-for (const s of filed.subIssues) console.error(`  - ${s.url}`);
-for (const s of filed.recurred) console.error(`  - ${s.url} (seen before: commented)`);
+runRecord.end(runEnd.outcome, runEnd.detail);
+console.error(`[retro] filed ${filing.ticket.url}`);
+for (const s of filing.subIssues) console.error(`  - ${s.url}`);
+for (const s of filing.recurred) console.error(`  - ${s.url} (seen before: commented)`);

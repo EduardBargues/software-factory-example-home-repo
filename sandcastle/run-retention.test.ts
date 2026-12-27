@@ -93,18 +93,19 @@ test("a finished run keeps a valid cloud summary with the result event's usage",
   assert.ok(!kept.transcript.text.includes(FAKE.github));
 });
 
-test("an agent or job that did not succeed is a failure that posted nothing", () => {
+test("an agent or job that did not succeed is a failure, and says whether it posted", () => {
+  const unposted = end({ posted: false });
   const cases: [string, JobEnd, string][] = [
-    [agent({ exit_code: 1 }), end(), "the agent exited with code 1"],
+    [agent({ exit_code: 1 }), unposted, "the agent exited with code 1"],
     [
       agent({ exit_code: undefined, duration_ms: undefined }),
-      end(),
+      unposted,
       "the agent did not finish (timed out or cancelled)",
     ],
     [agent(), end({ outcome: "" }), "the job reported no outcome"],
     [
       agent(),
-      end({ outcome: "failure", detail: "no valid explore report" }),
+      end({ outcome: "failure", detail: "no valid explore report", posted: false }),
       "no valid explore report",
     ],
     [
@@ -118,8 +119,14 @@ test("an agent or job that did not succeed is a failure that posted nothing", ()
     assert.ok(kept.ok, detail);
     assert.equal(kept.summary.outcome, "failure");
     assert.equal(kept.summary.detail, detail);
-    assert.equal(kept.summary.posted, false);
+    assert.equal(kept.summary.posted, e.posted);
   }
+  const partly = "filing stopped part-way";
+  const stopped = end({ outcome: "failure", detail: partly, posted: true, jobStatus: "failure" });
+  const kept = keepRun(agent(), transcript, stopped, NOW);
+  assert.ok(kept.ok);
+  assert.equal(kept.summary.detail, partly);
+  assert.equal(kept.summary.posted, true);
   const timedOut = keepRun(agent({ exit_code: undefined, duration_ms: undefined }), "", end(), NOW);
   assert.ok(timedOut.ok);
   assert.equal(timedOut.summary.duration_ms, 300_000);
