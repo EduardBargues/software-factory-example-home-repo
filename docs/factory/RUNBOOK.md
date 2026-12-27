@@ -97,6 +97,7 @@ Two keyless or scoped token mechanisms, worth knowing when debugging a run. Sett
 | a stage silently didn't run | `GITHUB_TOKEN` applied the label instead of `FACTORY_PAT` | apply triggering labels with `FACTORY_PAT` |
 | implement or review fails with "touch the factory's protected paths" | the agent's commits changed `.github/`, `.pre-commit-config.yaml`, `.config/` or `CODING_STANDARDS.md`; nothing was pushed | make that change by hand in its own PR, then re-run the stage |
 | implement or review fails with "change brake settings in pyproject.toml" | the agent's commits added, changed or removed the settings it names, or lowered the coverage floor; nothing was pushed | if the change is right, make it by hand in its own PR, then re-run the stage |
+| implement or review fails with "the brake settings check could not run" | the comparison itself failed, usually because `pyproject.toml` on the base commit is not valid TOML or `uv` failed; nothing was pushed | read the error in the run log, fix it, then re-run the stage |
 | a stage silently didn't run on a ticket | the ticket carries `sf:local` | the local factory owns it; remove `sf:local` to hand it to the cloud |
 
 ---
