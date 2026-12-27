@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from checks.python.check_brake_settings import main
+from checks.python.check_brake_settings.interface import main
 from tests.workdir import GivenFiles, Scenario, ThenOutcome, Workdir
 
 PYPROJECT = """\

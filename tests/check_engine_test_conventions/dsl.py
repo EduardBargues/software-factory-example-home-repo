@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from checks.typescript.check_engine_test_conventions import main
+from checks.typescript.check_engine_test_conventions.interface import main
 from tests.workdir import Outcome, Scenario, ThenOutcome
 
 ENGINE = Path("sandcastle")
