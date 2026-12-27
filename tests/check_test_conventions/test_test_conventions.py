@@ -142,6 +142,19 @@ def test_when_a_test_imports_a_module_through_its_interface(workdir: Workdir, so
     then.it_passed(workdir)
 
 
+def test_when_test_code_shares_a_name_with_a_module(workdir: Workdir) -> None:
+    given.files(
+        workdir,
+        PACKAGE
+        | {
+            "tests/interface.py": "",
+            "tests/test_a.py": "from tests.dsl import given\nfrom .pkg.dsl import when\n" + GOOD,
+        },
+    )
+    when.the_check_runs(workdir, "tests/test_a.py")
+    then.it_passed(workdir)
+
+
 def test_when_the_package_has_no_interface_file(workdir: Workdir) -> None:
     given.files(
         workdir,
