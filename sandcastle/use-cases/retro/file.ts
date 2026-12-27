@@ -106,7 +106,7 @@ export async function fileRetroReport(
     reason,
     runEnd: {
       outcome: "failure",
-      detail: `filing stopped part-way through ${ticket.url}: ${reason}${mayHaveBeenCreated(maybePosted)}; already posted: ${posted.join(", ")}`,
+      detail: `filing stopped part-way through ${ticket.url}: ${reason}${maybePosted === null ? "" : "; it may have been created"}; already posted: ${posted.join(", ")}`,
       posted: true,
     },
   });
