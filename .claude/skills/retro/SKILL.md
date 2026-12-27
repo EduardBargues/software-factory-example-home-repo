@@ -3,13 +3,13 @@ name: retro
 description: "Run a retrospective over an interactive session or a ticket's cycle and rank improvements to the factory by impact over effort, as a retro report. Use when the user asks for a retro, or when a factory retro run names this skill."
 ---
 
-Audit one interactive session or **cycle** (a ticket's explore → implement → review, ending when its PR is merged or closed) and produce the **retro report**: improvements to the coding agent's **environment** that make future runs cheaper or safer.
+Audit one interactive session or **cycle** (a ticket's explore → implement → review, ending when its PR is merged or closed, or earlier when explore's verdict is not `easy-call`) and produce the **retro report**: improvements to the coding agent's **environment** that make future runs cheaper or safer.
 
 ## 1. Read the inputs
 
 Call the Skill tool with `writing-for-agents` for the writing style guide.
 
-- **By hand**: read the primary sources for the session or PR the user names, searching session logs on this machine or the PR's kept run artifacts where needed. With no session named, audit the current one.
+- **By hand**: read the primary sources for the session, PR or ticket the user names, searching session logs on this machine or the cycle's kept run artifacts where needed. A ticket whose cycle ended without a PR has only its ticket side to audit. With no session named, audit the current one.
 - **Staged files** (the factory names them under `.factory/`, e.g. the ticket and its timeline, the PR and its diff, the review report, the run summaries and transcripts): read them and fetch nothing. Transcripts are large JSONL: search them with Grep rather than reading them whole. Name every run the staging lists as missing in `summary` when it limits what you could see.
 
 Read the **whole lifecycle**, the ticket's as well as the PR's:
@@ -71,7 +71,7 @@ Done when every candidate from step 2 is a proposal with every field filled.
 
 ## 5. Return it
 
-- **By hand**: print the report as markdown: the `summary`, then the ranked proposals under "Worth building" (or "None worth building." when none is) and "Not worth building", each with its title, impact and effort on one line, then its layer, repo, problem, evidence, change, paths and aspects.
+- **By hand**: print the report and leave filing to the human. As markdown: the `summary`, then the ranked proposals under "Worth building" (or "None worth building." when none is) and "Not worth building", each with its title, impact and effort on one line, then its layer, repo, problem, evidence, change, paths and aspects.
 - **In the factory**: return it in the form the factory asks for (its structured output). The runner validates and ranks it.
 
 ## Reference
