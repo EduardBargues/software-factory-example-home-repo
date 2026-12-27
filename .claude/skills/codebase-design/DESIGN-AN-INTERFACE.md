@@ -88,14 +88,15 @@ test("when a report has no proposals, it is valid", { expectFailure: /not implem
 def test_when_a_report_has_no_proposals(scenario: Scenario) -> None:
 ```
 
-The PR stays a **draft** while any marker is left, so `main` only gets working code. How it gets there depends on size:
+`main` only gets working code, so the PR waits while any marker is left. How the code gets there depends on size:
 
-- **One PR's worth of work**: the implementation continues on this branch with the `tdd` skill. An implement run that designed the interface alone does this in the same run.
-- **More than that**: the draft is only the agreed design. Split the work into tickets, each carrying its own types and scenarios, and each merged as its own small, working PR. Close the draft once every scenario has moved to a ticket.
+- **One PR's worth of work**: the PR stays a **draft**, and the implementation continues on this branch with the `tdd` skill. An implement run that designed the interface alone does this in the same run.
+- **One ticket's worth, as a PR stack** (the "pr" skill decides): this PR holds only the interface and its scenarios. It is ready for review with its markers on, and merges together with the PR above, which implements it and removes them.
+- **More than one ticket**: the draft is only the agreed design. Split the work into tickets, each carrying its own types and scenarios, and each merged as its own small, working PR. Close the draft once every scenario has moved to a ticket.
 
 Under the PR's Merge Danger, the door follows from the interface:
 
 - **A deep module's interface, created or changed**: a **one-way door**, because later code builds on it. The PR adds or edits the scenarios that back it.
 - **Any other interface**: a two-way door, unless it breaks a consumer outside the repo. List it under `## Interface choices`.
 
-Done when the draft PR is open and the ticket links to it.
+Done when the PR is open and the ticket links to it.

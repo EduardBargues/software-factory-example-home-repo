@@ -1,6 +1,6 @@
 ---
 name: pr
-description: "Use when writing a PR body."
+description: "Decide whether a change is one PR or a PR stack, and write the PR body. Use before building a change, and when writing a PR body."
 metadata:
   credits:
     skill: show-me
@@ -8,6 +8,19 @@ metadata:
     organisation: Humanlayer
     url: "https://github.com/humanlayer/skills/blob/main/plugins/show-me/skills/show-me/SKILL.md"
 ---
+
+## One PR or a PR stack
+
+Decide before the first edit, from the files you expect to touch. Open a **PR stack** when both hold; otherwise open one PR:
+
+- **The change holds a one-way door** (see [Merge Danger](#merge-danger)).
+- **It touches 6 or more files.** Tests and docs count; generated and empty files don't.
+
+A factory run always opens one PR, whatever the change.
+
+For a PR stack, follow [STACK.md](STACK.md): what goes in each PR, how to open them and how to merge them. If building shows the decision was wrong, decide again before you commit more.
+
+## PR body
 
 Use this template for writing the PR body:
 
@@ -174,6 +187,10 @@ Give one reason per surviving mutant left; group survivors that share one. When 
 
 ### Merge Danger
 
-Describe whether it's a one-way or two-way door. You can walk back through two-way doors, but not one-way doors. A PR that is cheap to roll back is lower risk. Changes that involve destructive actions or hard-to-reverse decisions are one-way doors.
+Describe whether it's a one-way or two-way door. You can walk back through two-way doors, but not one-way doors. A PR that is cheap to roll back is lower risk. A change is a one-way door when it does any of these:
+
+- creates or changes a **deep module**'s **interface**, because later code builds on it; the PR adds or edits the scenarios that back it
+- breaks a consumer outside the repo
+- is hard to reverse in another way, such as data or destructive actions
 
 The blast radius is the potential impact or scope of the changes introduced by this PR. Consider all possibilities. Examples are layout shift, breakages for consumers, mobile responsiveness, etc.
