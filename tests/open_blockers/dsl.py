@@ -15,7 +15,7 @@ root = Path(os.environ["FAKE_GH_ROOT"])
 args = sys.argv[1:]
 if args[0] == "api":
     path = next(arg for arg in args if arg.startswith("repos/")).split("?")[0]
-    if path != "repos/acme/app/issues/7/dependencies/blocked_by":
+    if path != os.environ["FAKE_GH_BLOCKERS_PATH"]:
         sys.exit(f"unexpected path: {path}")
     if (root / "lookup-error").exists():
         print('{"message":"Server Error","status":"502"}', end="")
@@ -85,6 +85,7 @@ class _When:
             env={
                 "PATH": f"{ticket.root / 'bin'}{os.pathsep}{os.environ['PATH']}",
                 "FAKE_GH_ROOT": str(ticket.root),
+                "FAKE_GH_BLOCKERS_PATH": f"repos/{REPO}/issues/{ISSUE}/dependencies/blocked_by",
             },
             capture_output=True,
             text=True,
