@@ -267,7 +267,9 @@ test("the CLI hands an easy-call to implement, unless it touches a protected pat
   const [reportFile, noteFile] = [join(dir, "report.json"), join(dir, "note.md")];
   const handOff = (report: ExploreReport) => {
     writeFileSync(reportFile, JSON.stringify(report));
-    const label = execFileSync(process.execPath, [cli, "hand-off", reportFile, noteFile]);
+    const label = execFileSync(process.execPath, [cli, "hand-off", reportFile, noteFile], {
+      stdio: "pipe",
+    });
     return { label: label.toString().trim(), note: readFileSync(noteFile, "utf8") };
   };
 
@@ -281,6 +283,11 @@ test("the CLI hands an easy-call to implement, unless it touches a protected pat
   });
   assert.equal(guarded.label, "");
   assert.match(guarded.note, /a human has to build this.*`\.github\/workflows\/ci\.yml`/);
+
+  assert.throws(
+    () => handOff({ ...valid(), risks: ["pick a store"] }),
+    /easy-call contradicts a non-empty risks list/,
+  );
 
   for (const value of ["needs-a-human", "blocked"] as const) {
     assert.deepEqual(handOff({ ...valid(), verdict: { value, reason: "x" } }), {
