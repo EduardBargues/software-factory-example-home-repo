@@ -128,7 +128,7 @@ test("when filing stops part-way, the run summary says it was posted and links t
   await when.the_report_is_filed(scenario);
   then.the_run_ended_with(scenario, {
     outcome: "failure",
-    detail: `filing stopped part-way through ${RETRO_TICKET}: can't file "Skill names the seam": ${TIMED_OUT}; may have been created: Skill names the seam; already posted: ${RETRO_TICKET}, ${FIRST_SUB_ISSUE}`,
+    detail: `filing stopped part-way through ${RETRO_TICKET}: can't file "Skill names the seam": ${TIMED_OUT}; it may have been created; already posted: ${RETRO_TICKET}, ${FIRST_SUB_ISSUE}`,
     posted: true,
   });
 });
