@@ -25,7 +25,7 @@ Canonical, repo-independent vocabulary for the factory. Shared across every repo
 - **Git host** — where branches, PRs, and reviews live. Here: **GitHub**.
 - **Runner** — the disposable machine a **run** executes on; nothing on it survives the run. Here: **GitHub Actions** ephemeral VMs. _Avoid: server, box, sandbox._
 - **Orchestrator** — receives triggers, starts runs, records what's queued/in-flight/finished. Here: **GitHub Actions**. _Avoid: dispatcher, scheduler._
-- **Observability platform** — where runs' logs/traces are seen. Here: GitHub Actions run logs, each cloud run's redacted transcript and run summary kept as an artifact for a fixed retention period (ADR-0015), and the `/retro` task.
+- **Observability platform** — where runs' logs/traces are seen. Here: GitHub Actions run logs, each cloud run's redacted transcript and run summary kept as an artifact for a fixed retention period (ADR-0015), the `/retro` task, and each finished ticket's **ticket record** (ADR-0024).
 - **Harness** — the coding agent/model a run drives. Here: **Claude Code**, behind a single swappable agent definition imported by every task.
 
 ## Local factory
@@ -78,6 +78,8 @@ A PR moves **draft → in review → merged by the factory**, **ready for human 
 
 - **Retro (`/retro`)** — the task that audits an interactive session or a ticket's **cycle** (explore → implement → review, ending when the PR is merged or closed, or earlier when explore's verdict is not `easy-call`) and ends in a **retro report**: every finding as a proposal naming the cheapest layer where a change would have caught it, ranked by impact over effort (ADR-0016).
 - **Factory aspect (`factory-aspect:*`)** — a quality of the factory that a **goal** improves: `autonomy` (needs the human less), `quality` (more correct changes), `reliability` (fewer failed, timed-out or stuck runs), `speed` (shorter cycles), `cost` (fewer tokens or dollars), `security` (resists leaks, injection and excess permissions), `legibility` (easier for the human to understand). A factory goal carries every aspect it improves; on its milestones and tickets they are optional, and product goals carry none. _Avoid: category, area, theme._
+- **Ticket record** — the numbers kept for one finished **ticket**: **stops**, coverage, **mutation score**, failed runs, agent minutes and dollars. Written once its PR is merged or closed and its retro has ended, and read as a trend, never a target. _Avoid: scorecard, cycle metrics, roll-up._
+- **Stop** — a point where a **ticket** waits for a human because a **run** could not carry on: a `needs-a-human` **verdict** or a `changes-required` **review verdict**. Reviewing a **one-way door** and merging are not stops. _Avoid: override, intervention._
 - **Out-of-scope record** — the durable note, one per rejected idea, of what was rejected and why, with every ticket or retro proposal that asked for it. Explore and `/retro` read them so a rejected idea is not raised again. Not for things already built. _Avoid: wontfix list, rejection log._
 - **Lint baseline** — the committed per-file count of a lint rule's known violations. Counts may only go down, and any new violation fails. The lint rule ratchet works it down to zero. _Avoid: allowlist, ignore file._
 - **Ratchet list** — the committed list of files that don't follow a new rule yet. The rule's check skips them, and entries may only be removed. _Avoid: allowlist, ignore file._

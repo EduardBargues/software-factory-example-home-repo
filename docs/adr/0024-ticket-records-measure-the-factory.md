@@ -1,0 +1,30 @@
+# A ticket record measures each finished ticket
+
+To see whether work on the factory pays off, every ticket whose PR merged or closed leaves one **ticket record**. Plain code writes it after the ticket's retro ends, even when the retro failed, so the cost is complete and no agent scores itself. Records are lines of one JSON file on a `metrics` branch of the **child repo**, and a page on GitHub Pages, whose code lives in the **home repo**, loads them and shows any range of tickets. The numbers are trends, never targets or gates.
+
+| Factory aspect | Question | Number |
+|---|---|---|
+| autonomy | How often does a ticket stop for the human? | **Stops** per ticket |
+| quality | How much of the code do the tests run? | Coverage of the whole repo |
+| quality | Would the tests notice if it broke? | **Mutation score** of the whole repo, and of the changed lines |
+| reliability | Does a run finish with a usable result? | Failed or timed-out runs |
+| speed | How long do agents work on a ticket? | Agent minutes |
+| cost | What does a merged ticket cost? | Dollars of every ticket in the range, over the tickets that merged |
+
+## Considered options
+
+- **Langfuse, LangSmith or Arize Phoenix.** Rejected: they trace runs, tokens and cost, but their docs show no tracking of merges, coverage or mutation scores. We would still compute most of the numbers ourselves.
+- **Apache DevLake.** Rejected: it needs an always-on server, and its documented webhook takes only deployments, issues and PRs.
+- **Each retro records its own cycle's metrics.** Rejected: the retro is a task being measured.
+- **Override rate, and counting human commits and comments after review.** Rejected: once nobody reads two-way-door PRs (ADR-0017), no corrections proves nothing.
+- **Tokens as the cost.** Rejected as the headline: a cached token and a fresh one, or two models, differ widely in price. The CLI's dollar figure is an estimate at API prices, whichever Claude credential the run used.
+- **Records on `main`.** Rejected: `main` is protected, so each record would need a second PR.
+- **A daily job.** Rejected: running after each retro is as complete, and needs no access across repos.
+- **SQLite, a CLI or Grafana.** Not now: all can be built from the same file.
+
+## Consequences
+
+- A record missing because its job failed can be rewritten only while the ticket's run artifacts exist, 30 days (ADR-0015).
+- Records start when this ships; earlier tickets have none. Local runs have none either, because their summaries never leave the developer's machine.
+- Few tickets finish each week, so only large effects show, and overlapping changes can't be told apart. Closed **goals** and model changes are marked on the charts.
+- Security and legibility have no number, and escaped bugs aren't counted: we found no honest measure to start with.
