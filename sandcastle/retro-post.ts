@@ -22,7 +22,7 @@ export type RetroFiling = { origin: RetroOrigin; summary: string; ranked: RetroP
 export type Issue = { repo: string; title: string; body: string; labels: string[] };
 export type Filed = { repo: string; id: number; number: number; url: string };
 
-const RETRO_LABEL = "retro";
+export const RETRO_LABEL = "retro";
 
 const ref = (repo: string, number: number, title: string): string =>
   `${repo}#${number} "${inline(title)}"`;
@@ -36,8 +36,10 @@ const IMPACT_PREFIX = "impact:";
 
 const GOAL_TITLE = /^Retro: (PR )?#\d/;
 
-const isRetroSubIssue = (labels: readonly string[]): boolean =>
-  labels.includes(RETRO_LABEL) && labels.some((l) => l.startsWith(IMPACT_PREFIX));
+export const isRetroSubIssue = ({ title, labels }: { title: string; labels: string[] }): boolean =>
+  labels.includes(RETRO_LABEL) &&
+  labels.some((l) => l.startsWith(IMPACT_PREFIX)) &&
+  !GOAL_TITLE.test(title);
 
 const goalLabels = (size: GoalSize | null): string[] => [
   RETRO_LABEL,
@@ -213,7 +215,7 @@ function create(gh: Gh, issue: Issue): Filed {
 
 type OpenSub = Filed & { title: string };
 
-const sameTitle = (t: string): string => inline(t).toLowerCase();
+export const sameTitle = (t: string): string => inline(t).toLowerCase();
 
 function openRetroSubIssues(gh: Gh, repo: string): OpenSub[] {
   return jsonLines<OpenSub & { labels: string[] }>(
@@ -225,7 +227,7 @@ function openRetroSubIssues(gh: Gh, repo: string): OpenSub[] {
       ".[] | select(.pull_request | not) | {id, number, url: .html_url, title, labels: [.labels[].name]}",
     ]),
   )
-    .filter((i) => isRetroSubIssue(i.labels) && !GOAL_TITLE.test(i.title))
+    .filter(isRetroSubIssue)
     .map(({ id, number, url, title }) => ({ repo, id, number, url, title }));
 }
 

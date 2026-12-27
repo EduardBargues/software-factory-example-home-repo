@@ -15,6 +15,12 @@ export type IssueCreation =
   | { kind: "not-created"; reason: string }
   | { kind: "maybe-created"; reason: string };
 
+export type OpenIssue = CreatedIssue & { title: string; labels: string[] };
+
+export type OpenIssuesRead =
+  | { kind: "read"; issues: OpenIssue[] }
+  | { kind: "not-read"; reason: string };
+
 export type Issue = { title: string; body: string; open: boolean; labels: string[] };
 
 export type ListedIssue = {
@@ -122,6 +128,37 @@ export async function createIssue(
   } catch (error) {
     const { outcome, reason } = failureOf(error);
     return { kind: outcome === "unknown" ? "maybe-created" : "not-created", reason };
+  }
+}
+
+export async function openIssuesLabelled(
+  repo: string,
+  label: string,
+  fetch: typeof globalThis.fetch,
+): Promise<OpenIssuesRead> {
+  const octokit = octokitThrough(fetch);
+  try {
+    const listed = await sendUntilReceived(() =>
+      octokit.paginate(octokit.rest.issues.listForRepo, {
+        ...ownerAndName(repo),
+        state: "open",
+        labels: label,
+        per_page: 100,
+      }),
+    );
+    const issues = listed
+      .filter((issue) => !issue.pull_request)
+      .map(({ id, number, html_url: url, title, labels }) => ({
+        repo,
+        id,
+        number,
+        url,
+        title,
+        labels: labels.map(nameOf),
+      }));
+    return { kind: "read", issues };
+  } catch (error) {
+    return { kind: "not-read", reason: failureOf(error).reason };
   }
 }
 
