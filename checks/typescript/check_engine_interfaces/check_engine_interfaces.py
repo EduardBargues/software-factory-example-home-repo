@@ -86,7 +86,7 @@ def import_error(name: str, imported: str, target: str, files: EngineCode) -> st
 
 
 def check_imports(name: str, files: EngineCode) -> Iterator[str]:
-    for line, target, _ in imports(files[name]):
+    for line, target in imports(files[name]):
         if target.startswith("."):
             imported = imported_file(name, target)
             if error := import_error(name, imported, target, files):
