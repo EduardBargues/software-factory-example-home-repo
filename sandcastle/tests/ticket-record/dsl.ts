@@ -21,7 +21,10 @@ type Run = {
   model?: string;
   at?: string;
   of?: number;
+  ending?: Ending;
 };
+
+type Ending = "needs-a-human" | "easy-call" | "changes-required" | "fixed" | "failure";
 
 type TaskSplit = { runs: number; agent_minutes: number; cost_usd: number; tokens: TokenCounts };
 
@@ -46,7 +49,18 @@ const tokensOf = ([input, output, cache_read, cache_creation]: TokenCounts) => (
   cache_creation,
 });
 
-const summaryOf = (task: Task, { minutes = 1, dollars, tokens, model, at }: Run): string =>
+const OUTCOME_OF: Record<Ending, string> = {
+  "needs-a-human": "verdict",
+  "easy-call": "verdict",
+  "changes-required": "review-blocked",
+  fixed: "review-ready",
+  failure: "failure",
+};
+
+const summaryOf = (
+  task: Task,
+  { minutes = 1, dollars, tokens, model, at, ending = "failure" }: Run,
+): string =>
   JSON.stringify({
     schema_version: 1,
     task,
@@ -54,7 +68,8 @@ const summaryOf = (task: Task, { minutes = 1, dollars, tokens, model, at }: Run)
     model: model ?? "claude-opus-5-6",
     started_at: at ?? "2026-12-27T10:00:00.000Z",
     duration_ms: minutes * 60_000,
-    outcome: "failure",
+    outcome: OUTCOME_OF[ending],
+    detail: ending,
     ...(dollars === undefined ? {} : { cost_usd: dollars }),
     ...(tokens === undefined ? {} : { tokens: tokensOf(tokens) }),
   });
@@ -84,6 +99,7 @@ const recordFor = (pr: number): Omit<TicketRecord, "tasks"> => ({
   pr,
   outcome: "merged",
   finished_at: "2026-12-20T00:00:00Z",
+  stops: 0,
   agent_minutes: 1,
   cost_usd: 99,
   cost_complete: true,
