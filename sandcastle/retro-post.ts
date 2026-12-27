@@ -64,10 +64,25 @@ export function renderSubIssue(p: RetroProposal, origin: RetroOrigin): Issue {
 
 const forHuman = (p: RetroProposal): boolean => protectedOf(p.paths).length > 0;
 
-export type Listed = { proposal: RetroProposal; filed: Filed; recurred?: { title: string } };
+type InTicket = { proposal: RetroProposal; filed: Filed; recurred?: { title: string } };
+export type Listed = InTicket | { proposal: RetroProposal; filed?: undefined };
 
-const entry = ({ proposal: p, filed, recurred }: Listed): string =>
-  `1. ${ref(filed.repo, filed.number, recurred?.title ?? p.title)} — impact ${p.impact.level} · effort ${p.effort.size}${forHuman(p) ? " · for a human" : ""}${recurred ? " · seen before" : ""}`;
+const price = (p: RetroProposal): string =>
+  `impact ${p.impact.level} · effort ${p.effort.size}${forHuman(p) ? " · for a human" : ""}`;
+
+const entry = ({ proposal: p, filed, recurred }: InTicket): string =>
+  `1. ${ref(filed.repo, filed.number, recurred?.title ?? p.title)} — ${price(p)}${recurred ? " · seen before" : ""}`;
+
+const unfiled = (p: RetroProposal): string[] => [
+  "",
+  `<details><summary>${inline(p.title)} — ${price(p)}</summary>`,
+  "",
+  renderProposalBody(p),
+  "",
+  "</details>",
+];
+
+const inTicket = (l: Listed): l is InTicket => l.filed !== undefined;
 
 export function renderRecurrence(p: RetroProposal, origin: RetroOrigin, ticket: Filed): string {
   return [
@@ -79,10 +94,16 @@ export function renderRecurrence(p: RetroProposal, origin: RetroOrigin, ticket: 
 
 export function renderRetroTicket(
   { origin, summary }: RetroFiling,
-  filed: readonly Listed[],
+  listed: readonly Listed[],
 ): Issue {
-  const { worth, skipped } = splitByWorth(filed, (f) => f.proposal);
-  const list = (fs: readonly Listed[]): string[] => fs.map(entry);
+  const { worth, skipped } = splitByWorth(listed, (l) => l.proposal);
+  const entries = (ls: readonly Listed[]): string[] => {
+    const filed = ls.filter(inTicket);
+    return [
+      ...(filed.length ? ["", ...filed.map(entry)] : []),
+      ...ls.filter((l) => !inTicket(l)).flatMap((l) => unfiled(l.proposal)),
+    ];
+  };
   const title = origin.ticket
     ? `Retro: #${origin.ticket.number} "${inline(origin.ticket.title)}"`
     : `Retro: PR #${origin.pr.number} "${inline(origin.pr.title)}"`;
@@ -96,12 +117,11 @@ export function renderRetroTicket(
       "",
       "## Proposals by impact over effort",
       "",
-      ...(filed.length
+      ...(listed.length
         ? [
             "### Worth building",
-            "",
-            ...(worth.length ? list(worth) : ["None worth building."]),
-            ...(skipped.length ? ["", "### Not worth building", "", ...list(skipped)] : []),
+            ...(worth.length ? entries(worth) : ["", "None worth building."]),
+            ...(skipped.length ? ["", "### Not worth building", ...entries(skipped)] : []),
           ]
         : ["No proposals: the cycle shows nothing to improve."]),
       "",
@@ -195,10 +215,11 @@ export function postRetro(filing: RetroFiling, gh: Gh): Posted {
     return open.get(repo) ?? [];
   };
   try {
-    const listed: Listed[] = rankProposals(filing.proposals).map((proposal) => {
+    const listed = rankProposals(filing.proposals).map((proposal): Listed => {
       const match = openIn(proposal.repo).find(
         (o) => sameTitle(o.title) === sameTitle(proposal.title),
       );
+      if (!match && !proposal.worth_a_ticket) return { proposal };
       if (!match) {
         const filed = file(renderSubIssue(proposal, filing.origin));
         openIn(proposal.repo).push({ ...filed, title: proposal.title });
@@ -207,10 +228,11 @@ export function postRetro(filing: RetroFiling, gh: Gh): Posted {
       const { repo, id, number, url, title } = match;
       return { proposal, filed: { repo, id, number, url }, recurred: { title } };
     });
-    const subs = listed.filter((l) => !l.recurred).map((l) => l.filed);
-    const recurred = listed.filter((l) => l.recurred).map((l) => l.filed);
+    const inTickets = listed.filter(inTicket);
+    const subs = inTickets.filter((l) => !l.recurred).map((l) => l.filed);
+    const repeats = inTickets.filter((l) => l.recurred);
     const ticket = file(renderRetroTicket(filing, listed));
-    for (const l of listed.filter((x) => x.recurred)) {
+    for (const l of repeats) {
       posted.push(comment(gh, l.filed, renderRecurrence(l.proposal, filing.origin, ticket)));
     }
     for (const sub of subs) {
@@ -226,7 +248,7 @@ export function postRetro(filing: RetroFiling, gh: Gh): Posted {
         { create: true },
       );
     }
-    return { ticket, subIssues: subs, recurred };
+    return { ticket, subIssues: subs, recurred: repeats.map((l) => l.filed) };
   } catch (err) {
     throw new Error(
       `${firstLineOf(err)}; already posted: ${posted.length ? posted.join(", ") : "nothing"}`,

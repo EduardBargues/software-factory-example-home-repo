@@ -86,7 +86,7 @@ const posts = (calls: Call[]): Call[] => calls.filter((c) => c.args[2] === "POST
 const creates = (calls: Call[]): Call[] =>
   posts(calls).filter((c) => c.args[3]?.endsWith("/issues"));
 
-test("--post files one sub-issue per proposal in its own repo, then the retro ticket, then links each", () => {
+test("--post files one sub-issue per proposal worth building in its own repo, then the retro ticket, then links each", () => {
   const { gh, calls } = fakeGh();
   const filing: RetroFiling = {
     origin: origin(),
@@ -125,7 +125,7 @@ test("--post files one sub-issue per proposal in its own repo, then the retro ti
   );
 });
 
-test("the retro ticket names its origin and lists the sub-issues by impact over effort", () => {
+test("the retro ticket names its origin, lists the sub-issues by impact over effort and spells out the rest", () => {
   const { gh, calls } = fakeGh();
   postRetro(
     {
@@ -155,11 +155,24 @@ test("the retro ticket names its origin and lists the sub-issues by impact over 
         "",
         "### Not worth building",
         "",
-        '1. owner/child#102 "Skip" — impact medium · effort S',
+        "<details><summary>Skip — impact medium · effort S</summary>",
+        "",
+        "**Impact: medium** — one redone turn · **Effort: S** — one line",
+        "",
+        "- **Layer:** automated-check",
+        "- **Repo:** owner/child",
+        "- **Problem:** Review fixed a bare except.",
+        "- **Evidence:**",
+        "  - review run 1: fixed a bare except",
+        "- **Change:** Enable ruff rule E722.",
+        "- **Paths:** `pyproject.toml`",
+        "",
+        "</details>",
       ].join("\n"),
     ),
     body,
   );
+  assert.equal(creates(calls).length, 3);
   assert.match(
     body,
     /^Retro of owner\/child#7 "Poll skips closed issues", PR owner\/child#9 .+ \(merged\)\.\n\nThree catches\./,
@@ -175,15 +188,19 @@ test("the retro ticket names its origin and lists the sub-issues by impact over 
 });
 
 test("a retro ticket with nothing worth building says so above the rest", () => {
-  const ticket = renderRetroTicket({ origin: origin(), summary: "s", proposals: [] }, [
-    {
-      proposal: proposal({ worth_a_ticket: false }),
-      filed: { repo: "owner/child", id: 1, number: 5, url: "u" },
-    },
-  ]);
+  const { gh, calls } = fakeGh();
+  const out = postRetro(
+    { origin: origin(), summary: "s", proposals: [proposal({ worth_a_ticket: false })] },
+    gh,
+  );
+  assert.deepEqual(
+    posts(calls).map((c) => c.args[3]),
+    ["repos/owner/child/issues"],
+  );
+  assert.deepEqual(out.subIssues, []);
   assert.match(
-    ticket.body,
-    /\n### Worth building\n\nNone worth building\.\n\n### Not worth building\n\n1\. owner\/child#5 /,
+    field(creates(calls)[0]!.args, "body")[0] ?? "",
+    /\n### Worth building\n\nNone worth building\.\n\n### Not worth building\n\n<details><summary>Lint bans bare except /,
   );
 });
 
@@ -288,6 +305,28 @@ test("a proposal matching an open retro sub-issue comments its evidence and orig
       '1. owner/child#40 "lint bans bare except" — impact medium · effort S · seen before',
     ),
     ticket,
+  );
+});
+
+test("a proposal not worth building still comments on the open sub-issue it matches", () => {
+  const { gh, calls } = fakeGh([
+    { repo: "owner/child", number: 40, title: "Lint bans bare except", labels: SUB_LABELS },
+  ]);
+  const out = postRetro(
+    { origin: origin(), summary: "s", proposals: [proposal({ worth_a_ticket: false })] },
+    gh,
+  );
+  assert.deepEqual(
+    posts(calls).map((c) => c.args[3]),
+    ["repos/owner/child/issues", "repos/owner/child/issues/40/comments"],
+  );
+  assert.deepEqual(
+    out.recurred.map((s) => s.number),
+    [40],
+  );
+  assert.match(
+    field(creates(calls)[0]!.args, "body")[0] ?? "",
+    /### Not worth building\n\n1\. owner\/child#40 .+ · seen before\n/,
   );
 });
 
