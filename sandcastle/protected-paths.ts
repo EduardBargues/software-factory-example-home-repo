@@ -10,12 +10,39 @@ export const PROTECTED_PATHS = [
   ".pre-commit-config.yaml",
   ".config",
   "CODING_STANDARDS.md",
+  ".coveragerc",
+  ".coveragerc.toml",
+  ".gitleaks.toml",
+  ".gitleaksignore",
+  ".importlinter",
+  ".mypy.ini",
+  "mypy.ini",
+  ".pytest.ini",
+  "pytest.ini",
+  ".pytest.toml",
+  "pytest.toml",
+  "setup.cfg",
+  "tox.ini",
 ] as const;
+
+export const PROTECTED_AT_ANY_DEPTH: readonly string[] = [
+  ".ruff.toml",
+  "ruff.toml",
+  ".shellcheckrc",
+  "shellcheckrc",
+];
+
+export const PROTECTED_BELOW_ROOT: readonly string[] = ["pyproject.toml"];
 
 export const protectedOf = (paths: readonly string[]): string[] =>
   paths.filter((p) => {
     const file = posix.normalize(p.replace(/:\d+(?:-\d+)?$/, "")).replace(/\/$/, "");
-    return PROTECTED_PATHS.some((root) => file === root || file.startsWith(`${root}/`));
+    const name = posix.basename(file);
+    return (
+      PROTECTED_PATHS.some((root) => file === root || file.startsWith(`${root}/`)) ||
+      PROTECTED_AT_ANY_DEPTH.includes(name) ||
+      (PROTECTED_BELOW_ROOT.includes(name) && file !== name)
+    );
   });
 
 const stdoutOf = (e: unknown): string => {

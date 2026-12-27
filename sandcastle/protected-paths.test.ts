@@ -5,7 +5,13 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { PROTECTED_PATHS, protectedOf, pushRefusal } from "./protected-paths.ts";
+import {
+  PROTECTED_AT_ANY_DEPTH,
+  PROTECTED_BELOW_ROOT,
+  PROTECTED_PATHS,
+  protectedOf,
+  pushRefusal,
+} from "./protected-paths.ts";
 
 const hubRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 
@@ -65,7 +71,7 @@ test("commits that can't be compared throw, saying why", (t) => {
   );
 });
 
-test("protectedOf keeps only the paths under a protected root", () => {
+test("protectedOf keeps only the protected paths", () => {
   assert.deepEqual(
     protectedOf([
       ".github/workflows/ci.yml",
@@ -78,6 +84,14 @@ test("protectedOf keeps only the paths under a protected root", () => {
       ".github-notes.md",
       "docs/.github/x.md",
       "src/app.py",
+      "mypy.ini",
+      "src/mypy.ini",
+      "ruff.toml:3",
+      "src/pkg/.ruff.toml",
+      "src/my-ruff.toml",
+      "pyproject.toml",
+      "./pyproject.toml",
+      "src/pyproject.toml",
     ]),
     [
       ".github/workflows/ci.yml",
@@ -87,15 +101,22 @@ test("protectedOf keeps only the paths under a protected root", () => {
       ".config/",
       "CODING_STANDARDS.md:4-9",
       ".pre-commit-config.yaml",
+      "mypy.ini",
+      "ruff.toml:3",
+      "src/pkg/.ruff.toml",
+      "src/pyproject.toml",
     ],
   );
 });
 
-test("the protected roots are the ones the protected-paths check guards", () => {
+test("the protected paths are the ones the protected-paths check guards", () => {
   const script = readFileSync(
     join(hubRoot, ".github", "actions", "protected-paths", "check.sh"),
     "utf8",
   );
-  const guarded = /-- \\\n\s*(.+?) \| sort/.exec(script)?.[1]?.split(/\s+/) ?? [];
-  assert.deepEqual(guarded, [...PROTECTED_PATHS]);
+  const listed = (name: string) =>
+    new RegExp(`^${name}=\\(([^)]*)\\)`, "m").exec(script)?.[1]?.trim().split(/\s+/) ?? [];
+  assert.deepEqual(listed("at_root"), [...PROTECTED_PATHS]);
+  assert.deepEqual(listed("at_any_depth"), [...PROTECTED_AT_ANY_DEPTH]);
+  assert.deepEqual(listed("below_root"), [...PROTECTED_BELOW_ROOT]);
 });
