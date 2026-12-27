@@ -24,7 +24,16 @@ type Run = {
   ending?: Ending;
 };
 
-type Ending = "needs-a-human" | "easy-call" | "changes-required" | "fixed" | "failure";
+type Ending =
+  | "needs-a-human"
+  | "easy-call"
+  | "pr-opened"
+  | "changes-required"
+  | "fixed"
+  | "report"
+  | "failure";
+
+type ActionsRun = { at?: string; of?: number; kept?: boolean };
 
 type TaskSplit = { runs: number; agent_minutes: number; cost_usd: number; tokens: TokenCounts };
 
@@ -52,14 +61,23 @@ const tokensOf = ([input, output, cache_read, cache_creation]: TokenCounts) => (
 const OUTCOME_OF: Record<Ending, string> = {
   "needs-a-human": "verdict",
   "easy-call": "verdict",
+  "pr-opened": "pr-opened",
   "changes-required": "review-blocked",
   fixed: "review-ready",
+  report: "report",
   failure: "failure",
+};
+
+const GOOD_ENDING: Record<Task, Ending> = {
+  explore: "easy-call",
+  implement: "pr-opened",
+  review: "fixed",
+  retro: "report",
 };
 
 const summaryOf = (
   task: Task,
-  { minutes = 1, dollars, tokens, model, at, ending = "failure" }: Run,
+  { minutes = 1, dollars, tokens, model, at, ending = GOOD_ENDING[task] }: Run,
 ): string =>
   JSON.stringify({
     schema_version: 1,
@@ -100,6 +118,7 @@ const recordFor = (pr: number): Omit<TicketRecord, "tasks"> => ({
   outcome: "merged",
   finished_at: "2026-12-20T00:00:00Z",
   stops: 0,
+  failed_runs: 0,
   agent_minutes: 1,
   cost_usd: 99,
   cost_complete: true,
@@ -113,6 +132,8 @@ const storedRecords = ({ repo }: Scenario): TicketRecord[] => {
     .slice(0, -1)
     .map((line) => JSON.parse(line));
 };
+
+const notImplemented = (): never => assert.fail("not implemented");
 
 export const given = {
   a_merged_pr(t: TestContext, cycle: FinishedCycle = {}): Scenario {
@@ -184,6 +205,42 @@ export const given = {
     keepArtifact(scenario, runName(scenario, task), true);
   },
 
+  a_failed_run(_scenario: Scenario, _task: Task, _run?: ActionsRun): void {
+    notImplemented();
+  },
+
+  a_timed_out_run(_scenario: Scenario, _task: Task, _run?: ActionsRun): void {
+    notImplemented();
+  },
+
+  a_run_that_passed(_scenario: Scenario, _task: Task): void {
+    notImplemented();
+  },
+
+  a_run_that_passed_on_its_second_attempt(_scenario: Scenario, _task: Task): void {
+    notImplemented();
+  },
+
+  a_skipped_run(_scenario: Scenario, _task: Task): void {
+    notImplemented();
+  },
+
+  many_skipped_runs(_scenario: Scenario, _task: Task, _count: number): void {
+    notImplemented();
+  },
+
+  a_run_cancelled_in_the_queue(_scenario: Scenario, _task: Task): void {
+    notImplemented();
+  },
+
+  a_run_cancelled_during_setup(_scenario: Scenario, _task: Task): void {
+    notImplemented();
+  },
+
+  the_retro_has_just_failed(_scenario: Scenario): void {
+    notImplemented();
+  },
+
   an_artifact_that_is_no_run(scenario: Scenario, name: string): void {
     keepArtifact(scenario, name);
   },
@@ -239,6 +296,13 @@ export const outcome = {
     assert.ok(recording?.result === "recorded", JSON.stringify(recording));
     const used = Object.entries(recording.record.tasks).map(([task, { models }]) => [task, models]);
     assert.deepEqual(Object.fromEntries(used), expected);
+  },
+
+  the_tasks_failed({ recording }: Scenario, expected: Record<Task, number>): void {
+    assert.ok(recording?.result === "recorded", JSON.stringify(recording));
+    const { tasks } = recording.record;
+    const failed = Object.entries(tasks).map(([task, { failed_runs }]) => [task, failed_runs]);
+    assert.deepEqual(Object.fromEntries(failed), expected);
   },
 
   the_record_said({ recording }: Scenario, expected: Partial<TicketRecord>): void {

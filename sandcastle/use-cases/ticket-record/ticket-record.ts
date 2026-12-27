@@ -16,6 +16,7 @@ export type FinishedPr = { repo: string; number: number };
 export type TaskNumbers = {
   runs: number;
   models: string[];
+  failed_runs: number;
   agent_minutes: number;
   cost_usd: number;
   tokens: { input: number; output: number; cache_read: number; cache_creation: number };
@@ -27,6 +28,7 @@ export type TicketRecord = {
   outcome: "merged" | "closed";
   finished_at: string;
   stops: number;
+  failed_runs: number;
   agent_minutes: number;
   cost_usd: number;
   cost_complete: boolean;
@@ -111,6 +113,7 @@ const tokensOf = (runs: KeptRun[], kind: keyof TaskNumbers["tokens"]): number =>
 const numbersOf = (runs: KeptRun[]): TaskNumbers => ({
   runs: runs.length,
   models: [...new Set(runs.map(({ model }) => model))].toSorted(),
+  failed_runs: 0,
   agent_minutes: minutesOf(runs),
   cost_usd: dollarsOf(runs),
   tokens: {
@@ -213,6 +216,7 @@ const run: RecordTicket = async (pr, { github }) => {
     outcome: pull.merged ? "merged" : "closed",
     finished_at: finishedAt,
     stops: runs.filter(isStop).length,
+    failed_runs: 0,
     agent_minutes: minutesOf(runs),
     cost_usd: dollarsOf(runs),
     cost_complete: runs.length > 0 && expired.length === 0 && allCosted,
