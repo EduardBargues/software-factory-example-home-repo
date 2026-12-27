@@ -34,6 +34,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
+      issues: write
     outputs:
       proceed: ${{ steps.blockers.outputs.proceed }}
     steps:
@@ -57,6 +58,17 @@ jobs:
         with:
           issue-number: ${{ github.event.issue.number }}
           token: ${{ secrets.FACTORY_PAT }}
+
+      - name: Comment the failure on the issue
+        if: failure()
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        with:
+          script: |
+            await github.rest.issues.createComment({
+              owner: context.repo.owner, repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body: "_The implement run did not open a PR. See this run's Actions logs._",
+            });
 
   implement:
     needs: gate
