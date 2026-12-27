@@ -5,7 +5,8 @@ from checks.common.git_base import git
 
 ENGINE = Path("sandcastle")
 DSL_FILE = re.compile(r"(^|[/-])dsl\.ts$")
-TEST_CODE = re.compile(r"(^|/)tests/|\.test\.ts$|(^|[/-])dsl\.ts$")
+FAKE_FILE = re.compile(r"-fake\.ts$")
+TEST_CODE = re.compile(rf"(^|/)tests/|\.test\.ts$|{DSL_FILE.pattern}|{FAKE_FILE.pattern}")
 TEST_FILE = re.compile(r"\.test\.ts$")
 
 
