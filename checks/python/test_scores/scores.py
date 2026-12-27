@@ -49,8 +49,8 @@ def _run(repo: Path, module: str, *args: str) -> subprocess.CompletedProcess[str
 
 def _mutation_score(repo: Path, scope: Scope, base: str | None = None) -> str | Blank:
     match mutation_run(repo, scope, base):
-        case Graded(caught, survivors):
-            return f"{caught * 100 / (caught + len(survivors)):.2f}"
+        case Graded() as graded:
+            return f"{graded.score:.2f}"
         case NothingToGrade(reason):
             return Blank(reason, "", failed=False)
         case Failed(reason, output):

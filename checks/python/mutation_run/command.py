@@ -30,9 +30,9 @@ def _report(result: Graded | NothingToGrade | Failed) -> str:
             return f"Mutation run failed: {reason}\n{output}".rstrip()
         case NothingToGrade(reason):
             return f"Nothing to grade: {reason}"
-        case Graded(caught, survivors):
+        case Graded(caught, survivors) as graded:
             total = caught + len(survivors)
-            score = f"Mutation score: {caught * 100 // total}% ({caught} of {total} mutants caught)"
+            score = f"Mutation score: {int(graded.score)}% ({caught} of {total} mutants caught)"
             return "\n\n".join([score, *map(_survivor, survivors)])
 
 

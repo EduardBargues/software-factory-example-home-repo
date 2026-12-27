@@ -27,6 +27,10 @@ class Graded:
     caught: int
     survivors: tuple[Survivor, ...]
 
+    @property
+    def score(self) -> float:
+        return self.caught * 100 / (self.caught + len(self.survivors))
+
 
 @dataclass(frozen=True)
 class NothingToGrade:
