@@ -92,7 +92,7 @@ def test_when_there_is_nothing_to_grade(scenario: Scenario) -> None:
 
 
 def test_when_the_command_fails(scenario: Scenario) -> None:
-    given.tests_that_already_fail(scenario)
+    given.python_tests_that_already_fail(scenario)
     when.the_command_runs(scenario)
     then.it_exited_with_an_error(
         scenario,

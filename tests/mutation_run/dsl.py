@@ -128,7 +128,7 @@ class _Given:
         self._tax_is_added()
         scenario.commit()
 
-    def tests_that_already_fail(self, scenario: Scenario) -> None:
+    def python_tests_that_already_fail(self, scenario: Scenario) -> None:
         self._a_shop_on_a_branch(scenario, test="assert total(100) == 5")
         self._tax_is_added()
         scenario.commit()

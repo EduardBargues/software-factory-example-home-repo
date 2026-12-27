@@ -3,7 +3,7 @@ from tests.workdir import Scenario
 
 
 def test_when_the_tests_already_fail(scenario: Scenario) -> None:
-    given.tests_that_already_fail(scenario)
+    given.python_tests_that_already_fail(scenario)
     result = when.the_changes_are_graded(scenario)
     then.it_failed_with_the_test_output(result)
     then.the_working_tree_was_unchanged(scenario)
