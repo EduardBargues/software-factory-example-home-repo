@@ -55,6 +55,7 @@ A PR moves **draft → in review → merged by the factory**, **ready for human 
 - **Draft PR** — a PR not yet offered for human review. Implement opens every PR as one.
 - **In review** — a PR whose review run is in progress.
 - **Ready for human review** — a one-way-door PR whose review verdict is `good-as-is` or `fixed`; it waits for human review. Review fixes don't make a separate state. _Avoid: reviewed, PR ready._
+- **PR stack** — the PRs of one **ticket**, each based on the one below it, with exactly one **one-way door**, placed as low as its dependencies allow. A human reviews only that one (ADR-0022). _Avoid: stack alone (that is a toolchain family), PR chain._
 - **Changes required** — a PR whose review verdict is `changes-required`. It stays a draft PR, labelled `review:changes-required`, until a human acts on it. _Avoid: blocked (that is an explore verdict)._
 
 ## Quality & control
@@ -70,7 +71,7 @@ A PR moves **draft → in review → merged by the factory**, **ready for human 
 - **No-op** — a standard line you can delete with no change to agent output. Cut it.
 - **Sediment** — stale, duplicate, or contradictory standards. Prune them.
 - **Trust ladder** — removing human gates one at a time as `/retro` shows the agent reliably handles a hand-off.
-- **Two-way door / one-way door** — a reversible vs hard-to-reverse change; drives blast-radius and auto-merge eligibility.
+- **Two-way door / one-way door** — a reversible vs hard-to-reverse change; drives blast-radius and auto-merge eligibility. Creating a **deep module**'s **interface** is a one-way door; changing one is not, unless it breaks a consumer outside the repo.
 
 ## Feedback loop
 
