@@ -165,7 +165,7 @@ jobs:
 
       - name: Refuse changes to brake settings
         id: settings
-        if: steps.tree.outputs.fixes-made == 'true'
+        if: ${{ !cancelled() && steps.tree.outputs.fixes-made == 'true' }}
         uses: EduardBargues/software-factory-example-home-repo/.github/actions/brake-settings@v0
         with:
           base: ${{ env.HEAD_SHA }}
@@ -246,12 +246,12 @@ jobs:
           }
           touched="$(named_in "$PROTECTED_PATHS_FILE")"
           settings="$(named_in "$BRAKE_SETTINGS_FILE")"
+          refused="${touched:+ They touch protected paths: $touched.}"
+          refused="$refused${settings:+ They change brake settings in \`pyproject.toml\`: $settings.}"
           if [ "$POSTED" = "true" ]; then
             note="_The review is posted above, but setting the PR's label or draft/ready state failed, so check them by hand. See the run log: ${RUN_URL}_"
-          elif [ -n "$touched" ]; then
-            note="_The review run refused to push its fixes because they touch the factory's protected paths: ${touched}. The PR was left as it is. See this run's Actions logs._"
-          elif [ -n "$settings" ]; then
-            note="_The review run refused to push its fixes because they change brake settings in \`pyproject.toml\`: ${settings}. The PR was left as it is. See this run's Actions logs._"
+          elif [ -n "$refused" ]; then
+            note="_The review run refused to push its fixes.${refused} The PR was left as it is. See this run's Actions logs._"
           else
             note="_The review run failed before posting a review, so the PR was left as it is. See this run's Actions logs._"
           fi

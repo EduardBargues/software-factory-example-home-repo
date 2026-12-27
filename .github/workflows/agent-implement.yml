@@ -169,6 +169,7 @@ jobs:
 
       - name: Refuse changes to brake settings
         id: settings
+        if: ${{ !cancelled() && steps.protected.outcome != 'skipped' }}
         uses: EduardBargues/software-factory-example-home-repo/.github/actions/brake-settings@v0
         with:
           base: ${{ env.BASE_SHA }}
