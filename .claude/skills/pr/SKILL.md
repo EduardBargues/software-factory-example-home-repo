@@ -176,7 +176,7 @@ Screenshots are S-tier - when the environment is set up for it and the change is
 
 Execution-based evidence is A-tier. Test results, console output. Show the exact test that now fails and passes, using pseudocode.
 
-When the change touches Python code, add the **mutation score** from the `tdd` skill's "Grading the tests":
+When the change touches Python or engine code, add the **mutation score** from the `tdd` skill's "Grading the tests":
 
 ```markdown
 - **Mutation score:** 80% (8 of 10 mutants caught); 1 more caught by a test added since

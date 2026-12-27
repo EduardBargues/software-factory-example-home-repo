@@ -3,9 +3,11 @@ from pathlib import Path
 from typing import Literal
 
 from checks.common.git_base import known_merge_base
+from checks.python.mutation_run.broken_copy import Mutant, Stopped
 from checks.python.mutation_run.changed_lines import changed_lines
-from checks.python.mutation_run.mutmut_copy import Mutant, Stopped, break_a_copy
+from checks.python.mutation_run.mutmut_copy import break_a_copy
 from checks.python.mutation_run.repo_settings import repo_settings
+from checks.python.mutation_run.stryker_copy import break_an_engine_copy, engine_code
 
 Scope = Literal["changes", "all"]
 
@@ -39,23 +41,36 @@ class Failed:
 
 def mutation_run(repo: Path, scope: Scope) -> Graded | NothingToGrade | Failed:
     settings = repo_settings(repo)
-    lines = None
+    engine = engine_code(repo)
+    python_lines = engine_lines = None
     if scope == "changes":
         base = known_merge_base(repo)
         if base is None:
             return Failed("no base commit to compare the changes with", "")
         changed = changed_lines(repo, base)
-        lines = {file: changed[file] for file in changed if settings.counts(file)}
-        if not lines:
-            return NothingToGrade("no changed Python code that coverage counts")
-    mutants = break_a_copy(repo, settings, lines)
-    if isinstance(mutants, Stopped):
-        return Failed(
-            "the tests already fail" if mutants.by_the_tests else "mutmut failed", mutants.output
-        )
+        python_lines = {file: changed[file] for file in changed if settings.counts(file)}
+        engine_lines = {file: changed[file] for file in engine if changed.get(file)}
+        if not python_lines and not engine_lines:
+            return NothingToGrade("no changed code that coverage counts")
+    mutants: list[Mutant] = []
+    if python_lines is None or python_lines:
+        broken = break_a_copy(repo, settings, python_lines)
+        if isinstance(broken, Stopped):
+            return _failed(broken)
+        mutants += broken
+    if engine and (engine_lines is None or engine_lines):
+        broken = break_an_engine_copy(repo, engine_lines)
+        if isinstance(broken, Stopped):
+            return _failed(broken)
+        mutants += broken
     if not mutants:
         return NothingToGrade("nothing in this code can be broken")
     return _graded(mutants)
+
+
+def _failed(stopped: Stopped) -> Failed:
+    reason = "the tests already fail" if stopped.by_the_tests else f"{stopped.tool} failed"
+    return Failed(reason, stopped.output)
 
 
 def _graded(mutants: list[Mutant]) -> Graded:

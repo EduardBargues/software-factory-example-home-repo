@@ -3,6 +3,7 @@ from pathlib import Path
 
 from checks.common.git_base import git
 
+CODE = ("*.py", "*.ts")
 FILE = re.compile(r"^\+\+\+ b/(.+?)\t?$")
 HUNK = re.compile(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@")
 
@@ -15,7 +16,7 @@ def _edited(repo: Path, base: str) -> dict[str, list[int]]:
     diff = git(
         *("-c", "core.quotePath=false", "diff", "--unified=0", "--find-renames", "--relative"),
         *("--no-ext-diff", "--no-color", "--src-prefix=a/", "--dst-prefix=b/"),
-        *(base, "--", "*.py"),
+        *(base, "--", *CODE),
         cwd=repo,
     )
     changed: dict[str, list[int]] = {}
@@ -30,7 +31,7 @@ def _edited(repo: Path, base: str) -> dict[str, list[int]]:
 
 
 def _untracked(repo: Path) -> dict[str, list[int]]:
-    names = git("ls-files", "-z", "--others", "--exclude-standard", "--", "*.py", cwd=repo).stdout
+    names = git("ls-files", "-z", "--others", "--exclude-standard", "--", *CODE, cwd=repo).stdout
     return {
         name: list(range(1, len((repo / name).read_bytes().splitlines()) + 1))
         for name in names.split("\0")

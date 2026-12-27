@@ -44,7 +44,7 @@ A test drives a module through its **interface**: everything a caller must know 
 
 ## Grading the tests
 
-When a change touches Python code, `uv run mutation-run` breaks each changed line on purpose and lists every **surviving mutant**: a breakage no test noticed. It works on a copy of the repo. Run it with a 5-minute timeout, then sort every survivor:
+When a change touches Python code or the TypeScript engine (the hub's `sandcastle/`), `uv run mutation-run` breaks each changed line on purpose and lists every **surviving mutant**: a breakage no test noticed. It works on a copy of the repo. Run it with a 5-minute timeout, then sort every survivor:
 
 - **A real gap**: behaviour a caller relies on could break unnoticed. Add a scenario through the interface. To see it red, apply the survivor's diff to the code, run the scenario, then undo the diff. If the scenario shows the code itself is wrong, fix the code.
 - **Noise**: a reworded message, or a change no caller could observe. Leave it and note the reason in one line. A test written only to raise the score is worse than the survivor.

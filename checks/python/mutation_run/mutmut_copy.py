@@ -1,13 +1,11 @@
 import json
-import shutil
 import subprocess
 import sys
-from dataclasses import dataclass
 from importlib.util import find_spec
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from checks.common.git_base import git
+from checks.python.mutation_run.broken_copy import Lines, Mutant, Stopped, copy_working_files
 from checks.python.mutation_run.repo_settings import RepoSettings
 
 DRIVER = Path(__file__).with_name("mutmut_driver.py")
@@ -19,28 +17,12 @@ TESTS_FAILED = ("failed to collect stats", "Failed to run clean test")
 NO_TEST_RUNS_A_MUTANT = "could not find any test case for any mutant"
 
 
-@dataclass(frozen=True)
-class Mutant:
-    file: str
-    line: int
-    status: str
-    diff: str
-
-
-@dataclass(frozen=True)
-class Stopped:
-    output: str
-    by_the_tests: bool
-
-
-def break_a_copy(
-    repo: Path, settings: RepoSettings, lines: dict[str, list[int]] | None
-) -> list[Mutant] | Stopped:
+def break_a_copy(repo: Path, settings: RepoSettings, lines: Lines | None) -> list[Mutant] | Stopped:
     with TemporaryDirectory(prefix="mutation-run-") as scratch:
         copy = Path(scratch).resolve() / "repo"
         wanted = copy.with_name("wanted.json")
         report = copy.with_name("report.json")
-        _copy_working_files(repo, copy)
+        copy_working_files(repo, copy)
         _configure_mutmut(copy, settings, lines)
         wanted.write_text(json.dumps(lines), encoding="utf-8")
         run = subprocess.run(
@@ -56,23 +38,11 @@ def break_a_copy(
         )
         if run.returncode != 0 and NO_TEST_RUNS_A_MUTANT not in run.stdout:
             failed = any(message in run.stdout for message in TESTS_FAILED)
-            return Stopped(run.stdout, by_the_tests=failed)
+            return Stopped("mutmut", run.stdout, by_the_tests=failed)
         return [Mutant(**entry) for entry in json.loads(report.read_text(encoding="utf-8"))]
 
 
-def _copy_working_files(repo: Path, copy: Path) -> None:
-    listed = git("ls-files", "-z", "--cached", "--others", "--exclude-standard", cwd=repo).stdout
-    for name in filter(None, listed.split("\0")):
-        source = repo / name
-        if source.is_symlink() or source.is_file():
-            target = copy / name
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(source, target, follow_symlinks=False)
-
-
-def _configure_mutmut(
-    copy: Path, settings: RepoSettings, lines: dict[str, list[int]] | None
-) -> None:
+def _configure_mutmut(copy: Path, settings: RepoSettings, lines: Lines | None) -> None:
     options = {
         "source_paths": settings.packages,
         "also_copy": sorted(entry.name for entry in copy.iterdir()),
