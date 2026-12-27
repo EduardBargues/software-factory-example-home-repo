@@ -20,6 +20,7 @@ const proposal = (over: Partial<RetroProposal> = {}): RetroProposal => ({
   paths: ["pyproject.toml"],
   impact: { level: "medium", reason: "one redone review turn per occurrence, about $0.40" },
   effort: { size: "S", reason: "one line of lint config" },
+  aspects: ["quality"],
   worth_a_ticket: true,
   ...over,
 });

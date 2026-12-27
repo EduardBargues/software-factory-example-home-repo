@@ -39,38 +39,57 @@ Give each ticket its **blocking edges**: the other tickets that must complete be
 
 **Wide refactors are the exception to vertical slicing.** A **wide refactor** is one mechanical change (rename a column, retype a shared symbol) whose **blast radius** fans across the whole codebase, so a single edit breaks thousands of call sites at once and no vertical slice can land green. Don't force it into a tracer bullet; sequence it as **expand–contract**. First expand: add the new form beside the old so nothing breaks. Then migrate the call sites over in batches sized by blast radius (per package, per directory), each batch its own ticket blocked by the expand, keeping CI green batch to batch because the old form still exists. Finally contract: delete the old form once no caller remains, in a ticket blocked by every migrate batch. When even the batches can't stay green alone, keep the sequence but let them share an integration branch that all block a final integrate-and-verify ticket; green is promised only there.
 
-### 4. Quiz the user
+### 4. Find the goal
 
-Present the proposed breakdown as a numbered list. For each ticket, show:
+A **goal** is an issue with no parent: what the user wants to achieve, why, and where it came from. Every ticket ends up under one, so the parentless issues read as the list of what is still to be achieved. Settle the parent by the first case that matches:
+
+1. **The source is an issue**: it is the parent. If it has no parent itself, it is the goal.
+2. **An open goal fits**: read the open goals (tracker doc's operation) in every repo the work touches, and propose the one whose outcome these tickets serve.
+3. **None fits**: draft a new goal. Title it as the outcome; its body opens with `## Why` (problem, origin, impact, effort, aspects).
+
+The goal carries the why and the labels: one `impact:*`, one `effort:*`, and on factory work every `factory-aspect:*` it improves (product work carries no aspect). If an existing goal lacks its why or a label, propose what to add. Milestones and tickets carry the what: a body precise enough to act on, which leaves the why to the goal.
+
+Add **milestones** (sub-issues of the goal that hold tickets of their own) only when the goal is too big to read as one flat list.
+
+**Fix now**: a draft too small to deserve a goal gets no ticket. Propose including it in the work in progress, or handing it off to a new session.
+
+Done when every draft has a parent or is a fix now.
+
+### 5. Quiz the user
+
+Name the goal first, by title: existing, or new with its drafted body, and its labels. Then present the proposed breakdown as a numbered list, grouped by milestone if there are any, and the fix-nows after it. For each ticket, show:
 
 - **Title**: short descriptive name
 - **Blocked by**: which other tickets (if any) must complete first
 - **What it delivers**: the end-to-end behaviour this ticket makes work
-- **Labels** (when the tracker has them): one `impact:*`, one `effort:*`, and on a factory ticket every `factory-aspect:*` it improves; a product ticket carries no aspect
+- **Labels** (optional): only those that tell the ticket apart from its goal
 
 Ask the user:
 
+- Is this the right goal?
 - Does the granularity feel right? (too coarse / too fine)
 - Are the blocking edges correct: does each ticket only depend on tickets that genuinely gate it?
 - Should any tickets be merged or split further?
-- Are the labels right?
+- Are the goal's labels right?
 
 Iterate until the user approves the breakdown.
 
-### 5. Publish the tickets to the configured tracker
+### 6. Publish the tickets to the configured tracker
 
 Publish the approved tickets. **How** depends on the tracker `/setup-matt-pocock-skills` configured; the tickets are the same either way, only the shape of the blocking edges changes:
 
 - **Local files** → write one file per ticket under `.scratch/<feature-slug>/issues/<NN>-<slug>.md`, numbered from `01` in dependency order (blockers first). Each file's "Blocked by" lists the numbers/titles it depends on. Use the per-ticket file template below: one ticket per file, never a single combined file.
-- **A real issue tracker (GitHub, Linear, …)** → publish one issue per ticket in dependency order (blockers first) so each ticket's blocking edges can reference real identifiers. Use the platform's native blocking relationship where it has one; otherwise set each ticket's "Blocked by" to the blocking issues. If the source was an existing issue, make each ticket its sub-issue (tracker doc's operation). Apply each ticket's approved labels. Leave `agent:*` and `sf:*` to the user: applying `agent:explore` is the user's approval to start a ticket, and `sf:local` is their choice of runner.
+- **A real issue tracker (GitHub, Linear, …)** → publish one issue per ticket in dependency order (blockers first) so each ticket's blocking edges can reference real identifiers. Use the platform's native blocking relationship where it has one; otherwise set each ticket's "Blocked by" to the blocking issues. Publish an approved new goal first, then its milestones, and make each ticket a sub-issue of its parent (tracker doc's operation). Apply the approved labels. Leave `agent:*` and `sf:*` to the user: applying `agent:explore` is the user's approval to start a ticket, and `sf:local` is their choice of runner.
 
 End by listing the **frontier** for the user to start: every ticket whose blockers are all done. For a purely linear chain that is the first ticket. On a factory repo, the user starts one by applying `agent:explore` (cloud), or `sf:local` and then `agent:explore` (local factory).
 
-Do NOT close or modify any parent issue.
+Leave the parent issue open, and change only the why and labels the user approved.
 
 <local-ticket-template>
 
 # <NN>: <Ticket title>
+
+**Goal:** the goal this ticket serves.
 
 **What to build:** the end-to-end behaviour this ticket makes work, from the user's perspective, not a layer-by-layer implementation list.
 
@@ -83,9 +102,9 @@ Do NOT close or modify any parent issue.
 
 <issue-template>
 
-## Parent (optional)
+## Parent
 
-The parent issue's title followed by its reference on the tracker.
+The goal's or milestone's title followed by its reference on the tracker.
 
 ## What to build
 

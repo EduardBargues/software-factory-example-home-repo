@@ -35,6 +35,7 @@ const proposal = (over: Partial<RetroProposal> = {}): RetroProposal => ({
   paths: ["pyproject.toml"],
   impact: { level: "medium", reason: "one redone turn" },
   effort: { size: "S", reason: "one line" },
+  aspects: ["quality"],
   worth_a_ticket: true,
   ...over,
 });
@@ -141,7 +142,12 @@ test("the retro ticket names its origin, lists the sub-issues by impact over eff
   );
   const ticket = creates(calls).at(-1)!.args;
   assert.deepEqual(field(ticket, "title"), ['Retro: #7 "Poll skips closed issues"']);
-  assert.deepEqual(field(ticket, "labels[]"), ["retro"]);
+  assert.deepEqual(field(ticket, "labels[]"), [
+    "retro",
+    "impact:high",
+    "effort:S",
+    "factory-aspect:quality",
+  ]);
   const body = field(ticket, "body")[0] ?? "";
   assert.ok(
     body.includes(
@@ -175,7 +181,7 @@ test("the retro ticket names its origin, lists the sub-issues by impact over eff
   assert.equal(creates(calls).length, 3);
   assert.match(
     body,
-    /^Retro of owner\/child#7 "Poll skips closed issues", PR owner\/child#9 .+ \(merged\)\.\n\nThree catches\./,
+    /^## Why\n\n- \*\*Problem:\*\* Three catches\.\n- \*\*Origin:\*\* the retro of owner\/child#7 "Poll skips closed issues", PR owner\/child#9 .+ \(merged\)\.\n- \*\*Impact:\*\* high\n- \*\*Effort:\*\* S\n- \*\*Aspects:\*\* quality\n/,
   );
   for (const s of [
     "- PR: https://x/pull/9 (merged)",
@@ -185,6 +191,41 @@ test("the retro ticket names its origin, lists the sub-issues by impact over eff
   ]) {
     assert.ok(body.includes(s), s);
   }
+});
+
+test("a retro goal carries the highest impact, the largest effort and every aspect worth building", () => {
+  const { gh, calls } = fakeGh();
+  postRetro(
+    {
+      origin: origin(),
+      summary: "s",
+      proposals: [
+        proposal({
+          title: "A",
+          impact: { level: "low", reason: "r" },
+          effort: { size: "M", reason: "r" },
+          aspects: ["cost", "autonomy"],
+        }),
+        proposal({ title: "B", aspects: ["cost"] }),
+        proposal({ title: "C", aspects: ["security"], worth_a_ticket: false }),
+      ],
+    },
+    gh,
+  );
+  assert.deepEqual(field(creates(calls).at(-1)!.args, "labels[]"), [
+    "retro",
+    "impact:medium",
+    "effort:M",
+    "factory-aspect:autonomy",
+    "factory-aspect:cost",
+  ]);
+});
+
+test("a labelled retro goal is never taken for a proposal seen before", () => {
+  const title = 'Retro: #7 "Poll skips closed issues"';
+  const { gh } = fakeGh([{ repo: "owner/child", number: 41, title, labels: SUB_LABELS }]);
+  const out = postRetro({ origin: origin(), summary: "s", proposals: [proposal({ title })] }, gh);
+  assert.deepEqual(out.recurred, []);
 });
 
 test("a retro ticket with nothing worth building says so above the rest", () => {

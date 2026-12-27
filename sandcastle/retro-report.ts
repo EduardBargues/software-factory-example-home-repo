@@ -24,6 +24,16 @@ const RETRO_LAYERS = [
 const IMPACT_LEVELS = ["low", "medium", "high"] as const;
 const EFFORT_SIZES = ["S", "M", "L"] as const;
 
+const FACTORY_ASPECTS = [
+  "autonomy",
+  "quality",
+  "reliability",
+  "speed",
+  "cost",
+  "security",
+  "legibility",
+] as const;
+
 const REPO_RE = new RegExp(`^${OWNER_REPO}$`);
 
 const proposalShape = z.strictObject({
@@ -69,6 +79,10 @@ const proposalShape = z.strictObject({
       reason: text(300, "Why this size."),
     })
     .describe("What the change costs to build."),
+  aspects: z
+    .array(z.enum(FACTORY_ASPECTS))
+    .min(1)
+    .describe("Every quality of the factory the change improves."),
   worth_a_ticket: z
     .boolean()
     .describe("Whether the priced saving clearly outweighs the trade-off."),
@@ -97,6 +111,20 @@ export const retroJsonSchema = JSON.stringify(shape.toJSONSchema({ target: "draf
 const impactOf = (p: RetroProposal): number => IMPACT_LEVELS.indexOf(p.impact.level) + 1;
 const impactPerEffort = (p: RetroProposal): number =>
   impactOf(p) / (EFFORT_SIZES.indexOf(p.effort.size) + 1);
+
+export type GoalSize = {
+  impact: RetroProposal["impact"]["level"];
+  effort: RetroProposal["effort"]["size"];
+  aspects: RetroProposal["aspects"];
+};
+
+export function goalSize(proposals: readonly RetroProposal[]): GoalSize | null {
+  const impact = IMPACT_LEVELS.findLast((l) => proposals.some((p) => p.impact.level === l));
+  const effort = EFFORT_SIZES.findLast((s) => proposals.some((p) => p.effort.size === s));
+  if (!impact || !effort) return null;
+  const aspects = FACTORY_ASPECTS.filter((a) => proposals.some((p) => p.aspects.includes(a)));
+  return { impact, effort, aspects };
+}
 
 export function rankProposals(proposals: readonly RetroProposal[]): RetroProposal[] {
   return [...proposals].sort(

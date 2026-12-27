@@ -4,8 +4,14 @@ import type { Gh } from "./gh.ts";
 import { protectedOf } from "./protected-paths.ts";
 import { codeList, inline } from "./report-core.ts";
 import type { PrOutcome } from "./retro-cycle.ts";
-import { rankProposals, renderEvidence, renderProposalBody, splitByWorth } from "./retro-report.ts";
-import type { RetroProposal } from "./retro-report.ts";
+import {
+  goalSize,
+  rankProposals,
+  renderEvidence,
+  renderProposalBody,
+  splitByWorth,
+} from "./retro-report.ts";
+import type { GoalSize, RetroProposal } from "./retro-report.ts";
 
 export type RetroOrigin = {
   repo: string;
@@ -33,8 +39,21 @@ const originRef = (o: RetroOrigin): string =>
 
 const IMPACT_PREFIX = "impact:";
 
+const GOAL_TITLE = /^Retro: (PR )?#\d/;
+
 const isRetroSubIssue = (labels: readonly string[]): boolean =>
   labels.includes(RETRO_LABEL) && labels.some((l) => l.startsWith(IMPACT_PREFIX));
+
+const goalLabels = (size: GoalSize | null): string[] => [
+  RETRO_LABEL,
+  ...(size
+    ? [
+        `${IMPACT_PREFIX}${size.impact}`,
+        `effort:${size.effort}`,
+        ...size.aspects.map((a) => `factory-aspect:${a}`),
+      ]
+    : []),
+];
 
 const retroLabels = (p: RetroProposal): string[] => [
   RETRO_LABEL,
@@ -97,6 +116,7 @@ export function renderRetroTicket(
   listed: readonly Listed[],
 ): Issue {
   const { worth, skipped } = splitByWorth(listed, (l) => l.proposal);
+  const size = goalSize(worth.map((l) => l.proposal));
   const entries = (ls: readonly Listed[]): string[] => {
     const filed = ls.filter(inTicket);
     return [
@@ -111,9 +131,17 @@ export function renderRetroTicket(
     repo: origin.repo,
     title,
     body: [
-      `Retro of ${originRef(origin)} (${origin.pr.outcome}).`,
+      "## Why",
       "",
-      inline(summary),
+      `- **Problem:** ${inline(summary)}`,
+      `- **Origin:** the retro of ${originRef(origin)} (${origin.pr.outcome}).`,
+      ...(size
+        ? [
+            `- **Impact:** ${size.impact}`,
+            `- **Effort:** ${size.effort}`,
+            `- **Aspects:** ${size.aspects.join(", ")}`,
+          ]
+        : []),
       "",
       "## Proposals by impact over effort",
       "",
@@ -140,7 +168,7 @@ export function renderRetroTicket(
         ? ["- Missing runs:", ...origin.missing.map((m) => `  - ${inline(m)}`)]
         : []),
     ].join("\n"),
-    labels: [RETRO_LABEL],
+    labels: goalLabels(size),
   };
 }
 
@@ -179,7 +207,7 @@ function openRetroSubIssues(gh: Gh, repo: string): OpenSub[] {
       ".[] | select(.pull_request | not) | {id, number, url: .html_url, title, labels: [.labels[].name]}",
     ]),
   )
-    .filter((i) => isRetroSubIssue(i.labels))
+    .filter((i) => isRetroSubIssue(i.labels) && !GOAL_TITLE.test(i.title))
     .map(({ id, number, url, title }) => ({ repo, id, number, url, title }));
 }
 

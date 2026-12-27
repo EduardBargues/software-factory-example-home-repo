@@ -15,13 +15,33 @@ A build ticket cuts a **narrow but complete path through every layer** — a ver
 demoable or verifiable on its own. Not a horizontal slice of one layer ("all the schema", "all the
 wiring").
 
-It is one of three **altitudes** — keep them distinct, and don't demand one's detail of another:
+It is one of several **altitudes** — keep them distinct, and don't demand one's detail of another:
 
+- **goal** — an issue with no parent: what we want to achieve, why, and where it came from. A spec or
+  a map is a goal unless it sits under another one. A retro ticket is a goal whose tickets are its
+  proposals.
+- **milestone** — a goal's sub-issue that is itself split into tickets. Optional.
 - **spec** ([`to-spec`](../../.claude/skills/to-spec/SKILL.md)) — the high-fidelity plan *upstream* of
   tickets (problem, user stories, decisions).
 - **ticket** (this doc) — one tracer-bullet behaviour; what **explore** and **implement** consume.
-- **map / epic** ([`wayfinder`](../../.claude/skills/wayfinder/SKILL.md)) — a low-res index of a large
+- **map** ([`wayfinder`](../../.claude/skills/wayfinder/SKILL.md)) — a low-res index of a large
   effort, decomposed into tickets wired with blocking edges.
+
+## Parent — every ticket serves a goal
+
+The issues with no parent are the list of what we are trying to achieve, so a ticket never sits among
+them. File it under an open goal or milestone, in either repo; when none fits, agree a new goal with
+the user first.
+
+**Fix now.** When the work is too small to deserve a goal, file nothing: include it in the work in
+progress, or hand it off to a new session.
+
+**The goal carries the why, its sub-issues the what.** A goal opens with a `## Why` block (problem,
+origin, impact, effort, aspects) and is labelled with one `impact:*`, one `effort:*` and, for factory
+work, every `factory-aspect:*` it improves. A milestone or ticket says precisely what to do; it doesn't
+repeat the why, and its labels are optional.
+
+The parent is settled when the ticket is filed. Explore doesn't judge it.
 
 ## Size — one behaviour, one module, one PR
 
@@ -65,6 +85,7 @@ ticket.
 
 Every build ticket has:
 
+- **Parent** — its goal or milestone, as a native sub-issue link.
 - **Title** — one behaviour (needs "and"/"+" → two tickets).
 - **What to build** — the end-to-end behaviour from the user's view, *not* a layer-by-layer plan.
 - **Acceptance criteria** — verifiable checkboxes; done vs not-done is unambiguous.
@@ -87,7 +108,7 @@ in the existing label flow — they are **not** new labels.
 
 | Rung | Marker on the issue | Must have |
 |------|---------------------|-----------|
-| **drafted** | *no `agent:*` label* | Title + What to build + rough Out-of-scope — enough to understand and triage |
+| **drafted** | *no `agent:*` label* | Parent + Title + What to build + rough Out-of-scope — enough to understand and triage |
 | **ready-to-explore** | **`agent:explore`** | clear enough for explore to reach a verdict; Blocked-by set |
 | **ready-to-implement** | **`agent:implement`** (via explore's **`easy-call`**) | acceptance criteria verifiable, decisions settled, Design present where it matters |
 

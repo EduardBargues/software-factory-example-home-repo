@@ -16,9 +16,21 @@ The issue tracker should have been provided to you. If not, tell the user to run
 
 Check with the user that these interfaces match their expectations.
 
-3. Write the spec using the template below, then publish it to the project issue tracker with a title starting `Spec:`. Apply no state label: no run reacts to a spec.
+3. Settle the spec's parent. A spec is a **goal** (an issue with no parent) unless it serves one that is already open. Read the open goals (tracker doc's operation) and, if one fits, propose it to the user as the parent. A spec published onto an existing issue keeps that issue's parent.
+
+4. Write the spec using the template below, then publish it to the project issue tracker with a title starting `Spec:` that states the outcome. If the spec is a goal, label it with one `impact:*`, one `effort:*`, and on factory work every `factory-aspect:*` it improves; under a parent, labels are optional. Apply no state label: no run reacts to a spec.
 
 <spec-template>
+
+## Why
+
+(Only when the spec is a goal; under a parent, the goal holds the why.)
+
+- **Problem:** what is wrong today, in one or two sentences.
+- **Origin:** the conversation, ticket or event this came from, linked.
+- **Impact:** high, medium or low, and what changes.
+- **Effort:** S, M or L, and what it takes.
+- **Aspects:** the factory aspects it improves; omit for product work.
 
 ## Problem Statement
 
