@@ -18,7 +18,7 @@ import {
   provisionSandbox,
 } from "./sandbox-provisioning.ts";
 import { buildReviewReport, reviewJsonSchema } from "./review-report.ts";
-import { protectedPathsTouched } from "./protected-paths.ts";
+import { pushRefusal } from "./protected-paths.ts";
 
 const SETTINGS = settingsOrExit("review");
 const STACK = "python";
@@ -241,13 +241,12 @@ if (result.preservedWorktreePath) {
 const newHead = gitTry(["rev-parse", headRefName]);
 const fixesMade = commits.length > 0 || (newHead !== null && newHead !== headSha);
 
-const touched = fixesMade
-  ? protectedPathsTouched(join(HERE, ".."), REPO_ROOT, headSha, headRefName)
-  : [];
-if (touched.length > 0) {
+const refusal = fixesMade
+  ? pushRefusal(join(HERE, ".."), REPO_ROOT, headSha, headRefName)
+  : undefined;
+if (refusal) {
   console.error(
-    `[review] PR #${number}: the agent's fix commits touch the factory's protected paths — refusing to push:\n` +
-      touched.map((p) => `  - ${p}\n`).join("") +
+    `[review] PR #${number}: ${refusal}` +
       `  The commit(s) stay on the local branch ${headRefName} only. Nothing was pushed, no comment, PR left as-is.`,
   );
   process.exit(1);
