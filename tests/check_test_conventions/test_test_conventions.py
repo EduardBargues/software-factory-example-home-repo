@@ -79,7 +79,8 @@ def test_when_a_test_imports_past_a_modules_interface(
     given.files(workdir, PACKAGE | {"tests/test_a.py": source + GOOD})
     when.the_check_runs(workdir, "tests/test_a.py")
     then.it_failed(
-        workdir, saying=[f"import the module only through 'pkg.orders.interface', not {imported}"]
+        workdir,
+        saying=[f"import the deep module only through 'pkg.orders.interface', not {imported}"],
     )
 
 
@@ -100,7 +101,7 @@ def test_when_a_test_imports_code_outside_every_module(
     when.the_check_runs(workdir, "tests/test_a.py")
     then.it_failed(
         workdir,
-        saying=[f"tests/test_a.py:1: {imported} is outside every module", "interface.py"],
+        saying=[f"tests/test_a.py:1: {imported} is outside every deep module", "interface.py"],
     )
 
 

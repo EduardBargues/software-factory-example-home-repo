@@ -33,12 +33,12 @@ def import_error(name: str, shown: str) -> str | None:
     interface = interface_on_the_way(root, parts)
     if interface is None:
         return (
-            f"{shown} is outside every module; move it into a module folder "
+            f"{shown} is outside every deep module; move it into a deep module's folder "
             f"and import that folder's {INTERFACE_FILE}"
         )
     if name == interface or name.startswith(f"{interface}."):
         return None
-    return f"import the module only through '{interface}', not {shown}"
+    return f"import the deep module only through '{interface}', not {shown}"
 
 
 def package_root(package: str) -> Path | None:
