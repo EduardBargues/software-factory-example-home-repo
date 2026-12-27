@@ -1,4 +1,7 @@
 import { execFile } from "node:child_process";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { promisify } from "node:util";
 import { Octokit } from "@octokit/rest";
 import { firstLineOf } from "../errors.ts";
@@ -31,6 +34,16 @@ export type ListedIssue = {
   body: string | null;
 };
 
+export type PullRef = { repo: string; number: number };
+
+export type Pull = { branch: string; merged: boolean; closedAt: string | null };
+
+export type Artifact = { name: string; runId: number; expired: boolean };
+
+export type FileRef = { repo: string; branch: string; path: string };
+
+export type StoredFile = { text: string; sha: string };
+
 export class GithubError extends Error {
   readonly status: number | undefined;
 
@@ -44,8 +57,10 @@ type Failure = { outcome: "never-sent" | "unknown" | "rejected"; reason: string 
 
 const CONNECTING: readonly unknown[] = ["getaddrinfo", "connect"];
 
+const gh = promisify(execFile);
+
 const currentToken = async (): Promise<string> =>
-  process.env.GH_TOKEN || (await promisify(execFile)("gh", ["auth", "token"])).stdout.trim();
+  process.env.GH_TOKEN || (await gh("gh", ["auth", "token"])).stdout.trim();
 
 function octokitThrough(fetch: typeof globalThis.fetch): Octokit {
   const octokit = new Octokit({ request: { fetch } });
@@ -108,6 +123,11 @@ const sendUntilReceived = <T>(request: () => Promise<T>): Promise<T> =>
 
 const readUntilAnswered = <T>(request: () => Promise<T>): Promise<T> =>
   sendAgainAfter(["never-sent", "unknown"], request);
+
+const undefinedWhenNotFound = (error: unknown): undefined => {
+  if (error instanceof GithubError && error.status === 404) return undefined;
+  throw error;
+};
 
 const ownerAndName = (fullName: string): { owner: string; repo: string } => {
   const [owner = "", repo = ""] = fullName.split("/");
@@ -206,10 +226,7 @@ export async function readIssue(
   fetch: typeof globalThis.fetch,
 ): Promise<Issue | undefined> {
   const { rest } = octokitThrowingGithubErrors(fetch);
-  const found = await rest.issues.get(at(issue)).catch((error: unknown) => {
-    if (error instanceof GithubError && error.status === 404) return undefined;
-    throw error;
-  });
+  const found = await rest.issues.get(at(issue)).catch(undefinedWhenNotFound);
   if (!found) return undefined;
   const { title, body, state, labels } = found.data;
   return { title, body: body ?? "", open: state === "open", labels: labels.map(nameOf) };
@@ -278,4 +295,94 @@ export async function removeLabel(
 ): Promise<void> {
   const { rest } = octokitThrowingGithubErrors(fetch);
   await rest.issues.removeLabel({ ...at(issue), name });
+}
+
+export async function readPull(
+  { repo, number }: PullRef,
+  fetch: typeof globalThis.fetch,
+): Promise<Pull | undefined> {
+  const { rest } = octokitThrowingGithubErrors(fetch);
+  const found = await rest.pulls
+    .get({ ...ownerAndName(repo), pull_number: number })
+    .catch(undefinedWhenNotFound);
+  if (!found) return undefined;
+  const { head, merged_at, closed_at } = found.data;
+  return { branch: head.ref, merged: merged_at !== null, closedAt: closed_at };
+}
+
+export async function artifactsOf(
+  repo: string,
+  fetch: typeof globalThis.fetch,
+): Promise<Artifact[]> {
+  const octokit = octokitThrowingGithubErrors(fetch);
+  const artifacts = await octokit.paginate(octokit.rest.actions.listArtifactsForRepo, {
+    ...ownerAndName(repo),
+    per_page: 100,
+  });
+  return artifacts.flatMap(({ name, expired, workflow_run }) =>
+    workflow_run?.id ? [{ name, expired, runId: workflow_run.id }] : [],
+  );
+}
+
+export async function readFromArtifact(
+  repo: string,
+  { name, runId }: Artifact,
+  file: string,
+): Promise<string> {
+  const folder = await mkdtemp(join(tmpdir(), "artifact-"));
+  try {
+    await gh("gh", ["run", "download", String(runId), "-R", repo, "-n", name, "-D", folder]);
+    return await readFile(join(folder, file), "utf8");
+  } finally {
+    await rm(folder, { recursive: true });
+  }
+}
+
+export async function readFileOn(
+  { repo, branch, path }: FileRef,
+  fetch: typeof globalThis.fetch,
+): Promise<StoredFile | undefined> {
+  const { rest } = octokitThrowingGithubErrors(fetch);
+  const found = await rest.repos
+    .getContent({ ...ownerAndName(repo), path, ref: branch })
+    .catch(undefinedWhenNotFound);
+  if (!found) return undefined;
+  const { data } = found;
+  if (Array.isArray(data) || data.type !== "file" || data.encoding !== "base64") {
+    throw new GithubError(undefined, `GitHub did not send the contents of ${path} on ${branch}`);
+  }
+  return { text: Buffer.from(data.content, "base64").toString("utf8"), sha: data.sha };
+}
+
+export async function replaceFileOn(
+  { repo, branch, path }: FileRef,
+  { text, sha }: StoredFile,
+  message: string,
+  fetch: typeof globalThis.fetch,
+): Promise<void> {
+  const { rest } = octokitThrowingGithubErrors(fetch);
+  const content = Buffer.from(text).toString("base64");
+  const target = { ...ownerAndName(repo), branch, path };
+  await rest.repos.createOrUpdateFileContents({ ...target, sha, content, message });
+}
+
+export async function createBranchWithOnly(
+  { repo, branch, path }: FileRef,
+  text: string,
+  message: string,
+  fetch: typeof globalThis.fetch,
+): Promise<void> {
+  const { rest } = octokitThrowingGithubErrors(fetch);
+  const target = ownerAndName(repo);
+  const tree = await rest.git.createTree({
+    ...target,
+    tree: [{ path, mode: "100644", type: "blob", content: text }],
+  });
+  const commit = await rest.git.createCommit({
+    ...target,
+    message,
+    tree: tree.data.sha,
+    parents: [],
+  });
+  await rest.git.createRef({ ...target, ref: `refs/heads/${branch}`, sha: commit.data.sha });
 }

@@ -1,0 +1,30 @@
+name: ticket-record
+description: Write the ticket record of a finished PR (sandcastle/ticket-record-cli.ts) to the repo's `metrics` branch. Plain code, no agent. Running it again for the same PR replaces its record.
+
+inputs:
+  pr:
+    description: The merged or closed PR whose ticket to record.
+    required: true
+  github-token:
+    description: A token that can read the repo's Actions artifacts and write its contents.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Install Node
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v5
+      with:
+        node-version: "24"
+        package-manager-cache: false
+
+    - name: Write the ticket record
+      shell: bash
+      env:
+        ENGINE_DIR: ${{ github.action_path }}/../../../sandcastle
+        GH_TOKEN: ${{ inputs.github-token }}
+        PR: ${{ inputs.pr }}
+      run: |
+        set -euo pipefail
+        npm ci --prefix "$ENGINE_DIR" --omit=dev --ignore-scripts --no-audit --no-fund
+        node "$ENGINE_DIR/ticket-record-cli.ts" "$PR" "$GITHUB_REPOSITORY" | tee -a "$GITHUB_STEP_SUMMARY"
