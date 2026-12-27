@@ -7,7 +7,7 @@ inputs:
     required: false
     default: ""
   task:
-    description: A factory task (explore, implement, review, retro). With `stack`, runs the hub task prompt prompts/<stack>/<task>.prompt.md at this action's ref, and records the run in $RUNNER_TEMP/factory-run/ (agent.json and the transcript) for keep-run.
+    description: A factory task (explore, implement, review, retro). With `stack`, runs the hub task prompt prompts/<stack>/<task>.prompt.md with the task's Claude settings (sandcastle/claude-settings/settings.json), both at this action's ref, and records the run in $RUNNER_TEMP/factory-run/ (agent.json and the transcript) for keep-run.
     required: false
     default: ""
   stack:
@@ -39,19 +39,19 @@ inputs:
     required: false
     default: ""
   model:
-    description: Model id to pin. Explore defaults to Sonnet (frequent, read-only).
+    description: Model id to pin. With `prompt` only; a task's comes from the hub's settings file.
     required: false
     default: claude-sonnet-5-6
   allowed-tools:
-    description: Space-separated tools the agent may use.
+    description: Space-separated tools the agent may use. With `prompt` only.
     required: false
     default: Read Grep Glob
   disallowed-tools:
-    description: Space-separated tools the agent must never use.
+    description: Space-separated tools the agent must never use. With `prompt` only.
     required: false
     default: Bash Edit Write WebFetch WebSearch NotebookEdit
   permission-mode:
-    description: Claude Code permission mode. `plan` enforces read-only.
+    description: Claude Code permission mode. `plan` enforces read-only. With `prompt` only.
     required: false
     default: plan
   json-schema:
@@ -59,7 +59,7 @@ inputs:
     required: false
     default: ""
   max-turns:
-    description: Optional cap on the agent's turns (`--max-turns`). Empty means no cap.
+    description: Optional cap on the agent's turns (`--max-turns`). Empty means no cap. With `prompt` only.
     required: false
     default: ""
 
@@ -103,6 +103,23 @@ runs:
           echo "Using the hub task prompt prompts/$STACK/$TASK.prompt.md"
         fi
         echo "file=$file" >> "$GITHUB_OUTPUT"
+
+    - name: Read the task's Claude settings
+      id: settings
+      if: inputs.task != ''
+      shell: bash
+      env:
+        ENGINE_DIR: ${{ github.action_path }}/../../../sandcastle
+        TASK: ${{ inputs.task }}
+      run: |
+        set -euo pipefail
+        [ -d "$ENGINE_DIR/node_modules/zod" ] || npm ci --prefix "$ENGINE_DIR" --omit=dev --ignore-scripts --no-audit --no-fund
+        err="$(mktemp)"
+        if ! settings="$(node "$ENGINE_DIR/claude-settings-cli.ts" "$TASK" 2>"$err")"; then
+          echo "::error::$(tr '\n' ' ' < "$err")"; exit 1
+        fi
+        echo "$settings"
+        echo "$settings" >> "$GITHUB_OUTPUT"
 
     - name: Install the Claude Code CLI
       shell: bash
@@ -161,12 +178,12 @@ runs:
         CLAUDE_BIN: ${{ github.action_path }}/node_modules/.bin/claude
         AGENT_PROMPT_FILE: ${{ steps.prompt.outputs.file }}
         AGENT_TASK: ${{ inputs.task }}
-        AGENT_MODEL: ${{ inputs.model }}
-        AGENT_ALLOWED: ${{ inputs.allowed-tools }}
-        AGENT_DISALLOWED: ${{ inputs.disallowed-tools }}
-        AGENT_PERM: ${{ inputs.permission-mode }}
+        AGENT_MODEL: ${{ steps.settings.outputs.model || inputs.model }}
+        AGENT_ALLOWED: ${{ steps.settings.outputs.allowed-tools || inputs.allowed-tools }}
+        AGENT_DISALLOWED: ${{ steps.settings.outputs.disallowed-tools || inputs.disallowed-tools }}
+        AGENT_PERM: ${{ steps.settings.outputs.permission-mode || inputs.permission-mode }}
         AGENT_SCHEMA: ${{ inputs.json-schema }}
-        AGENT_MAX_TURNS: ${{ inputs.max-turns }}
+        AGENT_MAX_TURNS: ${{ steps.settings.outputs.max-turns || inputs.max-turns }}
         OIDC_AUDIENCE: https://api.anthropic.com
       run: |
         set +e -uo pipefail

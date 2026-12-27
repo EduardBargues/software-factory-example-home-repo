@@ -48,7 +48,7 @@ A human always starts a ticket by applying `agent:explore` ([ADR-0020](../adr/00
 ## 2. Components
 
 - **Workflows**: the stages above, plus `ci.yml` (the `brakes` job) and `morning-rebase.yml`, in `.github/workflows/`.
-- **`run-agent`**: the single swappable agent harness, pulled from the hub at `@v0` (`EduardBargues/software-factory-example-home-repo/.github/actions/run-agent@v0`). Every task invokes Claude through it, so changing the model, CLI, or auth is a one-file change in the hub. It runs the Claude Code CLI headless (`claude -p`).
+- **`run-agent`**: the single swappable agent harness, pulled from the hub at `@v0` (`EduardBargues/software-factory-example-home-repo/.github/actions/run-agent@v0`). Every task invokes Claude through it, so changing the CLI or auth is a one-file change in the hub. Each task's model, permission mode, tools and turn limit are in the hub's `sandcastle/claude-settings/settings.json`, which local runs read too. It runs the Claude Code CLI headless (`claude -p`).
 - **Shared skills**: loaded at run time by the hub's `load-shared-skills@v0` action (ADR-0002).
 - **Brakes**: the child's `pre-commit` hooks, which are its stack's linters, type checker, tests and security scanners plus the hub's **Shared checks**. The agents commit **through** the hook, and the PR's own `brakes` CI job re-runs them as the required status check.
 - **Branch protection on `main`**: PR-only, `enforce_admins`, required check `brakes`, `delete_branch_on_merge`.
@@ -81,7 +81,7 @@ Two keyless or scoped token mechanisms, worth knowing when debugging a run. Sett
 
 **After the logs:** each agent job's last step, **Keep the run**, uploads an artifact `run-<task>-<n>-<run id>-<attempt>` with `run-summary.json` and the full `transcript.jsonl` (tool results included), secrets redacted, kept for 30 days ([ADR-0015](../adr/0015-run-retention.md)). Download it from the run page or with `gh run download <run id>`. If the step says the run was not kept, its summary was invalid or its transcript held a secret it could not redact.
 
-**Reproduce an agent locally:** run the same `claude -p "<prompt>" --model … --permission-mode … --allowedTools … --disallowedTools …` the task uses. For auth, set the four `ANTHROPIC_*` identifiers and point `ANTHROPIC_IDENTITY_TOKEN_FILE` at a token file. **Unset** `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` first: even empty, they shadow federation.
+**Reproduce an agent locally:** run the same `claude -p "<prompt>" --model … --permission-mode … --allowedTools … --disallowedTools … --max-turns …` the task uses (`sandcastle/claude-settings/settings.json` in the hub). For auth, set the four `ANTHROPIC_*` identifiers and point `ANTHROPIC_IDENTITY_TOKEN_FILE` at a token file. **Unset** `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` first: even empty, they shadow federation.
 
 **Anthropic auth logs** (console) show denied exchanges with a reason. They are the fastest way to diagnose a WIF problem.
 
