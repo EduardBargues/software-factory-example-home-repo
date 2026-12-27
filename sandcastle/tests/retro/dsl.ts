@@ -1,9 +1,9 @@
 import type { TestContext } from "node:test";
 import assert from "node:assert/strict";
-import { fakeGithub } from "../adapters/github-fake.ts";
-import type { FakeGithub } from "../adapters/github-fake.ts";
-import { checkReport, fileReport, retroJsonSchema } from "./interface.ts";
-import type { CheckedReport, Filing, RetroOrigin, RetroProposal } from "./interface.ts";
+import { fakeGithub } from "../fakes/github.ts";
+import type { FakeGithub } from "../fakes/github.ts";
+import { checkRetroReport, fileRetroReport, retroJsonSchema } from "../../interface.ts";
+import type { CheckedRetroReport, Filing, RetroOrigin, RetroProposal } from "../../interface.ts";
 
 type Fields = Record<string, unknown>;
 
@@ -11,7 +11,7 @@ type Scenario = {
   report: { summary: string; proposals: Fields[] };
   output?: string;
   prRepo: string;
-  world: { checked?: CheckedReport; schema?: string };
+  world: { checked?: CheckedRetroReport; schema?: string };
 };
 
 type FilingScenario = Scenario & {
@@ -174,7 +174,7 @@ export const given = {
 export const when = {
   the_report_is_checked(scenario: Scenario): void {
     const output = scenario.output ?? JSON.stringify(scenario.report);
-    scenario.world.checked = checkReport(
+    scenario.world.checked = checkRetroReport(
       { output, repo: scenario.prRepo },
       { checkout: CHECKOUT, home: HOME },
     );
@@ -185,7 +185,7 @@ export const when = {
     const { origin, github, world } = scenario;
     assert.equal(world.checked?.kind, "valid", JSON.stringify(world.checked));
     const { summary, proposals } = world.checked;
-    scenario.filing = await fileReport(
+    scenario.filing = await fileRetroReport(
       { origin, summary, ranked: proposals },
       { github: github.fetch },
     );

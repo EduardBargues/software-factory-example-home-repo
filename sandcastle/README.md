@@ -242,9 +242,9 @@ them as it migrates:
 
 Review enforces this until an automated check does.
 
-The layout the migrations move towards. Today only `adapters/` is in place: explore and retro still have their own
-interface, DSL and tests in a folder at the root, each task has its own `run-*.ts` and `*-cli.ts`, and the files
-several of them import sit at the root too:
+The layout the migrations move towards. Today `interface.ts`, `adapters/github.ts`, `tests/` and the migrated parts
+of explore and retro are in place. Each task still has its own `run-*.ts` and `*-cli.ts`, `claude-settings/` and
+`task-skills/` still have their own interface, DSL and tests, and the files not migrated yet sit at the root:
 
 ```
 interface.ts                all that code outside the engine may import
@@ -271,7 +271,7 @@ A DSL exports `given`, `when` and `outcome`, never `then`: oxlint rejects a modu
 `then` (`unicorn/no-thenable`), because `await import()` would treat it as a promise. Tests rename it:
 
 ```ts
-import { given, when, outcome as then } from "../dsl.ts";
+import { given, when, outcome as then } from "./dsl.ts";
 ```
 
 Every engine test is a **scenario** that drives the engine through its interface: **given** preconditions
@@ -286,14 +286,16 @@ records two things:
 Each `then` helper reads only one of them; review enforces that split. Nothing behind the
 interface has tests of its own, adapters included: the scenarios cover it. A composition root has none either.
 
-`check-engine-test-conventions` enforces the mechanical rules on every engine test file, still for the
-current layout, where a migrated use case is a module of its own:
+`check-engine-test-conventions` enforces the mechanical rules on every engine test file:
 
-- it lives in its module's `tests/` folder and is named `*.test.ts`;
+- it lives in its use case's folder, `tests/<use case>/`, and is named `*.test.ts`;
 - each test name is a literal starting with `when `;
 - each test uses `given.`, `when.` and `then.`, with no `assert` and no mock assertion
   (`.mock.calls`, `.mock.callCount()`) in its body;
-- it imports only `node:test`, its module's DSL and its module's `interface.ts`, which must exist.
+- it imports only `node:test`, its use case's DSL and the engine's `interface.ts`, which must exist.
+
+Until they migrate, `claude-settings/` and `task-skills/` keep their tests in their own `tests/` folder, which
+import their own DSL and `interface.ts` instead. The check names those two; no other folder may do the same.
 
 `unmigrated-tests.json` is the ratchet list: the check skips the test files on it, and it may only
 shrink. When you migrate or delete a listed file, remove its entry in the same commit.
@@ -313,8 +315,8 @@ drop them once StrykerJS depends on fixed ones.
 The engine tests also measure line coverage, and `check-engine-coverage` compares it with
 `coverage-baseline.json`, which may only rise: the hook raises it when coverage improves, and a run
 below it fails. Each check uses up `coverage.lcov`, so run the tests again before checking by hand.
-Files no test loads count as uncovered; test files, `tests/` folders, DSL files
-(`dsl.ts`, `*-dsl.ts`) and fakes (`*-fake.ts`) don't count at all. When an entry point becomes a **composition root**, add
+Files no test loads count as uncovered; test files, `tests/` folders (fakes included) and DSL files
+(`dsl.ts`, `*-dsl.ts`) don't count at all. When an entry point becomes a **composition root**, add
 its path to `composition_roots` there to leave it out; one that still holds logic stays counted.
 
 Oxlint lints the engine with its default rules, and any warning fails the hook. Biome only

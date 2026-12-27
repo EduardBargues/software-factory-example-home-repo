@@ -4,7 +4,7 @@ import type { Gh } from "./gh.ts";
 import { postRetro, renderRetroTicket, renderSubIssue } from "./retro-post.ts";
 import type { RetroFiling, RetroOrigin } from "./retro-post.ts";
 import { renderRetroReport } from "./retro-report.ts";
-import type { RetroProposal } from "./retro/interface.ts";
+import type { RetroProposal } from "./interface.ts";
 
 const origin = (): RetroOrigin => ({
   repo: "owner/child",

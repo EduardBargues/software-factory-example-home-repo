@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { HOME_REPO } from "../home-repo.ts";
+import { HOME_REPO } from "../../home-repo.ts";
 import {
   OWNER_REPO,
   inline,
@@ -8,9 +8,16 @@ import {
   repoPath,
   text,
   zodErrors,
-} from "../report-core.ts";
-import { EFFORT_SIZES, FACTORY_ASPECTS, IMPACT_LEVELS } from "../retro-report.ts";
-import type { CheckDependencies, CheckRequest, CheckedReport } from "./interface.ts";
+} from "../../report-core.ts";
+import { EFFORT_SIZES, FACTORY_ASPECTS, IMPACT_LEVELS } from "../../retro-report.ts";
+
+export type RetroCheckRequest = { output: string; repo: string };
+
+export type RetroCheckDependencies = { checkout: string; home: string };
+
+export type CheckedRetroReport =
+  | { kind: "valid"; summary: string; proposals: RetroProposal[] }
+  | { kind: "invalid"; errors: string[] };
 
 const RETRO_LAYERS = [
   "ticket-writing",
@@ -135,10 +142,10 @@ function namingErrors(data: unknown, prRepo: string): string[] {
   });
 }
 
-export function checkReport(
-  { output, repo }: CheckRequest,
-  { checkout, home }: CheckDependencies,
-): CheckedReport {
+export function checkRetroReport(
+  { output, repo }: RetroCheckRequest,
+  { checkout, home }: RetroCheckDependencies,
+): CheckedRetroReport {
   const { data, error } = parseJson(output);
   if (error !== undefined) return { kind: "invalid", errors: [error] };
   const checked = shape.safeParse(data);

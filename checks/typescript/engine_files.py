@@ -7,8 +7,8 @@ from checks.common.git_base import git
 ENGINE = Path("sandcastle")
 BASELINE = ENGINE / "coverage-baseline.json"
 DSL_FILE = re.compile(r"(^|[/-])dsl\.ts$")
-FAKE_FILE = re.compile(r"-fake\.ts$")
-TEST_CODE = re.compile(rf"(^|/)tests/|\.test\.ts$|{DSL_FILE.pattern}|{FAKE_FILE.pattern}")
+FAKE_FILE = re.compile(r"^tests/fakes/[^/]+\.ts$")
+TEST_CODE = re.compile(rf"(^|/)tests/|\.test\.ts$|{DSL_FILE.pattern}")
 TEST_FILE = re.compile(r"\.test\.ts$")
 
 

@@ -6,7 +6,7 @@ import { codeList, inline } from "./report-core.ts";
 import type { PrOutcome } from "./retro-cycle.ts";
 import { goalSize, renderEvidence, renderProposalBody, splitByWorth } from "./retro-report.ts";
 import type { GoalSize } from "./retro-report.ts";
-import type { RetroProposal } from "./retro/interface.ts";
+import type { RetroProposal } from "./interface.ts";
 
 export type RetroOrigin = {
   repo: string;

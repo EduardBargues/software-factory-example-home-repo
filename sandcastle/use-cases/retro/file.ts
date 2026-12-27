@@ -1,13 +1,26 @@
-import { createIssue, linkSubIssue, rewriteIssue } from "../adapters/github.ts";
-import type { CreatedIssue } from "../adapters/github.ts";
-import { renderRetroTicket, renderSubIssue, renderUnlistedTicket } from "../retro-post.ts";
-import type { Listed } from "../retro-post.ts";
-import type { Filed, Filing, FilingDependencies, FilingRequest } from "./interface.ts";
+import { createIssue, linkSubIssue, rewriteIssue } from "../../adapters/github.ts";
+import type { CreatedIssue } from "../../adapters/github.ts";
+import { renderRetroTicket, renderSubIssue, renderUnlistedTicket } from "../../retro-post.ts";
+import type { Listed, RetroOrigin } from "../../retro-post.ts";
 import type { RetroProposal } from "./report.ts";
+
+export type FilingRequest = {
+  origin: RetroOrigin;
+  summary: string;
+  ranked: RetroProposal[];
+};
+
+export type FilingDependencies = { github: typeof fetch };
+
+export type Filed = { repo: string; number: number; url: string };
+
+export type Filing =
+  | { kind: "filed"; ticket: Filed; subIssues: Filed[] }
+  | { kind: "not-filed"; maybePosted: string | null; reason: string };
 
 const filed = ({ repo, number, url }: CreatedIssue): Filed => ({ repo, number, url });
 
-export async function fileReport(
+export async function fileRetroReport(
   { origin, summary, ranked }: FilingRequest,
   { github }: FilingDependencies,
 ): Promise<Filing> {

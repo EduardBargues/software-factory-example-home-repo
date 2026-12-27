@@ -21,6 +21,10 @@ type FakeIssue = {
   body: string;
   labels: string[];
   parent: string | null;
+  state: "open" | "closed";
+  isPullRequest: boolean;
+  blockers: { repo: string; number: number }[];
+  comments: string[];
 };
 
 export type FakeGithub = {
@@ -29,6 +33,8 @@ export type FakeGithub = {
   writes: { did: string; body?: string }[];
   sends: number;
   failures: (Failure | null)[];
+  outage?: { status: number; message: string };
+  refusedLabel?: string;
   replacesTokenOnFailure: boolean;
   replaceToken: () => void;
   keepTokenInGh: () => void;
@@ -38,10 +44,35 @@ const FIRST_NUMBER = 100;
 
 const idOf = (number: number): number => number * 10;
 
-const answerFor = (repo: string, number: number): object => ({
-  id: idOf(number),
-  number,
-  html_url: `https://github.com/${repo}/issues/${number}`,
+const ISSUES_PATH = /^\/repos\/([^/]+\/[^/]+)\/issues(?:\/(\d+)(\/.+)?)?$/;
+const LABEL_PATH = "/labels/";
+
+export const newIssue = (
+  issue: Pick<FakeIssue, "repo" | "number" | "title"> & Partial<FakeIssue>,
+): FakeIssue => ({
+  body: "",
+  labels: [],
+  parent: null,
+  state: "open",
+  isPullRequest: false,
+  blockers: [],
+  comments: [],
+  ...issue,
+});
+
+const labelsOf = ({ labels }: FakeIssue): object[] => labels.map((name) => ({ name }));
+
+const answerFor = (issue: FakeIssue): object => ({
+  id: idOf(issue.number),
+  number: issue.number,
+  html_url: `https://github.com/${issue.repo}/issues/${issue.number}`,
+  repository_url: `https://api.github.com/repos/${issue.repo}`,
+  title: issue.title,
+  body: issue.body,
+  state: issue.state,
+  labels: labelsOf(issue),
+  closed_at: issue.state === "closed" ? "2026-12-01T00:00:00Z" : null,
+  ...(issue.isPullRequest ? { pull_request: {} } : {}),
 });
 
 const systemError = (code: string, syscall: string, message: string): Error =>
@@ -111,11 +142,14 @@ export function fakeGithub(t: TestContext): FakeGithub {
       delete process.env.GH_TOKEN;
     },
     async fetch(input, init) {
-      const { pathname } = new URL(String(input));
-      const [, repo = "", number, rest = ""] =
-        /^\/repos\/([^/]+\/[^/]+)\/issues(?:\/(\d+)(\/sub_issues)?)?$/.exec(pathname) ?? [];
+      const { pathname, searchParams } = new URL(String(input));
+      const [, repo = "", number, rest = ""] = ISSUES_PATH.exec(pathname) ?? [];
       const action = repo && `${init?.method} ${number ? "issue" : "issues"}${rest}`;
       if (action === "POST issues") github.sends++;
+      if (github.outage) {
+        const { status, message } = github.outage;
+        return Response.json({ message }, { status });
+      }
       const failure = github.failures.shift();
       if (failure) {
         if (github.replacesTokenOnFailure) github.replaceToken();
@@ -126,29 +160,57 @@ export function fakeGithub(t: TestContext): FakeGithub {
       }
       const sent = init?.body ? JSON.parse(String(init.body)) : {};
       const target = github.issues.find((i) => i.repo === repo && i.number === Number(number));
+      if (action === "GET issues") {
+        const state = searchParams.get("state");
+        return Response.json(
+          github.issues.filter((i) => i.repo === repo && i.state === state).map(answerFor),
+        );
+      }
+      if (action === "POST issues") {
+        const { title, body, labels } = sent;
+        const next = FIRST_NUMBER + github.issues.length;
+        const created = newIssue({ repo, number: next, title, body, labels });
+        github.issues.push(created);
+        github.writes.push({ did: `created ${repo}#${next}`, body });
+        return Response.json(answerFor(created), { status: 201 });
+      }
+      if (!target) return Response.json({ message: "Not Found" }, { status: 404 });
+      if (init?.method === "DELETE" && rest.startsWith(LABEL_PATH)) {
+        const removed = decodeURIComponent(rest.slice(LABEL_PATH.length));
+        target.labels = target.labels.filter((name) => name !== removed);
+        return Response.json(labelsOf(target));
+      }
       switch (action) {
-        case "POST issues": {
-          const { title, body, labels } = sent;
-          const next = FIRST_NUMBER + github.issues.length;
-          github.issues.push({ repo, number: next, title, body, labels, parent: null });
-          github.writes.push({ did: `created ${repo}#${next}`, body });
-          return Response.json(answerFor(repo, next), { status: 201 });
-        }
+        case "GET issue":
+          return Response.json(answerFor(target));
         case "PATCH issue": {
-          assert.ok(target, `GitHub's fake holds no issue ${pathname}`);
           Object.assign(target, sent);
           github.writes.push({ did: `rewrote ${repo}#${target.number}`, body: sent.body });
-          return Response.json(answerFor(repo, target.number));
+          return Response.json(answerFor(target));
         }
+        case "GET issue/dependencies/blocked_by":
+          return Response.json(
+            github.issues
+              .filter((i) =>
+                target.blockers.some((b) => b.repo === i.repo && b.number === i.number),
+              )
+              .map(answerFor),
+          );
+        case "POST issue/comments":
+          target.comments.push(sent.body);
+          return Response.json({ id: target.comments.length }, { status: 201 });
+        case "POST issue/labels":
+          if (sent.labels.includes(github.refusedLabel)) {
+            return Response.json({ message: "Resource not accessible" }, { status: 403 });
+          }
+          target.labels = [...new Set([...target.labels, ...sent.labels])];
+          return Response.json(labelsOf(target));
         case "POST issue/sub_issues": {
           const child = github.issues.find((i) => idOf(i.number) === sent.sub_issue_id);
-          assert.ok(
-            target && child,
-            `GitHub's fake can't link ${sent.sub_issue_id} at ${pathname}`,
-          );
+          assert.ok(child, `GitHub's fake can't link ${sent.sub_issue_id} at ${pathname}`);
           child.parent = `${repo}#${target.number}`;
           github.writes.push({ did: `linked ${child.repo}#${child.number}` });
-          return Response.json(answerFor(repo, target.number), { status: 201 });
+          return Response.json(answerFor(target), { status: 201 });
         }
         default:
           return assert.fail(`GitHub's fake has no answer for ${init?.method} ${pathname}`);

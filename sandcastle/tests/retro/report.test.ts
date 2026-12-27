@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import { given, when, outcome as then } from "../dsl.ts";
+import { given, when, outcome as then } from "./dsl.ts";
 
 const FIELDS = [
   "title",

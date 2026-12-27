@@ -2,6 +2,7 @@ import json
 import posixpath
 import re
 from collections.abc import Iterator
+from typing import NamedTuple
 
 from checks.common.git_base import merge_base, text_at
 from checks.typescript.engine_code import EDGE, Token, arguments, code_tokens
@@ -19,6 +20,9 @@ NODE_TEST_FILE = re.compile(
     r"(^|/)test/.*\.[cm]?[jt]s$|(^|/)test-[^/]*\.[cm]?[jt]s$|(^|[/._-])test\.[cm]?[jt]s$"
 )
 INTERFACE_FILE = "interface.ts"
+TESTS_FOLDER = "tests"
+FAKES_FOLDER = "fakes"
+UNMIGRATED_MODULES = ("claude-settings", "task-skills")
 TEST_RUNNER = "node:test"
 TEST_FUNCTIONS = ("test", "it")
 TEST_MODIFIERS = ("only", "skip", "todo", "expectFailure")
@@ -29,6 +33,11 @@ MOCK_RECORDS = ("calls", "callCount", "accesses", "accessCount")
 
 class InvalidRatchetListError(Exception):
     pass
+
+
+class TestHome(NamedTuple):
+    dsl_folder: str
+    interface: str
 
 
 def imports(code: list[Token]) -> Iterator[tuple[int, str, list[Token]]]:
@@ -104,26 +113,37 @@ def check_test(line: int, args: list[list[Token]], path: str) -> list[str]:
     return errors + check_body(body, path)
 
 
-def is_allowed(target: str, name: str, module: str) -> bool:
+def home_of(name: str) -> TestHome | None:
+    top, _, rest = name.partition("/")
+    folder, _, file = rest.partition("/")
+    if not file:
+        return None
+    if top == TESTS_FOLDER and folder != FAKES_FOLDER:
+        return TestHome(f"{TESTS_FOLDER}/{folder}", INTERFACE_FILE)
+    if top in UNMIGRATED_MODULES and folder == TESTS_FOLDER:
+        return TestHome(top, f"{top}/{INTERFACE_FILE}")
+    return None
+
+
+def is_allowed(target: str, name: str, home: TestHome) -> bool:
     if not target.startswith("."):
         return target == TEST_RUNNER
     imported = posixpath.normpath(posixpath.join(posixpath.dirname(name), target))
-    is_dsl = posixpath.dirname(imported) == module and DSL_FILE.search(imported) is not None
-    return is_dsl or imported == f"{module}/{INTERFACE_FILE}"
+    is_dsl = posixpath.dirname(imported) == home.dsl_folder and DSL_FILE.search(imported)
+    return bool(is_dsl) or imported == home.interface
 
 
-def check_module(code: list[Token], name: str) -> list[str]:
+def check_imports(code: list[Token], name: str, home: TestHome) -> list[str]:
     path = f"{ENGINE}/{name}"
-    module = name.partition("/tests/")[0]
-    interface = f"{module}/{INTERFACE_FILE}"
+    interface = f"{ENGINE}/{home.interface}"
     errors = [
-        f"{path}:{line}: import only {TEST_RUNNER}, the module's DSL and its interface "
-        f"({ENGINE}/{interface}), not '{target}'"
+        f"{path}:{line}: import only {TEST_RUNNER}, a DSL in {ENGINE}/{home.dsl_folder}/ "
+        f"and {interface}, not '{target}'"
         for line, target, _ in imports(code)
-        if not is_allowed(target, name, module)
+        if not is_allowed(target, name, home)
     ]
-    if interface not in engine_files():
-        errors.append(f"{path}:1: the module has no interface file; add {ENGINE}/{interface}")
+    if home.interface not in engine_files():
+        errors.append(f"{path}:1: there is no interface file; add {interface}")
     return errors
 
 
@@ -135,10 +155,11 @@ def check_file(name: str) -> list[str]:
     errors = [
         f"{path}:{token.line}: the check can't read this line" for token in code if token.is_error
     ]
-    if "/tests/" in name:
-        errors.extend(check_module(code, name))
+    home = home_of(name)
+    if home:
+        errors.extend(check_imports(code, name, home))
     else:
-        errors.append(f"{path}:1: move the test to its module's tests/ folder")
+        errors.append(f"{path}:1: move the test to {TESTS_FOLDER}/<use case>/")
     calls = list(test_calls(code))
     if not calls:
         errors.append(f"{path}:1: the file holds no scenario")
