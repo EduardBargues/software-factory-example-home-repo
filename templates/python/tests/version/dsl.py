@@ -1,6 +1,6 @@
 from pytest_mock import MockerFixture
 
-import __PKG__
+from __PKG__.version.interface import current_version
 
 
 class Scenario:
@@ -15,7 +15,7 @@ class _Given:
 
 class _When:
     def its_version_is_read(self, scenario: Scenario) -> None:
-        scenario.version = __PKG__.__version__
+        scenario.version = current_version()
 
 
 class _Then:

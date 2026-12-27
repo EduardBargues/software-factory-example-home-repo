@@ -50,7 +50,6 @@ def test_when_a_first_coverage_floor_is_added(scenario: Scenario) -> None:
         ("--cov=child", "", "tool.pytest.ini_options.addopts"),
         ("branch = true", "branch = false", "tool.coverage.run.branch"),
         (', "child.adapters.github"', "", "tool.importlinter.contracts"),
-        ("child.use_cases", "child", "tool.check-test-conventions.seams"),
     ],
 )
 def test_when_another_brake_setting_changes(

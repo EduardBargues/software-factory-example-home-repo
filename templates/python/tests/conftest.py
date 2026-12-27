@@ -1,7 +1,7 @@
 import pytest
 from pytest_mock import MockerFixture
 
-from tests.dsl import Scenario
+from tests.version.dsl import Scenario
 
 
 @pytest.fixture

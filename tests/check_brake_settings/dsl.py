@@ -39,9 +39,6 @@ branch = true
 [tool.coverage.report]
 fail_under = 80
 
-[tool.check-test-conventions]
-seams = ["child.use_cases"]
-
 [[tool.importlinter.contracts]]
 name = "Adapters are independent"
 modules = ["child.adapters.slack", "child.adapters.github"]

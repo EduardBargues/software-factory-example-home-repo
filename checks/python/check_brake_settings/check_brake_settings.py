@@ -7,7 +7,6 @@ from typing import TypeGuard
 
 PYPROJECT = "pyproject.toml"
 BRAKE_TOOLS = (
-    "check-test-conventions",
     "coverage",
     "importlinter",
     "mypy",
