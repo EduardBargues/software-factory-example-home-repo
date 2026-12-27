@@ -122,7 +122,7 @@ export function fakeGithub(t: TestContext): FakeGithub {
       if (new Headers(init?.headers).get("authorization") !== `token fake-token-${tokens}`) {
         return Response.json({ message: "Bad credentials" }, { status: 401 });
       }
-      const sent = JSON.parse(String(init?.body));
+      const sent = init?.body ? JSON.parse(String(init.body)) : {};
       const target = github.issues.find((i) => i.repo === repo && i.number === Number(number));
       switch (action) {
         case "POST issues": {
