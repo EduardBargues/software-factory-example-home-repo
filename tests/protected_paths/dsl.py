@@ -59,6 +59,19 @@ class _Given:
         repo.git("mv", old, new)
         repo.git("commit", "--quiet", "-m", "rename")
 
+    def the_agent_will_merge_adding(self, repo: Repo, files: dict[str, str | None]) -> None:
+        trunk = repo.git("branch", "--show-current")
+        repo.git("checkout", "--quiet", "-b", "side")
+        repo.commit(
+            {
+                "src/side.py": "x = 1\
+"
+            }
+        )
+        repo.git("checkout", "--quiet", trunk)
+        repo.git("merge", "--quiet", "--no-ff", "--no-commit", "side")
+        repo.commit(files)
+
 
 class _When:
     def the_check_runs(self, repo: Repo, *, cwd: str = "") -> None:

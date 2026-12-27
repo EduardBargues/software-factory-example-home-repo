@@ -15,7 +15,7 @@ at_root=(
 at_any_depth=(.gitattributes .ruff.toml ruff.toml .shellcheckrc shellcheckrc)
 below_root=(pyproject.toml)
 
-touched="$(git log --format= --name-only --no-renames "$base..$head" -- \
+touched="$(git log -m --format= --name-only --no-renames "$base..$head" -- \
   "${at_root[@]}" \
   "${at_any_depth[@]/#/:(glob)**/}" \
   "${below_root[@]/#/:(glob)*/**/}" | sort -u | sed '/^$/d')"

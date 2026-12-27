@@ -81,6 +81,32 @@ def test_when_a_later_commit_reverts_a_protected_change_it_still_fails(tmp_path:
     then.it_failed_naming(repo, ".pre-commit-config.yaml")
 
 
+def test_when_the_agent_adds_a_protected_path_in_a_merge_commit_it_fails(tmp_path: Path) -> None:
+    repo = given.a_repo(tmp_path, {})
+    given.the_agent_will_merge_adding(
+        repo,
+        {
+            "ruff.toml": "[lint]\
+"
+        },
+    )
+    when.the_check_runs(repo)
+    then.it_failed_naming(repo, "ruff.toml")
+
+
+def test_when_the_agent_merges_only_app_code_it_passes(tmp_path: Path) -> None:
+    repo = given.a_repo(tmp_path, {})
+    given.the_agent_will_merge_adding(
+        repo,
+        {
+            "src/app.py": "x = 1\
+"
+        },
+    )
+    when.the_check_runs(repo)
+    then.it_passed(repo)
+
+
 def test_when_the_agent_touches_several_protected_paths_it_names_them_all(tmp_path: Path) -> None:
     repo = given.a_repo(tmp_path, PROTECTED)
     given.the_agent_will_commit(repo, {"CODING_STANDARDS.md": "x\n", "src/app.py": "x = 1\n"})
