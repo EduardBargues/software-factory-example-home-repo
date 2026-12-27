@@ -39,45 +39,7 @@ jobs:
           persist-credentials: false
 
       - name: Rebase open PRs onto their base
-        env:
-          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
-          FACTORY_PAT: ${{ secrets.FACTORY_PAT }}
-          REPO: ${{ github.repository }}
-          LABELED_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.number || '' }}
-        run: |
-          set -uo pipefail
-          git config user.name "software-factory"
-          git config user.email "software-factory@users.noreply.github.com"
-          auth="https://x-access-token:${FACTORY_PAT}@github.com/${REPO}.git"
-
-          if [ -n "${LABELED_PR:-}" ]; then
-            prs="$LABELED_PR"
-          else
-            prs="$(gh pr list --repo "$REPO" --state open --json number --jq '.[].number')"
-          fi
-          if [ -z "$prs" ]; then echo "No open PRs. Nothing to rebase."; exit 0; fi
-
-          for pr in $prs; do
-            read -r head base cross < <(gh pr view "$pr" --repo "$REPO" \
-              --json headRefName,baseRefName,isCrossRepository \
-              --jq '[.headRefName, .baseRefName, .isCrossRepository] | @tsv')
-            if [ "$cross" = "true" ]; then echo "skip #$pr (fork PR)"; continue; fi
-
-            git fetch --no-tags origin "$head" "$base"
-            git checkout -B "$head" "origin/$head"
-
-            if [ "$(git rev-parse HEAD)" = "$(git merge-base HEAD "origin/$base")" ]; then
-              echo "skip #$pr ($head already on $base)"; continue
-            fi
-
-            if git rebase "origin/$base"; then
-              exp="$(git rev-parse "origin/$head")"
-              git push --force-with-lease="refs/heads/$head:$exp" "$auth" "HEAD:refs/heads/$head" \
-                && echo "rebased #$pr ($head onto $base)"
-            else
-              git rebase --abort || true
-              echo "::warning::#$pr ($head) conflicts with $base — left untouched"
-              gh pr comment "$pr" --repo "$REPO" \
-                --body "\`morning-rebase\`: skipped — rebasing onto \`$base\` hit a conflict. Please rebase this branch by hand." || true
-            fi
-          done
+        uses: EduardBargues/software-factory-example-home-repo/.github/actions/rebase-prs@v0
+        with:
+          token: ${{ secrets.FACTORY_PAT }}
+          labelled-pr: ${{ github.event_name == 'pull_request' && github.event.pull_request.number || '' }}

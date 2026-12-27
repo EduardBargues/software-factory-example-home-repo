@@ -1,0 +1,25 @@
+name: rebase-prs
+description: Rebase the open PRs onto their base. A PR stack moves as a whole, from the bottom up; on a conflict none of its PRs changes and one comment names the PR that conflicts. Needs a checkout with full history.
+
+inputs:
+  token:
+    description: A token that can push to the PRs' branches and comment on them.
+    required: true
+  labelled-pr:
+    description: Rebase only this PR, or its whole PR stack when it belongs to one. Empty rebases every open PR.
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        REBASE: ${{ github.action_path }}/rebase.sh
+        GH_TOKEN: ${{ inputs.token }}
+        LABELLED_PR: ${{ inputs.labelled-pr }}
+      run: |
+        set -euo pipefail
+        git config user.name "software-factory"
+        git config user.email "software-factory@users.noreply.github.com"
+        export PUSH_URL="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+        bash "$REBASE" "$GITHUB_REPOSITORY" "$LABELLED_PR"
