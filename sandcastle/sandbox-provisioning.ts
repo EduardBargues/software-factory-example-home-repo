@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, rmSync, statSync, utimesSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -31,11 +31,20 @@ export function resolveHubRef(hubUrl: string, ref: string, git: Git = realGit): 
   throw new Error(`the hub ${hubUrl} has no tag ${ref}`);
 }
 
+const UNUSED_CACHE_KEPT_MS = 24 * 60 * 60 * 1000;
+
 export function preCommitHomeFor(root: string, hubCommit: string): string {
   const home = join(root, hubCommit);
   mkdirSync(home, { recursive: true });
+  const now = new Date();
+  utimesSync(home, now, now);
   for (const entry of readdirSync(root)) {
-    if (entry !== hubCommit) rmSync(join(root, entry), { recursive: true, force: true });
+    if (entry === hubCommit) continue;
+    const path = join(root, entry);
+    const lastUsed = statSync(path, { throwIfNoEntry: false })?.mtimeMs;
+    if (lastUsed !== undefined && now.getTime() - lastUsed > UNUSED_CACHE_KEPT_MS) {
+      rmSync(path, { recursive: true, force: true });
+    }
   }
   return home;
 }
