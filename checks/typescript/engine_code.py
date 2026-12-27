@@ -1,3 +1,4 @@
+import posixpath
 from collections.abc import Iterator
 from typing import ClassVar, NamedTuple
 
@@ -88,3 +89,13 @@ def imports(code: list[Token]) -> Iterator[tuple[int, str, list[Token]]]:
             yield code[start].line, token.text[1:-1], code[start:index]
         elif token.reads("(") and previous.reads("import", "require"):
             yield token.line, called_target(code, index + 1), []
+
+
+def imported_file(name: str, target: str) -> str:
+    return posixpath.normpath(posixpath.join(posixpath.dirname(name), target))
+
+
+def unreadable_lines(path: str, code: list[Token]) -> list[str]:
+    return [
+        f"{path}:{token.line}: the check can't read this line" for token in code if token.is_error
+    ]

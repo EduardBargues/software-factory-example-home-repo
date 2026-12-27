@@ -3,7 +3,14 @@ import posixpath
 import re
 from collections.abc import Iterator
 
-from checks.typescript.engine_code import EDGE, Token, code_tokens, imports
+from checks.typescript.engine_code import (
+    EDGE,
+    Token,
+    code_tokens,
+    imported_file,
+    imports,
+    unreadable_lines,
+)
 from checks.typescript.engine_files import (
     BASELINE,
     DSL_FILE,
@@ -81,7 +88,7 @@ def import_error(
 def check_imports(name: str, files: dict[str, list[Token]]) -> Iterator[str]:
     for line, target, _ in imports(files[name]):
         if target.startswith("."):
-            imported = posixpath.normpath(posixpath.join(posixpath.dirname(name), target))
+            imported = imported_file(name, target)
             if error := import_error(name, imported, target, files):
                 yield f"{ENGINE}/{name}:{line}: {error}"
 
@@ -126,11 +133,7 @@ def main() -> int:
     composition_roots = json.loads(BASELINE.read_text(encoding="utf-8"))["composition_roots"]
     errors: list[str] = []
     for name, code in files.items():
-        errors.extend(
-            f"{ENGINE}/{name}:{token.line}: the check can't read this line"
-            for token in code
-            if token.is_error
-        )
+        errors.extend(unreadable_lines(f"{ENGINE}/{name}", code))
         errors.extend(check_imports(name, files))
         if posixpath.basename(name) == INTERFACE_FILE:
             errors.extend(check_shape(name, files, composition_roots))

@@ -5,7 +5,15 @@ from collections.abc import Iterator
 from typing import NamedTuple
 
 from checks.common.git_base import merge_base, text_at
-from checks.typescript.engine_code import EDGE, Token, arguments, code_tokens, imports
+from checks.typescript.engine_code import (
+    EDGE,
+    Token,
+    arguments,
+    code_tokens,
+    imported_file,
+    imports,
+    unreadable_lines,
+)
 from checks.typescript.engine_files import (
     DSL_FILE,
     ENGINE,
@@ -114,7 +122,7 @@ def home_of(name: str) -> TestHome | None:
 def is_allowed(target: str, name: str, home: TestHome) -> bool:
     if not target.startswith("."):
         return target == TEST_RUNNER
-    imported = posixpath.normpath(posixpath.join(posixpath.dirname(name), target))
+    imported = imported_file(name, target)
     is_dsl = posixpath.dirname(imported) == home.dsl_folder and DSL_FILE.search(imported)
     return bool(is_dsl) or imported == home.interface
 
@@ -138,9 +146,7 @@ def check_file(name: str) -> list[str]:
     if not TEST_FILE.search(name):
         return [f"{path}:1: name the test file <scenarios>.test.ts"]
     code = code_tokens((ENGINE / name).read_text(encoding="utf-8"))
-    errors = [
-        f"{path}:{token.line}: the check can't read this line" for token in code if token.is_error
-    ]
+    errors = unreadable_lines(path, code)
     home = home_of(name)
     if home:
         errors.extend(check_imports(code, name, home))
