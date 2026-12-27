@@ -101,6 +101,12 @@ repos:
         language: system
         files: ^(sandcastle/.*\.(ts|json)|prompts/.*\.md|\.claude/skills/[^/]+/SKILL\.md)$
         pass_filenames: false
+      - id: check-test-conventions
+        name: test conventions (hub, given/when/then, assert via then, public imports only)
+        entry: uv run check-test-conventions
+        language: system
+        types: [python]
+        files: ^tests/
       - id: check-engine-test-conventions
         name: test conventions (sandcastle engine, given/when/then through the interface)
         entry: uv run check-engine-test-conventions
