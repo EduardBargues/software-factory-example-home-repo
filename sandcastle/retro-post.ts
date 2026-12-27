@@ -17,7 +17,7 @@ export type RetroOrigin = {
   missing: string[];
 };
 
-export type RetroFiling = { origin: RetroOrigin; summary: string; proposals: RetroProposal[] };
+export type RetroFiling = { origin: RetroOrigin; summary: string; ranked: RetroProposal[] };
 
 export type Issue = { repo: string; title: string; body: string; labels: string[] };
 export type Filed = { repo: string; id: number; number: number; url: string };
@@ -238,7 +238,7 @@ export function postRetro(filing: RetroFiling, gh: Gh): Posted {
     return open.get(repo) ?? [];
   };
   try {
-    const listed = filing.proposals.map((proposal): Listed => {
+    const listed = filing.ranked.map((proposal): Listed => {
       const match = openIn(proposal.repo).find(
         (o) => sameTitle(o.title) === sameTitle(proposal.title),
       );

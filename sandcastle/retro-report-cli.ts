@@ -39,7 +39,7 @@ if (command === "schema") {
   const [reportFile, originFile] = args as [string, string];
   const origin = JSON.parse(readFileSync(originFile, "utf8")) as RetroOrigin;
   const result = validated(reportFile, origin.repo);
-  const posted = postRetro({ origin, summary: result.summary, proposals: result.proposals }, gh);
+  const posted = postRetro({ origin, summary: result.summary, ranked: result.proposals }, gh);
   console.error(
     `filed ${posted.ticket.url} with ${posted.subIssues.length} sub-issues, ${posted.recurred.length} seen before`,
   );

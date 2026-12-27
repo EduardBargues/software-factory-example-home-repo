@@ -126,7 +126,7 @@ if (!post) {
 
 let filed: Posted;
 try {
-  filed = postRetro({ origin, summary: report.summary, proposals: report.proposals }, gh);
+  filed = postRetro({ origin, summary: report.summary, ranked: report.proposals }, gh);
 } catch (err) {
   console.error(`[retro] PR #${prNumber}: filing failed — ${messageOf(err)}`);
   runRecord.fail(`filing failed: ${firstLineOf(err)}`);

@@ -93,7 +93,7 @@ test("--post files one sub-issue per proposal worth building in its own repo, th
   const filing: RetroFiling = {
     origin: origin(),
     summary: "Two catches.",
-    proposals: [
+    ranked: [
       proposal(),
       proposal({
         title: "Hub skill names the seam",
@@ -133,7 +133,7 @@ test("the retro ticket names its origin, lists the sub-issues in ranked order an
     {
       origin: origin(),
       summary: "Three catches.",
-      proposals: [
+      ranked: [
         proposal({ title: "High", repo: "owner/hub", impact: { level: "high", reason: "r" } }),
         proposal({ title: "Low", impact: { level: "low", reason: "r" } }),
         proposal({ title: "Skip", worth_a_ticket: false }),
@@ -200,7 +200,7 @@ test("a retro goal carries the highest impact, the largest effort and every aspe
     {
       origin: origin(),
       summary: "s",
-      proposals: [
+      ranked: [
         proposal({
           title: "A",
           impact: { level: "low", reason: "r" },
@@ -225,14 +225,14 @@ test("a retro goal carries the highest impact, the largest effort and every aspe
 test("a labelled retro goal is never taken for a proposal seen before", () => {
   const title = 'Retro: #7 "Poll skips closed issues"';
   const { gh } = fakeGh([{ repo: "owner/child", number: 41, title, labels: SUB_LABELS }]);
-  const out = postRetro({ origin: origin(), summary: "s", proposals: [proposal({ title })] }, gh);
+  const out = postRetro({ origin: origin(), summary: "s", ranked: [proposal({ title })] }, gh);
   assert.deepEqual(out.recurred, []);
 });
 
 test("a retro ticket with nothing worth building says so above the rest", () => {
   const { gh, calls } = fakeGh();
   const out = postRetro(
-    { origin: origin(), summary: "s", proposals: [proposal({ worth_a_ticket: false })] },
+    { origin: origin(), summary: "s", ranked: [proposal({ worth_a_ticket: false })] },
     gh,
   );
   assert.deepEqual(
@@ -272,7 +272,7 @@ test("a protected-path proposal is filed for a human with no pipeline-starting l
     issue.body,
     /\n\*\*For a human\.\*\* It touches a protected path \(`\.github\/workflows\/ci\.yml`, `CODING_STANDARDS\.md`\)/,
   );
-  const ticket = renderRetroTicket({ origin: origin(), summary: "s", proposals: [] }, [
+  const ticket = renderRetroTicket({ origin: origin(), summary: "s", ranked: [] }, [
     {
       proposal: proposal({ paths: [".config/x"] }),
       filed: { repo: "owner/child", id: 1, number: 5, url: "u" },
@@ -287,7 +287,7 @@ test("a protected-path proposal is filed for a human with no pipeline-starting l
 test("a retro with no proposals files the retro ticket saying so, and no sub-issues", () => {
   const { gh, calls } = fakeGh();
   const out = postRetro(
-    { origin: { ...origin(), ticket: null }, summary: "Clean.", proposals: [] },
+    { origin: { ...origin(), ticket: null }, summary: "Clean.", ranked: [] },
     gh,
   );
   assert.equal(calls.length, 1);
@@ -306,7 +306,7 @@ test("a failed filing names every issue and comment it already posted", () => {
     return ok(args, opts);
   };
   assert.throws(
-    () => postRetro({ origin: origin(), summary: "s", proposals: [proposal()] }, gh),
+    () => postRetro({ origin: origin(), summary: "s", ranked: [proposal()] }, gh),
     /^Error: HTTP 422: cannot link; already posted: https:\/\/x\/issues\/100, https:\/\/x\/issues\/101$/,
   );
 });
@@ -321,7 +321,7 @@ test("a proposal matching an open retro sub-issue comments its evidence and orig
     {
       origin: origin(),
       summary: "s",
-      proposals: [proposal({ evidence: [{ cites: "review run 1", happened: "fixed it again" }] })],
+      ranked: [proposal({ evidence: [{ cites: "review run 1", happened: "fixed it again" }] })],
     },
     gh,
   );
@@ -355,7 +355,7 @@ test("a proposal not worth building still comments on the open sub-issue it matc
     { repo: "owner/child", number: 40, title: "Lint bans bare except", labels: SUB_LABELS },
   ]);
   const out = postRetro(
-    { origin: origin(), summary: "s", proposals: [proposal({ worth_a_ticket: false })] },
+    { origin: origin(), summary: "s", ranked: [proposal({ worth_a_ticket: false })] },
     gh,
   );
   assert.deepEqual(
@@ -384,7 +384,7 @@ test("a proposal matching only a closed retro sub-issue, a retro ticket or anoth
     },
     { repo: "owner/hub", number: 42, title: "Lint bans bare except", labels: SUB_LABELS },
   ]);
-  const out = postRetro({ origin: origin(), summary: "s", proposals: [proposal()] }, gh);
+  const out = postRetro({ origin: origin(), summary: "s", ranked: [proposal()] }, gh);
   assert.ok(
     calls.some((c) => c.args[1]?.startsWith("repos/owner/child/issues?state=open&labels=retro")),
   );
@@ -406,7 +406,7 @@ test("two proposals with one title in the same retro file one sub-issue and comm
     {
       origin: origin(),
       summary: "s",
-      proposals: [proposal(), proposal({ title: "LINT bans bare except" })],
+      ranked: [proposal(), proposal({ title: "LINT bans bare except" })],
     },
     gh,
   );
