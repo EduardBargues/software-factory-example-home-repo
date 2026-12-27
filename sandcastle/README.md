@@ -247,7 +247,8 @@ them as it migrates:
   directly, instead of from `interface.ts`;
 - a use case imports another one, an adapter imports a use case or another adapter, or `common/` imports a use
   case. Importing the engine's own `interface.ts` from any of them counts, because it leads to every use case;
-- code outside `claude-settings/` or `task-skills/` imports past that folder's own `interface.ts`;
+- code outside `claude-settings/` or `task-skills/`, or a test or DSL inside one, imports past that folder's own
+  `interface.ts`;
 - anything but a DSL or another fake imports from `tests/fakes/`;
 - an `interface.ts` holds anything but imports and re-exports (types included), or has no code behind it.
 
