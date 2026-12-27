@@ -30,7 +30,7 @@ def import_error(name: str, shown: str) -> str | None:
     root = package_root(parts[0])
     if root is None:
         return None
-    interface = interface_on_the_way(root, parts)
+    interface = outermost_interface(root, parts)
     if interface is None:
         return (
             f"{shown} is outside every deep module; move it into a deep module's folder "
@@ -50,7 +50,7 @@ def package_root(package: str) -> Path | None:
     return None
 
 
-def interface_on_the_way(root: Path, parts: list[str]) -> str | None:
+def outermost_interface(root: Path, parts: list[str]) -> str | None:
     for depth in range(1, len(parts) + 1):
         if root.joinpath(*parts[:depth], INTERFACE_FILE).is_file():
             return ".".join([*parts[:depth], INTERFACE])
