@@ -6,6 +6,8 @@ Agent minutes and dollars are also kept per **task** (explore, implement, review
 
 Failed runs are counted from GitHub Actions as well as from kept runs, because a **runner** that dies keeps nothing. A run counts when its job failed, or was cancelled after its agent started, which is how GitHub reports a timeout. The job's name says which ticket or PR it ran for, as in `explore #12`.
 
+Coverage and mutation scores are measured on the merge commit, never copied from the PR body, which an agent wrote. That runs the child repo's code, so it happens in a job that can only read the repo and passes on three percentages. A score is blank when the PR closed unmerged, the measurement failed, or, for the changed lines, nothing in them can be broken.
+
 | Factory aspect | Question | Number |
 |---|---|---|
 | autonomy | How often does a ticket stop for the human? | **Stops** per ticket |
