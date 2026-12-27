@@ -107,10 +107,13 @@ export function renderRecurrence(p: RetroProposal, origin: RetroOrigin, ticket: 
 }
 
 export function renderRetroTicket(
-  { origin, summary }: RetroFiling,
-  listed: readonly Listed[],
+  { origin, summary, ranked }: RetroFiling,
+  listed: readonly Listed[] | null,
 ): Issue {
-  const { worth, skipped } = splitByWorth(listed, (l) => l.proposal);
+  const { worth, skipped } = splitByWorth(
+    listed ?? ranked.map((proposal) => ({ proposal })),
+    (l) => l.proposal,
+  );
   const size = goalSize(worth.map((l) => l.proposal));
   const entries = (ls: readonly Listed[]): string[] => {
     const filed = ls.filter(inTicket);
@@ -119,6 +122,18 @@ export function renderRetroTicket(
       ...ls.filter((l) => !inTicket(l)).flatMap((l) => unfiled(l.proposal)),
     ];
   };
+  const list = (built: readonly Listed[], rest: readonly Listed[]): string[] => [
+    "## Proposals by impact over effort",
+    "",
+    ...(built.length || rest.length
+      ? [
+          "### Worth building",
+          ...(built.length ? entries(built) : ["", "None worth building."]),
+          ...(rest.length ? ["", "### Not worth building", ...entries(rest)] : []),
+        ]
+      : ["No proposals: the cycle shows nothing to improve."]),
+    "",
+  ];
   const title = origin.ticket
     ? `Retro: #${origin.ticket.number} "${inline(origin.ticket.title)}"`
     : `Retro: PR #${origin.pr.number} "${inline(origin.pr.title)}"`;
@@ -138,16 +153,7 @@ export function renderRetroTicket(
           ]
         : []),
       "",
-      "## Proposals by impact over effort",
-      "",
-      ...(listed.length
-        ? [
-            "### Worth building",
-            ...(worth.length ? entries(worth) : ["", "None worth building."]),
-            ...(skipped.length ? ["", "### Not worth building", ...entries(skipped)] : []),
-          ]
-        : ["No proposals: the cycle shows nothing to improve."]),
-      "",
+      ...(listed ? list(worth, skipped) : []),
       "## Origin",
       "",
       `- Ticket: ${origin.ticket ? ref(origin.repo, origin.ticket.number, origin.ticket.title) : "none (the PR names no closing issue)"}`,

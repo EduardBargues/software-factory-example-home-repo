@@ -14,7 +14,7 @@ type Scenario = {
   world: { checked?: CheckedReport; schema?: string };
 };
 
-type FilingScenario = { origin: RetroOrigin; summary: string; github: FakeGithub; filing?: Filing };
+type FilingScenario = Scenario & { origin: RetroOrigin; github: FakeGithub; filing?: Filing };
 
 type Price = {
   impact: RetroProposal["impact"]["level"];
@@ -61,6 +61,12 @@ const proposal = (over: Fields): Fields => ({
   ...over,
 });
 
+const filedIn = (repo: string, number: number): object => ({
+  repo,
+  number,
+  url: `https://github.com/${repo}/issues/${number}`,
+});
+
 const errorsOf = ({ world }: Scenario): string[] => {
   assert.equal(world.checked?.kind, "invalid");
   return world.checked.errors;
@@ -71,8 +77,12 @@ export const given = {
     return { report: { summary, proposals: [] }, prRepo: PR_REPO, world: {} };
   },
 
+  a_report_to_file(t: TestContext, summary: string): FilingScenario {
+    return { ...given.a_report(summary), origin: ORIGIN, github: fakeGithub(t) };
+  },
+
   a_report_without_proposals(t: TestContext, summary: string): FilingScenario {
-    return { origin: ORIGIN, summary, github: fakeGithub(t) };
+    return given.a_report_to_file(t, summary);
   },
 
   github_is_unreachable({ github }: FilingScenario, { sends }: { sends: number }): void {
@@ -162,8 +172,11 @@ export const when = {
   },
 
   async the_report_is_filed(scenario: FilingScenario): Promise<void> {
-    const { origin, summary, github } = scenario;
-    scenario.filing = await fileReport({ origin, summary }, { github: github.fetch });
+    when.the_report_is_checked(scenario);
+    const { origin, github, world } = scenario;
+    assert.equal(world.checked?.kind, "valid", JSON.stringify(world.checked));
+    const { summary, proposals } = world.checked;
+    scenario.filing = await fileReport({ origin, summary, proposals }, { github: github.fetch });
   },
 
   the_schema_is_requested(scenario: Scenario): void {
@@ -173,8 +186,52 @@ export const when = {
 
 export const outcome = {
   the_retro_ticket_was_filed({ filing }: FilingScenario, number: number): void {
-    const url = `https://github.com/${PR_REPO}/issues/${number}`;
-    assert.deepEqual(filing, { kind: "filed", ticket: { repo: PR_REPO, number, url } });
+    assert.deepEqual(filing, { kind: "filed", ticket: filedIn(PR_REPO, number), subIssues: [] });
+  },
+
+  the_sub_issues_were_filed(
+    { filing }: FilingScenario,
+    subIssues: { repo: string; number: number }[],
+  ): void {
+    assert.deepEqual(filing, {
+      kind: "filed",
+      ticket: filedIn(PR_REPO, 100),
+      subIssues: subIssues.map(({ repo, number }) => filedIn(repo, number)),
+    });
+  },
+
+  the_retro_ticket_held(
+    { github }: FilingScenario,
+    subIssues: { repo: string; title: string; labels: string[] }[],
+  ): void {
+    assert.deepEqual(
+      github.issues.slice(1),
+      subIssues.map((expected, index) => ({
+        ...expected,
+        number: 101 + index,
+        body: github.issues[index + 1]?.body,
+        parent: `${PR_REPO}#100`,
+      })),
+    );
+  },
+
+  the_retro_ticket_listed({ github }: FilingScenario, lines: string[]): void {
+    const [, list = ""] = (github.issues[0]?.body ?? "").split(
+      /^## Proposals by impact over effort$|^## Origin$/m,
+    );
+    assert.deepEqual(
+      list.split("\n").filter((line) => /^(### |1\. |None |<details>)/.test(line)),
+      lines,
+    );
+  },
+
+  the_retro_ticket_was_labelled({ github }: FilingScenario, labels: string[]): void {
+    assert.deepEqual(github.issues[0]?.labels, labels);
+  },
+
+  the_sub_issue_said({ github }: FilingScenario, title: string, ...texts: string[]): void {
+    const { body } = github.issues.find((issue) => issue.title === title) ?? {};
+    for (const text of texts) assert.ok(body?.includes(text), text);
   },
 
   nothing_was_filed({ filing, github }: FilingScenario, reason: string): void {
