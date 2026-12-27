@@ -4,7 +4,7 @@ A one-way door needs human review (ADR-0017), but it usually arrives mixed into 
 
 - **When:** the change holds a one-way door and touches 6 or more files, not counting generated and empty ones. Otherwise it is one PR. The agent decides before it builds.
 - **One-way door:** creating or changing a deep module's interface, breaking a consumer outside the repo, or anything else hard to reverse, such as data or destructive actions. Interface changes that depend on each other count as a single one-way door and share one PR.
-- **An interface's PR** holds only the new or changed interface and the scenarios added or edited to back it, marked as expected to fail. The PR above implements it. An interface change with no added or edited scenario is not complete.
+- **An interface's PR** holds only the new or changed interface and the scenarios added or edited to back it, marked as expected to fail. When the change breaks existing callers, it also holds the smallest edit that keeps them passing. The PR above implements it. An interface change with no added or edited scenario is not complete.
 - **Merging:** the PRs up to the first self-contained point land together in one all-or-nothing merge, so only working code reaches `main`. The human's merge is the approval.
 - **Review:** one review run per PR, from the bottom up, each seeing the whole stack. Only the top PR is checked against the ticket's acceptance criteria.
 
