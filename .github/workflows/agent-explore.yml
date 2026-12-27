@@ -179,7 +179,7 @@ jobs:
               echo "blocked — the report comment stands; leaving for a human" ;;
           esac
 
-      - name: Advance to implement
+      - name: Hand off the easy-call
         if: steps.report.outputs.verdict == 'easy-call'
         env:
           GH_TOKEN: ${{ secrets.FACTORY_PAT }}
