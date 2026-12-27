@@ -26,8 +26,14 @@ addopts = "--cov=shop"
 [tool.coverage.report]
 fail_under = 90
 """
-IGNORES = ".venv/\n.coverage\n.pytest_cache/\n__pycache__/\n"
+IGNORES = "node_modules\n.venv/\n.coverage\n.pytest_cache/\n__pycache__/\n"
 TOTAL = "def total(price: int) -> int:\n    return price + 5\n"
+ENGINE_PRICE = Path("sandcastle/price.ts")
+ENGINE_STOCK = Path("sandcastle/stock.ts")
+ENGINE_CLI = Path("sandcastle/cli.ts")
+ENGINE_PACKAGES = Path(sys.prefix).parent / "sandcastle/node_modules"
+ENGINE_TOTAL = "export function total(price: number): number {\n  return price + 5;\n}\n"
+ENGINE_REFUND = "export function refund(price: number): number {\n  return price - 21;\n}\n"
 REFUND = "def refund(price: int) -> int:\n    return price - 21\n"
 
 
@@ -103,7 +109,7 @@ class _Given:
         scenario.write({str(python): f'#!/bin/sh\ntouch "{used}"\nexec "{sys.executable}" "$@"\n'})
         python.chmod(0o755)
 
-    def no_python_change(self, scenario: Scenario) -> None:
+    def no_code_change(self, scenario: Scenario) -> None:
         self._a_shop_on_a_branch(scenario, test="total(100)")
         scenario.write({"README.md": "A shop.\n"})
         scenario.commit()
@@ -140,11 +146,193 @@ class _Given:
         self._tax_is_added()
         scenario.commit()
 
-    def _tax_is_added(self) -> None:
-        text = PRICE.read_text(encoding="utf-8")
-        PRICE.write_text(
-            text.replace("return price + 5\n", "return price + 21\n", 1), encoding="utf-8"
+    def a_changed_engine_line_no_test_checks(self, scenario: Scenario) -> None:
+        self._an_engine_on_a_branch(scenario, test="total(100)")
+        self._tax_is_added(ENGINE_PRICE)
+        scenario.commit()
+
+    def a_changed_engine_line_every_test_checks(self, scenario: Scenario) -> None:
+        self._an_engine_on_a_branch(scenario, test="assert.equal(total(100), 121)")
+        self._tax_is_added(ENGINE_PRICE)
+        scenario.commit()
+
+    def a_changed_engine_line_no_test_runs(self, scenario: Scenario) -> None:
+        self._an_engine_on_a_branch(scenario, test="assert.ok(total)")
+        self._tax_is_added(ENGINE_PRICE)
+        scenario.commit()
+
+    def a_changed_engine_line_beside_an_unchanged_one_no_test_checks(
+        self, scenario: Scenario
+    ) -> None:
+        self._an_engine_on_a_branch(
+            scenario,
+            price=f"{ENGINE_TOTAL}\n{ENGINE_REFUND}",
+            test="assert.equal(total(100), 121);\n  refund(100)",
         )
+        self._tax_is_added(ENGINE_PRICE)
+        scenario.commit()
+
+    def an_uncommitted_engine_line_no_test_checks(self, scenario: Scenario) -> None:
+        self._an_engine_on_a_branch(scenario, test="total(100)")
+        self._tax_is_added(ENGINE_PRICE)
+
+    def a_changed_engine_line_with_an_emoji_no_test_checks(self, scenario: Scenario) -> None:
+        self._an_engine_on_a_branch(scenario, test="label(100)")
+        ENGINE_PRICE.write_text(
+            f"{ENGINE_TOTAL}\nexport const label = (price: number) => `💶 ${{price + 21}}`;\n",
+            encoding="utf-8",
+        )
+        scenario.commit()
+
+    def an_unchanged_engine_line_no_test_checks(self, scenario: Scenario) -> None:
+        self._an_engine(
+            scenario,
+            price=f"{ENGINE_TOTAL}\n{ENGINE_REFUND}",
+            test="assert.equal(total(100), 105);\n  assert.ok(refund(100))",
+        )
+
+    def a_changed_python_line_and_engine_line_no_test_checks(self, scenario: Scenario) -> None:
+        self._an_engine_on_a_branch(scenario, test="total(100)", python_test="total(100)")
+        self._tax_is_added()
+        self._tax_is_added(ENGINE_PRICE)
+        scenario.commit()
+
+    def an_engine_change_nothing_can_break(self, scenario: Scenario) -> None:
+        self._an_engine_on_a_branch(scenario, test="total(100)")
+        ENGINE_PRICE.write_text(f"{ENGINE_TOTAL}\nexport type Price = number;\n", encoding="utf-8")
+        scenario.commit()
+
+    def an_added_engine_function_no_test_runs(self, scenario: Scenario) -> None:
+        self._an_engine_on_a_branch(scenario, test="assert.equal(total(100), 105)")
+        ENGINE_PRICE.write_text(f"{ENGINE_TOTAL}\n{ENGINE_REFUND}", encoding="utf-8")
+        scenario.commit()
+
+    def two_changed_engine_lines_around_one_no_test_checks(self, scenario: Scenario) -> None:
+        lines = "[\n  price + 5,\n  price * 2,\n  price + 6,\n]"
+        self._an_engine_on_a_branch(
+            scenario,
+            price=f"export const total = (price: number) => {lines};\n",
+            test="const [a, , c] = total(100);\n  assert.deepEqual([a, c], [121, 122])",
+        )
+        text = ENGINE_PRICE.read_text(encoding="utf-8")
+        ENGINE_PRICE.write_text(
+            text.replace("+ 5", "+ 21").replace("+ 6", "+ 22"), encoding="utf-8"
+        )
+        scenario.commit()
+
+    def a_changed_engine_constant_checked_when_it_loads(self, scenario: Scenario) -> None:
+        self._an_engine_on_a_branch(
+            scenario,
+            price=(
+                "const checked = (price: number) => {\n"
+                "  if (price !== 26) throw new Error();\n  return price;\n};\n"
+                "export const total = checked(5 + 5);\n"
+            ),
+            test="assert.equal(total, 26)",
+        )
+        text = ENGINE_PRICE.read_text(encoding="utf-8")
+        ENGINE_PRICE.write_text(text.replace("5 + 5", "5 + 21"), encoding="utf-8")
+        scenario.commit()
+
+    def a_changed_line_inside_an_engine_condition_no_test_checks(self, scenario: Scenario) -> None:
+        self._an_engine_on_a_branch(
+            scenario,
+            price=(
+                "export function total(a: boolean, b: boolean): boolean {\n"
+                "  return (\n    a ||\n    b\n  );\n}\n"
+            ),
+            test="assert.equal(total(true, true), true)",
+        )
+        text = ENGINE_PRICE.read_text(encoding="utf-8")
+        ENGINE_PRICE.write_text(text.replace("a ||", "a &&"), encoding="utf-8")
+        scenario.commit()
+
+    def an_untracked_link_to_nowhere(self, scenario: Scenario) -> None:
+        self._an_engine_on_a_branch(scenario, test="total(100)")
+        ENGINE_STOCK.symlink_to("missing.ts")
+
+    def an_untracked_engine_file_no_test_runs(self, scenario: Scenario) -> None:
+        self._an_engine_on_a_branch(scenario, test="assert.equal(total(100), 105)")
+        scenario.write({str(ENGINE_STOCK): ENGINE_REFUND})
+
+    def an_engine_change_that_only_deletes_code(self, scenario: Scenario) -> None:
+        self._an_engine_on_a_branch(
+            scenario, price=f"{ENGINE_TOTAL}\n{ENGINE_REFUND}", test="total(100)"
+        )
+        ENGINE_PRICE.write_text(ENGINE_TOTAL, encoding="utf-8")
+        scenario.commit()
+
+    def a_change_in_engine_code_left_out_of_coverage(self, scenario: Scenario) -> None:
+        self._an_engine_on_a_branch(scenario, test="total(100)")
+        ENGINE_CLI.write_text("console.log(1 + 21);\n", encoding="utf-8")
+        scenario.commit()
+
+    def a_change_in_a_python_test(self, scenario: Scenario) -> None:
+        self._a_shop_on_a_branch(scenario, test="total(100)")
+        scenario.write({"tests/test_stock.py": f"{TOTAL}\n\ndef test_stock():\n    total(1)\n"})
+        scenario.commit()
+
+    def a_change_in_an_engine_test(self, scenario: Scenario) -> None:
+        self._an_engine_on_a_branch(scenario, test="total(100)")
+        test = Path("sandcastle/price.test.ts")
+        test.write_text(test.read_text(encoding="utf-8").replace("100", "200"), encoding="utf-8")
+        scenario.commit()
+
+    def engine_tests_that_already_fail(self, scenario: Scenario) -> None:
+        self._an_engine_on_a_branch(scenario, test="assert.equal(total(100), 5)")
+        self._tax_is_added(ENGINE_PRICE)
+        scenario.commit()
+
+    def an_engine_change_without_its_packages(self, scenario: Scenario) -> None:
+        self.a_changed_engine_line_no_test_checks(scenario)
+        Path("sandcastle/node_modules").unlink()
+
+    def _tax_is_added(self, price: Path = PRICE) -> None:
+        text = price.read_text(encoding="utf-8")
+        price.write_text(text.replace("return price + 5", "return price + 21", 1), encoding="utf-8")
+
+    def _an_engine_on_a_branch(
+        self,
+        scenario: Scenario,
+        *,
+        test: str,
+        price: str = ENGINE_TOTAL,
+        python_test: str = "assert total(100) == 105",
+    ) -> None:
+        self._an_engine(scenario, test=test, price=price, python_test=python_test)
+        scenario.start_feature_branch_in_a_clone()
+        self._the_engine_packages_are_installed()
+
+    def _an_engine(
+        self,
+        scenario: Scenario,
+        *,
+        test: str,
+        price: str,
+        python_test: str = "assert total(100) == 105",
+    ) -> None:
+        scenario.write(
+            {
+                "sandcastle/package.json": '{"type": "module"}\n',
+                "sandcastle/coverage-baseline.json": (
+                    f'{{"line_percent": 90, "composition_roots": ["{ENGINE_CLI.name}"]}}\n'
+                ),
+                str(ENGINE_CLI): "console.log(1 + 5);\n",
+                str(ENGINE_PRICE): price,
+                "sandcastle/price.test.ts": (
+                    'import assert from "node:assert/strict";\n'
+                    'import { test } from "node:test";\n'
+                    'import * as shop from "./price.ts";\n\n'
+                    "const { total, refund, label } = shop as Record<string, any>;\n\n"
+                    f'test("price", () => {{\n  {test};\n}});\n'
+                ),
+            }
+        )
+        self._a_shop(scenario, test=python_test)
+        self._the_engine_packages_are_installed()
+
+    def _the_engine_packages_are_installed(self) -> None:
+        Path("sandcastle/node_modules").symlink_to(ENGINE_PACKAGES)
 
     def _a_shop_on_a_branch(
         self,
@@ -217,6 +405,47 @@ class _Then:
     def it_listed_the_unchanged_line_as_a_survivor(self, result: Result) -> None:
         self._it_listed(result, PRICE, 6, reached=True, broken="+    return price + 21")
 
+    def it_listed_the_changed_engine_line_as_a_survivor(self, result: Result) -> None:
+        self._it_listed(result, ENGINE_PRICE, 2, reached=True, broken="+  return price - 21;")
+
+    def it_listed_the_changed_engine_line_as_run_by_no_test(self, result: Result) -> None:
+        self._it_listed(result, ENGINE_PRICE, 2, reached=False, broken="+  return price - 21;")
+
+    def it_listed_the_added_engine_function_as_run_by_no_test(self, result: Result) -> None:
+        self._it_listed_a_function_run_by_no_test(result, ENGINE_PRICE, first_line=5)
+
+    def it_caught(self, result: Result, *, mutants: int) -> None:
+        assert result == Graded(caught=mutants, survivors=())
+
+    def it_listed_the_changed_engine_condition_as_a_survivor(self, result: Result) -> None:
+        assert isinstance(result, Graded), result
+        assert {(found.file, found.line) for found in result.survivors} == {(ENGINE_PRICE, 3)}
+        diffs = "\n".join(survivor.diff for survivor in result.survivors)
+        assert "+    a ||" in diffs
+        assert "+    true" in diffs
+
+    def it_listed_the_untracked_engine_file_as_run_by_no_test(self, result: Result) -> None:
+        self._it_listed_a_function_run_by_no_test(result, ENGINE_STOCK, first_line=1)
+
+    def _it_listed_a_function_run_by_no_test(
+        self, result: Result, file: Path, *, first_line: int
+    ) -> None:
+        assert isinstance(result, Graded), result
+        found = [(survivor.file, survivor.line, survivor.reached) for survivor in result.survivors]
+        assert found == [(file, first_line, False), (file, first_line + 1, False)]
+
+    def it_listed_the_engine_line_with_an_emoji_as_a_survivor(self, result: Result) -> None:
+        self._it_listed(
+            result,
+            ENGINE_PRICE,
+            5,
+            reached=True,
+            broken="+export const label = (price: number) => `💶 ${price - 21}`;",
+        )
+
+    def it_listed_the_unchanged_engine_line_as_a_survivor(self, result: Result) -> None:
+        self._it_listed(result, ENGINE_PRICE, 6, reached=True, broken="+  return price + 21;")
+
     def it_used_the_python_of_the_repo(self, scenario: Scenario) -> None:
         assert (scenario.tmp_path / "own-python-used").exists()
 
@@ -230,6 +459,12 @@ class _Then:
 
     def it_failed_with_the_test_output(self, result: Result) -> None:
         self._it_failed(result, "the tests already fail", output="assert total(100) == 5")
+
+    def it_failed_with_the_engine_test_output(self, result: Result) -> None:
+        self._it_failed(result, "the tests already fail", output="price.test.ts")
+
+    def it_failed_with_the_error_from_stryker(self, result: Result) -> None:
+        self._it_failed(result, "StrykerJS failed", output="Cannot find module")
 
     def it_failed_for_lack_of_a_base_commit(self, result: Result) -> None:
         self._it_failed(result, "no base commit to compare the changes with", output="")

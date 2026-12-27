@@ -2,23 +2,25 @@ import re
 from pathlib import Path
 
 from checks.common.git_base import git
+from checks.python.mutation_run.broken_copy import Lines
 
+CODE = ("*.py", "*.ts")
 FILE = re.compile(r"^\+\+\+ b/(.+?)\t?$")
 HUNK = re.compile(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@")
 
 
-def changed_lines(repo: Path, base: str) -> dict[str, list[int]]:
+def changed_lines(repo: Path, base: str) -> Lines:
     return _edited(repo, base) | _untracked(repo)
 
 
-def _edited(repo: Path, base: str) -> dict[str, list[int]]:
+def _edited(repo: Path, base: str) -> Lines:
     diff = git(
         *("-c", "core.quotePath=false", "diff", "--unified=0", "--find-renames", "--relative"),
         *("--no-ext-diff", "--no-color", "--src-prefix=a/", "--dst-prefix=b/"),
-        *(base, "--", "*.py"),
+        *(base, "--", *CODE),
         cwd=repo,
     )
-    changed: dict[str, list[int]] = {}
+    changed: Lines = {}
     lines: list[int] = []
     for text in diff.stdout.split("\n"):
         if file := FILE.match(text):
@@ -29,10 +31,10 @@ def _edited(repo: Path, base: str) -> dict[str, list[int]]:
     return changed
 
 
-def _untracked(repo: Path) -> dict[str, list[int]]:
-    names = git("ls-files", "-z", "--others", "--exclude-standard", "--", "*.py", cwd=repo).stdout
+def _untracked(repo: Path) -> Lines:
+    names = git("ls-files", "-z", "--others", "--exclude-standard", "--", *CODE, cwd=repo).stdout
     return {
         name: list(range(1, len((repo / name).read_bytes().splitlines()) + 1))
         for name in names.split("\0")
-        if name
+        if name and (repo / name).is_file()
     }

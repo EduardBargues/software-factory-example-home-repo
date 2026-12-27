@@ -85,7 +85,7 @@ Two keyless or scoped token mechanisms, worth knowing when debugging a run. Sett
 
 ---
 
-**Assess a Python repo's tests:** in an implement or review run, or in the hub, `uv run mutation-run` gives the **mutation score** of the lines the branch changed, committed or not, and lists each surviving **mutant**. Add `--all` for the whole repo, which can take minutes (over 15 for the hub). In your own checkout of a child repo, run `uvx --python .venv/bin/python --from git+https://github.com/EduardBargues/software-factory-example-home-repo@v0 mutation-run`. It works on a copy, so your files stay as they are, and it never blocks: it exits with 1 only when it cannot give a score ([ADR-0021](../adr/0021-mutation-score-measures-tests.md)).
+**Assess a repo's tests:** in an implement or review run, or in the hub, `uv run mutation-run` gives the **mutation score** of the lines the branch changed, committed or not, and lists each surviving **mutant**. Add `--all` for the whole repo, which can take minutes (over 15 for the hub). In the hub it also covers the TypeScript engine, through StrykerJS, once `npm ci --prefix sandcastle` has run: about 10 seconds plus the mutants in the changed files, or 5 minutes for the whole engine. Engine code that tests only run in a child process shows as "no test runs this", even when they check it. In your own checkout of a child repo, run `uvx --python .venv/bin/python --from git+https://github.com/EduardBargues/software-factory-example-home-repo@v0 mutation-run`. It works on a copy, so your files stay as they are, and it never blocks: it exits with 1 only when it cannot give a score ([ADR-0021](../adr/0021-mutation-score-measures-tests.md)).
 
 ## 5. Debugging
 

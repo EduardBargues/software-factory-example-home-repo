@@ -21,3 +21,17 @@ def test_when_mutmut_fails(scenario: Scenario) -> None:
     result = when.the_changes_are_graded(scenario)
     then.it_failed_with_the_error_from_mutmut(result)
     then.the_working_tree_was_unchanged(scenario)
+
+
+def test_when_the_engine_tests_already_fail(scenario: Scenario) -> None:
+    given.engine_tests_that_already_fail(scenario)
+    result = when.the_changes_are_graded(scenario)
+    then.it_failed_with_the_engine_test_output(result)
+    then.the_working_tree_was_unchanged(scenario)
+
+
+def test_when_the_engine_packages_are_not_installed(scenario: Scenario) -> None:
+    given.an_engine_change_without_its_packages(scenario)
+    result = when.the_changes_are_graded(scenario)
+    then.it_failed_with_the_error_from_stryker(result)
+    then.the_working_tree_was_unchanged(scenario)

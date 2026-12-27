@@ -38,7 +38,7 @@ Make each fix its own commit, so a human can scan or revert fixes one by one. Th
 - Every commit goes through the hook: keep `--no-verify` and `core.hooksPath` untouched, and leave the brakes and their config as they are.
 - Stage only your fixes, never `.factory/` (a git-ignored scratch dir).
 
-When the diff touches Python code, grade the final change once, after the last fix: call the Skill tool with "tdd" and follow its "Grading the tests". A real gap is a missing test, so a FIX: commit it like the others. Noise needs no entry in the report.
+When the diff touches Python or engine code, grade the final change once, after the last fix: call the Skill tool with "tdd" and follow its "Grading the tests". A real gap is a missing test, so a FIX: commit it like the others. Noise needs no entry in the report.
 
 Done when the change is graded or the grading was skipped, and every FIX finding is committed with every brake green and the working tree is clean.
 
@@ -49,7 +49,7 @@ Each part below is a field of the review report schema; use these names exactly.
 - **`fixed`** — every fix you committed, each a repo-relative `path` (optionally `:10-20`) and a `note` on what you changed. Empty if you committed nothing. It must match your commits exactly: the factory checks it against the branch.
 - **`left`** — everything left for a human, each a `kind`, a `path` (null for a cross-cutting note) and a `note`. `kind` is `blocking` (a BLOCK finding: an unfixed `CODING_STANDARDS.md` violation), `judgment` (a LEAVE finding, never a `CODING_STANDARDS.md` violation) or `risk` (a remaining risk no change on this branch can remove; a missing test is never a risk: write it).
 - **`spec`** — the Spec axis: `spec.criteria` holds one entry per acceptance criterion in the spec, each with the `criterion`, whether it is `met`, and the `evidence` (how the diff meets it and the test that would fail if it broke, counting tests you added; what is missing; or, when no test can cover it, that and its other evidence).
-- **`verdict`** — `verdict.reason` says why and, when the diff touches Python code, gives the mutation score or why the grading was skipped. The outcome follows from the findings: `changes-required` when there is a `blocking` finding or an unmet criterion (name what must change), else `fixed` when `fixed` is non-empty, else `good-as-is`.
+- **`verdict`** — `verdict.reason` says why and, when the diff touches Python or engine code, gives the mutation score or why the grading was skipped. The outcome follows from the findings: `changes-required` when there is a `blocking` finding or an unmet criterion (name what must change), else `fixed` when `fixed` is non-empty, else `good-as-is`.
 
 Each text value is one plain line under 300 characters: no headings, no HTML, no absolute or `~` paths, nothing secret.
 

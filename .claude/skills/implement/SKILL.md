@@ -24,10 +24,10 @@ Read the repo's `CLAUDE.md` and `GLOSSARY.md`, then make the **smallest** change
 - When the change alters behaviour a test can observe, call the Skill tool with "tdd" before your first edit, then work red → green: run each new test and see it fail before writing the code that passes it.
 - Aim for a correct first draft. The review task enforces `CODING_STANDARDS.md`, so leave polishing to it.
 - Run the typecheck and the test files you touch as you go, and the full suite once at the end.
-- When the change touches Python code and the full suite passes, grade its tests once: call the Skill tool with "tdd" if it isn't loaded, and follow its "Grading the tests". If you add tests or fix code, run the full suite again.
+- When the change touches Python or engine code and the full suite passes, grade its tests once: call the Skill tool with "tdd" if it isn't loaded, and follow its "Grading the tests". If you add tests or fix code, run the full suite again.
 - When two fixes that rest on the same assumption have failed the same check (a test, the typecheck, a brake), attack the premise. Write the premise down: the one sentence every failed fix assumed. Test it before the next fix: find an observation that would come out differently if the premise were false, and make it. Do not start the next fix before the premise is written down and tested.
 
-Done when every acceptance criterion is met by the change, every new test was seen failing first, the full suite passes, and every surviving mutant in a Python change is closed by a test or has a reason to stay (or the grading was skipped, with its reason).
+Done when every acceptance criterion is met by the change, every new test was seen failing first, the full suite passes, and every surviving mutant is closed by a test or has a reason to stay (or the grading was skipped, with its reason).
 
 ## 3. Commit through the brakes
 
@@ -43,7 +43,7 @@ Done when your change is committed with every brake green and the working tree i
 
 ## 4. Write the PR body
 
-Follow the "pr" skill and write the body with its three sections: **Summary** (the smallest view that makes the change clear), **Evidence** (the tests or brakes that now pass; a before/after where you can; the mutation score for a Python change) and **Merge Danger** (door and blast radius). Keep prose brief, no preamble, `GLOSSARY.md` terms. Leave secrets and anything sensitive out.
+Follow the "pr" skill and write the body with its three sections: **Summary** (the smallest view that makes the change clear), **Evidence** (the tests or brakes that now pass; a before/after where you can; the mutation score for a Python or engine change) and **Merge Danger** (door and blast radius). Keep prose brief, no preamble, `GLOSSARY.md` terms. Leave secrets and anything sensitive out.
 
 - **By hand, a PR stack**: open it as the "pr" skill says, and print the link to each PR, with the one-way door first.
 - **By hand, one PR**: print the PR body, then tell the person to run the `review` task skill next (`/review`) before opening or labelling the PR.

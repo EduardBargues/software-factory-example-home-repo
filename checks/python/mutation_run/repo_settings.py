@@ -11,7 +11,9 @@ class RepoSettings:
     measures_coverage: bool
 
     def counts(self, file: str) -> bool:
-        in_a_package = any(file.startswith(f"{package}/") for package in self.packages)
+        in_a_package = file.endswith(".py") and any(
+            file.startswith(f"{package}/") for package in self.packages
+        )
         return in_a_package and not any(fnmatch(file, out) for out in self.left_out_of_coverage)
 
 
