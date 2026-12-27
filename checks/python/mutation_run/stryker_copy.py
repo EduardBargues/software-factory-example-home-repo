@@ -5,7 +5,14 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import TypedDict
 
-from checks.python.mutation_run.broken_copy import Lines, Mutant, Stopped, copy_working_files
+from checks.python.mutation_run.broken_copy import (
+    NO_TESTS,
+    SURVIVED,
+    Lines,
+    Mutant,
+    Stopped,
+    copy_working_files,
+)
 from checks.typescript.engine_files import ENGINE
 
 STRYKER = "node_modules/@stryker-mutator/core/bin/stryker.js"
@@ -14,8 +21,8 @@ STATUSES = {
     "Killed": "killed",
     "Timeout": "timeout",
     "RuntimeError": "killed",
-    "Survived": "survived",
-    "NoCoverage": "no tests",
+    "Survived": SURVIVED,
+    "NoCoverage": NO_TESTS,
 }
 EMPTIES_A_CONTAINER = ("ArrayDeclaration", "ArrowFunction", "BlockStatement", "ObjectLiteral")
 

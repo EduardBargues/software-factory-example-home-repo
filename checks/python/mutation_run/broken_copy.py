@@ -6,6 +6,9 @@ from checks.common.git_base import git
 
 Lines = dict[str, list[int]]
 
+SURVIVED = "survived"
+NO_TESTS = "no tests"
+
 
 @dataclass(frozen=True)
 class Mutant:

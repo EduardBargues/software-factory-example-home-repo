@@ -2,8 +2,8 @@ from tests.mutation_run.dsl import given, then, when
 from tests.workdir import Scenario
 
 
-def test_when_no_python_changed(scenario: Scenario) -> None:
-    given.no_python_change(scenario)
+def test_when_no_code_changed(scenario: Scenario) -> None:
+    given.no_code_change(scenario)
     result = when.the_changes_are_graded(scenario)
     then.there_was_nothing_to_grade(result, because=NO_CHANGE)
     then.the_working_tree_was_unchanged(scenario)

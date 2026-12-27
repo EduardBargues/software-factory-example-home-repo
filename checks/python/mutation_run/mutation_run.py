@@ -4,16 +4,14 @@ from pathlib import Path
 from typing import Literal
 
 from checks.common.git_base import known_merge_base
-from checks.python.mutation_run.broken_copy import Lines, Mutant, Stopped
+from checks.python.mutation_run.broken_copy import NO_TESTS, SURVIVED, Lines, Mutant, Stopped
 from checks.python.mutation_run.changed_lines import changed_lines
 from checks.python.mutation_run.engine_code import engine_code
-from checks.python.mutation_run.mutmut_copy import break_a_copy
+from checks.python.mutation_run.mutmut_copy import break_a_python_copy
 from checks.python.mutation_run.repo_settings import RepoSettings, repo_settings
 from checks.python.mutation_run.stryker_copy import break_an_engine_copy
 
 Scope = Literal["changes", "all"]
-
-SURVIVED = ("survived", "no tests")
 
 
 @dataclass(frozen=True)
@@ -75,13 +73,13 @@ def _break_copies(
     if engine and engine_lines != {}:
         yield break_an_engine_copy(repo, list(engine_lines or engine), engine_lines)
     if python_lines != {}:
-        yield break_a_copy(repo, settings, python_lines)
+        yield break_a_python_copy(repo, settings, python_lines)
 
 
 def _graded(mutants: list[Mutant]) -> Graded:
     survivors = tuple(
-        Survivor(Path(mutant.file), mutant.line, mutant.diff, reached=mutant.status == "survived")
+        Survivor(Path(mutant.file), mutant.line, mutant.diff, reached=mutant.status == SURVIVED)
         for mutant in mutants
-        if mutant.status in SURVIVED
+        if mutant.status in (SURVIVED, NO_TESTS)
     )
     return Graded(len(mutants) - len(survivors), survivors)

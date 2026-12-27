@@ -17,7 +17,9 @@ TESTS_FAILED = ("failed to collect stats", "Failed to run clean test")
 NO_TEST_RUNS_A_MUTANT = "could not find any test case for any mutant"
 
 
-def break_a_copy(repo: Path, settings: RepoSettings, lines: Lines | None) -> list[Mutant] | Stopped:
+def break_a_python_copy(
+    repo: Path, settings: RepoSettings, lines: Lines | None
+) -> list[Mutant] | Stopped:
     with TemporaryDirectory(prefix="mutation-run-") as scratch:
         copy = Path(scratch).resolve() / "repo"
         wanted = copy.with_name("wanted.json")

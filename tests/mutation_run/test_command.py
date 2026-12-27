@@ -86,7 +86,7 @@ def test_when_the_command_grades_the_whole_repo(scenario: Scenario) -> None:
 
 
 def test_when_there_is_nothing_to_grade(scenario: Scenario) -> None:
-    given.no_python_change(scenario)
+    given.no_code_change(scenario)
     when.the_command_runs(scenario)
     then.it_printed(scenario, "Nothing to grade: no changed code that coverage counts\n")
 

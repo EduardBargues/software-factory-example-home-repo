@@ -109,7 +109,7 @@ class _Given:
         scenario.write({str(python): f'#!/bin/sh\ntouch "{used}"\nexec "{sys.executable}" "$@"\n'})
         python.chmod(0o755)
 
-    def no_python_change(self, scenario: Scenario) -> None:
+    def no_code_change(self, scenario: Scenario) -> None:
         self._a_shop_on_a_branch(scenario, test="total(100)")
         scenario.write({"README.md": "A shop.\n"})
         scenario.commit()
