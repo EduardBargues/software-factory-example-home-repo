@@ -124,6 +124,8 @@ jobs:
           done
           pre-commit install --install-hooks
 
+      - uses: EduardBargues/software-factory-example-home-repo/.github/actions/install-mutation-run@v0
+
       - name: Get the review report schema
         id: contract
         uses: EduardBargues/software-factory-example-home-repo/.github/actions/review-report@v0
