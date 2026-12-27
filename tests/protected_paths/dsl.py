@@ -62,12 +62,7 @@ class _Given:
     def the_agent_will_merge_adding(self, repo: Repo, files: dict[str, str | None]) -> None:
         trunk = repo.git("branch", "--show-current")
         repo.git("checkout", "--quiet", "-b", "side")
-        repo.commit(
-            {
-                "src/side.py": "x = 1\
-"
-            }
-        )
+        repo.commit({"src/side.py": "x = 1\n"})
         repo.git("checkout", "--quiet", trunk)
         repo.git("merge", "--quiet", "--no-ff", "--no-commit", "side")
         repo.commit(files)

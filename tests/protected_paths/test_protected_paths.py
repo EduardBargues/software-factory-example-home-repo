@@ -22,10 +22,8 @@ PROTECTED = {
     "pytest.toml": "[pytest]\n",
     "setup.cfg": "[mypy]\n",
     "tox.ini": "[pytest]\n",
-    "zizmor.yml": "rules: {}\
-",
-    "zizmor.yaml": "rules: {}\
-",
+    "zizmor.yml": "rules: {}\n",
+    "zizmor.yaml": "rules: {}\n",
     ".ruff.toml": "[lint]\n",
     "ruff.toml": "[lint]\n",
     "src/pkg/.ruff.toml": "[lint]\n",
@@ -34,10 +32,8 @@ PROTECTED = {
     "shellcheckrc": "disable=all\n",
     "scripts/.shellcheckrc": "disable=all\n",
     "scripts/shellcheckrc": "disable=all\n",
-    ".gitattributes": "*.py -diff\
-",
-    "src/.gitattributes": "*.py -diff\
-",
+    ".gitattributes": "*.py -diff\n",
+    "src/.gitattributes": "*.py -diff\n",
     "src/pyproject.toml": "[tool.ruff]\n",
     "src/pkg/pyproject.toml": "[tool.ruff]\n",
 }
@@ -83,26 +79,14 @@ def test_when_a_later_commit_reverts_a_protected_change_it_still_fails(tmp_path:
 
 def test_when_the_agent_adds_a_protected_path_in_a_merge_commit_it_fails(tmp_path: Path) -> None:
     repo = given.a_repo(tmp_path, {})
-    given.the_agent_will_merge_adding(
-        repo,
-        {
-            "ruff.toml": "[lint]\
-"
-        },
-    )
+    given.the_agent_will_merge_adding(repo, {"ruff.toml": "[lint]\n"})
     when.the_check_runs(repo)
     then.it_failed_naming(repo, "ruff.toml")
 
 
 def test_when_the_agent_merges_only_app_code_it_passes(tmp_path: Path) -> None:
     repo = given.a_repo(tmp_path, {})
-    given.the_agent_will_merge_adding(
-        repo,
-        {
-            "src/app.py": "x = 1\
-"
-        },
-    )
+    given.the_agent_will_merge_adding(repo, {"src/app.py": "x = 1\n"})
     when.the_check_runs(repo)
     then.it_passed(repo)
 
