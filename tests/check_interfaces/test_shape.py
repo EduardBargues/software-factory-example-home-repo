@@ -3,8 +3,6 @@ import pytest
 from tests.check_interfaces.dsl import given, then, when
 from tests.workdir import Scenario
 
-pytestmark = pytest.mark.xfail(strict=True, raises=NotImplementedError)
-
 RULES = "def run() -> None: ...\n"
 LOGIC = "an interface file holds only imports and re-exports; move this to a file behind it"
 
@@ -108,6 +106,7 @@ def test_when_the_code_behind_an_interface_sits_in_a_subfolder(scenario: Scenari
     then.it_passed(scenario)
 
 
+@pytest.mark.xfail(strict=True)
 def test_when_the_code_behind_an_interface_sits_in_the_package_file(scenario: Scenario) -> None:
     given.a_repo(
         scenario,

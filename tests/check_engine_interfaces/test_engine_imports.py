@@ -3,8 +3,6 @@ import pytest
 from tests.check_engine_interfaces.dsl import given, then, when
 from tests.workdir import Scenario
 
-pytestmark = pytest.mark.xfail(strict=True, raises=NotImplementedError)
-
 ENGINE_INTERFACE = "enter the engine only through sandcastle/interface.ts"
 INDEPENDENT = "a use case never imports another use case"
 NO_USE_CASE_IN_ADAPTER = "an adapter never imports a use case"
@@ -147,6 +145,7 @@ def test_when_the_check_cannot_read_a_line(scenario: Scenario) -> None:
     then.it_failed(scenario, saying=["sandcastle/poll.ts:2: the check can't read this line"])
 
 
+@pytest.mark.xfail(strict=True)
 @pytest.mark.parametrize(
     ("target", "shown"),
     [
@@ -162,6 +161,7 @@ def test_when_an_import_past_the_interface_is_a_template(
     then.it_reported_only(scenario, f"local.ts:1: {ENGINE_INTERFACE}, not '{shown}'")
 
 
+@pytest.mark.xfail(strict=True)
 @pytest.mark.parametrize("fake", ["github/answers.ts", "answers.json"])
 def test_when_production_code_imports_any_file_among_the_fakes(
     scenario: Scenario, fake: str

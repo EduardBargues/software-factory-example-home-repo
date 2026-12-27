@@ -5,16 +5,12 @@ from collections.abc import Iterator
 from typing import NamedTuple
 
 from checks.common.git_base import merge_base, text_at
-from checks.typescript.check_engine_test_conventions.engine_code import (
-    EDGE,
-    Token,
-    arguments,
-    code_tokens,
-)
+from checks.typescript.engine_code import EDGE, Token, arguments, code_tokens, imports
 from checks.typescript.engine_files import (
     DSL_FILE,
     ENGINE,
     FAKE_FILE,
+    INTERFACE_FILE,
     TEST_CODE,
     TEST_FILE,
     engine_files,
@@ -24,7 +20,6 @@ RATCHET_LIST = ENGINE / "unmigrated-tests.json"
 NODE_TEST_FILE = re.compile(
     r"(^|/)test/.*\.[cm]?[jt]s$|(^|/)test-[^/]*\.[cm]?[jt]s$|(^|[/._-])test\.[cm]?[jt]s$"
 )
-INTERFACE_FILE = "interface.ts"
 TESTS_FOLDER = "tests"
 FAKES_FOLDER = "fakes"
 UNMIGRATED_MODULES = ("claude-settings", "task-skills")
@@ -43,20 +38,6 @@ class InvalidRatchetListError(Exception):
 class TestHome(NamedTuple):
     dsl_folder: str
     interface: str
-
-
-def imports(code: list[Token]) -> Iterator[tuple[int, str, list[Token]]]:
-    start = 0
-    for index, token in enumerate(code):
-        previous = code[index - 1]
-        if token.reads("import", "export"):
-            start = index
-        if token.is_string and previous.reads("from", "import"):
-            yield code[start].line, token.text[1:-1], code[start:index]
-        elif token.reads("(") and previous.reads("import", "require"):
-            target = code[index + 1]
-            quoted = target.is_string and target.text[0] in "\"'"
-            yield token.line, target.text[1:-1] if quoted else target.text, []
 
 
 def imported_test_functions(code: list[Token]) -> set[str]:

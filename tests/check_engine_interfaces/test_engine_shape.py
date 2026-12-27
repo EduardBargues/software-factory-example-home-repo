@@ -3,8 +3,6 @@ import pytest
 from tests.check_engine_interfaces.dsl import CODE, given, then, when
 from tests.workdir import Scenario
 
-pytestmark = pytest.mark.xfail(strict=True, raises=NotImplementedError)
-
 LOGIC = "an interface file holds only imports and re-exports; move this to a file behind it"
 NO_CODE = (
     "there is no code behind this interface file; "

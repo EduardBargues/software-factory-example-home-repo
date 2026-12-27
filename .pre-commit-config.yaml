@@ -113,6 +113,18 @@ repos:
         language: system
         pass_filenames: false
         always_run: true
+      - id: check-interfaces
+        name: interfaces (hub Python, enter a deep module through interface.py)
+        entry: uv run check-interfaces
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: check-engine-interfaces
+        name: interfaces (sandcastle engine, enter through interface.ts, use cases independent)
+        entry: uv run check-engine-interfaces
+        language: system
+        pass_filenames: false
+        always_run: true
       - id: check-task-skills
         name: task skills and task prompts (report fields, prompt length)
         entry: node sandcastle/task-skills-cli.ts

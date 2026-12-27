@@ -5,6 +5,7 @@ from pathlib import Path
 from checks.common.git_base import git
 
 ENGINE = Path("sandcastle")
+INTERFACE_FILE = "interface.ts"
 BASELINE = ENGINE / "coverage-baseline.json"
 DSL_FILE = re.compile(r"(^|[/-])dsl\.ts$")
 FAKE_FILE = re.compile(r"^tests/fakes/[^/]+\.ts$")
