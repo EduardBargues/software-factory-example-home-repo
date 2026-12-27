@@ -5,9 +5,10 @@ from typing import Literal
 from checks.common.git_base import known_merge_base
 from checks.python.mutation_run.broken_copy import Mutant, Stopped
 from checks.python.mutation_run.changed_lines import changed_lines
+from checks.python.mutation_run.engine_code import engine_code
 from checks.python.mutation_run.mutmut_copy import break_a_copy
 from checks.python.mutation_run.repo_settings import repo_settings
-from checks.python.mutation_run.stryker_copy import break_an_engine_copy, engine_code
+from checks.python.mutation_run.stryker_copy import break_an_engine_copy
 
 Scope = Literal["changes", "all"]
 
@@ -59,7 +60,7 @@ def mutation_run(repo: Path, scope: Scope) -> Graded | NothingToGrade | Failed:
             return _failed(broken)
         mutants += broken
     if engine and (engine_lines is None or engine_lines):
-        broken = break_an_engine_copy(repo, engine_lines)
+        broken = break_an_engine_copy(repo, list(engine_lines or engine), engine_lines)
         if isinstance(broken, Stopped):
             return _failed(broken)
         mutants += broken

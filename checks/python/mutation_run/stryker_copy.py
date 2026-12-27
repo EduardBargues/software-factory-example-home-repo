@@ -5,11 +5,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import TypedDict
 
-from checks.common.git_base import git
 from checks.python.mutation_run.broken_copy import Lines, Mutant, Stopped, copy_working_files
-from checks.typescript.engine_files import ENGINE, TEST_CODE
+from checks.typescript.engine_files import ENGINE
 
-BASELINE = ENGINE / "coverage-baseline.json"
 STRYKER = "node_modules/@stryker-mutator/core/bin/stryker.js"
 TESTS_FAILED = "There were failed tests in the initial test run"
 STATUSES = {
@@ -48,24 +46,9 @@ class StrykerReport(TypedDict):
     files: dict[str, MutatedFile]
 
 
-def engine_code(repo: Path) -> list[str]:
-    baseline = repo / BASELINE
-    if not baseline.is_file():
-        return []
-    roots = json.loads(baseline.read_text(encoding="utf-8"))["composition_roots"]
-    listed = git(
-        *("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", f"{ENGINE}/*.ts"),
-        cwd=repo,
-    ).stdout
-    names = [Path(path).relative_to(ENGINE).as_posix() for path in listed.split("\0") if path]
-    return [
-        str(ENGINE / name)
-        for name in names
-        if name not in roots and not TEST_CODE.search(name) and (repo / ENGINE / name).is_file()
-    ]
-
-
-def break_an_engine_copy(repo: Path, lines: Lines | None) -> list[Mutant] | Stopped:
+def break_an_engine_copy(
+    repo: Path, files: list[str], lines: Lines | None
+) -> list[Mutant] | Stopped:
     with TemporaryDirectory(prefix="mutation-run-") as scratch:
         copy = Path(scratch).resolve() / "repo"
         report = copy.with_name("report.json")
@@ -80,9 +63,7 @@ def break_an_engine_copy(repo: Path, lines: Lines | None) -> list[Mutant] | Stop
                 "testFiles": ["**/*.test.ts"],
                 "nodeArgs": ["--test-reporter=tap", "-r", "{{hookFile}}", "{{testFile}}"],
             },
-            "mutate": [
-                _in_the_engine(file) for file in (engine_code(repo) if lines is None else lines)
-            ],
+            "mutate": [Path(file).relative_to(ENGINE).as_posix() for file in files],
             "inPlace": True,
             "tempDirName": str(copy.with_name("stryker")),
             "reporters": ["json"],
@@ -101,10 +82,6 @@ def break_an_engine_copy(repo: Path, lines: Lines | None) -> list[Mutant] | Stop
         if run.returncode != 0:
             return Stopped("StrykerJS", run.stdout, by_the_tests=TESTS_FAILED in run.stdout)
         return _mutants(json.loads(report.read_text(encoding="utf-8")), lines)
-
-
-def _in_the_engine(file: str) -> str:
-    return Path(file).relative_to(ENGINE).as_posix()
 
 
 def _mutants(report: StrykerReport, lines: Lines | None) -> list[Mutant]:
