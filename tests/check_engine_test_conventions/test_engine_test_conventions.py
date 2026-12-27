@@ -74,6 +74,15 @@ def test_import_after_brackets_or_quotes_in_text_is_still_checked(
     assert scenario.outcome == Outcome(1, refused_import(line=10, imported="../parse.ts") + "\n")
 
 
+def test_import_inside_nested_template_braces_is_still_checked(scenario: Scenario) -> None:
+    source = GOOD + 'label(`${f(() => { g({}); return import("../parse.ts"); })}`);\n'
+    given.an_engine(scenario, files={PATH: source}, interfaces=[INTERFACE])
+
+    when.the_check_runs(scenario)
+
+    then.it_reported_only(scenario, line=refused_import(line=9, imported="../parse.ts"))
+
+
 @pytest.mark.parametrize(
     ("statement", "imported"),
     [
