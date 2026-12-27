@@ -234,6 +234,19 @@ class _Given:
         ENGINE_PRICE.write_text(text.replace("5 + 5", "5 + 21"), encoding="utf-8")
         scenario.commit()
 
+    def a_changed_line_inside_an_engine_condition_no_test_checks(self, scenario: Scenario) -> None:
+        self._an_engine_on_a_branch(
+            scenario,
+            price=(
+                "export function total(a: boolean, b: boolean): boolean {\n"
+                "  return (\n    a ||\n    b\n  );\n}\n"
+            ),
+            test="assert.equal(total(true, true), true)",
+        )
+        text = ENGINE_PRICE.read_text(encoding="utf-8")
+        ENGINE_PRICE.write_text(text.replace("a ||", "a &&"), encoding="utf-8")
+        scenario.commit()
+
     def an_untracked_engine_file_no_test_runs(self, scenario: Scenario) -> None:
         self._an_engine_on_a_branch(scenario, test="assert.equal(total(100), 105)")
         scenario.write({str(ENGINE_STOCK): ENGINE_REFUND})
@@ -399,6 +412,13 @@ class _Then:
 
     def it_caught(self, result: Result, *, mutants: int) -> None:
         assert result == Graded(caught=mutants, survivors=())
+
+    def it_listed_the_changed_engine_condition_as_a_survivor(self, result: Result) -> None:
+        assert isinstance(result, Graded), result
+        assert {(found.file, found.line) for found in result.survivors} == {(ENGINE_PRICE, 3)}
+        diffs = "\n".join(survivor.diff for survivor in result.survivors)
+        assert "+    a ||" in diffs
+        assert "+    true" in diffs
 
     def it_listed_the_untracked_engine_file_as_run_by_no_test(self, result: Result) -> None:
         self._it_listed_a_function_run_by_no_test(result, ENGINE_STOCK, first_line=1)

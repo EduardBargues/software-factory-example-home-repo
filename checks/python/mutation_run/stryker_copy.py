@@ -19,6 +19,7 @@ STATUSES = {
     "Survived": "survived",
     "NoCoverage": "no tests",
 }
+EMPTIES_A_CONTAINER = ("ArrayDeclaration", "ArrowFunction", "BlockStatement", "ObjectLiteral")
 
 
 class Position(TypedDict):
@@ -32,6 +33,7 @@ class Location(TypedDict):
 
 
 class StrykerMutant(TypedDict):
+    mutatorName: str
     status: str
     replacement: str
     location: Location
@@ -78,7 +80,9 @@ def break_an_engine_copy(repo: Path, lines: Lines | None) -> list[Mutant] | Stop
                 "testFiles": ["**/*.test.ts"],
                 "nodeArgs": ["--test-reporter=tap", "-r", "{{hookFile}}", "{{testFile}}"],
             },
-            "mutate": _whole_files(repo) if lines is None else _ranges(lines),
+            "mutate": [
+                _in_the_engine(file) for file in (engine_code(repo) if lines is None else lines)
+            ],
             "inPlace": True,
             "tempDirName": str(copy.with_name("stryker")),
             "reporters": ["json"],
@@ -96,36 +100,14 @@ def break_an_engine_copy(repo: Path, lines: Lines | None) -> list[Mutant] | Stop
         )
         if run.returncode != 0:
             return Stopped("StrykerJS", run.stdout, by_the_tests=TESTS_FAILED in run.stdout)
-        return _mutants(json.loads(report.read_text(encoding="utf-8")))
-
-
-def _whole_files(repo: Path) -> list[str]:
-    return [_in_the_engine(file) for file in engine_code(repo)]
-
-
-def _ranges(lines: Lines) -> list[str]:
-    return [
-        f"{_in_the_engine(file)}:{first}-{last}"
-        for file, changed in lines.items()
-        for first, last in _runs(changed)
-    ]
+        return _mutants(json.loads(report.read_text(encoding="utf-8")), lines)
 
 
 def _in_the_engine(file: str) -> str:
     return Path(file).relative_to(ENGINE).as_posix()
 
 
-def _runs(lines: list[int]) -> list[tuple[int, int]]:
-    runs: list[tuple[int, int]] = []
-    for line in lines:
-        if runs and line == runs[-1][1] + 1:
-            runs[-1] = (runs[-1][0], line)
-        else:
-            runs.append((line, line))
-    return runs
-
-
-def _mutants(report: StrykerReport) -> list[Mutant]:
+def _mutants(report: StrykerReport, lines: Lines | None) -> list[Mutant]:
     found = [
         Mutant(
             file=str(ENGINE / name),
@@ -136,8 +118,15 @@ def _mutants(report: StrykerReport) -> list[Mutant]:
         for name, mutated in report["files"].items()
         for mutant in mutated["mutants"]
         if mutant["status"] in STATUSES
+        and (lines is None or _breaks_a_change(mutant, lines[str(ENGINE / name)]))
     ]
     return sorted(found, key=lambda mutant: (mutant.file, mutant.line, mutant.diff))
+
+
+def _breaks_a_change(mutant: StrykerMutant, changed: list[int]) -> bool:
+    span = range(mutant["location"]["start"]["line"], mutant["location"]["end"]["line"] + 1)
+    touched = [line in changed for line in span]
+    return all(touched) if mutant["mutatorName"] in EMPTIES_A_CONTAINER else any(touched)
 
 
 def _diff(file: str, source: str, mutant: StrykerMutant) -> str:

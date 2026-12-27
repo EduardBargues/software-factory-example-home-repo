@@ -142,3 +142,10 @@ def test_when_an_engine_mutant_stops_the_test_file_from_loading(scenario: Scenar
     result = when.the_changes_are_graded(scenario)
     then.it_caught(result, mutants=1)
     then.the_working_tree_was_unchanged(scenario)
+
+
+def test_when_the_changed_line_is_inside_an_engine_condition(scenario: Scenario) -> None:
+    given.a_changed_line_inside_an_engine_condition_no_test_checks(scenario)
+    result = when.the_changes_are_graded(scenario)
+    then.it_listed_the_changed_engine_condition_as_a_survivor(result)
+    then.the_working_tree_was_unchanged(scenario)
