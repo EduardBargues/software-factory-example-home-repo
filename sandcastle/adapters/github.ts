@@ -44,16 +44,18 @@ export type FileRef = { repo: string; branch: string; path: string };
 
 export type StoredFile = { text: string; sha: string };
 
+export type Failure = { outcome: "never-sent" | "unknown" | "rejected"; reason: string };
+
 export class GithubError extends Error {
   readonly status: number | undefined;
+  readonly failure: Failure;
 
-  constructor(status: number | undefined, message: string, options?: ErrorOptions) {
-    super(status === undefined ? message : `${status} ${message}`, options);
+  constructor(status: number | undefined, message: string, failure: Failure) {
+    super(status === undefined ? message : `${status} ${message}`);
     this.status = status;
+    this.failure = failure;
   }
 }
-
-type Failure = { outcome: "never-sent" | "unknown" | "rejected"; reason: string };
 
 const CONNECTING: readonly unknown[] = ["getaddrinfo", "connect"];
 
@@ -74,7 +76,7 @@ function octokitThrowingGithubErrors(fetch: typeof globalThis.fetch): Octokit {
   const octokit = octokitThrough(fetch);
   octokit.hook.error("request", (error) => {
     const status = "response" in error ? error.response?.status : undefined;
-    throw new GithubError(status, error.message, { cause: error.cause });
+    throw new GithubError(status, error.message, failureOf(error));
   });
   return octokit;
 }
@@ -92,6 +94,7 @@ const neverConnected = (error: unknown): boolean =>
     ("code" in error && error.code === "UND_ERR_CONNECT_TIMEOUT"));
 
 function failureOf(error: unknown): Failure {
+  if (error instanceof GithubError) return error.failure;
   const networkErrors = networkErrorsOf(error);
   const reason = firstLineOf(networkErrors[0] ?? error);
   if (networkErrors.length > 0 && networkErrors.every(neverConnected)) {
@@ -203,7 +206,7 @@ export async function linkSubIssue(
   subIssue: CreatedIssue,
   fetch: typeof globalThis.fetch,
 ): Promise<void> {
-  const { rest } = octokitThrough(fetch);
+  const { rest } = octokitThrowingGithubErrors(fetch);
   await sendUntilReceived(() =>
     rest.issues.addSubIssue({
       ...at(parent),
@@ -217,7 +220,7 @@ export async function rewriteIssue(
   body: string,
   fetch: typeof globalThis.fetch,
 ): Promise<void> {
-  const { rest } = octokitThrough(fetch);
+  const { rest } = octokitThrowingGithubErrors(fetch);
   await sendUntilReceived(() => rest.issues.update({ ...at(issue), body }));
 }
 

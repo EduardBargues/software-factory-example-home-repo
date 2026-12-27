@@ -7,9 +7,7 @@ const SEEN_BEFORE = "https://github.com/acme/shop/issues/50";
 const REFUSED = "403 Resource not accessible by personal access token";
 const TIMED_OUT = "504 Gateway Timeout";
 
-test("when a sub-issue can't be filed, retro stops and names what it already posted", {
-  expectFailure: true,
-}, async (t) => {
+test("when a sub-issue can't be filed, retro stops and names what it already posted", async (t) => {
   const scenario = given.a_report_to_file(t, "Three catches.");
   given.a_proposal(scenario, { title: "Lint bans bare except" });
   given.a_proposal(scenario, { title: "Skill names the seam" });
@@ -28,9 +26,7 @@ test("when a sub-issue can't be filed, retro stops and names what it already pos
   ]);
 });
 
-test("when GitHub times out while a sub-issue is created, retro says it may have been created", {
-  expectFailure: true,
-}, async (t) => {
+test("when GitHub times out while a sub-issue is created, retro says it may have been created", async (t) => {
   const scenario = given.a_report_to_file(t, "One catch.");
   given.a_proposal(scenario, { title: "Lint bans bare except" });
   given.github_times_out_on_request(scenario, { after: 2 });
@@ -58,9 +54,7 @@ test("when GitHub times out while the retro ticket is created, retro says it may
   then.github_was_sent_the_create(scenario, { times: 1 });
 });
 
-test("when a comment fails, retro names what it already posted", {
-  expectFailure: true,
-}, async (t) => {
+test("when a comment fails, retro names what it already posted", async (t) => {
   const scenario = given.a_report_to_file(t, "One catch, again.");
   given.an_open_sub_issue(scenario, { repo: "acme/shop", number: 50, title: "Lint bans except" });
   given.a_proposal(scenario, { title: "Lint bans except" });
@@ -73,9 +67,7 @@ test("when a comment fails, retro names what it already posted", {
   });
 });
 
-test("when GitHub times out on a comment, retro says it may have been created", {
-  expectFailure: true,
-}, async (t) => {
+test("when GitHub times out on a comment, retro says it may have been created", async (t) => {
   const scenario = given.a_report_to_file(t, "One catch, again.");
   given.an_open_sub_issue(scenario, { repo: "acme/shop", number: 50, title: "Lint bans except" });
   given.a_proposal(scenario, { title: "Lint bans except" });
@@ -88,9 +80,7 @@ test("when GitHub times out on a comment, retro says it may have been created", 
   });
 });
 
-test("when a link fails, retro names what it already posted, the unlinked sub-issue included", {
-  expectFailure: true,
-}, async (t) => {
+test("when a link fails, retro names what it already posted, the unlinked sub-issue included", async (t) => {
   const scenario = given.a_report_to_file(t, "One catch.");
   given.a_proposal(scenario, { title: "Lint bans bare except" });
   given.github_refuses_request(scenario, { after: 3 });
@@ -102,9 +92,7 @@ test("when a link fails, retro names what it already posted, the unlinked sub-is
   });
 });
 
-test("when the ranked list fails, retro names what it already posted, comments included", {
-  expectFailure: true,
-}, async (t) => {
+test("when the ranked list fails, retro names what it already posted, comments included", async (t) => {
   const scenario = given.a_report_to_file(t, "Two catches.");
   given.an_open_sub_issue(scenario, { repo: "acme/shop", number: 50, title: "Lint bans except" });
   given.a_proposal(scenario, { title: "Lint bans except" });
@@ -118,9 +106,7 @@ test("when the ranked list fails, retro names what it already posted, comments i
   });
 });
 
-test("when filing stops part-way, the run summary says it was posted and links the retro ticket", {
-  expectFailure: true,
-}, async (t) => {
+test("when filing stops part-way, the run summary says it was posted and links the retro ticket", async (t) => {
   const scenario = given.a_report_to_file(t, "Two catches.");
   given.a_proposal(scenario, { title: "Lint bans bare except" });
   given.a_proposal(scenario, { title: "Skill names the seam" });
