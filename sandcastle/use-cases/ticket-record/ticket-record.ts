@@ -1,4 +1,15 @@
-import { fail } from "node:assert/strict";
+import { z } from "zod";
+import {
+  GithubError,
+  artifactsOf,
+  createBranchWithOnly,
+  readFileOn,
+  readFromArtifact,
+  readIssue,
+  readPull,
+  replaceFileOn,
+} from "../../adapters/github.ts";
+import type { Artifact } from "../../adapters/github.ts";
 
 export type FinishedPr = { repo: string; number: number };
 
@@ -41,6 +52,187 @@ export type RecordTicket = (
   dependencies: TicketRecordDependencies,
 ) => Promise<TicketRecording>;
 
-const notImplemented = (): never => fail("not implemented");
+const RECORDS = { branch: "metrics", path: "ticket-records.jsonl" };
 
-export const recordTicket: RecordTicket = notImplemented;
+const THROWAWAY = /^(throwaway|scratch)\b/i;
+const TICKET_BRANCH = /issue-(\d+)$/;
+const RUN_ARTIFACT = /^run-([a-z]+)-(\d+)-\d+-\d+$/;
+
+const keptRun = z.object({
+  model: z.string(),
+  started_at: z.iso.datetime(),
+  duration_ms: z.number(),
+  cost_usd: z.number().optional(),
+  tokens: z
+    .object({
+      input: z.number(),
+      output: z.number(),
+      cache_read: z.number(),
+      cache_creation: z.number(),
+    })
+    .optional(),
+});
+
+type KeptRun = z.infer<typeof keptRun>;
+
+type Task = keyof TicketRecord["tasks"];
+
+const storedRecord = z.looseObject({
+  ticket: z.number(),
+  pr: z.number(),
+  finished_at: z.iso.datetime(),
+});
+
+type StoredRecord = z.infer<typeof storedRecord>;
+
+class RecordingError extends Error {
+  readonly failure: TicketRecordFailure;
+
+  constructor(failure: TicketRecordFailure) {
+    super(failure.error);
+    this.failure = failure;
+  }
+}
+
+const sum = (values: number[]): number => values.reduce((total, value) => total + value, 0);
+
+const minutesOf = (runs: KeptRun[]): number =>
+  Math.round(sum(runs.map(({ duration_ms }) => duration_ms)) / 6000) / 10;
+
+const dollarsOf = (runs: KeptRun[]): number =>
+  Math.round(sum(runs.map(({ cost_usd }) => cost_usd ?? 0)) * 100) / 100;
+
+const tokensOf = (runs: KeptRun[], kind: keyof TaskNumbers["tokens"]): number =>
+  sum(runs.map(({ tokens }) => tokens?.[kind] ?? 0));
+
+const numbersOf = (runs: KeptRun[]): TaskNumbers => ({
+  runs: runs.length,
+  models: [...new Set(runs.map(({ model }) => model))].toSorted(),
+  agent_minutes: minutesOf(runs),
+  cost_usd: dollarsOf(runs),
+  tokens: {
+    input: tokensOf(runs, "input"),
+    output: tokensOf(runs, "output"),
+    cache_read: tokensOf(runs, "cache_read"),
+    cache_creation: tokensOf(runs, "cache_creation"),
+  },
+});
+
+const messageOf = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
+
+async function readRun(repo: string, artifact: Artifact): Promise<KeptRun> {
+  try {
+    return keptRun.parse(
+      JSON.parse(await readFromArtifact(repo, artifact, "run-summary.json")) as unknown,
+    );
+  } catch (error) {
+    const run = artifact.name;
+    throw new RecordingError({ reason: "unreadable-run", run, error: messageOf(error) });
+  }
+}
+
+async function readRuns(repo: string, artifacts: Artifact[]): Promise<KeptRun[]> {
+  const runs: KeptRun[] = [];
+  for (const artifact of artifacts) runs.push(await readRun(repo, artifact));
+  return runs;
+}
+
+function parseRecords(text: string): StoredRecord[] {
+  const lines = text.split("\n").filter(Boolean);
+  try {
+    return lines.map((line) => storedRecord.parse(JSON.parse(line)));
+  } catch (error) {
+    throw new RecordingError({ reason: "unreadable-records", error: messageOf(error) });
+  }
+}
+
+function previousFinish(records: StoredRecord[], ticket: number, finishedAt: string): number {
+  const finishes = records
+    .filter((record) => record.ticket === ticket)
+    .map((record) => Date.parse(record.finished_at))
+    .filter((finish) => finish < Date.parse(finishedAt));
+  return Math.max(Number.NEGATIVE_INFINITY, ...finishes);
+}
+
+function withRecord(records: StoredRecord[], record: TicketRecord): string {
+  const isNew = records.every(({ pr }) => pr !== record.pr);
+  const updated = records.map((old) => (old.pr === record.pr ? record : old));
+  return [...updated, ...(isNew ? [record] : [])]
+    .map((each) => `${JSON.stringify(each)}\n`)
+    .join("");
+}
+
+const run: RecordTicket = async (pr, { github }) => {
+  const { repo } = pr;
+  const pull = await readPull(pr, github);
+  if (!pull) return { result: "refused", reason: "pr-not-found" };
+  if (!pull.closedAt) return { result: "refused", reason: "pr-open" };
+  const finishedAt = pull.closedAt;
+  const ticket = Number(TICKET_BRANCH.exec(pull.branch)?.[1]);
+  const issue = ticket ? await readIssue({ repo, number: ticket }, github) : undefined;
+  if (!issue) return { result: "refused", reason: "no-ticket" };
+  if (THROWAWAY.test(issue.title)) return { result: "skipped", reason: "throwaway-ticket" };
+
+  const file = { repo, ...RECORDS };
+  const stored = await readFileOn(file, github);
+  const records = parseRecords(stored?.text ?? "");
+
+  const since = previousFinish(records, ticket, finishedAt);
+  const isOfThisPr = ({ started_at }: KeptRun): boolean =>
+    Date.parse(started_at) > since && Date.parse(started_at) <= Date.parse(finishedAt);
+
+  const artifacts = await artifactsOf(repo, github);
+  const expired: Artifact[] = [];
+  const runsOf = async (task: Task, target: number): Promise<KeptRun[]> => {
+    const ours = artifacts.filter(({ name }) => {
+      const [, ofTask, ofTarget] = RUN_ARTIFACT.exec(name) ?? [];
+      return ofTask === task && Number(ofTarget) === target;
+    });
+    expired.push(...ours.filter((artifact) => artifact.expired));
+    return readRuns(
+      repo,
+      ours.filter((artifact) => !artifact.expired),
+    );
+  };
+  const explore = (await runsOf("explore", ticket)).filter(isOfThisPr);
+  const implement = (await runsOf("implement", ticket)).filter(isOfThisPr);
+  const review = await runsOf("review", pr.number);
+  const retro = await runsOf("retro", pr.number);
+  const runs = [...explore, ...implement, ...review, ...retro];
+  const allCosted = runs.every(({ cost_usd }) => cost_usd !== undefined);
+
+  const record: TicketRecord = {
+    ticket,
+    pr: pr.number,
+    outcome: pull.merged ? "merged" : "closed",
+    finished_at: finishedAt,
+    agent_minutes: minutesOf(runs),
+    cost_usd: dollarsOf(runs),
+    cost_complete: runs.length > 0 && expired.length === 0 && allCosted,
+    tasks: {
+      explore: numbersOf(explore),
+      implement: numbersOf(implement),
+      review: numbersOf(review),
+      retro: numbersOf(retro),
+    },
+  };
+
+  const text = withRecord(records, record);
+  const message = `Record ticket #${ticket} (PR #${pr.number})`;
+  if (stored) await replaceFileOn(file, { text, sha: stored.sha }, message, github);
+  else await createBranchWithOnly(file, text, message, github);
+  return { result: "recorded", record };
+};
+
+export const recordTicket: RecordTicket = async (pr, dependencies) => {
+  try {
+    return await run(pr, dependencies);
+  } catch (error) {
+    if (error instanceof GithubError) {
+      return { result: "failed", failure: { reason: "github-failed", error: error.message } };
+    }
+    if (error instanceof RecordingError) return { result: "failed", failure: error.failure };
+    throw error;
+  }
+};

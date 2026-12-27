@@ -1,0 +1,113 @@
+import assert from "node:assert/strict";
+
+type FakePull = {
+  number: number;
+  branch: string;
+  state: "open" | "closed";
+  closedAt: string | null;
+  merged: boolean;
+};
+
+type FakeArtifact = { id: number; name: string; runId: number; expired: boolean };
+
+type Files = Record<string, string>;
+
+export type FakeRepo = {
+  pulls: FakePull[];
+  artifacts: FakeArtifact[];
+  branches: Record<string, Files>;
+  onceContentsAreRead?: () => void;
+};
+
+type Request = { method: string; query: URLSearchParams; sent: any };
+
+export const REPO_PATH =
+  /^\/repos\/([^/]+\/[^/]+)\/(pulls|actions\/artifacts|contents|git\/trees|git\/commits|git\/refs)(?:\/(.+))?$/;
+
+const MAX_SENT_BYTES = 1024 * 1024;
+
+const error = (status: number, message: string): Response => Response.json({ message }, { status });
+
+const shaOf = (text: string): string => `sha-of-${Buffer.from(text).toString("base64url")}`;
+
+export function repoAnswers(repo: FakeRepo): typeof answer {
+  const trees: Files[] = [];
+  const commits: Files[] = [];
+
+  function answer(kind: string, rest: string, { method, query, sent }: Request): Response {
+    switch (`${method} ${kind}`) {
+      case "GET pulls": {
+        const pull = repo.pulls.find(({ number }) => number === Number(rest));
+        if (!pull) return error(404, "Not Found");
+        return Response.json({
+          number: pull.number,
+          state: pull.state,
+          closed_at: pull.closedAt,
+          merged_at: pull.merged ? pull.closedAt : null,
+          head: { ref: pull.branch },
+        });
+      }
+      case "GET actions/artifacts":
+        return Response.json({
+          total_count: repo.artifacts.length,
+          artifacts: repo.artifacts.map(({ id, name, runId, expired }) => ({
+            id,
+            name,
+            expired,
+            workflow_run: { id: runId },
+          })),
+        });
+      case "GET contents": {
+        const ref = query.get("ref") ?? "main";
+        const files = repo.branches[ref];
+        if (!files) return error(404, `No commit found for the ref ${ref}`);
+        const text = files[rest];
+        if (text === undefined) return error(404, "Not Found");
+        repo.onceContentsAreRead?.();
+        repo.onceContentsAreRead = undefined;
+        if (text.length > MAX_SENT_BYTES) {
+          return Response.json({ type: "file", encoding: "none", content: "", sha: shaOf(text) });
+        }
+        const content = Buffer.from(text).toString("base64");
+        return Response.json({ type: "file", encoding: "base64", content, sha: shaOf(text) });
+      }
+      case "PUT contents": {
+        const files = repo.branches[sent.branch ?? "main"];
+        if (!files) return error(404, `Branch ${sent.branch} not found`);
+        const old = files[rest];
+        if (old !== undefined && sent.sha === undefined) {
+          return error(422, `Invalid request.\n\n"sha" wasn't supplied.`);
+        }
+        if (old !== undefined && sent.sha !== shaOf(old)) {
+          return error(409, `${rest} does not match ${sent.sha}`);
+        }
+        files[rest] = Buffer.from(sent.content, "base64").toString();
+        return Response.json({ commit: { sha: "new" } });
+      }
+      case "POST git/trees": {
+        assert.equal(sent.base_tree, undefined);
+        const entries = sent.tree as { path: string; content: string }[];
+        trees.push(Object.fromEntries(entries.map(({ path, content }) => [path, content])));
+        return Response.json({ sha: `tree-${trees.length - 1}` }, { status: 201 });
+      }
+      case "POST git/commits": {
+        const tree = trees[Number(sent.tree.replace("tree-", ""))];
+        if (!tree) return error(422, "Tree SHA does not exist");
+        commits.push(tree);
+        return Response.json({ sha: `commit-${commits.length - 1}` }, { status: 201 });
+      }
+      case "POST git/refs": {
+        const branch = sent.ref.replace("refs/heads/", "");
+        if (repo.branches[branch]) return error(422, "Reference already exists");
+        const commit = commits[Number(sent.sha.replace("commit-", ""))];
+        if (!commit) return error(422, "Object does not exist");
+        repo.branches[branch] = { ...commit };
+        return Response.json({ ref: sent.ref }, { status: 201 });
+      }
+      default:
+        return assert.fail(`GitHub's fake has no answer for ${method} ${kind}/${rest}`);
+    }
+  }
+
+  return answer;
+}

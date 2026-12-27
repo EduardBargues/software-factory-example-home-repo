@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
+import { REPO_PATH, repoAnswers } from "./github-repo.ts";
+import type { FakeRepo } from "./github-repo.ts";
 
 type Failure =
   | "unreachable"
@@ -127,10 +129,16 @@ const answerTo = (failure: Failure): Response => {
   }
 };
 
-export function fakeGithub(t: TestContext, answers: readonly Action[]): FakeGithub {
+export function fakeGithub(
+  t: TestContext,
+  answers: readonly Action[],
+  repository?: FakeRepo,
+): FakeGithub {
+  const answerForRepo = repository && repoAnswers(repository);
   const saved = { ...process.env };
   t.after(() => {
-    process.env = saved;
+    for (const name of Object.keys(process.env)) if (!(name in saved)) delete process.env[name];
+    Object.assign(process.env, saved);
   });
   t.mock.method(globalThis, "setTimeout", (resume: () => void) => setImmediate(resume));
 
@@ -154,11 +162,11 @@ export function fakeGithub(t: TestContext, answers: readonly Action[]): FakeGith
     },
     async fetch(input, init) {
       const { pathname, searchParams } = new URL(String(input));
+      const [, , kind, name = ""] = REPO_PATH.exec(pathname) ?? [];
       const [, repo = "", number, rest = ""] = ISSUES_PATH.exec(pathname) ?? [];
       const [, label = ""] = LABEL_PATH.exec(rest) ?? [];
       const asked = `${init?.method} ${number ? "issue" : "issues"}${label ? "/labels" : rest}`;
       const action = repo ? answers.find((answer) => answer === asked) : undefined;
-      assert.ok(action, `GitHub's fake has no answer for ${init?.method} ${pathname}`);
       if (action === "POST issues") github.sends++;
       if (github.outage) {
         const { status, message } = github.outage;
@@ -173,6 +181,12 @@ export function fakeGithub(t: TestContext, answers: readonly Action[]): FakeGith
         return Response.json({ message: "Bad credentials" }, { status: 401 });
       }
       const sent = init?.body ? JSON.parse(String(init.body)) : {};
+      if (kind && answerForRepo) {
+        const method = init?.method ?? "GET";
+        const response = answerForRepo(kind, name, { method, query: searchParams, sent });
+        return Object.defineProperty(response, "url", { value: String(input) });
+      }
+      assert.ok(action, `GitHub's fake has no answer for ${init?.method} ${pathname}`);
       const target = github.issues.find((i) => i.repo === repo && i.number === Number(number));
       if (action === "GET issues") {
         const state = searchParams.get("state");
