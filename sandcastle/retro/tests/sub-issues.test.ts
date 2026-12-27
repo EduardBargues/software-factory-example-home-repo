@@ -17,9 +17,11 @@ test("when a proposal is worth building, it is filed in its own repo and linked 
     { repo: "acme/shop", title: "Lint bans bare except", labels },
     { repo: HOME_REPO, title: "Skill names the seam", labels },
   ]);
+  then.the_sub_issue_said(scenario, "Lint bans bare except", "- **Repo:** acme/shop");
   then.the_sub_issue_said(
     scenario,
     "Skill names the seam",
+    `- **Repo:** ${HOME_REPO}`,
     "- **Problem:** Review fixed a bare except the implementer wrote.",
     "- **Change:** Enable ruff rule E722 in pyproject.toml.",
     'From the retro of acme/shop#7 "Poll skips closed issues", PR acme/shop#9 "Skip closed issues".',

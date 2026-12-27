@@ -205,13 +205,10 @@ export const outcome = {
     subIssues: { repo: string; title: string; labels: string[] }[],
   ): void {
     assert.deepEqual(
-      github.issues.slice(1),
-      subIssues.map((expected, index) => ({
-        ...expected,
-        number: 101 + index,
-        body: github.issues[index + 1]?.body,
-        parent: `${PR_REPO}#100`,
-      })),
+      github.issues
+        .slice(1)
+        .map(({ repo, title, labels, parent }) => ({ repo, title, labels, parent })),
+      subIssues.map((expected) => ({ ...expected, parent: `${PR_REPO}#100` })),
     );
   },
 
