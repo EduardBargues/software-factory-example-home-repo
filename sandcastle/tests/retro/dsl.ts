@@ -149,11 +149,11 @@ export const given = {
     github.failures = ["refused"];
   },
 
-  github_refuses_request({ github }: FilingScenario, after: number): void {
+  github_refuses_request({ github }: FilingScenario, { after }: { after: number }): void {
     github.failures = [...Array.from({ length: after }, () => null), "refused"];
   },
 
-  github_times_out_on_request({ github }: FilingScenario, after: number): void {
+  github_times_out_on_request({ github }: FilingScenario, { after }: { after: number }): void {
     github.failures = [...Array.from({ length: after }, () => null), "timeout"];
   },
 
@@ -344,7 +344,7 @@ export const outcome = {
     });
   },
 
-  the_run_summary_said({ filing }: FilingScenario, runEnd: RetroRunEnd): void {
+  the_run_ended_with({ filing }: FilingScenario, runEnd: RetroRunEnd): void {
     assert.deepEqual(filing?.runEnd, runEnd);
   },
 

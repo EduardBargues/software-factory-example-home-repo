@@ -14,7 +14,7 @@ test("when a sub-issue can't be filed, retro stops and names what it already pos
   given.a_proposal(scenario, { title: "Lint bans bare except" });
   given.a_proposal(scenario, { title: "Skill names the seam" });
   given.a_proposal(scenario, { title: "Prompt names the ticket" });
-  given.github_refuses_request(scenario, 4);
+  given.github_refuses_request(scenario, { after: 4 });
   await when.the_report_is_filed(scenario);
   then.filing_stopped(scenario, {
     posted: [RETRO_TICKET, FIRST_SUB_ISSUE],
@@ -33,7 +33,7 @@ test("when GitHub times out while a sub-issue is created, retro says it may have
 }, async (t) => {
   const scenario = given.a_report_to_file(t, "One catch.");
   given.a_proposal(scenario, { title: "Lint bans bare except" });
-  given.github_times_out_on_request(scenario, 2);
+  given.github_times_out_on_request(scenario, { after: 2 });
   await when.the_report_is_filed(scenario);
   then.filing_stopped(scenario, {
     posted: [RETRO_TICKET],
@@ -47,10 +47,10 @@ test("when GitHub times out while a sub-issue is created, retro says it may have
 test("when GitHub times out while the retro ticket is created, retro says it may have been created", async (t) => {
   const scenario = given.a_report_to_file(t, "One catch.");
   given.a_proposal(scenario, { title: "Lint bans bare except" });
-  given.github_times_out_on_request(scenario, 1);
+  given.github_times_out_on_request(scenario, { after: 1 });
   await when.the_report_is_filed(scenario);
   then.it_may_have_been_filed(scenario, 'Retro: #7 "Poll skips closed issues"', TIMED_OUT);
-  then.the_run_summary_said(scenario, {
+  then.the_run_ended_with(scenario, {
     outcome: "failure",
     detail: `filing failed: ${TIMED_OUT}; may have been created: Retro: #7 "Poll skips closed issues"`,
     posted: false,
@@ -64,7 +64,7 @@ test("when a comment fails, retro names what it already posted", {
   const scenario = given.a_report_to_file(t, "One catch, again.");
   given.an_open_sub_issue(scenario, { repo: "acme/shop", number: 50, title: "Lint bans except" });
   given.a_proposal(scenario, { title: "Lint bans except" });
-  given.github_refuses_request(scenario, 2);
+  given.github_refuses_request(scenario, { after: 2 });
   await when.the_report_is_filed(scenario);
   then.filing_stopped(scenario, {
     posted: [RETRO_TICKET],
@@ -79,7 +79,7 @@ test("when GitHub times out on a comment, retro says it may have been created", 
   const scenario = given.a_report_to_file(t, "One catch, again.");
   given.an_open_sub_issue(scenario, { repo: "acme/shop", number: 50, title: "Lint bans except" });
   given.a_proposal(scenario, { title: "Lint bans except" });
-  given.github_times_out_on_request(scenario, 2);
+  given.github_times_out_on_request(scenario, { after: 2 });
   await when.the_report_is_filed(scenario);
   then.filing_stopped(scenario, {
     posted: [RETRO_TICKET],
@@ -93,7 +93,7 @@ test("when a link fails, retro names what it already posted, the unlinked sub-is
 }, async (t) => {
   const scenario = given.a_report_to_file(t, "One catch.");
   given.a_proposal(scenario, { title: "Lint bans bare except" });
-  given.github_refuses_request(scenario, 3);
+  given.github_refuses_request(scenario, { after: 3 });
   await when.the_report_is_filed(scenario);
   then.filing_stopped(scenario, {
     posted: [RETRO_TICKET, FIRST_SUB_ISSUE],
@@ -109,7 +109,7 @@ test("when the ranked list fails, retro names what it already posted, comments i
   given.an_open_sub_issue(scenario, { repo: "acme/shop", number: 50, title: "Lint bans except" });
   given.a_proposal(scenario, { title: "Lint bans except" });
   given.a_proposal(scenario, { title: "Skill names the seam" });
-  given.github_refuses_request(scenario, 5);
+  given.github_refuses_request(scenario, { after: 5 });
   await when.the_report_is_filed(scenario);
   then.filing_stopped(scenario, {
     posted: [RETRO_TICKET, `a comment on ${SEEN_BEFORE}`, FIRST_SUB_ISSUE],
@@ -124,9 +124,9 @@ test("when filing stops part-way, the run summary says it was posted and links t
   const scenario = given.a_report_to_file(t, "Two catches.");
   given.a_proposal(scenario, { title: "Lint bans bare except" });
   given.a_proposal(scenario, { title: "Skill names the seam" });
-  given.github_times_out_on_request(scenario, 4);
+  given.github_times_out_on_request(scenario, { after: 4 });
   await when.the_report_is_filed(scenario);
-  then.the_run_summary_said(scenario, {
+  then.the_run_ended_with(scenario, {
     outcome: "failure",
     detail: `filing stopped part-way through ${RETRO_TICKET}: can't file "Skill names the seam": ${TIMED_OUT}; may have been created: Skill names the seam; already posted: ${RETRO_TICKET}, ${FIRST_SUB_ISSUE}`,
     posted: true,
@@ -136,9 +136,9 @@ test("when filing stops part-way, the run summary says it was posted and links t
 test("when nothing could be filed, the run summary says nothing was posted", async (t) => {
   const scenario = given.a_report_to_file(t, "One catch.");
   given.a_proposal(scenario, { title: "Lint bans bare except" });
-  given.github_refuses_request(scenario, 1);
+  given.github_refuses_request(scenario, { after: 1 });
   await when.the_report_is_filed(scenario);
-  then.the_run_summary_said(scenario, {
+  then.the_run_ended_with(scenario, {
     outcome: "failure",
     detail: `filing failed: ${REFUSED}`,
     posted: false,
@@ -149,7 +149,7 @@ test("when the whole report is filed, the run summary links the retro ticket", a
   const scenario = given.a_report_to_file(t, "One catch.");
   given.a_proposal(scenario, { title: "Lint bans bare except" });
   await when.the_report_is_filed(scenario);
-  then.the_run_summary_said(scenario, {
+  then.the_run_ended_with(scenario, {
     outcome: "report",
     detail: `filed ${RETRO_TICKET} with 1 sub-issues, 0 seen before`,
     posted: true,
