@@ -24,5 +24,5 @@ gh issue comment "$issue" --repo "$repo" --body "⛔ Implement skipped: this tic
 
 $open
 
-Re-apply \`agent:implement\` once they close." > /dev/null
+Once they close, remove the \`agent:implement\` label and add it again." > /dev/null
 echo "proceed=false"
