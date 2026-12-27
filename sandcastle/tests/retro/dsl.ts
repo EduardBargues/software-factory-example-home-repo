@@ -153,6 +153,10 @@ export const given = {
     github.failures = [...Array.from({ length: after }, () => null), "refused"];
   },
 
+  github_times_out_with_a_page({ github }: FilingScenario, { after }: { after: number }): void {
+    github.failures = [...Array.from({ length: after }, () => null), "timeout-page"];
+  },
+
   github_times_out_on_request({ github }: FilingScenario, { after }: { after: number }): void {
     github.failures = [...Array.from({ length: after }, () => null), "timeout"];
   },

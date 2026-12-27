@@ -14,6 +14,7 @@ type Failure =
   | "route-lost"
   | "answer-cut-off"
   | "timeout"
+  | "timeout-page"
   | "refused";
 
 type FakeIssue = {
@@ -121,6 +122,11 @@ const answerTo = (failure: Failure): Response => {
       );
     case "timeout":
       return Response.json({ message: "Gateway Timeout" }, { status: 504 });
+    case "timeout-page":
+      return new Response("<html>\r\n<head><title>504 Gateway Time-out</title></head>\r\n</html>", {
+        status: 504,
+        headers: { "content-type": "text/html" },
+      });
     case "refused":
       return Response.json(
         { message: "Resource not accessible by personal access token" },
