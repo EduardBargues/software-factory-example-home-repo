@@ -116,3 +116,9 @@ def test_when_the_code_behind_an_interface_sits_in_the_package_file(scenario: Sc
     )
     when.the_check_runs(scenario)
     then.it_passed(scenario)
+
+
+def test_when_a_file_among_the_tests_is_named_like_an_interface(scenario: Scenario) -> None:
+    given.a_repo(scenario, files={"tests/orders/interface.py": RULES})
+    when.the_check_runs(scenario)
+    then.it_passed(scenario)

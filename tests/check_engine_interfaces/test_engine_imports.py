@@ -111,6 +111,7 @@ def test_when_a_file_behind_the_interface_imports_what_it_must_not_know(
     ("path", "target"),
     [
         ("task-skills-cli.ts", "./task-skills/task-skills.ts"),
+        ("task-skills-cli.ts", "./task-skills/steps/read.ts"),
         ("use-cases/explore/explore.ts", "../../task-skills/task-skills.ts"),
         ("task-skills/dsl.ts", "./task-skills.ts"),
         ("task-skills/tests/read.test.ts", "../task-skills.ts"),
