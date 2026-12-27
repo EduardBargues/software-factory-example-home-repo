@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { run, claudeCode } from "@ai-hero/sandcastle";
+import { run } from "@ai-hero/sandcastle";
 import { seatbelt } from "@ai-hero/sandcastle/sandboxes/seatbelt";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
 import { firstLineOf, messageOf, preservedWorktreeOf } from "./errors.ts";
 import { gh } from "./gh.ts";
-import { settingsOrExit } from "./local-settings.ts";
+import { localAgent, settingsOrExit } from "./local-agent.ts";
 import { recordRunOnExit, repoOf } from "./run-summary.ts";
 import {
   HUB_HOOKS_REF,
@@ -164,17 +164,7 @@ const baseSha = git(["rev-parse", "HEAD"]).trim();
 let result;
 try {
   result = await run({
-    agent: claudeCode(SETTINGS.model, {
-      permissionMode: SETTINGS.permissionMode,
-      maxTurns: SETTINGS.maxTurns,
-      extraArgs: [
-        "--allowedTools",
-        SETTINGS.allowedTools.join(" "),
-        "--disallowedTools",
-        SETTINGS.deniedTools.join(" "),
-        ...skills.args,
-      ],
-    }),
+    agent: localAgent(SETTINGS, [...skills.args]),
     sandbox: seatbelt({ env: authEnv, mounts }),
     cwd: REPO_ROOT,
     branchStrategy: { type: "branch", branch: BRANCH },

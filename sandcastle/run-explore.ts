@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { run, claudeCode } from "@ai-hero/sandcastle";
+import { run } from "@ai-hero/sandcastle";
 import { seatbelt } from "@ai-hero/sandcastle/sandboxes/seatbelt";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -9,7 +9,7 @@ import { homedir } from "node:os";
 import { buildExploreReport, exploreJsonSchema, VERDICTS } from "./explore-report.ts";
 import { gh } from "./gh.ts";
 import { handOffOf } from "./hand-off.ts";
-import { settingsOrExit } from "./local-settings.ts";
+import { localAgent, settingsOrExit } from "./local-agent.ts";
 import { recordRunOnExit, repoOf } from "./run-summary.ts";
 import { hubSkills } from "./sandbox-provisioning.ts";
 import { renderTicketIndex, TICKET_INDEX_FIELDS, TICKET_INDEX_LIMIT } from "./ticket-index.ts";
@@ -107,19 +107,7 @@ if (Object.keys(authEnv).length === 0) {
 console.error(`[explore] issue #${number} — sandcastle Seatbelt sandbox, model ${SETTINGS.model}…`);
 const skills = hubSkills(HERE);
 const result = await run({
-  agent: claudeCode(SETTINGS.model, {
-    permissionMode: SETTINGS.permissionMode,
-    maxTurns: SETTINGS.maxTurns,
-    extraArgs: [
-      "--allowedTools",
-      SETTINGS.allowedTools.join(" "),
-      "--disallowedTools",
-      SETTINGS.deniedTools.join(" "),
-      ...skills.args,
-      "--json-schema",
-      exploreJsonSchema,
-    ],
-  }),
+  agent: localAgent(SETTINGS, [...skills.args, "--json-schema", exploreJsonSchema]),
   sandbox: seatbelt({ env: authEnv, mounts: [skills.mount] }),
   cwd: REPO_ROOT,
   branchStrategy: { type: "branch", branch: `sandcastle-explore/issue-${number}` },

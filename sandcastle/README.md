@@ -326,7 +326,7 @@ reviewed, tagged ref.
 Each runner mirrors its child-repo cloud workflow, changing only *where* it runs. Both read the task's
 model, permission mode, allowed and denied tools and turn limit from
 [`claude-settings/settings.json`](claude-settings/settings.json): the local runners through
-`local-settings.ts`, the cloud's `run-agent` through `claude-settings-cli.ts`. Where the two runs differ
+`local-agent.ts`, the cloud's `run-agent` through `claude-settings-cli.ts`. Where the two runs differ
 on purpose, a task's `model` names one for `local` and one for `cloud`. Missing or invalid settings stop
 the run before Claude starts.
 

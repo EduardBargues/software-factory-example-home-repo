@@ -78,7 +78,9 @@ test("when the agent starts, it gets the cloud settings for explore", async (t) 
   await when.the_ticket_is_explored(scenario);
   then.the_agent_ran_with(scenario, {
     model: "claude-haiku-5-5",
+    permissionMode: "plan",
     allowedTools: ["Read", "Grep", "Glob", "Skill"],
+    deniedTools: ["Bash", "Edit", "Write", "WebFetch", "WebSearch", "NotebookEdit"],
     maxTurns: 40,
   });
 });

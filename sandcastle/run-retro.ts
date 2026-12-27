@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 
-import { run, claudeCode } from "@ai-hero/sandcastle";
+import { run } from "@ai-hero/sandcastle";
 import { seatbelt } from "@ai-hero/sandcastle/sandboxes/seatbelt";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { homedir } from "node:os";
 import { firstLineOf, messageOf } from "./errors.ts";
 import { gh } from "./gh.ts";
-import { settingsOrExit } from "./local-settings.ts";
+import { localAgent, settingsOrExit } from "./local-agent.ts";
 import { postRetro } from "./retro-post.ts";
 import type { Posted } from "./retro-post.ts";
 import { stageRetro, viewPr } from "./retro-stage.ts";
@@ -89,19 +89,7 @@ if (Object.keys(authEnv).length === 0) {
 console.error(`[retro] PR #${prNumber} — sandcastle Seatbelt sandbox, model ${SETTINGS.model}…`);
 const skills = hubSkills(HERE);
 const result = await run({
-  agent: claudeCode(SETTINGS.model, {
-    permissionMode: SETTINGS.permissionMode,
-    maxTurns: SETTINGS.maxTurns,
-    extraArgs: [
-      "--allowedTools",
-      SETTINGS.allowedTools.join(" "),
-      "--disallowedTools",
-      SETTINGS.deniedTools.join(" "),
-      ...skills.args,
-      "--json-schema",
-      retroJsonSchema,
-    ],
-  }),
+  agent: localAgent(SETTINGS, [...skills.args, "--json-schema", retroJsonSchema]),
   sandbox: seatbelt({ env: authEnv, mounts: [skills.mount] }),
   cwd: REPO_ROOT,
   branchStrategy: { type: "branch", branch: `sandcastle-retro/pr-${prNumber}` },

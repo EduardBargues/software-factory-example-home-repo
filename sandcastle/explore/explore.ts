@@ -62,12 +62,9 @@ const run: Explore = async (ref, { github: fetch, claude, checkout, supportedRep
     renderTicketIndex(others, ref.number, now()),
   );
 
-  const { model, allowedTools, maxTurns } = cloudSettings("explore");
   const answer = await claudeAnswer(claude, {
+    ...cloudSettings("explore"),
     prompt: readFileSync(PROMPT_FILE, "utf8"),
-    model,
-    allowedTools,
-    maxTurns,
     jsonSchema: exploreJsonSchema,
   });
   const built = buildExploreReport(answer, { repoRoot: checkout });
