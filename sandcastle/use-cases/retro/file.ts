@@ -4,26 +4,26 @@ import { renderRetroTicket, renderSubIssue, renderUnlistedTicket } from "../../r
 import type { Listed, RetroOrigin } from "../../retro-post.ts";
 import type { RetroProposal } from "./report.ts";
 
-export type FilingRequest = {
+export type RetroFilingRequest = {
   origin: RetroOrigin;
   summary: string;
   ranked: RetroProposal[];
 };
 
-export type FilingDependencies = { github: typeof fetch };
+export type RetroFilingDependencies = { github: typeof fetch };
 
-export type Filed = { repo: string; number: number; url: string };
+export type FiledRetroIssue = { repo: string; number: number; url: string };
 
-export type Filing =
-  | { kind: "filed"; ticket: Filed; subIssues: Filed[] }
+export type RetroFilingResult =
+  | { kind: "filed"; ticket: FiledRetroIssue; subIssues: FiledRetroIssue[] }
   | { kind: "not-filed"; maybePosted: string | null; reason: string };
 
-const filed = ({ repo, number, url }: CreatedIssue): Filed => ({ repo, number, url });
+const filed = ({ repo, number, url }: CreatedIssue): FiledRetroIssue => ({ repo, number, url });
 
 export async function fileRetroReport(
-  { origin, summary, ranked }: FilingRequest,
-  { github }: FilingDependencies,
-): Promise<Filing> {
+  { origin, summary, ranked }: RetroFilingRequest,
+  { github }: RetroFilingDependencies,
+): Promise<RetroFilingResult> {
   const filing = { origin, summary, ranked };
   const unlisted = renderUnlistedTicket(filing);
   const creation = await createIssue(unlisted, github);
@@ -43,7 +43,7 @@ export async function fileRetroReport(
   };
 
   const listed: Listed[] = [];
-  const subIssues: Filed[] = [];
+  const subIssues: FiledRetroIssue[] = [];
   for (const proposal of ranked) {
     if (!proposal.worth_a_ticket) {
       listed.push({ proposal });

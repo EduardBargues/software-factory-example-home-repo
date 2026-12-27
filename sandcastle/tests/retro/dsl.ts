@@ -3,7 +3,12 @@ import assert from "node:assert/strict";
 import { fakeGithub } from "../fakes/github.ts";
 import type { FakeGithub } from "../fakes/github.ts";
 import { checkRetroReport, fileRetroReport, retroJsonSchema } from "../../interface.ts";
-import type { CheckedRetroReport, Filing, RetroOrigin, RetroProposal } from "../../interface.ts";
+import type {
+  CheckedRetroReport,
+  RetroFilingResult,
+  RetroOrigin,
+  RetroProposal,
+} from "../../interface.ts";
 
 type Fields = Record<string, unknown>;
 
@@ -17,7 +22,7 @@ type Scenario = {
 type FilingScenario = Scenario & {
   origin: RetroOrigin;
   github: FakeGithub;
-  filing?: Filing;
+  filing?: RetroFilingResult;
   stopped?: unknown;
 };
 

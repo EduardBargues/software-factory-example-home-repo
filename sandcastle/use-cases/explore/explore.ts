@@ -19,11 +19,11 @@ import {
 
 export type TicketRef = { repo: string; number: number };
 
-export type AgentRequest = ClaudeSettings & { prompt: string; jsonSchema: string };
+export type ExploreAgentRequest = ClaudeSettings & { prompt: string; jsonSchema: string };
 
 export type ExploreDependencies = {
   github: typeof fetch;
-  claude: (request: AgentRequest) => Promise<string>;
+  claude: (request: ExploreAgentRequest) => Promise<string>;
   checkout: string;
   supportedRepos: readonly [string, ...string[]];
   now: () => Date;
@@ -70,7 +70,10 @@ const failed = (failure: ExploreFailure): Exploration => ({ result: "failed", fa
 
 class ClaudeError extends Error {}
 
-const claudeAnswer = async (claude: ExploreDependencies["claude"], request: AgentRequest) => {
+const claudeAnswer = async (
+  claude: ExploreDependencies["claude"],
+  request: ExploreAgentRequest,
+) => {
   try {
     return await claude(request);
   } catch (error) {

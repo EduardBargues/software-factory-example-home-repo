@@ -1,6 +1,6 @@
 export { explore } from "./use-cases/explore/explore.ts";
 export type {
-  AgentRequest,
+  ExploreAgentRequest,
   Exploration,
   Explore,
   ExploreDependencies,
@@ -10,10 +10,10 @@ export type {
 } from "./use-cases/explore/explore.ts";
 export { fileRetroReport } from "./use-cases/retro/file.ts";
 export type {
-  Filed,
-  Filing,
-  FilingDependencies,
-  FilingRequest,
+  FiledRetroIssue,
+  RetroFilingResult,
+  RetroFilingDependencies,
+  RetroFilingRequest,
 } from "./use-cases/retro/file.ts";
 export { checkRetroReport, retroJsonSchema } from "./use-cases/retro/report.ts";
 export type {

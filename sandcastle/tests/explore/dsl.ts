@@ -6,7 +6,7 @@ import { join } from "node:path";
 import type { ExploreReport, Verdict } from "../../explore-report.ts";
 import { explore } from "../../interface.ts";
 import type {
-  AgentRequest,
+  ExploreAgentRequest,
   Exploration,
   ExploreDependencies,
   ExploreFailure,
@@ -22,7 +22,7 @@ type World = {
     error?: string;
     ticket?: string;
     otherTickets?: string;
-    request?: AgentRequest;
+    request?: ExploreAgentRequest;
   };
   exploration?: Exploration;
 };
@@ -199,7 +199,7 @@ export const outcome = {
     assert.deepEqual(scenario.world.agent.otherTickets?.match(/(?<=^## ).*/gm), headings);
   },
 
-  the_agent_ran_with(scenario: Scenario, settings: Partial<AgentRequest>): void {
+  the_agent_ran_with(scenario: Scenario, settings: Partial<ExploreAgentRequest>): void {
     assert.partialDeepStrictEqual(scenario.world.agent.request, settings);
   },
 
