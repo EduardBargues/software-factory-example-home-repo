@@ -14,19 +14,35 @@ type Failure =
   | "timeout"
   | "refused";
 
-type FakeIssue = { repo: string; title: string; body: string; labels: string[] };
+type FakeIssue = {
+  repo: string;
+  number: number;
+  title: string;
+  body: string;
+  labels: string[];
+  parent: string | null;
+};
 
 export type FakeGithub = {
   fetch: typeof fetch;
   issues: FakeIssue[];
+  writes: { did: string; body?: string }[];
   sends: number;
-  failures: Failure[];
+  failures: (Failure | null)[];
   replacesTokenOnFailure: boolean;
   replaceToken: () => void;
   keepTokenInGh: () => void;
 };
 
 const FIRST_NUMBER = 100;
+
+const idOf = (number: number): number => number * 10;
+
+const answerFor = (repo: string, number: number): object => ({
+  id: idOf(number),
+  number,
+  html_url: `https://github.com/${repo}/issues/${number}`,
+});
 
 const systemError = (code: string, syscall: string, message: string): Error =>
   Object.assign(new Error(message), { code, syscall });
@@ -79,6 +95,7 @@ export function fakeGithub(t: TestContext): FakeGithub {
   let tokens = 0;
   const github: FakeGithub = {
     issues: [],
+    writes: [],
     sends: 0,
     failures: [],
     replacesTokenOnFailure: false,
@@ -94,7 +111,11 @@ export function fakeGithub(t: TestContext): FakeGithub {
       delete process.env.GH_TOKEN;
     },
     async fetch(input, init) {
-      github.sends++;
+      const { pathname } = new URL(String(input));
+      const [, repo = "", number, rest = ""] =
+        /^\/repos\/([^/]+\/[^/]+)\/issues(?:\/(\d+)(\/sub_issues)?)?$/.exec(pathname) ?? [];
+      const action = repo && `${init?.method} ${number ? "issue" : "issues"}${rest}`;
+      if (action === "POST issues") github.sends++;
       const failure = github.failures.shift();
       if (failure) {
         if (github.replacesTokenOnFailure) github.replaceToken();
@@ -103,15 +124,35 @@ export function fakeGithub(t: TestContext): FakeGithub {
       if (new Headers(init?.headers).get("authorization") !== `token fake-token-${tokens}`) {
         return Response.json({ message: "Bad credentials" }, { status: 401 });
       }
-      const { pathname } = new URL(String(input));
-      const [, repo] = /^\/repos\/([^/]+\/[^/]+)\/issues$/.exec(pathname) ?? [];
-      if (init?.method !== "POST" || !repo) {
-        return assert.fail(`GitHub's fake has no answer for ${init?.method} ${pathname}`);
+      const sent = init?.body ? JSON.parse(String(init.body)) : {};
+      const target = github.issues.find((i) => i.repo === repo && i.number === Number(number));
+      switch (action) {
+        case "POST issues": {
+          const { title, body, labels } = sent;
+          const next = FIRST_NUMBER + github.issues.length;
+          github.issues.push({ repo, number: next, title, body, labels, parent: null });
+          github.writes.push({ did: `created ${repo}#${next}`, body });
+          return Response.json(answerFor(repo, next), { status: 201 });
+        }
+        case "PATCH issue": {
+          assert.ok(target, `GitHub's fake holds no issue ${pathname}`);
+          Object.assign(target, sent);
+          github.writes.push({ did: `rewrote ${repo}#${target.number}`, body: sent.body });
+          return Response.json(answerFor(repo, target.number));
+        }
+        case "POST issue/sub_issues": {
+          const child = github.issues.find((i) => idOf(i.number) === sent.sub_issue_id);
+          assert.ok(
+            target && child,
+            `GitHub's fake can't link ${sent.sub_issue_id} at ${pathname}`,
+          );
+          child.parent = `${repo}#${target.number}`;
+          github.writes.push({ did: `linked ${child.repo}#${child.number}` });
+          return Response.json(answerFor(repo, target.number), { status: 201 });
+        }
+        default:
+          return assert.fail(`GitHub's fake has no answer for ${init?.method} ${pathname}`);
       }
-      const { title, body, labels } = JSON.parse(String(init.body));
-      const number = FIRST_NUMBER + github.issues.push({ repo, title, body, labels }) - 1;
-      const html_url = `https://github.com/${repo}/issues/${number}`;
-      return Response.json({ id: number * 10, number, html_url }, { status: 201 });
     },
   };
   github.replaceToken();

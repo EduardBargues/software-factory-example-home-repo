@@ -106,19 +106,51 @@ export function renderRecurrence(p: RetroProposal, origin: RetroOrigin, ticket: 
   ].join("\n");
 }
 
-export function renderRetroTicket(
+const entries = (listed: readonly Listed[]): string[] => {
+  const filed = listed.filter(inTicket);
+  return [
+    ...(filed.length ? ["", ...filed.map(entry)] : []),
+    ...listed.filter((l) => !inTicket(l)).flatMap((l) => unfiled(l.proposal)),
+  ];
+};
+
+function renderList(listed: readonly Listed[]): string[] {
+  const { worth, skipped } = splitByWorth(listed, (l) => l.proposal);
+  return [
+    "## Proposals by impact over effort",
+    "",
+    ...(listed.length
+      ? [
+          "### Worth building",
+          ...(worth.length ? entries(worth) : ["", "None worth building."]),
+          ...(skipped.length ? ["", "### Not worth building", ...entries(skipped)] : []),
+        ]
+      : ["No proposals: the cycle shows nothing to improve."]),
+    "",
+  ];
+}
+
+export const renderUnlistedTicket = ({ origin, summary, ranked }: RetroFiling): Issue =>
+  renderTicket(origin, summary, ranked, []);
+
+export const renderRetroTicket = (
   { origin, summary }: RetroFiling,
   listed: readonly Listed[],
+): Issue =>
+  renderTicket(
+    origin,
+    summary,
+    listed.map((l) => l.proposal),
+    renderList(listed),
+  );
+
+function renderTicket(
+  origin: RetroOrigin,
+  summary: string,
+  proposals: readonly RetroProposal[],
+  list: readonly string[],
 ): Issue {
-  const { worth, skipped } = splitByWorth(listed, (l) => l.proposal);
-  const size = goalSize(worth.map((l) => l.proposal));
-  const entries = (ls: readonly Listed[]): string[] => {
-    const filed = ls.filter(inTicket);
-    return [
-      ...(filed.length ? ["", ...filed.map(entry)] : []),
-      ...ls.filter((l) => !inTicket(l)).flatMap((l) => unfiled(l.proposal)),
-    ];
-  };
+  const size = goalSize(splitByWorth(proposals, (p) => p).worth);
   const title = origin.ticket
     ? `Retro: #${origin.ticket.number} "${inline(origin.ticket.title)}"`
     : `Retro: PR #${origin.pr.number} "${inline(origin.pr.title)}"`;
@@ -138,16 +170,7 @@ export function renderRetroTicket(
           ]
         : []),
       "",
-      "## Proposals by impact over effort",
-      "",
-      ...(listed.length
-        ? [
-            "### Worth building",
-            ...(worth.length ? entries(worth) : ["", "None worth building."]),
-            ...(skipped.length ? ["", "### Not worth building", ...entries(skipped)] : []),
-          ]
-        : ["No proposals: the cycle shows nothing to improve."]),
-      "",
+      ...list,
       "## Origin",
       "",
       `- Ticket: ${origin.ticket ? ref(origin.repo, origin.ticket.number, origin.ticket.title) : "none (the PR names no closing issue)"}`,
