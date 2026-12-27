@@ -244,13 +244,14 @@ stack's coding standards:
   whole use case for local runs, and the steps the cloud calls.
 - **A use case never talks to a technology directly.** It calls an **adapter**, one per technology,
   which takes and returns typed values, makes no decisions and never calls another adapter.
-- **The GitHub adapter reads its token again for each request**: `GH_TOKEN` when set, otherwise `gh auth token`.
+- **`adapters/github.ts` reads its token again for each request**: `GH_TOKEN` when set, otherwise `gh auth token`.
 - **An adapter several deep modules use is shared code**, in `adapters/`. One that a single deep
   module uses lives in its folder.
 
 Review enforces this for production code, and the two-file minimum, until an automated check does.
 
-The layout the migrations move towards, shown for retro. `local.ts` and `cloud.ts` don't exist yet;
+The layout the migrations move towards, shown for retro. `local.ts`, `cloud.ts`, `retro.ts` and
+`stage.ts` don't exist yet;
 today each task has its own `run-*.ts` and `*-cli.ts`:
 
 ```
