@@ -27,6 +27,17 @@ type FakeIssue = {
   comments: string[];
 };
 
+type Action =
+  | "GET issues"
+  | "POST issues"
+  | "GET issue"
+  | "PATCH issue"
+  | "GET issue/dependencies/blocked_by"
+  | "POST issue/comments"
+  | "POST issue/labels"
+  | "DELETE issue/labels"
+  | "POST issue/sub_issues";
+
 export type FakeGithub = {
   fetch: typeof fetch;
   issues: FakeIssue[];
@@ -45,7 +56,7 @@ const FIRST_NUMBER = 100;
 const idOf = (number: number): number => number * 10;
 
 const ISSUES_PATH = /^\/repos\/([^/]+\/[^/]+)\/issues(?:\/(\d+)(\/.+)?)?$/;
-const LABEL_PATH = "/labels/";
+const LABEL_PATH = /^\/labels\/(.+)$/;
 
 export const newIssue = (
   issue: Pick<FakeIssue, "repo" | "number" | "title"> & Partial<FakeIssue>,
@@ -116,7 +127,7 @@ const answerTo = (failure: Failure): Response => {
   }
 };
 
-export function fakeGithub(t: TestContext): FakeGithub {
+export function fakeGithub(t: TestContext, answers: readonly Action[]): FakeGithub {
   const saved = { ...process.env };
   t.after(() => {
     process.env = saved;
@@ -144,7 +155,10 @@ export function fakeGithub(t: TestContext): FakeGithub {
     async fetch(input, init) {
       const { pathname, searchParams } = new URL(String(input));
       const [, repo = "", number, rest = ""] = ISSUES_PATH.exec(pathname) ?? [];
-      const action = repo && `${init?.method} ${number ? "issue" : "issues"}${rest}`;
+      const [, label = ""] = LABEL_PATH.exec(rest) ?? [];
+      const asked = `${init?.method} ${number ? "issue" : "issues"}${label ? "/labels" : rest}`;
+      const action = repo ? answers.find((answer) => answer === asked) : undefined;
+      assert.ok(action, `GitHub's fake has no answer for ${init?.method} ${pathname}`);
       if (action === "POST issues") github.sends++;
       if (github.outage) {
         const { status, message } = github.outage;
@@ -175,11 +189,6 @@ export function fakeGithub(t: TestContext): FakeGithub {
         return Response.json(answerFor(created), { status: 201 });
       }
       if (!target) return Response.json({ message: "Not Found" }, { status: 404 });
-      if (init?.method === "DELETE" && rest.startsWith(LABEL_PATH)) {
-        const removed = decodeURIComponent(rest.slice(LABEL_PATH.length));
-        target.labels = target.labels.filter((name) => name !== removed);
-        return Response.json(labelsOf(target));
-      }
       switch (action) {
         case "GET issue":
           return Response.json(answerFor(target));
@@ -205,6 +214,9 @@ export function fakeGithub(t: TestContext): FakeGithub {
           }
           target.labels = [...new Set([...target.labels, ...sent.labels])];
           return Response.json(labelsOf(target));
+        case "DELETE issue/labels":
+          target.labels = target.labels.filter((name) => name !== decodeURIComponent(label));
+          return Response.json(labelsOf(target));
         case "POST issue/sub_issues": {
           const child = github.issues.find((i) => idOf(i.number) === sent.sub_issue_id);
           assert.ok(child, `GitHub's fake can't link ${sent.sub_issue_id} at ${pathname}`);
@@ -212,8 +224,6 @@ export function fakeGithub(t: TestContext): FakeGithub {
           github.writes.push({ did: `linked ${child.repo}#${child.number}` });
           return Response.json(answerFor(target), { status: 201 });
         }
-        default:
-          return assert.fail(`GitHub's fake has no answer for ${init?.method} ${pathname}`);
       }
     },
   };

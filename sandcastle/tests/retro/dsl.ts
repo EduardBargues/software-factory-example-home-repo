@@ -83,7 +83,11 @@ export const given = {
   },
 
   a_report_to_file(t: TestContext, summary: string): FilingScenario {
-    return { ...given.a_report(summary), origin: ORIGIN, github: fakeGithub(t) };
+    return {
+      ...given.a_report(summary),
+      origin: ORIGIN,
+      github: fakeGithub(t, ["POST issues", "PATCH issue", "POST issue/sub_issues"]),
+    };
   },
 
   a_report_without_proposals(t: TestContext, summary: string): FilingScenario {

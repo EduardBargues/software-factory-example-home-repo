@@ -65,7 +65,14 @@ export const given = {
   an_open_ticket_will_be_explored(t: TestContext): Scenario {
     const checkout = mkdtempSync(join(tmpdir(), "explore-"));
     t.after(() => rmSync(checkout, { recursive: true }));
-    const github = fakeGithub(t);
+    const github = fakeGithub(t, [
+      "GET issues",
+      "GET issue",
+      "GET issue/dependencies/blocked_by",
+      "POST issue/comments",
+      "POST issue/labels",
+      "DELETE issue/labels",
+    ]);
     github.issues.push({
       ...openIssue(TICKET, "Poll each repo once"),
       labels: ["agent:explore"],
