@@ -5,16 +5,19 @@ import { gh } from "./gh.ts";
 import { postRetro } from "./retro-post.ts";
 import type { RetroOrigin } from "./retro-post.ts";
 import { stageRetro, viewPr } from "./retro-stage.ts";
-import { checkReport, retroJsonSchema } from "./retro/interface.ts";
-import type { CheckedReport } from "./retro/interface.ts";
+import { checkRetroReport, retroJsonSchema } from "./interface.ts";
+import type { CheckedRetroReport } from "./interface.ts";
 
 const USAGE =
   "usage: retro-report-cli.ts schema | stage <pr> <repo> <origin-file> | post <report-file> <origin-file>";
 
 const [command, ...args] = process.argv.slice(2);
 
-function validated(reportFile: string, repo: string): Extract<CheckedReport, { kind: "valid" }> {
-  const result = checkReport(
+function validated(
+  reportFile: string,
+  repo: string,
+): Extract<CheckedRetroReport, { kind: "valid" }> {
+  const result = checkRetroReport(
     { output: readFileSync(reportFile, "utf8"), repo },
     { checkout: process.cwd(), home: homedir() },
   );

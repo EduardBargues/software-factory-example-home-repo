@@ -12,7 +12,7 @@ import { postRetro } from "./retro-post.ts";
 import type { Posted } from "./retro-post.ts";
 import { stageRetro, viewPr } from "./retro-stage.ts";
 import { renderRetroReport } from "./retro-report.ts";
-import { checkReport, retroJsonSchema } from "./retro/interface.ts";
+import { checkRetroReport, retroJsonSchema } from "./interface.ts";
 import { recordRunOnExit, repoOf } from "./run-summary.ts";
 import { hubSkills } from "./sandbox-provisioning.ts";
 
@@ -100,7 +100,7 @@ const result = await run({
 });
 
 runRecord.session(result);
-const report = checkReport(
+const report = checkRetroReport(
   { output: result.stdout ?? "", repo },
   { checkout: REPO_ROOT, home: homedir() },
 );

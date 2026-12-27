@@ -18,7 +18,7 @@ def test_when_engine_coverage_matches_the_baseline(scenario: Scenario) -> None:
 
 
 def test_when_no_test_loads_an_engine_file(scenario: Scenario) -> None:
-    given.an_engine(scenario, lines={"a.ts": 10, "retro/post.ts": 30}, baseline=80.0)
+    given.an_engine(scenario, lines={"a.ts": 10, "use-cases/retro/post.ts": 30}, baseline=80.0)
     given.a_test_run_covering(scenario, covered={"a.ts": (10, 10)})
     when.the_check_runs(scenario)
     then.it_failed(scenario, saying=["25.00%", "80.00%"])
@@ -30,10 +30,10 @@ def test_when_tests_load_test_code_and_files_outside_the_engine(scenario: Scenar
         lines={
             "a.ts": 10,
             "a.test.ts": 10,
-            "retro/tests/post.ts": 10,
-            "retro/dsl.ts": 10,
-            "retro/retro-dsl.ts": 10,
-            "adapters/github-fake.ts": 10,
+            "tests/retro/post.ts": 10,
+            "task-skills/dsl.ts": 10,
+            "task-skills/skills-dsl.ts": 10,
+            "tests/fakes/github.ts": 10,
         },
         baseline=60.0,
     )
@@ -41,10 +41,10 @@ def test_when_tests_load_test_code_and_files_outside_the_engine(scenario: Scenar
         scenario,
         covered={
             "a.ts": (5, 10),
-            "retro/tests/post.ts": (10, 10),
-            "retro/dsl.ts": (10, 10),
-            "retro/retro-dsl.ts": (10, 10),
-            "adapters/github-fake.ts": (10, 10),
+            "tests/retro/post.ts": (10, 10),
+            "task-skills/dsl.ts": (10, 10),
+            "task-skills/skills-dsl.ts": (10, 10),
+            "tests/fakes/github.ts": (10, 10),
             "../../tmp/fake.ts": (90, 90),
         },
     )

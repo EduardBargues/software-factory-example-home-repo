@@ -15,6 +15,25 @@ export type IssueCreation =
   | { kind: "not-created"; reason: string }
   | { kind: "maybe-created"; reason: string };
 
+export type Issue = { title: string; body: string; open: boolean; labels: string[] };
+
+export type ListedIssue = {
+  number: number;
+  title: string;
+  state: "OPEN" | "CLOSED";
+  closedAt: string | null;
+  body: string | null;
+};
+
+export class GithubError extends Error {
+  readonly status: number | undefined;
+
+  constructor(status: number | undefined, message: string) {
+    super(status === undefined ? message : `${status} ${message}`);
+    this.status = status;
+  }
+}
+
 type Failure = { outcome: "never-sent" | "unknown" | "rejected"; reason: string };
 
 const CONNECTING: readonly unknown[] = ["getaddrinfo", "connect"];
@@ -26,6 +45,14 @@ function octokitThrough(fetch: typeof globalThis.fetch): Octokit {
   const octokit = new Octokit({ request: { fetch } });
   octokit.hook.before("request", async (options) => {
     options.headers.authorization = `token ${await currentToken()}`;
+  });
+  return octokit;
+}
+
+function octokitThrowingGithubErrors(fetch: typeof globalThis.fetch): Octokit {
+  const octokit = octokitThrough(fetch);
+  octokit.hook.error("request", (error) => {
+    throw new GithubError("response" in error ? error.response?.status : undefined, error.message);
   });
   return octokit;
 }
@@ -71,6 +98,13 @@ const ownerAndName = (fullName: string): { owner: string; repo: string } => {
   return { owner, repo };
 };
 
+const at = ({ repo, number }: IssueRef) => ({ ...ownerAndName(repo), issue_number: number });
+
+const nameOf = (label: string | { name?: string }): string =>
+  typeof label === "string" ? label : (label.name ?? "");
+
+const repoOf = (apiUrl: string): string => apiUrl.split("/").slice(-2).join("/");
+
 export async function createIssue(
   { repo, title, body, labels }: NewIssue,
   fetch: typeof globalThis.fetch,
@@ -99,20 +133,102 @@ export async function linkSubIssue(
   const { rest } = octokitThrough(fetch);
   await sendUntilReceived(() =>
     rest.issues.addSubIssue({
-      ...ownerAndName(parent.repo),
-      issue_number: parent.number,
+      ...at(parent),
       sub_issue_id: subIssue.id,
     }),
   );
 }
 
 export async function rewriteIssue(
-  { repo, number }: IssueRef,
+  issue: IssueRef,
   body: string,
   fetch: typeof globalThis.fetch,
 ): Promise<void> {
   const { rest } = octokitThrough(fetch);
-  await sendUntilReceived(() =>
-    rest.issues.update({ ...ownerAndName(repo), issue_number: number, body }),
-  );
+  await sendUntilReceived(() => rest.issues.update({ ...at(issue), body }));
+}
+
+export async function readIssue(
+  issue: IssueRef,
+  fetch: typeof globalThis.fetch,
+): Promise<Issue | undefined> {
+  const { rest } = octokitThrowingGithubErrors(fetch);
+  const found = await rest.issues.get(at(issue)).catch((error: unknown) => {
+    if (error instanceof GithubError && error.status === 404) return undefined;
+    throw error;
+  });
+  if (!found) return undefined;
+  const { title, body, state, labels } = found.data;
+  return { title, body: body ?? "", open: state === "open", labels: labels.map(nameOf) };
+}
+
+export async function openBlockersOf(
+  issue: IssueRef,
+  fetch: typeof globalThis.fetch,
+): Promise<IssueRef[]> {
+  const octokit = octokitThrowingGithubErrors(fetch);
+  const blockers = await octokit.paginate(octokit.rest.issues.listDependenciesBlockedBy, {
+    ...at(issue),
+    per_page: 100,
+  });
+  return blockers
+    .filter((blocker) => blocker.state === "open")
+    .map((blocker) => ({ repo: repoOf(blocker.repository_url), number: blocker.number }));
+}
+
+export async function issuesOf(
+  repo: string,
+  { closedSince }: { closedSince: Date },
+  fetch: typeof globalThis.fetch,
+): Promise<ListedIssue[]> {
+  const octokit = octokitThrowingGithubErrors(fetch);
+  const listed = async (query: { state: "open" | "closed"; since?: string }) => {
+    const issues = await octokit.paginate(octokit.rest.issues.listForRepo, {
+      ...ownerAndName(repo),
+      ...query,
+      per_page: 100,
+    });
+    return issues
+      .filter((issue) => !issue.pull_request)
+      .map(
+        (issue): ListedIssue => ({
+          number: issue.number,
+          title: issue.title,
+          state: query.state === "open" ? "OPEN" : "CLOSED",
+          closedAt: issue.closed_at,
+          body: issue.body ?? null,
+        }),
+      );
+  };
+  const open = await listed({ state: "open" });
+  const closed = await listed({ state: "closed", since: closedSince.toISOString() });
+  return [...open, ...closed];
+}
+
+export async function commentOn(
+  issue: IssueRef,
+  body: string,
+  fetch: typeof globalThis.fetch,
+): Promise<void> {
+  const { rest } = octokitThrowingGithubErrors(fetch);
+  await rest.issues.createComment({ ...at(issue), body });
+}
+
+export async function addLabels(
+  issue: IssueRef,
+  labels: string[],
+  fetch: typeof globalThis.fetch,
+): Promise<string[]> {
+  const { rest } = octokitThrowingGithubErrors(fetch);
+  const { data } = await rest.issues.addLabels({ ...at(issue), labels });
+  return data.map(nameOf);
+}
+
+export async function removeLabel(
+  issue: IssueRef,
+  name: string,
+  fetch: typeof globalThis.fetch,
+): Promise<void> {
+  const { rest } = octokitThrowingGithubErrors(fetch);
+  await rest.issues.removeLabel({ ...at(issue), name });
 }

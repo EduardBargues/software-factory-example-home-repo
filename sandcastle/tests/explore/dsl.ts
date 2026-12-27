@@ -3,43 +3,36 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { isDeepStrictEqual } from "node:util";
-import type { ExploreReport, Verdict } from "../explore-report.ts";
-import { explore } from "./interface.ts";
+import type { ExploreReport, Verdict } from "../../explore-report.ts";
+import { explore } from "../../interface.ts";
 import type {
-  AgentRequest,
-  Dependencies,
+  ExploreAgentRequest,
   Exploration,
-  Failure,
-  Refusal,
+  ExploreDependencies,
+  ExploreFailure,
+  ExploreRefusal,
   TicketRef,
-} from "./interface.ts";
-
-type Ticket = {
-  ref: TicketRef;
-  title: string;
-  state: "open" | "closed";
-  labels: string[];
-  blockers: TicketRef[];
-};
+} from "../../interface.ts";
+import { fakeGithub, newIssue } from "../fakes/github.ts";
+import type { FakeGithub } from "../fakes/github.ts";
 
 type World = {
-  tickets: Ticket[];
-  pullRequests: { ref: TicketRef; title: string }[];
-  comments: string[];
-  githubError?: string;
-  refusedLabel?: string;
   agent: {
     answer: string;
     error?: string;
     ticket?: string;
     otherTickets?: string;
-    request?: AgentRequest;
+    request?: ExploreAgentRequest;
   };
   exploration?: Exploration;
 };
 
-type Scenario = { ticket: TicketRef; dependencies: Dependencies; world: World };
+type Scenario = {
+  ticket: TicketRef;
+  github: FakeGithub;
+  dependencies: ExploreDependencies;
+  world: World;
+};
 
 const TICKET: TicketRef = { repo: "acme/shop", number: 12 };
 
@@ -57,97 +50,36 @@ const EASY_CALL: ExploreReport = {
 
 const NOT_READY = { ready: false, gaps: ["no acceptance criteria"] };
 
-const issue = ({ ref, title, state, labels }: Ticket) => ({
-  number: ref.number,
-  title,
-  body: `Body of ${title}`,
-  state,
-  labels: labels.map((name) => ({ name })),
-  closed_at: state === "closed" ? "2026-12-01T00:00:00Z" : null,
-  repository_url: `https://api.github.com/repos/${ref.repo}`,
-});
-
-const ISSUE_URL = /^\/repos\/([^/]+\/[^/]+)\/issues(?:\/(\d+)(\/.+)?)?$/;
-
-const githubServing =
-  (world: World): typeof fetch =>
-  async (input, init) => {
-    if (world.githubError) {
-      const [, status, message] = /^(\d+) (.+)$/.exec(world.githubError) ?? [];
-      return Response.json({ message }, { status: Number(status) });
-    }
-    const url = new URL(String(input));
-    const method = init?.method ?? "GET";
-    const [, repo, number, rest = ""] = ISSUE_URL.exec(url.pathname) ?? [];
-    const sent = init?.body ? JSON.parse(String(init.body)) : {};
-    const inRepo = ({ ref }: { ref: TicketRef }) => ref.repo === repo;
-
-    if (repo && !number) {
-      const state = url.searchParams.get("state");
-      return Response.json([
-        ...world.tickets.filter((t) => inRepo(t) && t.state === state).map(issue),
-        ...(state === "open" ? world.pullRequests.filter(inRepo) : []).map((pr) => ({
-          ...issue({ ...pr, state: "open", labels: [], blockers: [] }),
-          pull_request: {},
-        })),
-      ]);
-    }
-    const ticket = world.tickets.find((t) => inRepo(t) && t.ref.number === Number(number));
-    if (!ticket) return Response.json({ message: "Not Found" }, { status: 404 });
-    if (method === "DELETE" && rest.startsWith("/labels/")) {
-      const removed = decodeURIComponent(rest.slice("/labels/".length));
-      ticket.labels = ticket.labels.filter((name) => name !== removed);
-      return Response.json(issue(ticket).labels);
-    }
-    switch (`${method} ${rest}`) {
-      case "GET ":
-        return Response.json(issue(ticket));
-      case "GET /dependencies/blocked_by":
-        return Response.json(
-          world.tickets
-            .filter(({ ref }) => ticket.blockers.some((blocker) => isDeepStrictEqual(blocker, ref)))
-            .map(issue),
-        );
-      case "POST /comments":
-        world.comments.push(sent.body);
-        return Response.json({ id: world.comments.length }, { status: 201 });
-      case "POST /labels":
-        if (sent.labels.includes(world.refusedLabel)) {
-          return Response.json({ message: "Resource not accessible" }, { status: 403 });
-        }
-        ticket.labels = [...new Set([...ticket.labels, ...sent.labels])];
-        return Response.json(issue(ticket).labels);
-      default:
-        return assert.fail(`GitHub's fake has no answer for ${method} ${url.pathname}`);
-    }
-  };
+const openIssue = (ref: TicketRef, title: string) =>
+  newIssue({ ...ref, title, body: `Body of ${title}` });
 
 const reporting = (changes: Partial<ExploreReport>): string =>
   JSON.stringify({ ...EASY_CALL, ...changes });
 
-const exploredTicket = ({ world }: Scenario): World["tickets"][number] =>
-  world.tickets[0] ?? assert.fail("the world has no ticket");
+const exploredTicket = ({ github }: Scenario): FakeGithub["issues"][number] =>
+  github.issues[0] ?? assert.fail("GitHub's fake has no ticket");
+
+const allComments = ({ github }: Scenario): string[] => github.issues.flatMap((i) => i.comments);
 
 export const given = {
   an_open_ticket_will_be_explored(t: TestContext): Scenario {
     const checkout = mkdtempSync(join(tmpdir(), "explore-"));
     t.after(() => rmSync(checkout, { recursive: true }));
-    const world: World = {
-      tickets: [
-        {
-          ref: TICKET,
-          title: "Poll each repo once",
-          state: "open",
-          labels: ["agent:explore"],
-          blockers: [],
-        },
-      ],
-      pullRequests: [],
-      comments: [],
-      agent: { answer: reporting({}) },
-    };
-    const dependencies: Dependencies = {
-      github: githubServing(world),
+    const github = fakeGithub(t, [
+      "GET issues",
+      "GET issue",
+      "GET issue/dependencies/blocked_by",
+      "POST issue/comments",
+      "POST issue/labels",
+      "DELETE issue/labels",
+    ]);
+    github.issues.push({
+      ...openIssue(TICKET, "Poll each repo once"),
+      labels: ["agent:explore"],
+    });
+    const world: World = { agent: { answer: reporting({}) } };
+    const dependencies: ExploreDependencies = {
+      github: github.fetch,
       claude: async (request) => {
         world.agent.request = request;
         if (world.agent.error) throw new Error(world.agent.error);
@@ -159,16 +91,16 @@ export const given = {
       supportedRepos: ["acme/shop", "acme/docs"],
       now: () => new Date("2026-12-23T00:00:00Z"),
     };
-    return { ticket: TICKET, dependencies, world };
+    return { ticket: TICKET, github, dependencies, world };
   },
 
   the_ticket_will_be_in_the_repo(scenario: Scenario, repo: string): void {
     scenario.ticket = { ...scenario.ticket, repo };
-    exploredTicket(scenario).ref = scenario.ticket;
+    exploredTicket(scenario).repo = repo;
   },
 
   the_ticket_will_not_exist(scenario: Scenario): void {
-    scenario.world.tickets = [];
+    scenario.github.issues = [];
   },
 
   the_ticket_will_be_closed(scenario: Scenario): void {
@@ -177,23 +109,26 @@ export const given = {
 
   the_ticket_will_be_blocked_by(scenario: Scenario, ref: TicketRef): void {
     exploredTicket(scenario).blockers.push(ref);
-    const title = `Blocker ${ref.number}`;
-    scenario.world.tickets.push({ ref, title, state: "open", labels: [], blockers: [] });
+    scenario.github.issues.push(openIssue(ref, `Blocker ${ref.number}`));
   },
 
   the_blocker_will_be_closed(scenario: Scenario, ref: TicketRef): void {
-    const blocker = scenario.world.tickets.find((t) => isDeepStrictEqual(t.ref, ref));
-    assert.ok(blocker, "the world has no such blocker");
+    const blocker = scenario.github.issues.find(
+      ({ repo, number }) => repo === ref.repo && number === ref.number,
+    );
+    assert.ok(blocker, "GitHub's fake has no such blocker");
     blocker.state = "closed";
   },
 
   another_ticket_will_be_open(scenario: Scenario, number: number, title: string): void {
-    const ref = { ...TICKET, number };
-    scenario.world.tickets.push({ ref, title, state: "open", labels: [], blockers: [] });
+    scenario.github.issues.push(openIssue({ ...TICKET, number }, title));
   },
 
   a_pull_request_will_be_open(scenario: Scenario, number: number, title: string): void {
-    scenario.world.pullRequests.push({ ref: { ...TICKET, number }, title });
+    scenario.github.issues.push({
+      ...openIssue({ ...TICKET, number }, title),
+      isPullRequest: true,
+    });
   },
 
   the_ticket_will_carry(scenario: Scenario, ...labels: string[]): void {
@@ -224,11 +159,13 @@ export const given = {
   },
 
   github_will_refuse_the_label(scenario: Scenario, label: string): void {
-    scenario.world.refusedLabel = label;
+    scenario.github.refusedLabel = label;
   },
 
   github_will_fail(scenario: Scenario, error: string): void {
-    scenario.world.githubError = error;
+    const [, status, message] = /^(\d+) (.+)$/.exec(error) ?? [];
+    assert.ok(status && message, `not "<status> <message>": ${error}`);
+    scenario.github.outage = { status: Number(status), message };
   },
 };
 
@@ -245,11 +182,11 @@ export const outcome = {
     assert.deepEqual(scenario.world.exploration, { result: "explored", report });
   },
 
-  it_was_refused(scenario: Scenario, refusal: Refusal): void {
+  it_was_refused(scenario: Scenario, refusal: ExploreRefusal): void {
     assert.deepEqual(scenario.world.exploration, { result: "refused", refusal });
   },
 
-  it_failed(scenario: Scenario, failure: Failure): void {
+  it_failed(scenario: Scenario, failure: ExploreFailure): void {
     assert.deepEqual(scenario.world.exploration, { result: "failed", failure });
   },
 
@@ -262,17 +199,19 @@ export const outcome = {
     assert.deepEqual(scenario.world.agent.otherTickets?.match(/(?<=^## ).*/gm), headings);
   },
 
-  the_agent_ran_with(scenario: Scenario, settings: Partial<AgentRequest>): void {
+  the_agent_ran_with(scenario: Scenario, settings: Partial<ExploreAgentRequest>): void {
     assert.partialDeepStrictEqual(scenario.world.agent.request, settings);
   },
 
   the_ticket_got_one_comment_with(scenario: Scenario, ...texts: string[]): void {
-    assert.equal(scenario.world.comments.length, 1);
-    for (const text of texts) assert.ok(scenario.world.comments[0]?.includes(text), text);
+    const { comments } = exploredTicket(scenario);
+    assert.equal(comments.length, 1);
+    assert.deepEqual(allComments(scenario), comments);
+    for (const text of texts) assert.ok(comments[0]?.includes(text), text);
   },
 
   the_ticket_got_no_comment(scenario: Scenario): void {
-    assert.deepEqual(scenario.world.comments, []);
+    assert.deepEqual(allComments(scenario), []);
   },
 
   the_ticket_carries_only(scenario: Scenario, ...labels: string[]): void {

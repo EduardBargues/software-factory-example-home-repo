@@ -1,16 +1,29 @@
-import { createIssue, linkSubIssue, rewriteIssue } from "../adapters/github.ts";
-import type { CreatedIssue } from "../adapters/github.ts";
-import { renderRetroTicket, renderSubIssue, renderUnlistedTicket } from "../retro-post.ts";
-import type { Listed } from "../retro-post.ts";
-import type { Filed, Filing, FilingDependencies, FilingRequest } from "./interface.ts";
+import { createIssue, linkSubIssue, rewriteIssue } from "../../adapters/github.ts";
+import type { CreatedIssue } from "../../adapters/github.ts";
+import { renderRetroTicket, renderSubIssue, renderUnlistedTicket } from "../../retro-post.ts";
+import type { Listed, RetroOrigin } from "../../retro-post.ts";
 import type { RetroProposal } from "./report.ts";
 
-const filed = ({ repo, number, url }: CreatedIssue): Filed => ({ repo, number, url });
+export type RetroFilingRequest = {
+  origin: RetroOrigin;
+  summary: string;
+  ranked: RetroProposal[];
+};
 
-export async function fileReport(
-  { origin, summary, ranked }: FilingRequest,
-  { github }: FilingDependencies,
-): Promise<Filing> {
+export type RetroFilingDependencies = { github: typeof fetch };
+
+export type FiledRetroIssue = { repo: string; number: number; url: string };
+
+export type RetroFilingResult =
+  | { kind: "filed"; ticket: FiledRetroIssue; subIssues: FiledRetroIssue[] }
+  | { kind: "not-filed"; maybePosted: string | null; reason: string };
+
+const filed = ({ repo, number, url }: CreatedIssue): FiledRetroIssue => ({ repo, number, url });
+
+export async function fileRetroReport(
+  { origin, summary, ranked }: RetroFilingRequest,
+  { github }: RetroFilingDependencies,
+): Promise<RetroFilingResult> {
   const filing = { origin, summary, ranked };
   const unlisted = renderUnlistedTicket(filing);
   const creation = await createIssue(unlisted, github);
@@ -30,7 +43,7 @@ export async function fileReport(
   };
 
   const listed: Listed[] = [];
-  const subIssues: Filed[] = [];
+  const subIssues: FiledRetroIssue[] = [];
   for (const proposal of ranked) {
     if (!proposal.worth_a_ticket) {
       listed.push({ proposal });

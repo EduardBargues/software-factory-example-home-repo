@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import { given, when, outcome as then } from "../dsl.ts";
+import { given, when, outcome as then } from "./dsl.ts";
 
 test("when the ticket is clear", async (t) => {
   const scenario = given.an_open_ticket_will_be_explored(t);

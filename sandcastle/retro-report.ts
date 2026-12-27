@@ -1,5 +1,5 @@
 import { codeList, inline } from "./report-core.ts";
-import type { RetroProposal } from "./retro/interface.ts";
+import type { RetroProposal } from "./interface.ts";
 
 export const IMPACT_LEVELS = ["low", "medium", "high"] as const;
 export const EFFORT_SIZES = ["S", "M", "L"] as const;
