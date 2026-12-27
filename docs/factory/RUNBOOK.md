@@ -3,6 +3,8 @@
 How to **operate and debug** the factory pipeline in any child repo. To stand a new child up (labels, secrets, WIF, the PAT), see [`NEW-REPO-CHECKLIST.md`](NEW-REPO-CHECKLIST.md). For the multi-repo design, see [`SPEC.md`](SPEC.md). A child's own docs cover only what is specific to it; `-terraform` keeps its own runbook.
 
 > The factory is **built by hand**. The agent tasks must never edit `.github/`, `.pre-commit-config.yaml`, `.config/` or `CODING_STANDARDS.md`; implement and review runs enforce this with the hub's `protected-paths` check before pushing. So every change in this runbook is a hand-authored PR through branch protection.
+>
+> `pyproject.toml` stays editable, because agents change dependencies there, but its **brake settings** don't: coverage, pytest, ruff, mypy, import-linter, vulture and test conventions. Before pushing, implement and review runs compare those settings between the commit the agent started from and its last commit with the hub's `brake-settings` check, and refuse any difference except a higher coverage floor (`fail_under`).
 
 ---
 
@@ -76,6 +78,8 @@ Two keyless or scoped token mechanisms, worth knowing when debugging a run. Sett
 
 ---
 
+**Assess a Python repo's tests:** in an implement or review run, or in the hub, `uv run mutation-run` gives the **mutation score** of the lines the branch changed, committed or not, and lists each surviving **mutant**. Add `--all` for the whole repo, which can take minutes (over 15 for the hub). In your own checkout of a child repo, run `uvx --python .venv/bin/python --from git+https://github.com/EduardBargues/software-factory-example-home-repo@v0 mutation-run`. It works on a copy, so your files stay as they are, and it never blocks: it exits with 1 only when it cannot give a score ([ADR-0021](../adr/0021-mutation-score-measures-tests.md)).
+
 ## 5. Debugging
 
 **Where to look first:** the repo's **Actions** tab, in the failing workflow's run. `run-agent` streams the agent's steps live into a collapsed **agent steps** group: its reasoning text, each tool call (name and a short input) and whether it worked, with sub-agent steps indented and tokens redacted. Tool results are never printed, since the logs are public. On failure, it also prints the CLI's stderr and the final `result` event, redacted.
@@ -94,6 +98,8 @@ Two keyless or scoped token mechanisms, worth knowing when debugging a run. Sett
 | `pip` / `pip-audit` / pre-commit install 401 | a token-gated private index in the machine's pip config | `PIP_CONFIG_FILE` points at public PyPI (`.config/pip/pip.conf`) |
 | a stage silently didn't run | `GITHUB_TOKEN` applied the label instead of `FACTORY_PAT` | apply triggering labels with `FACTORY_PAT` |
 | implement or review fails with "touch the factory's protected paths" | the agent's commits changed `.github/`, `.pre-commit-config.yaml`, `.config/` or `CODING_STANDARDS.md`; nothing was pushed | make that change by hand in its own PR, then re-run the stage |
+| implement or review fails with "change brake settings in pyproject.toml" | the agent's commits added, changed or removed the settings it names, or lowered the coverage floor; nothing was pushed | if the change is right, make it by hand in its own PR, then re-run the stage |
+| implement or review fails with "the brake settings check could not run" | the comparison itself failed, usually because `pyproject.toml` on the base commit is not valid TOML or `uv` failed; nothing was pushed | read the error in the run log, fix it, then re-run the stage |
 | a stage silently didn't run on a ticket | the ticket carries `sf:local` | the local factory owns it; remove `sf:local` to hand it to the cloud |
 
 ---

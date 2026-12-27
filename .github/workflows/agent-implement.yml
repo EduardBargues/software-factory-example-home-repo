@@ -123,6 +123,8 @@ jobs:
           done
           pre-commit install --install-hooks
 
+      - uses: EduardBargues/software-factory-example-home-repo/.github/actions/install-mutation-run@v0
+
       - name: Stage the ticket as data
         env:
           ISSUE_TITLE: ${{ github.event.issue.title }}
@@ -164,6 +166,13 @@ jobs:
       - name: Refuse changes to protected paths
         id: protected
         uses: EduardBargues/software-factory-example-home-repo/.github/actions/protected-paths@v0
+        with:
+          base: ${{ env.BASE_SHA }}
+
+      - name: Refuse changes to brake settings
+        id: settings
+        if: ${{ !cancelled() && steps.protected.outcome != 'skipped' }}
+        uses: EduardBargues/software-factory-example-home-repo/.github/actions/brake-settings@v0
         with:
           base: ${{ env.BASE_SHA }}
 
@@ -210,17 +219,22 @@ jobs:
         env:
           PR_URL: ${{ steps.pr.outputs.pr_url }}
           PROTECTED_PATHS_FILE: ${{ steps.protected.outputs.paths-file }}
+          BRAKE_SETTINGS_FILE: ${{ steps.settings.outputs.settings-file }}
         with:
           script: |
             const fs = require("fs");
             const url = process.env.PR_URL;
-            const file = process.env.PROTECTED_PATHS_FILE;
-            const touched = file && fs.existsSync(file)
-              ? fs.readFileSync(file, "utf8").split("\n").filter(Boolean)
-              : [];
-            const refused = touched.length
-              ? ` It refused to push because the agent's commits touch the factory's protected paths: ${touched.map((p) => `\`${p}\``).join(", ")}.`
-              : "";
+            const refusal = (did, file) => {
+              const named = file && fs.existsSync(file)
+                ? fs.readFileSync(file, "utf8").split("\n").filter(Boolean)
+                : [];
+              return named.length
+                ? ` It refused to push because the agent's commits ${did}: ${named.map((n) => `\`${n}\``).join(", ")}.`
+                : "";
+            };
+            const refused =
+              refusal("touch the factory's protected paths", process.env.PROTECTED_PATHS_FILE) +
+              refusal("change brake settings in `pyproject.toml`", process.env.BRAKE_SETTINGS_FILE);
             const body = url
               ? `Opened a draft PR: ${url}`
               : `_The implement run did not open a PR.${refused} See this run's Actions logs._`;

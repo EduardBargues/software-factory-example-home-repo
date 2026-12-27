@@ -3,31 +3,35 @@ import subprocess
 from pathlib import Path
 
 
-def git(*args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(["git", *args], capture_output=True, text=True, check=False)
+def git(*args: str, cwd: Path | None = None) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(["git", *args], capture_output=True, text=True, check=False, cwd=cwd)
 
 
-def default_branch() -> str | None:
+def default_branch(cwd: Path | None = None) -> str | None:
     candidates = []
     if pr_base := os.environ.get("GITHUB_BASE_REF"):
         candidates.append(f"origin/{pr_base}")
     if origin_head := git(
-        "symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD"
+        "symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD", cwd=cwd
     ).stdout.strip():
         candidates.append(origin_head)
     candidates += ["origin/main", "origin/master"]
     for ref in candidates:
-        if git("rev-parse", "--verify", "-q", f"{ref}^{{commit}}").returncode == 0:
+        if git("rev-parse", "--verify", "-q", f"{ref}^{{commit}}", cwd=cwd).returncode == 0:
             return ref
     return None
 
 
-def merge_base() -> str:
-    if branch := default_branch():
-        found = git("merge-base", "HEAD", branch)
+def known_merge_base(cwd: Path | None = None) -> str | None:
+    if branch := default_branch(cwd):
+        found = git("merge-base", "HEAD", branch, cwd=cwd)
         if found.returncode == 0 and found.stdout.strip():
             return found.stdout.strip()
-    return "HEAD"
+    return None
+
+
+def merge_base() -> str:
+    return known_merge_base() or "HEAD"
 
 
 def text_at(ref: str, path: Path) -> str | None:

@@ -17,7 +17,7 @@ import {
   hubSkills,
   provisionSandbox,
 } from "./sandbox-provisioning.ts";
-import { protectedPathsTouched } from "./protected-paths.ts";
+import { pushRefusal } from "./protected-paths.ts";
 
 const SETTINGS = settingsOrExit("implement");
 const STACK = "python";
@@ -202,13 +202,9 @@ if (commits.length === 0) {
   console.error("[implement] the agent produced NO commits — nothing to push. Aborting.");
   process.exit(1);
 }
-const touched = protectedPathsTouched(join(HERE, ".."), REPO_ROOT, baseSha, BRANCH);
-if (touched.length > 0) {
-  console.error(
-    "[implement] the agent's commits touch the factory's protected paths — refusing to push:\n" +
-      touched.map((p) => `  - ${p}\n`).join("") +
-      `  The commit(s) stay on the local branch ${BRANCH} only. Nothing was pushed, no PR was opened.`,
-  );
+const refusal = pushRefusal(REPO_ROOT, baseSha, BRANCH);
+if (refusal) {
+  console.error(`[implement] ${refusal}, no PR was opened.`);
   process.exit(1);
 }
 
