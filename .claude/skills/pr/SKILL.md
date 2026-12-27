@@ -163,6 +163,15 @@ Screenshots are S-tier - when the environment is set up for it and the change is
 
 Execution-based evidence is A-tier. Test results, console output. Show the exact test that now fails and passes, using pseudocode.
 
+When the change touches Python code, add the **mutation score** from the `tdd` skill's "Grading the tests":
+
+```markdown
+- **Mutation score:** 80% (8 of 10 mutants caught); 1 more caught by a test added since
+  **Left:** `src/bot/poll.py:42` only rewords a log message
+```
+
+Give one reason per surviving mutant left; group survivors that share one. When the grading was skipped, write `**Mutation score:** skipped, <reason>`.
+
 ### Merge Danger
 
 Describe whether it's a one-way or two-way door. You can walk back through two-way doors, but not one-way doors. A PR that is cheap to roll back is lower risk. Changes that involve destructive actions or hard-to-reverse decisions are one-way doors.
