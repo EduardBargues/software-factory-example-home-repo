@@ -135,3 +135,10 @@ def test_when_the_changed_engine_file_is_not_tracked_yet(scenario: Scenario) -> 
     result = when.the_changes_are_graded(scenario)
     then.it_listed_the_untracked_engine_file_as_run_by_no_test(result)
     then.the_working_tree_was_unchanged(scenario)
+
+
+def test_when_an_engine_mutant_stops_the_test_file_from_loading(scenario: Scenario) -> None:
+    given.a_changed_engine_constant_checked_when_it_loads(scenario)
+    result = when.the_changes_are_graded(scenario)
+    then.it_caught(result, mutants=1)
+    then.the_working_tree_was_unchanged(scenario)

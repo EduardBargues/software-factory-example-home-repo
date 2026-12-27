@@ -220,6 +220,20 @@ class _Given:
         )
         scenario.commit()
 
+    def a_changed_engine_constant_checked_when_it_loads(self, scenario: Scenario) -> None:
+        self._an_engine_on_a_branch(
+            scenario,
+            price=(
+                "const checked = (price: number) => {\n"
+                "  if (price !== 26) throw new Error();\n  return price;\n};\n"
+                "export const total = checked(5 + 5);\n"
+            ),
+            test="assert.equal(total, 26)",
+        )
+        text = ENGINE_PRICE.read_text(encoding="utf-8")
+        ENGINE_PRICE.write_text(text.replace("5 + 5", "5 + 21"), encoding="utf-8")
+        scenario.commit()
+
     def an_untracked_engine_file_no_test_runs(self, scenario: Scenario) -> None:
         self._an_engine_on_a_branch(scenario, test="assert.equal(total(100), 105)")
         scenario.write({str(ENGINE_STOCK): ENGINE_REFUND})
@@ -382,6 +396,9 @@ class _Then:
 
     def it_listed_the_added_engine_function_as_run_by_no_test(self, result: Result) -> None:
         self._it_listed_a_function_run_by_no_test(result, ENGINE_PRICE, first_line=5)
+
+    def it_caught(self, result: Result, *, mutants: int) -> None:
+        assert result == Graded(caught=mutants, survivors=())
 
     def it_listed_the_untracked_engine_file_as_run_by_no_test(self, result: Result) -> None:
         self._it_listed_a_function_run_by_no_test(result, ENGINE_STOCK, first_line=1)

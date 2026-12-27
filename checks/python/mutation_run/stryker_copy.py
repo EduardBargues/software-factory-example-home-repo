@@ -15,6 +15,7 @@ TESTS_FAILED = "There were failed tests in the initial test run"
 STATUSES = {
     "Killed": "killed",
     "Timeout": "timeout",
+    "RuntimeError": "killed",
     "Survived": "survived",
     "NoCoverage": "no tests",
 }
