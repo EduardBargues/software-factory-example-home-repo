@@ -17,7 +17,6 @@ FAKES = f"{TESTS}.fakes"
 COMPOSITION_ROOT = "__main__.py"
 DSL_FILE = re.compile(r"(^|_)dsl\.py$")
 TEST_CODE = re.compile(r"(^|/)tests/|(^|/)(test_[^/]*|conftest|([^/]*_)?dsl)\.py$")
-NOT_BEHIND = (INTERFACE_FILE, "__init__.py")
 
 
 def python_files() -> dict[Path, ast.Module]:
@@ -101,7 +100,7 @@ def check_shape(interface: Path, files: dict[Path, ast.Module]) -> Iterator[str]
         logic_in(tree)
         for path, tree in files.items()
         if path.is_relative_to(folder)
-        and path.name not in NOT_BEHIND
+        and path.name != INTERFACE_FILE
         and not is_composition_root(path, tree)
         and not TEST_CODE.search(path.relative_to(folder).as_posix())
     )
