@@ -71,6 +71,7 @@ jobs:
             });
 
   implement:
+    name: "implement #${{ github.event.issue.number }}"
     needs: gate
     if: needs.gate.outputs.proceed == 'true'
     runs-on: ubuntu-latest
