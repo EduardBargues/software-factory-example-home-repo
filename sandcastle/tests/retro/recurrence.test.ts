@@ -39,6 +39,11 @@ test("when a proposal that isn't worth building was seen before, its evidence is
   });
   await when.the_report_is_filed(scenario);
   then.the_sub_issues_were_filed(scenario, [], { recurred: [{ repo: "acme/shop", number: 50 }] });
+  then.github_was_written_in_order(scenario, [
+    "created acme/shop#100",
+    "commented on acme/shop#50",
+    "rewrote acme/shop#100",
+  ]);
   then.the_retro_ticket_listed(scenario, [
     "### Worth building",
     "None worth building.",

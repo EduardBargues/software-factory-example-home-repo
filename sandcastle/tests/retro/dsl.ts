@@ -275,7 +275,7 @@ export const outcome = {
       github.issues
         .filter(({ number }) => number > RETRO_TICKET)
         .map(({ repo, title, labels, parent }) => ({ repo, title, labels, parent })),
-      subIssues.map((expected) => ({ ...expected, parent: `${PR_REPO}#100` })),
+      subIssues.map((expected) => ({ ...expected, parent: `${PR_REPO}#${RETRO_TICKET}` })),
     );
   },
 
