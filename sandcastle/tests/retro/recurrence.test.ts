@@ -87,3 +87,24 @@ test("when the open sub-issues can't be read, nothing is filed", async (t) => {
   await when.the_report_is_filed(scenario);
   then.nothing_was_filed(scenario, "403 Resource not accessible by personal access token");
 });
+
+test("when a proposal matches the last of more than a hundred open sub-issues, it is still seen before", async (t) => {
+  const scenario = given.a_report_to_file(t, "One catch, again.");
+  given.open_sub_issues(scenario, { count: 101 });
+  given.a_proposal(scenario, { title: "Catch 101" });
+  await when.the_report_is_filed(scenario);
+  then.only_these_recurred(scenario, [{ repo: "acme/shop", number: 101 }]);
+});
+
+test("when only a pull request matches, a new sub-issue is filed", async (t) => {
+  const scenario = given.a_report_to_file(t, "One catch.");
+  given.an_open_pull_request(scenario, {
+    repo: "acme/shop",
+    number: 50,
+    title: "Lint bans bare except",
+  });
+  given.a_proposal(scenario, { title: "Lint bans bare except" });
+  await when.the_report_is_filed(scenario);
+  then.the_sub_issues_were_filed(scenario, [{ repo: "acme/shop", number: 101 }]);
+  then.nothing_was_commented(scenario);
+});

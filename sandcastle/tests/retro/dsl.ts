@@ -156,6 +156,16 @@ export const given = {
     github.issues.push(newIssue({ labels: SUB_ISSUE_LABELS, ...issue }));
   },
 
+  open_sub_issues(scenario: FilingScenario, { count }: { count: number }): void {
+    for (let number = 1; number <= count; number++) {
+      given.an_open_sub_issue(scenario, { repo: PR_REPO, number, title: `Catch ${number}` });
+    }
+  },
+
+  an_open_pull_request({ github }: FilingScenario, pr: Existing): void {
+    github.issues.push(newIssue({ labels: SUB_ISSUE_LABELS, isPullRequest: true, ...pr }));
+  },
+
   a_closed_sub_issue(scenario: FilingScenario, issue: Existing): void {
     scenario.github.issues.push(newIssue({ labels: SUB_ISSUE_LABELS, state: "closed", ...issue }));
   },
@@ -276,6 +286,18 @@ export const outcome = {
         .filter(({ number }) => number > RETRO_TICKET)
         .map(({ repo, title, labels, parent }) => ({ repo, title, labels, parent })),
       subIssues.map((expected) => ({ ...expected, parent: `${PR_REPO}#${RETRO_TICKET}` })),
+    );
+  },
+
+  only_these_recurred(
+    { filing }: FilingScenario,
+    recurred: { repo: string; number: number }[],
+  ): void {
+    assert.equal(filing?.kind, "filed");
+    assert.deepEqual(filing.subIssues, []);
+    assert.deepEqual(
+      filing.recurred,
+      recurred.map(({ repo, number }) => filedIn(repo, number)),
     );
   },
 

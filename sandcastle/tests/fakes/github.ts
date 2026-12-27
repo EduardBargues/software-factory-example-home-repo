@@ -177,11 +177,17 @@ export function fakeGithub(t: TestContext, answers: readonly Action[]): FakeGith
       if (action === "GET issues") {
         const state = searchParams.get("state");
         const labels = searchParams.get("labels")?.split(",") ?? [];
+        const matching = github.issues
+          .filter((i) => i.repo === repo && i.state === state)
+          .filter((i) => labels.every((name) => i.labels.includes(name)));
+        const perPage = Number(searchParams.get("per_page") ?? 30);
+        const page = Number(searchParams.get("page") ?? 1);
+        const next = new URL(String(input));
+        next.searchParams.set("page", String(page + 1));
+        const hasNext = matching.length > page * perPage;
         return Response.json(
-          github.issues
-            .filter((i) => i.repo === repo && i.state === state)
-            .filter((i) => labels.every((name) => i.labels.includes(name)))
-            .map(answerFor),
+          matching.slice((page - 1) * perPage, page * perPage).map(answerFor),
+          hasNext ? { headers: { link: `<${next}>; rel="next"` } } : {},
         );
       }
       if (action === "POST issues") {
