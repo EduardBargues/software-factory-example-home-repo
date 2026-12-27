@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import {
   PROTECTED_AT_ANY_DEPTH,
   PROTECTED_BELOW_ROOT,
-  PROTECTED_PATHS,
+  PROTECTED_AT_ROOT,
   protectedOf,
   pushRefusal,
 } from "./protected-paths.ts";
@@ -116,7 +116,7 @@ test("the protected paths are the ones the protected-paths check guards", () => 
   );
   const listed = (name: string) =>
     new RegExp(`^${name}=\\(([^)]*)\\)`, "m").exec(script)?.[1]?.trim().split(/\s+/) ?? [];
-  assert.deepEqual(listed("at_root"), [...PROTECTED_PATHS]);
+  assert.deepEqual(listed("at_root"), [...PROTECTED_AT_ROOT]);
   assert.deepEqual(listed("at_any_depth"), [...PROTECTED_AT_ANY_DEPTH]);
   assert.deepEqual(listed("below_root"), [...PROTECTED_BELOW_ROOT]);
 });
