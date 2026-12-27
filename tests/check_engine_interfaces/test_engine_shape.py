@@ -67,6 +67,7 @@ def test_when_an_engine_interface_file_holds_anything_else(
         {"task-skills/task-skills.ts": ""},
         {"task-skills/task-skills.ts": 'export { run } from "../poll.ts";\n'},
         {"task-skills/dsl.ts": CODE, "task-skills/tests/read.test.ts": CODE},
+        {"poll.ts": CODE},
     ],
 )
 def test_when_an_engine_module_has_no_code_behind_its_interface(

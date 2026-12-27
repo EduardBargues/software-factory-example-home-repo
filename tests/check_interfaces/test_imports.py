@@ -177,3 +177,23 @@ def test_when_a_script_in_a_modules_folder_imports_past_its_interface(scenario: 
         "pkg/orders/cli.py:1: import the deep module only through 'pkg.orders.interface', "
         "not 'run' from 'pkg.orders.rules'",
     )
+
+
+def test_when_a_main_file_imports_past_its_own_interface_with_a_relative_import(
+    scenario: Scenario,
+) -> None:
+    given.two_deep_modules(scenario)
+    given.a_repo(scenario, files={"pkg/orders/__main__.py": "from .rules import run\n"})
+    when.the_check_runs(scenario)
+    then.it_reported_only(
+        scenario,
+        "pkg/orders/__main__.py:1: import the deep module only through 'pkg.orders.interface', "
+        "not 'run' from '.rules'",
+    )
+
+
+def test_when_the_repo_holds_files_that_are_not_python(scenario: Scenario) -> None:
+    given.two_deep_modules(scenario)
+    given.a_repo(scenario, files={"README.md": "from pkg.orders.rules import run, then:\n"})
+    when.the_check_runs(scenario)
+    then.it_passed(scenario)
