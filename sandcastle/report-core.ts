@@ -12,6 +12,8 @@ export type CheckerOptions = { repoRoot?: string | undefined; home?: string | un
 
 export type LeakOptions = CheckerOptions & { verbatim?: readonly string[] | undefined };
 
+const WHOLE_REPORT = "(report)";
+
 const LINE = "One plain line: no markdown headings, no HTML, no absolute or ~ paths.";
 
 export const text = (max: number, description: string) =>
@@ -41,7 +43,7 @@ function leakIn(v: string, { repoRoot, home }: LeakOptions): string[] {
 }
 
 export function leakErrors(v: unknown, opts: LeakOptions = {}, path = ""): string[] {
-  if (typeof v === "string") return leakIn(v, opts).map((e) => `${path}: ${e}`);
+  if (typeof v === "string") return leakIn(v, opts).map((e) => `${path || WHOLE_REPORT}: ${e}`);
   if (Array.isArray(v)) return v.flatMap((x: unknown, i) => leakErrors(x, opts, `${path}[${i}]`));
   if (isObj(v)) {
     return Object.entries(v)
@@ -53,7 +55,7 @@ export function leakErrors(v: unknown, opts: LeakOptions = {}, path = ""): strin
 
 const issuePath = (path: readonly PropertyKey[]): string =>
   path.map((k, i) => (typeof k === "number" ? `[${k}]` : `${i ? "." : ""}${String(k)}`)).join("") ||
-  "(report)";
+  WHOLE_REPORT;
 
 export const zodErrors = (error: z.ZodError): string[] =>
   error.issues.map((i) => `${issuePath(i.path)}: ${i.message}`);

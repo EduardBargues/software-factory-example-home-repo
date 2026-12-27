@@ -47,6 +47,13 @@ test("when the agent's output is not JSON, the report is invalid", () => {
   then.it_was_not_json(scenario);
 });
 
+test("when the whole output is one text with a local path, the errors name the report", () => {
+  const scenario = given.a_report("Clean cycle.");
+  given.the_agent_answers(scenario, '"see /Users/dev/notes"');
+  when.the_report_is_checked(scenario);
+  then.it_was_invalid_at(scenario, ["(report)", "(report)"]);
+});
+
 test("when fields are malformed, the report is invalid and names each one", () => {
   const scenario = given.a_report(" ");
   given.a_proposal(scenario, { title: "Layer", layer: "vibes" });
