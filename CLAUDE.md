@@ -10,7 +10,7 @@ Read these before proposing changes, and use their terms exactly:
 - [`docs/factory/SPEC.md`](docs/factory/SPEC.md) — the multi-repo design and scaffolding plan.
 - [`docs/factory/RUNBOOK.md`](docs/factory/RUNBOOK.md) — how to operate and debug a child repo's factory pipeline.
 - [`docs/factory/NEW-REPO-CHECKLIST.md`](docs/factory/NEW-REPO-CHECKLIST.md) — how to stand up a new factory child repo (labels, secrets, WIF, smoke test).
-- [`docs/factory/ticket-quality.md`](docs/factory/ticket-quality.md) — what a good **ticket** is: shape (tracer bullet), size (one behaviour; simplest-first), anatomy (the required parts), and the readiness ladder (drafted → ready-to-explore → ready-to-implement). Used when creating tickets (grilling, wayfinder, to-tickets) and enforced at the explore gate.
+- [`docs/factory/ticket-quality.md`](docs/factory/ticket-quality.md) — what a good **ticket** is: shape (tracer bullet), size (one behaviour; simplest-first), anatomy (the required parts), parent (every ticket serves a goal), and the readiness ladder (drafted → ready-to-explore → ready-to-implement). Used when creating tickets (grilling, wayfinder, to-tickets) and enforced at the explore gate.
 
 ## Navigation pointers
 
@@ -32,4 +32,5 @@ The local factory **engine** lives in [`sandcastle/`](sandcastle/) — hub-owned
 - Use subagents for exploration (reading another repo, mapping unfamiliar code) and for automated review; keep the main context for decisions and edits.
 - File issues in **each repo's own** GitHub Issues, not here.
 - A merged PR is done. Don't check what automation does next (closing the issue, moving `v0`, CI on `main`) unless asked.
+- Every ticket has a parent **goal** or **milestone**. When work is too small to deserve a goal, **fix now**: include it in the current work, or hand it off to a new session.
 - This iteration is Claude-only: steer with `CLAUDE.md`, not `AGENTS.md`. Genericising to `AGENTS.md` is a later iteration.

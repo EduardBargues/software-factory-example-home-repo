@@ -37,6 +37,10 @@ Canonical, repo-independent vocabulary for the factory. Shared across every repo
 
 ## Work units
 
+- **Goal** — an issue with no parent: what we want to achieve, why, and where it came from. It carries the impact, effort and **factory aspect** labels. It holds **milestones** and **tickets**, and closes when it is achieved. A spec or a wayfinder map is a goal unless it sits under another one. A **retro** ticket is a goal too: improve the factory with what one **cycle** or session showed, its proposals being the **tickets**. _Avoid: epic, initiative, objective._
+- **Milestone** — a **goal**'s sub-issue that is itself split into **tickets**: one step towards the goal. Its body says precisely what to do; the why stays in the goal, and labels are optional. A small goal needs no milestones and holds its tickets directly. _Avoid: phase, sub-goal, GitHub's Milestones feature._
+- **Ticket** — one behaviour a **cycle** can build. It always has a parent: a **goal** or a **milestone**. Work too small to deserve a goal gets a **fix now** instead. _Avoid: issue (the GitHub object it lives in)._
+- **Fix now** — work too small to deserve a **goal**, done without a **ticket**: inside the work in progress, or in a new session through a handoff. _Avoid: one-off ticket, chore._
 - **Task** — a kind of work the factory performs, defined once and run many times (a GitHub Actions workflow): explore, implement, review, retro, deploy. _Avoid: job, workflow (in prose), action._
 - **Trigger** — the event that starts a run: a label change, a clock, or another run.
 - **Run** — one execution of a task on one runner, from trigger to finish, treated as a black box. A run never waits for a human. _Avoid: session._
@@ -71,7 +75,7 @@ A PR moves **draft → in review → merged by the factory**, **ready for human 
 ## Feedback loop
 
 - **Retro (`/retro`)** — the task that audits an interactive session or a ticket's **cycle** (explore → implement → review, ending when the PR is merged or closed, or earlier when explore's verdict is not `easy-call`) and ends in a **retro report**: every finding as a proposal naming the cheapest layer where a change would have caught it, ranked by impact over effort (ADR-0016).
-- **Factory aspect (`factory-aspect:*`)** — a quality of the factory that a factory ticket improves: `autonomy` (needs the human less), `quality` (more correct changes), `reliability` (fewer failed, timed-out or stuck runs), `speed` (shorter cycles), `cost` (fewer tokens or dollars), `security` (resists leaks, injection and excess permissions), `legibility` (easier for the human to understand). A ticket carries every aspect it improves; product tickets carry none. _Avoid: category, area, theme._
+- **Factory aspect (`factory-aspect:*`)** — a quality of the factory that a **goal** improves: `autonomy` (needs the human less), `quality` (more correct changes), `reliability` (fewer failed, timed-out or stuck runs), `speed` (shorter cycles), `cost` (fewer tokens or dollars), `security` (resists leaks, injection and excess permissions), `legibility` (easier for the human to understand). A factory goal carries every aspect it improves; on its milestones and tickets they are optional, and product goals carry none. _Avoid: category, area, theme._
 - **Out-of-scope record** — the durable note, one per rejected idea, of what was rejected and why, with every ticket or retro proposal that asked for it. Explore and `/retro` read them so a rejected idea is not raised again. Not for things already built. _Avoid: wontfix list, rejection log._
 - **Lint baseline** — the committed per-file count of a lint rule's known violations. Counts may only go down, and any new violation fails. The lint rule ratchet works it down to zero. _Avoid: allowlist, ignore file._
 - **Ratchet list** — the committed list of files that don't follow a new rule yet. The rule's check skips them, and entries may only be removed. _Avoid: allowlist, ignore file._

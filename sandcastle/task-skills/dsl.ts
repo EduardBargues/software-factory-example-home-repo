@@ -12,7 +12,9 @@ const REPORT_FIELDS: Record<string, string[]> = {
   review: `fixed path note left kind spec spec.criteria criterion met evidence verdict
     verdict.reason`.split(/\s+/),
   retro: `summary proposals title layer repo problem evidence cites happened change paths impact
-    impact.level impact.reason effort effort.size effort.reason worth_a_ticket`.split(/\s+/),
+    impact.level impact.reason effort effort.size effort.reason aspects worth_a_ticket`.split(
+    /\s+/,
+  ),
 };
 
 type Scenario = {

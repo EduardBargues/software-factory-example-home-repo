@@ -60,6 +60,7 @@ Each part below is a field of the retro report schema; use these names exactly. 
   - `paths`: the repo-relative files or directories the change touches (one to ten).
   - `impact`: `impact.level` (`low`, `medium` or `high`) and `impact.reason`, the priced saving and the trade-off.
   - `effort`: `effort.size` (`S`, `M` or `L`) and `effort.reason`, one line on why.
+  - `aspects`: every factory aspect the change improves: `autonomy` (needs the human less), `quality` (more correct changes), `reliability` (fewer failed, timed-out or stuck runs), `speed` (shorter cycles), `cost` (fewer tokens or dollars), `security` (resists leaks, injection and excess permissions) or `legibility` (easier for the human to understand).
   - `worth_a_ticket`: whether the saving clearly outweighs the trade-off.
 
 Proposals rank by impact over effort: those worth building first, then higher impact per unit of effort (`low`/`medium`/`high` = 1/2/3, `S`/`M`/`L` = 1/2/3), ties to the higher impact. The rest follow under "Not worth building".
@@ -70,7 +71,7 @@ Done when every candidate from step 2 is a proposal with every field filled.
 
 ## 5. Return it
 
-- **By hand**: print the report as markdown: the `summary`, then the ranked proposals under "Worth building" (or "None worth building." when none is) and "Not worth building", each with its title, impact and effort on one line, then its layer, repo, problem, evidence, change and paths.
+- **By hand**: print the report as markdown: the `summary`, then the ranked proposals under "Worth building" (or "None worth building." when none is) and "Not worth building", each with its title, impact and effort on one line, then its layer, repo, problem, evidence, change, paths and aspects.
 - **In the factory**: return it in the form the factory asks for (its structured output). The runner validates and ranks it.
 
 ## Reference
