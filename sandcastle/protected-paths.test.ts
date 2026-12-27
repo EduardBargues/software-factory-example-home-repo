@@ -1,42 +1,68 @@
-import { test } from "node:test";
+import { type TestContext, test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-  type Check,
-  PROTECTED_PATHS,
-  protectedOf,
-  protectedPathsTouched,
-  pushRefusal,
-} from "./protected-paths.ts";
+import { PROTECTED_PATHS, protectedOf, pushRefusal } from "./protected-paths.ts";
 
-const failing =
-  (status: number, stdout: string): Check =>
-  () => {
-    throw Object.assign(new Error("exit"), { status, stdout });
-  };
+const hubRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 
-test("a passing check touches nothing", () => {
-  const calls: string[][] = [];
-  const check: Check = (...args) => {
-    calls.push(args);
-    return "";
+for (const name of Object.keys(process.env)) {
+  if (name.startsWith("GIT_")) delete process.env[name];
+}
+
+function agentCommits(t: TestContext, files: Record<string, string>) {
+  const repoRoot = mkdtempSync(join(tmpdir(), "push-refusal-"));
+  t.after(() => rmSync(repoRoot, { recursive: true, force: true }));
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: repoRoot });
+  const commit = (changed: Record<string, string>) => {
+    for (const [name, text] of Object.entries(changed)) {
+      mkdirSync(dirname(join(repoRoot, name)), { recursive: true });
+      writeFileSync(join(repoRoot, name), text);
+    }
+    git("add", "--all");
+    git("commit", "--quiet", "-m", "change");
   };
-  assert.deepEqual(protectedPathsTouched("/hub", "/repo", "b", "h", check), []);
-  assert.deepEqual(calls, [["/hub/.github/actions/protected-paths/check.sh", "b", "h", "/repo"]]);
+  git("init", "--quiet");
+  git("config", "user.name", "t");
+  git("config", "user.email", "t@example.invalid");
+  git("config", "core.hooksPath", "/dev/null");
+  git("config", "commit.gpgsign", "false");
+  commit({ "pyproject.toml": "[tool.mypy]\nstrict = true\n" });
+  commit(files);
+  return repoRoot;
+}
+
+test("commits that touch no brake can be pushed", (t) => {
+  assert.equal(
+    pushRefusal(agentCommits(t, { "src/app.py": "x = 1\n" }), "HEAD~1", "HEAD"),
+    undefined,
+  );
 });
 
-test("a failing check names the protected paths", () => {
-  const check = failing(1, ".github/x.yml\nCODING_STANDARDS.md\n");
-  assert.deepEqual(protectedPathsTouched("/hub", "/repo", "b", "h", check), [
-    ".github/x.yml",
-    "CODING_STANDARDS.md",
-  ]);
+test("commits that touch protected paths and change brake settings are refused, naming both", (t) => {
+  const repoRoot = agentCommits(t, {
+    ".github/x.yml": "x\n",
+    "pyproject.toml": "[tool.mypy]\nstrict = false\n",
+  });
+  assert.equal(
+    pushRefusal(repoRoot, "HEAD~1", "HEAD"),
+    "the agent's commits touch the factory's protected paths — refusing to push:\n" +
+      "  - .github/x.yml\n" +
+      "the agent's commits change brake settings in pyproject.toml — refusing to push:\n" +
+      "  - tool.mypy.strict\n" +
+      "  The commit(s) stay on the local branch HEAD only. Nothing was pushed",
+  );
 });
 
-test("a check that cannot run throws", () => {
-  assert.throws(() => protectedPathsTouched("/hub", "/repo", "b", "h", failing(128, "")));
+test("commits that can't be compared throw, saying why", (t) => {
+  const repoRoot = agentCommits(t, { "src/app.py": "x = 1\n" });
+  assert.throws(
+    () => pushRefusal(repoRoot, "gone", "HEAD"),
+    /the protected-paths check could not run, so nothing was pushed: [^]*gone/,
+  );
 });
 
 test("protectedOf keeps only the paths under a protected root", () => {
@@ -66,71 +92,10 @@ test("protectedOf keeps only the paths under a protected root", () => {
 });
 
 test("the protected roots are the ones the protected-paths check guards", () => {
-  const hub = dirname(dirname(fileURLToPath(import.meta.url)));
   const script = readFileSync(
-    join(hub, ".github", "actions", "protected-paths", "check.sh"),
+    join(hubRoot, ".github", "actions", "protected-paths", "check.sh"),
     "utf8",
   );
   const guarded = /-- \\\n\s*(.+?) \| sort/.exec(script)?.[1]?.split(/\s+/) ?? [];
   assert.deepEqual(guarded, [...PROTECTED_PATHS]);
-});
-
-test("the hub's own check runs, and commits that touch nothing pass", () => {
-  const hub = dirname(dirname(fileURLToPath(import.meta.url)));
-  assert.deepEqual(protectedPathsTouched(hub, hub, "HEAD", "HEAD"), []);
-});
-
-const checks =
-  (answers: { "protected-paths"?: Check; "brake-settings"?: Check }): Check =>
-  (script, ...rest) => {
-    const answer = script.includes("/brake-settings/")
-      ? answers["brake-settings"]
-      : answers["protected-paths"];
-    return answer ? answer(script, ...rest) : "";
-  };
-
-test("commits that pass both checks can be pushed", () => {
-  const scripts: string[] = [];
-  const check: Check = (script) => {
-    scripts.push(script);
-    return "";
-  };
-  assert.equal(pushRefusal("/hub", "/repo", "b", "h", check), undefined);
-  assert.deepEqual(scripts, [
-    "/hub/.github/actions/protected-paths/check.sh",
-    "/hub/.github/actions/brake-settings/check.sh",
-  ]);
-});
-
-test("changed brake settings refuse the push and are named", () => {
-  const check = checks({ "brake-settings": failing(1, "tool.mypy.strict\n") });
-  assert.equal(
-    pushRefusal("/hub", "/repo", "b", "h", check),
-    "the agent's commits change brake settings in pyproject.toml — refusing to push:\n" +
-      "  - tool.mypy.strict\n",
-  );
-});
-
-test("a push refused by both checks names everything", () => {
-  const check = checks({
-    "protected-paths": failing(1, ".github/x.yml\n"),
-    "brake-settings": failing(1, "tool.mypy.strict\n"),
-  });
-  assert.equal(
-    pushRefusal("/hub", "/repo", "b", "h", check),
-    "the agent's commits touch the factory's protected paths — refusing to push:\n" +
-      "  - .github/x.yml\n" +
-      "the agent's commits change brake settings in pyproject.toml — refusing to push:\n" +
-      "  - tool.mypy.strict\n",
-  );
-});
-
-test("a brake settings check that crashes without naming a setting throws", () => {
-  const check = checks({ "brake-settings": failing(1, "") });
-  assert.throws(() => pushRefusal("/hub", "/repo", "b", "h", check));
-});
-
-test("the hub's own checks run, and commits that change nothing can be pushed", () => {
-  const hub = dirname(dirname(fileURLToPath(import.meta.url)));
-  assert.equal(pushRefusal(hub, hub, "HEAD", "HEAD"), undefined);
 });

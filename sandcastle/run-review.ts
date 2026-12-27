@@ -241,14 +241,9 @@ if (result.preservedWorktreePath) {
 const newHead = gitTry(["rev-parse", headRefName]);
 const fixesMade = commits.length > 0 || (newHead !== null && newHead !== headSha);
 
-const refusal = fixesMade
-  ? pushRefusal(join(HERE, ".."), REPO_ROOT, headSha, headRefName)
-  : undefined;
+const refusal = fixesMade ? pushRefusal(REPO_ROOT, headSha, headRefName) : undefined;
 if (refusal) {
-  console.error(
-    `[review] PR #${number}: ${refusal}` +
-      `  The commit(s) stay on the local branch ${headRefName} only. Nothing was pushed, no comment, PR left as-is.`,
-  );
+  console.error(`[review] PR #${number}: ${refusal}, no comment, PR left as-is.`);
   process.exit(1);
 }
 

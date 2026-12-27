@@ -202,12 +202,9 @@ if (commits.length === 0) {
   console.error("[implement] the agent produced NO commits — nothing to push. Aborting.");
   process.exit(1);
 }
-const refusal = pushRefusal(join(HERE, ".."), REPO_ROOT, baseSha, BRANCH);
+const refusal = pushRefusal(REPO_ROOT, baseSha, BRANCH);
 if (refusal) {
-  console.error(
-    `[implement] ${refusal}` +
-      `  The commit(s) stay on the local branch ${BRANCH} only. Nothing was pushed, no PR was opened.`,
-  );
+  console.error(`[implement] ${refusal}, no PR was opened.`);
   process.exit(1);
 }
 
