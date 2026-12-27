@@ -8,6 +8,7 @@ import type {
   RetroFilingResult,
   RetroOrigin,
   RetroProposal,
+  RetroRunEnd,
 } from "../../interface.ts";
 
 type Fields = Record<string, unknown>;
@@ -23,7 +24,6 @@ type FilingScenario = Scenario & {
   origin: RetroOrigin;
   github: FakeGithub;
   filing?: RetroFilingResult;
-  stopped?: unknown;
 };
 
 type Existing = { repo: string; number: number; title: string };
@@ -80,6 +80,11 @@ const filedIn = (repo: string, number: number): object => ({
   number,
   url: `https://github.com/${repo}/issues/${number}`,
 });
+
+const withoutRunEnd = ({ filing }: FilingScenario): object => {
+  const { runEnd: _, ...result } = filing ?? {};
+  return result;
+};
 
 const retroTicketIn = ({ github }: FilingScenario) =>
   github.issues.find(({ number }) => number === RETRO_TICKET);
@@ -144,8 +149,12 @@ export const given = {
     github.failures = ["refused"];
   },
 
-  github_refuses_the_first_sub_issue({ github }: FilingScenario): void {
-    github.failures = [null, null, "refused"];
+  github_refuses_request({ github }: FilingScenario, after: number): void {
+    github.failures = [...Array.from({ length: after }, () => null), "refused"];
+  },
+
+  github_times_out_on_request({ github }: FilingScenario, after: number): void {
+    github.failures = [...Array.from({ length: after }, () => null), "timeout"];
   },
 
   github_times_out_on_the_list({ github }: FilingScenario): void {
@@ -251,20 +260,14 @@ export const when = {
     );
   },
 
-  async the_report_is_filed_until_it_stops(scenario: FilingScenario): Promise<void> {
-    await when.the_report_is_filed(scenario).catch((stopped: unknown) => {
-      scenario.stopped = stopped;
-    });
-  },
-
   the_schema_is_requested(scenario: Scenario): void {
     scenario.world.schema = retroJsonSchema;
   },
 };
 
 export const outcome = {
-  the_retro_ticket_was_filed({ filing }: FilingScenario, number: number): void {
-    assert.deepEqual(filing, {
+  the_retro_ticket_was_filed(scenario: FilingScenario, number: number): void {
+    assert.deepEqual(withoutRunEnd(scenario), {
       kind: "filed",
       ticket: filedIn(PR_REPO, number),
       subIssues: [],
@@ -273,11 +276,11 @@ export const outcome = {
   },
 
   the_sub_issues_were_filed(
-    { filing }: FilingScenario,
+    scenario: FilingScenario,
     subIssues: { repo: string; number: number }[],
     { recurred = [] }: { recurred?: { repo: string; number: number }[] } = {},
   ): void {
-    assert.deepEqual(filing, {
+    assert.deepEqual(withoutRunEnd(scenario), {
       kind: "filed",
       ticket: filedIn(PR_REPO, RETRO_TICKET),
       subIssues: subIssues.map(({ repo, number }) => filedIn(repo, number)),
@@ -330,9 +333,19 @@ export const outcome = {
     );
   },
 
-  filing_stopped({ stopped }: FilingScenario, reason: string): void {
-    assert.ok(stopped instanceof Error);
-    assert.equal(stopped.message, reason);
+  filing_stopped(
+    scenario: FilingScenario,
+    expected: { posted: string[]; maybePosted: string | null; reason: string },
+  ): void {
+    assert.deepEqual(withoutRunEnd(scenario), {
+      kind: "partly-filed",
+      ticket: filedIn(PR_REPO, RETRO_TICKET),
+      ...expected,
+    });
+  },
+
+  the_run_summary_said({ filing }: FilingScenario, runEnd: RetroRunEnd): void {
+    assert.deepEqual(filing?.runEnd, runEnd);
   },
 
   github_was_written_in_order({ github }: FilingScenario, expected: string[]): void {
@@ -357,13 +370,13 @@ export const outcome = {
     for (const text of texts) assert.ok(body?.includes(text), text);
   },
 
-  nothing_was_filed({ filing, github }: FilingScenario, reason: string): void {
-    assert.deepEqual(filing, { kind: "not-filed", maybePosted: null, reason });
-    assert.deepEqual(github.issues, []);
+  nothing_was_filed(scenario: FilingScenario, reason: string): void {
+    assert.deepEqual(withoutRunEnd(scenario), { kind: "not-filed", maybePosted: null, reason });
+    assert.deepEqual(scenario.github.issues, []);
   },
 
-  it_may_have_been_filed({ filing }: FilingScenario, title: string, reason: string): void {
-    assert.deepEqual(filing, { kind: "not-filed", maybePosted: title, reason });
+  it_may_have_been_filed(scenario: FilingScenario, title: string, reason: string): void {
+    assert.deepEqual(withoutRunEnd(scenario), { kind: "not-filed", maybePosted: title, reason });
   },
 
   github_was_sent_the_create({ github }: FilingScenario, { times }: { times: number }): void {
