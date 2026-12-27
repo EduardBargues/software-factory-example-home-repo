@@ -6,7 +6,7 @@ from tests.workdir import Workdir
 GOOD = "def test_when_ok():\n    given.x()\n    when.y()\n    then.z()\n"
 
 
-PERMITTED_IMPORTS = (
+IMPORTS_WITHOUT_PRIVATE_NAMES = (
     "from pkg import __version__\nfrom tests.dsl import _scenario\nfrom .dsl import _helper\n"
 )
 
@@ -14,7 +14,11 @@ PERMITTED_IMPORTS = (
 def test_when_a_test_follows_the_conventions(workdir: Workdir) -> None:
     given.files(
         workdir,
-        {"tests/test_a.py": PERMITTED_IMPORTS + GOOD + "\n\ndef helper():\n    assert True\n"},
+        {
+            "tests/test_a.py": IMPORTS_WITHOUT_PRIVATE_NAMES
+            + GOOD
+            + "\n\ndef helper():\n    assert True\n"
+        },
     )
     when.the_check_runs(workdir, "tests/test_a.py")
     then.it_passed(workdir)
@@ -62,6 +66,8 @@ PACKAGE = {
         ("from pkg.orders import interface, pricing\n", "'pricing' from 'pkg.orders'"),
         ("from pkg import orders\n", "'orders' from 'pkg'"),
         ("import pkg.orders\n", "'pkg.orders'"),
+        ("from pkg.orders.pricing import *\n", "'*' from 'pkg.orders.pricing'"),
+        ("import pkg.orders.pricing as pricing\n", "'pkg.orders.pricing'"),
         ("from pkg.orders.interface_parts import x\n", "'x' from 'pkg.orders.interface_parts'"),
         ("from pkg.orders.parts.interface import x\n", "'x' from 'pkg.orders.parts.interface'"),
         ("def helper():\n    import pkg.orders.pricing\n", "'pkg.orders.pricing'"),
@@ -84,6 +90,7 @@ def test_when_a_test_imports_past_a_modules_interface(
         ("from pkg import config\n", "'config' from 'pkg'"),
         ("import pkg.config\n", "'pkg.config'"),
         ("import pkg\n", "'pkg'"),
+        ("from pkg import __version__\n", "'__version__' from 'pkg'"),
     ],
 )
 def test_when_a_test_imports_code_outside_every_module(
@@ -108,6 +115,19 @@ def test_when_the_package_sits_at_the_repo_root(workdir: Workdir) -> None:
     )
     when.the_check_runs(workdir, "tests/test_a.py")
     then.it_failed(workdir, saying=["only through 'pkg.orders.interface'"])
+
+
+def test_when_the_module_is_nested_deeper_in_the_package(workdir: Workdir) -> None:
+    given.files(
+        workdir,
+        {
+            "pkg/python/orders/interface.py": "",
+            "pkg/python/orders/pricing.py": "",
+            "tests/test_a.py": "from pkg.python.orders.pricing import total\n" + GOOD,
+        },
+    )
+    when.the_check_runs(workdir, "tests/test_a.py")
+    then.it_failed(workdir, saying=["only through 'pkg.python.orders.interface'"])
 
 
 def test_when_the_whole_package_is_one_module(workdir: Workdir) -> None:
@@ -178,3 +198,16 @@ def test_when_a_repo_still_declares_seams(workdir: Workdir) -> None:
     )
     when.the_check_runs(workdir, "tests/test_a.py")
     then.it_passed(workdir)
+
+
+def test_when_declared_seams_name_a_file_behind_an_interface(workdir: Workdir) -> None:
+    given.files(
+        workdir,
+        PACKAGE
+        | {
+            "pyproject.toml": '[tool.check-test-conventions]\nseams = ["pkg.orders.pricing"]\n',
+            "tests/test_a.py": "from pkg.orders.pricing import total\n" + GOOD,
+        },
+    )
+    when.the_check_runs(workdir, "tests/test_a.py")
+    then.it_failed(workdir, saying=["only through 'pkg.orders.interface'"])
