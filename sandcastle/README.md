@@ -196,7 +196,8 @@ ticket through the real loop: no labels → explore → implement → review →
 asserting each stage against GitHub state. It creates the ticket from a template in
 [`scripts/e2e-tickets/`](../scripts/e2e-tickets/) (the file name is the child repo), clones into
 `<workdir>`, and cleans up **only** what it created: closes its PR, deletes its ticket and clone.
-Run it after moving `v0`.
+It is manual and gates no **release** (ADR-0019): run it after merging an engine change, once the
+hub's CI has moved `v0`.
 
 ## Auth — a token in the environment, not your Keychain
 
