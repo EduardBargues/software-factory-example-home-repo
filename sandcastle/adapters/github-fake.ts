@@ -26,6 +26,7 @@ type FakeIssue = {
 export type FakeGithub = {
   fetch: typeof fetch;
   issues: FakeIssue[];
+  writes: { did: string; body?: string }[];
   sends: number;
   failures: Failure[];
   replacesTokenOnFailure: boolean;
@@ -94,6 +95,7 @@ export function fakeGithub(t: TestContext): FakeGithub {
   let tokens = 0;
   const github: FakeGithub = {
     issues: [],
+    writes: [],
     sends: 0,
     failures: [],
     replacesTokenOnFailure: false,
@@ -129,11 +131,13 @@ export function fakeGithub(t: TestContext): FakeGithub {
           const { title, body, labels } = sent;
           const next = FIRST_NUMBER + github.issues.length;
           github.issues.push({ repo, number: next, title, body, labels, parent: null });
+          github.writes.push({ did: `created ${repo}#${next}`, body });
           return Response.json(answerFor(repo, next), { status: 201 });
         }
         case "PATCH issue": {
           assert.ok(target, `GitHub's fake holds no issue ${pathname}`);
           Object.assign(target, sent);
+          github.writes.push({ did: `rewrote ${repo}#${target.number}`, body: sent.body });
           return Response.json(answerFor(repo, target.number));
         }
         case "POST issue/sub_issues": {
@@ -143,6 +147,7 @@ export function fakeGithub(t: TestContext): FakeGithub {
             `GitHub's fake can't link ${sent.sub_issue_id} at ${pathname}`,
           );
           child.parent = `${repo}#${target.number}`;
+          github.writes.push({ did: `linked ${child.repo}#${child.number}` });
           return Response.json(answerFor(repo, target.number), { status: 201 });
         }
         default:

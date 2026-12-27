@@ -222,6 +222,19 @@ export const outcome = {
     );
   },
 
+  github_was_written_in_order({ github }: FilingScenario, expected: string[]): void {
+    assert.deepEqual(
+      github.writes.map(({ did }) => did),
+      expected,
+    );
+  },
+
+  the_retro_ticket_began_without_a_list({ github }: FilingScenario, ...texts: string[]): void {
+    const body = github.writes[0]?.body ?? "";
+    for (const text of texts) assert.ok(body.includes(text), text);
+    assert.ok(!body.includes("## Proposals"), body);
+  },
+
   the_retro_ticket_was_labelled({ github }: FilingScenario, labels: string[]): void {
     assert.deepEqual(github.issues[0]?.labels, labels);
   },

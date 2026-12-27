@@ -115,3 +115,23 @@ test("when a proposal touches a protected path, it is filed for a human", async 
     '1. acme/shop#101 "CI runs the lint" — impact medium · effort S · for a human',
   ]);
 });
+
+test("when a report is filed, the retro ticket comes first, each sub-issue is linked at once and the list comes last", async (t) => {
+  const scenario = given.a_report_to_file(t, "Two catches.");
+  given.a_proposal(scenario, { title: "Lint bans bare except" });
+  given.a_proposal(scenario, { title: "Skill names the seam" });
+  await when.the_report_is_filed(scenario);
+  then.github_was_written_in_order(scenario, [
+    "created acme/shop#100",
+    "created acme/shop#101",
+    "linked acme/shop#101",
+    "created acme/shop#102",
+    "linked acme/shop#102",
+    "rewrote acme/shop#100",
+  ]);
+  then.the_retro_ticket_began_without_a_list(
+    scenario,
+    "- **Problem:** Two catches.",
+    "- PR: https://github.com/acme/shop/pull/9 (merged)",
+  );
+});
