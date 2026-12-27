@@ -229,7 +229,7 @@ stack's coding standards:
   however small. Every deep module has the same shape, so an agent never has to decide where
   the logic or the entry point goes.
 - **Keep the interface small.** The interface file exposes only the operations outside callers use, plus the
-  types they need. Each operation is a complete step a caller would name (stage, post), never a
+  types they need. Each operation is a complete use case a caller would name (stage, post), never a
   helper exposed for a test. Judge what it exposes, not its line count.
 - **Operations take typed requests**, never raw arguments (`argv`, unparsed text, loose strings).
 - **Parsing is its own operation, and it can refuse.** An input that makes no sense is refused there,
@@ -238,35 +238,39 @@ stack's coding standards:
 - **Scenarios come from the interface**: a value that makes no sense is a typing problem, not one more scenario.
 - **A composition root** (a runner script, a CLI) enters a deep module through its interface file, and only
   wires real dependencies into it.
-- **Shared code belongs to no deep module.** Code several of them use has no interface file, and any of
-  them may import it.
-- **A deep module holds one use case, made of steps.** Each factory task is one use case. The interface offers the
-  whole use case for local runs, and the steps the cloud calls.
-- **A use case never talks to a technology directly.** It calls an **adapter**, one per technology,
-  which takes and returns typed values, makes no decisions and never calls another adapter.
-- **`adapters/github.ts` reads its token again for each request**: `GH_TOKEN` when set, otherwise `gh auth token`.
-- **An adapter several deep modules use is shared code**, in `adapters/`. One that a single deep
-  module uses lives in its folder.
+- **Deep modules share no code** (ADR-0023). Each imports only its own files and third-party libraries, never
+  another deep module, and repeats what it needs. Only a composition root enters several, and it passes in
+  any value one module gets from another.
+- **One file per use case**, in `use-cases/`. The interface offers one operation for each and hands the request to
+  its file. The whole local run is a use case that calls the others in its module.
+- **A use case never talks to a technology directly.** It calls an **adapter**, one file per technology in the
+  module's `adapters/`, which takes and returns typed values, makes no decisions and never calls another adapter.
+- **The GitHub adapter reads its token again for each request**: `GH_TOKEN` when set, otherwise `gh auth token`.
+- **Fakes live in the module's DSL**, which answers only what its own scenarios need. There are no separate fake
+  files.
 
 Review enforces this for production code, and the two-file minimum, until an automated check does.
 
-The layout the migrations move towards, shown for retro. `local.ts`, `cloud.ts`, `retro.ts` and
-`stage.ts` don't exist yet;
-today each task has its own `run-*.ts` and `*-cli.ts`:
+The layout the migrations move towards, shown for retro. Today each task has its own `run-*.ts` and
+`*-cli.ts`, and the files that several tasks import at the engine's root (`errors.ts`, `gh.ts`, `report-core.ts` …)
+and in `adapters/` stay until the modules that use them have migrated:
 
 ```
 onboard.ts                  what a child's start.sh calls: setup, install, then local.ts
-local.ts                    runs a whole use case: local.ts retro 9 --post
-cloud.ts                    runs one step, for GitHub Actions: cloud.ts retro stage 9 …
-adapters/
-├ github.ts                 one file per technology, shared by the deep modules (GitHub through Octokit)
-└ github-fake.ts            GitHub's fake HTTP answers, imported only by DSLs
+local.ts                    runs a whole task: local.ts retro 9 --post
+cloud.ts                    runs one use case, for GitHub Actions: cloud.ts retro stage 9 …
 retro/
 ├ interface.ts              the interface: all that outside code may import
-├ retro.ts                  the use case: chains the steps
-├ stage.ts, file.ts         the steps, one file each
-├ report.ts                 the step that checks the report, and rules that touch no technology
-├ dsl.ts                    given / when / outcome (or several: <part>-dsl.ts)
+├ use-cases/
+│ ├ run.ts                  the whole local run: calls the other three
+│ ├ stage.ts                gathers a cycle for the agent
+│ ├ check.ts                checks the agent's report
+│ └ file.ts                 files the retro ticket and its sub-issues
+├ adapters/
+│ ├ github.ts               one file per technology, with only what retro needs
+│ └ claude.ts
+├ proposals.ts              rules that touch no technology
+├ dsl.ts                    given / when / outcome and the fakes (or several: <part>-dsl.ts)
 └ tests/<scenarios>.test.ts one or more files, named for what they cover
 ```
 
@@ -286,8 +290,8 @@ records two things:
 - **World**: everything that went outside (calls to `gh`, messages, stdout, exit code).
 - **State**: what the system stored (files and data).
 
-Each `then` helper reads only one of them; review enforces that split. Shared code has no tests of
-its own, adapters included: the deep modules' scenarios cover it. A composition root has none either.
+Each `then` helper reads only one of them; review enforces that split. Nothing behind an interface has tests of
+its own, adapters included: the module's scenarios cover it. A composition root has none either.
 
 `check-engine-test-conventions` enforces the mechanical rules on every engine test file:
 
