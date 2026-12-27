@@ -145,7 +145,6 @@ def test_when_the_check_cannot_read_a_line(scenario: Scenario) -> None:
     then.it_failed(scenario, saying=["sandcastle/poll.ts:2: the check can't read this line"])
 
 
-@pytest.mark.xfail(strict=True)
 @pytest.mark.parametrize(
     ("target", "shown"),
     [
