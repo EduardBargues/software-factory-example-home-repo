@@ -28,16 +28,40 @@ export type RetroFilingDependencies = { github: typeof fetch };
 
 export type FiledRetroIssue = { repo: string; number: number; url: string };
 
-export type RetroFilingResult =
+export type RetroRunEnd = { outcome: "report" | "failure"; detail: string; posted: boolean };
+
+export type RetroFilingResult = { runEnd: RetroRunEnd } & (
   | {
       kind: "filed";
       ticket: FiledRetroIssue;
       subIssues: FiledRetroIssue[];
       recurred: FiledRetroIssue[];
     }
-  | { kind: "not-filed"; maybePosted: string | null; reason: string };
+  | {
+      kind: "partly-filed";
+      ticket: FiledRetroIssue;
+      posted: string[];
+      maybePosted: string | null;
+      reason: string;
+    }
+  | { kind: "not-filed"; maybePosted: string | null; reason: string }
+);
 
 const filed = ({ repo, number, url }: CreatedIssue): FiledRetroIssue => ({ repo, number, url });
+
+const mayHaveBeenCreated = (maybePosted: string | null): string =>
+  maybePosted === null ? "" : `; may have been created: ${maybePosted}`;
+
+const notFiled = (reason: string, maybePosted: string | null): RetroFilingResult => ({
+  kind: "not-filed",
+  maybePosted,
+  reason,
+  runEnd: {
+    outcome: "failure",
+    detail: `filing failed: ${reason}${mayHaveBeenCreated(maybePosted)}`,
+    posted: false,
+  },
+});
 
 export async function fileRetroReport(
   { origin, summary, ranked }: RetroFilingRequest,
@@ -48,7 +72,7 @@ export async function fileRetroReport(
   for (const repo of new Set(ranked.map((proposal) => proposal.repo))) {
     const read = await openIssuesLabelled(repo, RETRO_LABEL, github);
     if (read.kind === "not-read") {
-      return { kind: "not-filed", maybePosted: null, reason: read.reason };
+      return notFiled(read.reason, null);
     }
     open.push(...read.issues.filter(isRetroSubIssue));
   }
@@ -58,8 +82,7 @@ export async function fileRetroReport(
   const unlisted = renderUnlistedTicket(filing);
   const creation = await createIssue(unlisted, github);
   if (creation.kind !== "created") {
-    const maybePosted = creation.kind === "maybe-created" ? unlisted.title : null;
-    return { kind: "not-filed", maybePosted, reason: creation.reason };
+    return notFiled(creation.reason, creation.kind === "maybe-created" ? unlisted.title : null);
   }
   const ticket = creation.issue;
 
@@ -92,5 +115,12 @@ export async function fileRetroReport(
     subIssues.push(filed(subIssue));
   }
   await rewriteIssue(ticket, renderRetroTicket(filing, listed).body, github);
-  return { kind: "filed", ticket: filed(ticket), subIssues, recurred };
+  const detail = `filed ${ticket.url} with ${subIssues.length} sub-issues, ${recurred.length} seen before`;
+  return {
+    kind: "filed",
+    ticket: filed(ticket),
+    subIssues,
+    recurred,
+    runEnd: { outcome: "report", detail, posted: true },
+  };
 }

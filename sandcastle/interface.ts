@@ -14,6 +14,7 @@ export type {
   RetroFilingResult,
   RetroFilingDependencies,
   RetroFilingRequest,
+  RetroRunEnd,
 } from "./use-cases/retro/file.ts";
 export { checkRetroReport, retroJsonSchema } from "./use-cases/retro/report.ts";
 export type {
