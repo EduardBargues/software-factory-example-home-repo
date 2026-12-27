@@ -95,6 +95,11 @@ class _Given:
         self._tax_is_added()
         scenario.commit()
 
+    def a_merged_line_no_test_checks(self, scenario: Scenario) -> None:
+        self._a_shop(scenario, test="total(100)")
+        self._tax_is_added()
+        scenario.commit()
+
     def an_uncommitted_line_no_test_checks(self, scenario: Scenario) -> None:
         self._a_shop_on_a_branch(scenario, test="total(100)")
         self._tax_is_added()
@@ -377,11 +382,16 @@ class _When:
     def the_whole_repo_is_graded(self, scenario: Scenario) -> Result:
         return self._graded_from_another_directory(scenario, "all")
 
-    def _graded_from_another_directory(self, scenario: Scenario, scope: Scope) -> Result:
+    def the_changes_since_a_commit_are_graded(self, scenario: Scenario, base: str) -> Result:
+        return self._graded_from_another_directory(scenario, "changes", base)
+
+    def _graded_from_another_directory(
+        self, scenario: Scenario, scope: Scope, base: str | None = None
+    ) -> Result:
         remember_working_tree(scenario)
         repo = Path.cwd()
         scenario.monkeypatch.chdir(scenario.tmp_path)
-        result = mutation_run(repo, scope)
+        result = mutation_run(repo, scope, base)
         scenario.monkeypatch.chdir(repo)
         return result
 

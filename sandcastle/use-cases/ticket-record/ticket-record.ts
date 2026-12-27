@@ -13,7 +13,15 @@ import {
 } from "../../adapters/github.ts";
 import type { Artifact, Job } from "../../adapters/github.ts";
 
-export type FinishedPr = { repo: string; number: number };
+export type FinishedPr = { repo: string; number: number; scores?: MeasuredScores };
+
+export type MeasuredScores = Partial<Record<keyof TestScores, string>>;
+
+export type TestScores = {
+  coverage: number | null;
+  mutation_score: number | null;
+  changed_mutation_score: number | null;
+};
 
 export type TaskNumbers = {
   runs: number;
@@ -24,7 +32,7 @@ export type TaskNumbers = {
   tokens: { input: number; output: number; cache_read: number; cache_creation: number };
 };
 
-export type TicketRecord = {
+export type TicketRecord = TestScores & {
   ticket: number;
   pr: number;
   outcome: "merged" | "closed";
@@ -56,6 +64,10 @@ export type RecordTicket = (
   pr: FinishedPr,
   dependencies: TicketRecordDependencies,
 ) => Promise<TicketRecording>;
+
+const notImplemented = (): never => {
+  throw new Error("not implemented");
+};
 
 const RECORDS = { branch: "metrics", path: "ticket-records.jsonl" };
 
@@ -136,6 +148,11 @@ const agentStarted = ({ steps }: Job, task: Task): boolean =>
 const hasFailed = (job: Job, task: Task): boolean =>
   FAILED.includes(job.conclusion ?? "") ||
   (job.conclusion === "cancelled" && agentStarted(job, task));
+
+const scoresOf = (scores: MeasuredScores | undefined): TestScores =>
+  scores
+    ? notImplemented()
+    : { coverage: null, mutation_score: null, changed_mutation_score: null };
 
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
@@ -265,6 +282,7 @@ const run: RecordTicket = async (pr, { github }) => {
     failed_runs: sum(Object.values(tasks).map(({ failed_runs }) => failed_runs)),
     agent_minutes: minutesOf(runs),
     cost_usd: dollarsOf(runs),
+    ...scoresOf(pr.scores),
     cost_complete: runs.length > 0 && expired.length === 0 && allCosted,
     tasks,
   };
