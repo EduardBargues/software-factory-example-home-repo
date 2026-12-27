@@ -307,8 +307,10 @@ step. So the code uses only erasable syntax (no `enum`, `namespace` or parameter
 and relative imports name the `.ts` file. Strict `tsc` (`tsconfig.json`, no emit) and the
 engine tests run as hub pre-commit hooks and in the hub's CI. TypeScript, `@types/node`
 and StrykerJS (the engine's half of `uv run mutation-run`) are dev dependencies: `bootstrap.ts`
-installs with `npm ci --omit=dev`, so no run ships them. To work on the engine, run `npm ci` in
-`sandcastle/` first so the hooks find `tsc`.
+installs with `npm ci --omit=dev`, so no run ships them. Run `npm ci` in `sandcastle/` before
+any hub commit: the hooks need `tsc`, and the hub's Python tests run StrykerJS. The `overrides` in
+`package.json` move StrykerJS's `glob` and `minimatch` to versions without known vulnerabilities;
+drop them once StrykerJS depends on fixed ones.
 
 The engine tests also measure line coverage, and `check-engine-coverage` compares it with
 `coverage-baseline.json`, which may only rise: the hook raises it when coverage improves, and a run
