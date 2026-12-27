@@ -271,8 +271,8 @@ import { given, when, outcome as then } from "../dsl.ts";
 ```
 
 Every engine test is a **scenario** that drives one deep module through its interface: **given** preconditions
-inside the system (future tense), **when** an external action through the interface (present), **then**
-assertions (past). **when → then** may repeat to assert an intermediate state. The DSL fakes only
+inside the system, **when** an external action through the interface, **then**
+assertions. **when → then** may repeat to assert an intermediate state. The DSL fakes only
 external dependencies (GitHub's API, `gh`, the `claude` CLI, `git`, the SDK), never our own code, and a scenario
 records two things:
 
