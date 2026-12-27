@@ -9,6 +9,33 @@ PROTECTED = {
     ".pre-commit-config.yaml": "repos: []\n",
     ".config/pip/pip.conf": "[global]\n",
     "CODING_STANDARDS.md": "# rules\n",
+    ".coveragerc": "[report]\n",
+    ".coveragerc.toml": "[tool.coverage.report]\n",
+    ".gitleaks.toml": "[extend]\n",
+    ".gitleaksignore": "x\n",
+    ".importlinter": "[importlinter]\n",
+    ".mypy.ini": "[mypy]\n",
+    "mypy.ini": "[mypy]\n",
+    ".pytest.ini": "[pytest]\n",
+    "pytest.ini": "[pytest]\n",
+    ".pytest.toml": "[pytest]\n",
+    "pytest.toml": "[pytest]\n",
+    "setup.cfg": "[mypy]\n",
+    "tox.ini": "[pytest]\n",
+    "zizmor.yml": "rules: {}\n",
+    "zizmor.yaml": "rules: {}\n",
+    ".ruff.toml": "[lint]\n",
+    "ruff.toml": "[lint]\n",
+    "src/pkg/.ruff.toml": "[lint]\n",
+    "src/pkg/ruff.toml": "[lint]\n",
+    ".shellcheckrc": "disable=all\n",
+    "shellcheckrc": "disable=all\n",
+    "scripts/.shellcheckrc": "disable=all\n",
+    "scripts/shellcheckrc": "disable=all\n",
+    ".gitattributes": "*.py -diff\n",
+    "src/.gitattributes": "*.py -diff\n",
+    "src/pyproject.toml": "[tool.ruff]\n",
+    "src/pkg/pyproject.toml": "[tool.ruff]\n",
 }
 
 
@@ -50,6 +77,20 @@ def test_when_a_later_commit_reverts_a_protected_change_it_still_fails(tmp_path:
     then.it_failed_naming(repo, ".pre-commit-config.yaml")
 
 
+def test_when_the_agent_adds_a_protected_path_in_a_merge_commit_it_fails(tmp_path: Path) -> None:
+    repo = given.a_repo(tmp_path, {})
+    given.the_agent_will_merge_adding(repo, {"ruff.toml": "[lint]\n"})
+    when.the_check_runs(repo)
+    then.it_failed_naming(repo, "ruff.toml")
+
+
+def test_when_the_agent_merges_only_app_code_it_passes(tmp_path: Path) -> None:
+    repo = given.a_repo(tmp_path, {})
+    given.the_agent_will_merge_adding(repo, {"src/app.py": "x = 1\n"})
+    when.the_check_runs(repo)
+    then.it_passed(repo)
+
+
 def test_when_the_agent_touches_several_protected_paths_it_names_them_all(tmp_path: Path) -> None:
     repo = given.a_repo(tmp_path, PROTECTED)
     given.the_agent_will_commit(repo, {"CODING_STANDARDS.md": "x\n", "src/app.py": "x = 1\n"})
@@ -74,6 +115,10 @@ def test_when_lookalike_paths_change_it_passes(tmp_path: Path) -> None:
             "src/.config/x.toml": "x\n",
             ".github-notes.md": "x\n",
             "docs/.pre-commit-config.yaml": "x\n",
+            "src/mypy.ini": "x\n",
+            "tests/pytest.ini": "x\n",
+            "src/my-ruff.toml": "x\n",
+            "pyproject.toml": "[project]\n",
         },
     )
     when.the_check_runs(repo)
