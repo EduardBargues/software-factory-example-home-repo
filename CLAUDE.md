@@ -31,4 +31,5 @@ The local factory **engine** lives in [`sandcastle/`](sandcastle/) — hub-owned
 - Look up every fact yourself (filesystem, `git`, `gh`). Bring decisions, not raw dumps.
 - Use subagents for exploration (reading another repo, mapping unfamiliar code) and for automated review; keep the main context for decisions and edits.
 - File issues in **each repo's own** GitHub Issues, not here.
+- A merged PR is done. Don't check what automation does next (closing the issue, moving `v0`, CI on `main`) unless asked.
 - This iteration is Claude-only: steer with `CLAUDE.md`, not `AGENTS.md`. Genericising to `AGENTS.md` is a later iteration.
