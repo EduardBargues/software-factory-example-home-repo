@@ -24,7 +24,13 @@ export type OpenIssuesRead =
   | { kind: "read"; issues: OpenIssue[] }
   | { kind: "not-read"; reason: string };
 
-export type Issue = { title: string; body: string; open: boolean; labels: string[] };
+export type Issue = {
+  title: string;
+  body: string;
+  open: boolean;
+  labels: string[];
+  createdAt: string;
+};
 
 export type ListedIssue = {
   number: number;
@@ -39,6 +45,16 @@ export type PullRef = { repo: string; number: number };
 export type Pull = { branch: string; merged: boolean; closedAt: string | null };
 
 export type Artifact = { name: string; runId: number; expired: boolean };
+
+export type WorkflowRun = { id: number; attempts: number; conclusion: string | null };
+
+export type Job = {
+  name: string;
+  attempt: number;
+  conclusion: string | null;
+  startedAt: string;
+  steps: { name: string; conclusion: string | null }[];
+};
 
 export type FileRef = { repo: string; branch: string; path: string };
 
@@ -236,8 +252,14 @@ export async function readIssue(
   const { rest } = octokitThrowingGithubErrors(fetch);
   const found = await rest.issues.get(at(issue)).catch(undefinedWhenNotFound);
   if (!found) return undefined;
-  const { title, body, state, labels } = found.data;
-  return { title, body: body ?? "", open: state === "open", labels: labels.map(nameOf) };
+  const { title, body, state, labels, created_at: createdAt } = found.data;
+  return {
+    title,
+    body: body ?? "",
+    open: state === "open",
+    labels: labels.map(nameOf),
+    createdAt,
+  };
 }
 
 export async function openBlockersOf(
@@ -330,6 +352,49 @@ export async function artifactsOf(
   return artifacts.flatMap(({ name, expired, workflow_run }) =>
     workflow_run?.id ? [{ name, expired, runId: workflow_run.id }] : [],
   );
+}
+
+export async function workflowRunsSince(
+  repo: string,
+  workflow: string,
+  since: Date,
+  fetch: typeof globalThis.fetch,
+): Promise<WorkflowRun[]> {
+  const octokit = octokitThrowingGithubErrors(fetch);
+  return octokit.paginate(
+    octokit.rest.actions.listWorkflowRuns,
+    { ...ownerAndName(repo), workflow_id: workflow, per_page: 100 },
+    ({ data }, done) => {
+      const recent = data.filter(({ created_at }) => Date.parse(created_at) >= since.getTime());
+      if (recent.length < data.length) done();
+      return recent.map(({ id, run_attempt, conclusion }) => ({
+        id,
+        attempts: run_attempt ?? 1,
+        conclusion,
+      }));
+    },
+  );
+}
+
+export async function jobsOf(
+  repo: string,
+  runId: number,
+  fetch: typeof globalThis.fetch,
+): Promise<Job[]> {
+  const octokit = octokitThrowingGithubErrors(fetch);
+  const jobs = await octokit.paginate(octokit.rest.actions.listJobsForWorkflowRun, {
+    ...ownerAndName(repo),
+    run_id: runId,
+    filter: "all",
+    per_page: 100,
+  });
+  return jobs.map(({ name, run_attempt, conclusion, started_at, steps }) => ({
+    name,
+    attempt: run_attempt ?? 1,
+    conclusion,
+    startedAt: started_at,
+    steps: (steps ?? []).map((step) => ({ name: step.name, conclusion: step.conclusion })),
+  }));
 }
 
 export async function readFromArtifact(
