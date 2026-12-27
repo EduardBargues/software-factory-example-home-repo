@@ -121,7 +121,8 @@ def check_ratchet_list(entries: list[str]) -> list[str]:
     present = engine_files()
     added = [
         f"{RATCHET_LIST}: '{entry}' is not on the list in {base}. The list may only shrink; "
-        "make the test import only the engine's interface instead."
+        f"put the test in {ENGINE}/{TESTS_FOLDER}/<use case>/ and import the engine only through "
+        "its interface instead."
         for entry in entries
         if entry not in allowed
     ]

@@ -262,7 +262,12 @@ def test_when_a_commit_adds_a_file_to_the_ratchet_list(scenario: Scenario) -> No
     given.a_staged_ratchet_list(scenario, files=["old.test.ts", "new.test.ts"])
     when.the_check_runs(scenario)
     then.it_failed(
-        scenario, saying=["sandcastle/unmigrated-tests.json", "'new.test.ts'", "may only shrink"]
+        scenario,
+        saying=[
+            "sandcastle/unmigrated-tests.json",
+            "'new.test.ts'",
+            "may only shrink; put the test in sandcastle/tests/<use case>/",
+        ],
     )
 
 
