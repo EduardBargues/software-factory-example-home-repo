@@ -3,8 +3,6 @@ import pytest
 from tests.check_interfaces.dsl import given, then, when
 from tests.workdir import Scenario
 
-pytestmark = pytest.mark.xfail(strict=True, raises=NotImplementedError)
-
 
 @pytest.mark.parametrize(
     ("statement", "shown"),

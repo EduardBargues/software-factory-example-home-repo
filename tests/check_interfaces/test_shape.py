@@ -3,8 +3,6 @@ import pytest
 from tests.check_interfaces.dsl import given, then, when
 from tests.workdir import Scenario
 
-pytestmark = pytest.mark.xfail(strict=True, raises=NotImplementedError)
-
 RULES = "def run() -> None: ...\n"
 LOGIC = "an interface file holds only imports and re-exports; move this to a file behind it"
 

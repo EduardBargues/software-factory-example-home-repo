@@ -3,8 +3,6 @@ import pytest
 from tests.check_engine_interfaces.dsl import given, then, when
 from tests.workdir import Scenario
 
-pytestmark = pytest.mark.xfail(strict=True, raises=NotImplementedError)
-
 ENGINE_INTERFACE = "enter the engine only through sandcastle/interface.ts"
 INDEPENDENT = "a use case never imports another use case"
 NO_USE_CASE_IN_ADAPTER = "an adapter never imports a use case"

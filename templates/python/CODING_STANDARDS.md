@@ -24,7 +24,7 @@ The two architecture sections are a starting point. This repo decides how its co
 - **A composition root** (a script, a CLI, `__main__`) **enters a deep module through its interface file**, and only wires real dependencies into it.
 - **Shared code belongs to no deep module.** Code several of them use has no interface file and no tests of its own, and any of them may import it; their scenarios cover it.
 
-*(Enforced by review, the `interface.py` name and the two-file minimum included, until an automated check covers production imports; `check-test-conventions` covers what tests import.)*
+*(Enforced by the hub's `check-interfaces` Shared check: production code enters a deep module only through its `interface.py`, and so do `__main__.py` and any script with an `if __name__` guard inside its folder; when deep modules nest, the outermost `interface.py` counts; that file holds only imports, re-exports and `__all__`; and there is code behind it. `check-test-conventions` covers what tests import. Review covers the rest.)*
 
 A structural violation of either architecture section is a **blocking** review finding, not a deferrable nicety.
 
@@ -41,4 +41,5 @@ A structural violation of either architecture section is a **blocking** review f
 - **The test DSL speaks the domain** — the `given`/`when`/`then` helpers in the deep module's `dsl.py` read in [`GLOSSARY.md`](GLOSSARY.md) vocabulary. *(The mechanical rules — `test_when_` naming, given/when/then usage, assert-only-via-`then`, no `_`-prefixed package imports in `tests/`, mocks via pytest-mock — are enforced by the hub's `check-test-conventions` Shared check and ruff.)*
 - **Tests import the package only through its interface files** — `<pkg>.<module>.interface`, never a file behind it or a loose file outside every deep module. *(Enforced by `check-test-conventions` in any package that has at least one `interface.py`.)*
 - **Tests are domain scenarios** — assert what the system *does*. Never test an internal helper in isolation, and put conditions that always co-occur under a single `given`.
+- **A shared fake lives in `tests/fakes/`, and only a DSL or another fake imports it.** A DSL is `dsl.py` or `<name>_dsl.py`. *(Enforced by `check-interfaces`.)*
 - **Mock the dependency, not our own code** *(hard factory rule)* — mock only the **external dependencies** our code calls (the SDK, subprocess, HTTP client), **never our own adapter functions**. The adapters then run for real and are covered **indirectly** by the scenarios; there are **no dedicated adapter tests**. Mocking an adapter function hides its bugs and leaves it uncovered. Coverage omits only composition roots, never the adapters. **A mock behaves like the real dependency**: take what it returns, raises or writes from a recorded response or the dependency's docs or types; a mock that drifts from them passes against behaviour that doesn't exist.

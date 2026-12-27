@@ -5,16 +5,20 @@ from collections.abc import Iterator
 from typing import NamedTuple
 
 from checks.common.git_base import merge_base, text_at
-from checks.typescript.check_engine_test_conventions.engine_code import (
+from checks.typescript.engine_code import (
     EDGE,
     Token,
     arguments,
     code_tokens,
+    imported_file,
+    imports,
+    unreadable_lines,
 )
 from checks.typescript.engine_files import (
     DSL_FILE,
     ENGINE,
     FAKE_FILE,
+    INTERFACE_FILE,
     TEST_CODE,
     TEST_FILE,
     engine_files,
@@ -24,7 +28,6 @@ RATCHET_LIST = ENGINE / "unmigrated-tests.json"
 NODE_TEST_FILE = re.compile(
     r"(^|/)test/.*\.[cm]?[jt]s$|(^|/)test-[^/]*\.[cm]?[jt]s$|(^|[/._-])test\.[cm]?[jt]s$"
 )
-INTERFACE_FILE = "interface.ts"
 TESTS_FOLDER = "tests"
 FAKES_FOLDER = "fakes"
 UNMIGRATED_MODULES = ("claude-settings", "task-skills")
@@ -43,20 +46,6 @@ class InvalidRatchetListError(Exception):
 class TestHome(NamedTuple):
     dsl_folder: str
     interface: str
-
-
-def imports(code: list[Token]) -> Iterator[tuple[int, str, list[Token]]]:
-    start = 0
-    for index, token in enumerate(code):
-        previous = code[index - 1]
-        if token.reads("import", "export"):
-            start = index
-        if token.is_string and previous.reads("from", "import"):
-            yield code[start].line, token.text[1:-1], code[start:index]
-        elif token.reads("(") and previous.reads("import", "require"):
-            target = code[index + 1]
-            quoted = target.is_string and target.text[0] in "\"'"
-            yield token.line, target.text[1:-1] if quoted else target.text, []
 
 
 def imported_test_functions(code: list[Token]) -> set[str]:
@@ -133,7 +122,7 @@ def home_of(name: str) -> TestHome | None:
 def is_allowed(target: str, name: str, home: TestHome) -> bool:
     if not target.startswith("."):
         return target == TEST_RUNNER
-    imported = posixpath.normpath(posixpath.join(posixpath.dirname(name), target))
+    imported = imported_file(name, target)
     is_dsl = posixpath.dirname(imported) == home.dsl_folder and DSL_FILE.search(imported)
     return bool(is_dsl) or imported == home.interface
 
@@ -157,9 +146,7 @@ def check_file(name: str) -> list[str]:
     if not TEST_FILE.search(name):
         return [f"{path}:1: name the test file <scenarios>.test.ts"]
     code = code_tokens((ENGINE / name).read_text(encoding="utf-8"))
-    errors = [
-        f"{path}:{token.line}: the check can't read this line" for token in code if token.is_error
-    ]
+    errors = unreadable_lines(path, code)
     home = home_of(name)
     if home:
         errors.extend(check_imports(code, name, home))

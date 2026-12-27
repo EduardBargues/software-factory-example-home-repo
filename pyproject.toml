@@ -12,9 +12,11 @@ dependencies = [
 check-comments = "checks.common.check_comments.interface:main"
 check-file-size = "checks.common.check_file_size.interface:main"
 check-test-conventions = "checks.python.check_test_conventions.interface:main"
+check-interfaces = "checks.python.check_interfaces.interface:main"
 bump-coverage-baseline = "checks.python.bump_coverage_baseline.interface:main"
 mutation-run = "checks.python.mutation_run.interface:main"
 check-engine-coverage = "checks.typescript.check_engine_coverage.interface:main"
+check-engine-interfaces = "checks.typescript.check_engine_interfaces.interface:main"
 check-engine-test-conventions = "checks.typescript.check_engine_test_conventions.interface:main"
 
 [dependency-groups]

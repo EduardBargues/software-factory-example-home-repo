@@ -3,7 +3,16 @@ import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { messageOf } from "../errors.ts";
 import { zodErrors } from "../report-core.ts";
-import type { ClaudeSettings } from "./interface.ts";
+
+type PermissionMode = "plan" | "acceptEdits";
+
+export type ClaudeSettings = {
+  model: string;
+  permissionMode: PermissionMode;
+  allowedTools: readonly string[];
+  deniedTools: readonly string[];
+  maxTurns: number;
+};
 
 type RunKind = "local" | "cloud";
 type Environment = Readonly<Record<string, string | undefined>>;

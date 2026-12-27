@@ -199,7 +199,7 @@ def test_when_brackets_in_text_precede_a_broken_rule(scenario: Scenario) -> None
         ('export * from "../parse.ts";', "../parse.ts"),
         ('const parse = await import("../parse.ts");', "../parse.ts"),
         ('const parse = require("../parse.ts");', "../parse.ts"),
-        ("const parse = await import(`../parse.ts`);", "`"),
+        ("const parse = await import(`../parse.ts`);", "../parse.ts"),
         ("const parse = await import(path);", "path"),
     ],
 )
