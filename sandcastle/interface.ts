@@ -23,3 +23,14 @@ export type {
   RetroProposal,
 } from "./use-cases/retro/report.ts";
 export type { RetroOrigin } from "./retro-post.ts";
+export { recordTicket } from "./use-cases/ticket-record/ticket-record.ts";
+export type {
+  FinishedPr,
+  RecordTicket,
+  TaskNumbers,
+  TicketRecord,
+  TicketRecordDependencies,
+  TicketRecordFailure,
+  TicketRecordRefusal,
+  TicketRecording,
+} from "./use-cases/ticket-record/ticket-record.ts";
