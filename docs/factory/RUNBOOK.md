@@ -40,7 +40,7 @@ ticket published (drafted)
 | review | `agent-review.yml` (a thin caller of the hub's `agent-review.yml`) | `review` | `pull_request: labeled` | marks the PR ready, or labels it `review:changes-required` and keeps it draft |
 | merge | — | — | human | — |
 | retro | `agent-retro.yml` (a thin caller of the hub's `agent-retro.yml`) | `retro` | `pull_request: closed` on an `agent/implement/` branch, merged or not | files the retro ticket, with a sub-issue for each proposal worth building |
-| record | the `record` job in the hub's `agent-retro.yml` | — (plain code) | the retro ended, even if it failed | writes the **ticket record** to `ticket-records.jsonl` on the child repo's `metrics` branch |
+| record | the `record` job in the hub's `agent-retro.yml` | — (plain code) | the retro ended, even if it failed | writes the **ticket record** to `ticket-records.jsonl` on the child repo's `metrics` branch; it finds failed runs by the `agent-<task>.yml` file name and the `<task> #<number>` job name, so keep both |
 
 To run a stage by hand, run its task skill in a Claude Code session (`/explore <ticket>`, `/implement <ticket>`, `/review <branch or PR>`, `/retro <PR or ticket>`, or `/retro` alone for the current session) from the home repo, or from a child repo with the home repo added.
 

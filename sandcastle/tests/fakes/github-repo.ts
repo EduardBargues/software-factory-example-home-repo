@@ -10,19 +10,38 @@ type FakePull = {
 
 type FakeArtifact = { id: number; name: string; runId: number; expired: boolean };
 
+type Conclusion = "success" | "failure" | "cancelled" | "timed_out" | "skipped" | null;
+
+type FakeJob = {
+  name: string;
+  attempt: number;
+  conclusion: Conclusion;
+  startedAt: string;
+  steps: { name: string; conclusion: Conclusion }[];
+};
+
+type FakeWorkflowRun = {
+  id: number;
+  workflow: string;
+  createdAt: string;
+  conclusion: Conclusion;
+  jobs: FakeJob[];
+};
+
 type Files = Record<string, string>;
 
 export type FakeRepo = {
   pulls: FakePull[];
   artifacts: FakeArtifact[];
+  workflowRuns: FakeWorkflowRun[];
   branches: Record<string, Files>;
   onceContentsAreRead?: () => void;
 };
 
-type Request = { method: string; query: URLSearchParams; sent: any };
+type Request = { method: string; url: string; sent: any };
 
 export const REPO_PATH =
-  /^\/repos\/([^/]+\/[^/]+)\/(pulls|actions\/artifacts|contents|git\/trees|git\/commits|git\/refs)(?:\/(.+))?$/;
+  /^\/repos\/([^/]+\/[^/]+)\/(pulls|actions\/artifacts|actions\/workflows|actions\/runs|contents|git\/trees|git\/commits|git\/refs)(?:\/(.+))?$/;
 
 const MAX_SENT_BYTES = 1024 * 1024;
 
@@ -30,11 +49,21 @@ const error = (status: number, message: string): Response => Response.json({ mes
 
 const shaOf = (text: string): string => `sha-of-${Buffer.from(text).toString("base64url")}`;
 
+function pageOf<T>(all: T[], url: string): { shown: T[]; headers: Record<string, string> } {
+  const next = new URL(url);
+  const perPage = Number(next.searchParams.get("per_page") ?? 30);
+  const page = Number(next.searchParams.get("page") ?? 1);
+  next.searchParams.set("page", String(page + 1));
+  const headers = all.length > page * perPage ? { link: `<${next}>; rel="next"` } : undefined;
+  return { shown: all.slice((page - 1) * perPage, page * perPage), headers: headers ?? {} };
+}
+
 export function repoAnswers(repo: FakeRepo): typeof answer {
   const trees: Files[] = [];
   const commits: Files[] = [];
 
-  function answer(kind: string, rest: string, { method, query, sent }: Request): Response {
+  function answer(kind: string, rest: string, { method, url, sent }: Request): Response {
+    const query = new URL(url).searchParams;
     switch (`${method} ${kind}`) {
       case "GET pulls": {
         const pull = repo.pulls.find(({ number }) => number === Number(rest));
@@ -57,6 +86,35 @@ export function repoAnswers(repo: FakeRepo): typeof answer {
             workflow_run: { id: runId },
           })),
         });
+      case "GET actions/workflows": {
+        const runs = repo.workflowRuns
+          .filter(({ workflow }) => `${workflow}/runs` === rest)
+          .toSorted((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+        const { shown, headers } = pageOf(runs, url);
+        const workflow_runs = shown.map(({ id, createdAt, conclusion, jobs }) => ({
+          id,
+          created_at: createdAt,
+          run_attempt: Math.max(1, ...jobs.map(({ attempt }) => attempt)),
+          status: conclusion === null ? "in_progress" : "completed",
+          conclusion,
+        }));
+        return Response.json({ total_count: runs.length, workflow_runs }, { headers });
+      }
+      case "GET actions/runs": {
+        const run = repo.workflowRuns.find(({ id }) => `${id}/jobs` === rest);
+        if (!run) return error(404, "Not Found");
+        const latest = Math.max(...run.jobs.map(({ attempt }) => attempt));
+        const jobs = run.jobs
+          .filter(({ attempt }) => query.get("filter") === "all" || attempt === latest)
+          .map(({ name, attempt, conclusion, startedAt, steps }) => ({
+            name,
+            run_attempt: attempt,
+            conclusion,
+            started_at: startedAt,
+            steps,
+          }));
+        return Response.json({ total_count: jobs.length, jobs });
+      }
       case "GET contents": {
         const ref = query.get("ref") ?? "main";
         const files = repo.branches[ref];

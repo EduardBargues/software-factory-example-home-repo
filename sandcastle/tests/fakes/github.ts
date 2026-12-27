@@ -28,6 +28,7 @@ type FakeIssue = {
   isPullRequest: boolean;
   blockers: { repo: string; number: number }[];
   comments: string[];
+  createdAt: string;
 };
 
 type Action =
@@ -71,6 +72,7 @@ export const newIssue = (
   isPullRequest: false,
   blockers: [],
   comments: [],
+  createdAt: "2026-11-01T00:00:00Z",
   ...issue,
 });
 
@@ -84,6 +86,7 @@ const answerFor = (issue: FakeIssue): object => ({
   title: issue.title,
   body: issue.body,
   state: issue.state,
+  created_at: issue.createdAt,
   labels: labelsOf(issue),
   closed_at: issue.state === "closed" ? "2026-12-01T00:00:00Z" : null,
   ...(issue.isPullRequest ? { pull_request: {} } : {}),
@@ -189,7 +192,7 @@ export function fakeGithub(
       const sent = init?.body ? JSON.parse(String(init.body)) : {};
       if (kind && answerForRepo) {
         const method = init?.method ?? "GET";
-        const response = answerForRepo(kind, name, { method, query: searchParams, sent });
+        const response = answerForRepo(kind, name, { method, url: String(input), sent });
         return Object.defineProperty(response, "url", { value: String(input) });
       }
       assert.ok(action, `GitHub's fake has no answer for ${init?.method} ${pathname}`);

@@ -3,13 +3,15 @@ import {
   GithubError,
   artifactsOf,
   createBranchWithOnly,
+  jobsOf,
   readFileOn,
   readFromArtifact,
   readIssue,
   readPull,
   replaceFileOn,
+  workflowRunsSince,
 } from "../../adapters/github.ts";
-import type { Artifact } from "../../adapters/github.ts";
+import type { Artifact, Job } from "../../adapters/github.ts";
 
 export type FinishedPr = { repo: string; number: number };
 
@@ -60,12 +62,14 @@ const RECORDS = { branch: "metrics", path: "ticket-records.jsonl" };
 const THROWAWAY = /^(throwaway|scratch)\b/i;
 const STOPPING_VERDICTS = ["needs-a-human", "changes-required"];
 const TICKET_BRANCH = /issue-(\d+)$/;
-const RUN_ARTIFACT = /^run-([a-z]+)-(\d+)-\d+-\d+$/;
+const RUN_ARTIFACT = /^run-([a-z]+)-(\d+)-(\d+-\d+)$/;
+const FAILED = ["failure", "timed_out"];
 
 const keptRun = z.object({
   model: z.string(),
   started_at: z.iso.datetime(),
   duration_ms: z.number(),
+  outcome: z.string(),
   detail: z.string(),
   cost_usd: z.number().optional(),
   tokens: z
@@ -78,7 +82,7 @@ const keptRun = z.object({
     .optional(),
 });
 
-type KeptRun = z.infer<typeof keptRun>;
+type KeptRun = z.infer<typeof keptRun> & { id: string };
 
 type Task = keyof TicketRecord["tasks"];
 
@@ -110,10 +114,10 @@ const dollarsOf = (runs: KeptRun[]): number =>
 const tokensOf = (runs: KeptRun[], kind: keyof TaskNumbers["tokens"]): number =>
   sum(runs.map(({ tokens }) => tokens?.[kind] ?? 0));
 
-const numbersOf = (runs: KeptRun[]): TaskNumbers => ({
+const numbersOf = (runs: KeptRun[], failedRuns: number): TaskNumbers => ({
   runs: runs.length,
   models: [...new Set(runs.map(({ model }) => model))].toSorted(),
-  failed_runs: 0,
+  failed_runs: failedRuns,
   agent_minutes: minutesOf(runs),
   cost_usd: dollarsOf(runs),
   tokens: {
@@ -126,14 +130,20 @@ const numbersOf = (runs: KeptRun[]): TaskNumbers => ({
 
 const isStop = ({ detail }: KeptRun): boolean => STOPPING_VERDICTS.includes(detail);
 
+const agentStarted = ({ steps }: Job, task: Task): boolean =>
+  steps.some(({ name, conclusion }) => name.toLowerCase() === task && conclusion !== "skipped");
+
+const hasFailed = (job: Job, task: Task): boolean =>
+  FAILED.includes(job.conclusion ?? "") ||
+  (job.conclusion === "cancelled" && agentStarted(job, task));
+
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
 async function readRun(repo: string, artifact: Artifact): Promise<KeptRun> {
   try {
-    return keptRun.parse(
-      JSON.parse(await readFromArtifact(repo, artifact, "run-summary.json")) as unknown,
-    );
+    const summary: unknown = JSON.parse(await readFromArtifact(repo, artifact, "run-summary.json"));
+    return { ...keptRun.parse(summary), id: RUN_ARTIFACT.exec(artifact.name)?.[3] ?? "" };
   } catch (error) {
     const run = artifact.name;
     throw new RecordingError({ reason: "unreadable-run", run, error: messageOf(error) });
@@ -144,6 +154,28 @@ async function readRuns(repo: string, artifacts: Artifact[]): Promise<KeptRun[]>
   const runs: KeptRun[] = [];
   for (const artifact of artifacts) runs.push(await readRun(repo, artifact));
   return runs;
+}
+
+async function failedJobsOf(
+  repo: string,
+  task: Task,
+  target: number,
+  since: Date,
+  github: typeof fetch,
+): Promise<{ id: string; started_at: string }[]> {
+  const jobName = new RegExp(`(^| / )${task} #${target}$`);
+  const runs = await workflowRunsSince(repo, `agent-${task}.yml`, since, github);
+  const failed: { id: string; started_at: string }[] = [];
+  for (const { id, attempts, conclusion } of runs) {
+    if (attempts === 1 && ["success", "skipped"].includes(conclusion ?? "")) continue;
+    const jobs = await jobsOf(repo, id, github);
+    failed.push(
+      ...jobs
+        .filter((job) => jobName.test(job.name) && hasFailed(job, task))
+        .map(({ attempt, startedAt }) => ({ id: `${id}-${attempt}`, started_at: startedAt })),
+    );
+  }
+  return failed;
 }
 
 function parseRecords(text: string): StoredRecord[] {
@@ -187,7 +219,7 @@ const run: RecordTicket = async (pr, { github }) => {
   const records = parseRecords(stored?.text ?? "");
 
   const since = previousFinish(records, ticket, finishedAt);
-  const isOfThisPr = ({ started_at }: KeptRun): boolean =>
+  const isOfThisPr = ({ started_at }: { started_at: string }): boolean =>
     Date.parse(started_at) > since && Date.parse(started_at) <= Date.parse(finishedAt);
 
   const artifacts = await artifactsOf(repo, github);
@@ -208,6 +240,20 @@ const run: RecordTicket = async (pr, { github }) => {
   const review = await runsOf("review", pr.number);
   const retro = await runsOf("retro", pr.number);
   const runs = [...explore, ...implement, ...review, ...retro];
+
+  const from = new Date(Math.max(since, Date.parse(issue.createdAt)));
+  const failuresOf = async (task: Task, target: number, kept: KeptRun[]): Promise<number> => {
+    const jobs = await failedJobsOf(repo, task, target, from, github);
+    const ours = target === ticket ? jobs.filter(isOfThisPr) : jobs;
+    const keptFailures = kept.filter(({ outcome }) => outcome === "failure");
+    return new Set([...ours, ...keptFailures].map(({ id }) => id)).size;
+  };
+  const tasks = {
+    explore: numbersOf(explore, await failuresOf("explore", ticket, explore)),
+    implement: numbersOf(implement, await failuresOf("implement", ticket, implement)),
+    review: numbersOf(review, await failuresOf("review", pr.number, review)),
+    retro: numbersOf(retro, await failuresOf("retro", pr.number, retro)),
+  };
   const allCosted = runs.every(({ cost_usd }) => cost_usd !== undefined);
 
   const record: TicketRecord = {
@@ -216,16 +262,11 @@ const run: RecordTicket = async (pr, { github }) => {
     outcome: pull.merged ? "merged" : "closed",
     finished_at: finishedAt,
     stops: runs.filter(isStop).length,
-    failed_runs: 0,
+    failed_runs: sum(Object.values(tasks).map(({ failed_runs }) => failed_runs)),
     agent_minutes: minutesOf(runs),
     cost_usd: dollarsOf(runs),
     cost_complete: runs.length > 0 && expired.length === 0 && allCosted,
-    tasks: {
-      explore: numbersOf(explore),
-      implement: numbersOf(implement),
-      review: numbersOf(review),
-      retro: numbersOf(retro),
-    },
+    tasks,
   };
 
   const text = withRecord(records, record);
