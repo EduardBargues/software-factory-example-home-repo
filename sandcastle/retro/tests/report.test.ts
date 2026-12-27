@@ -125,6 +125,23 @@ test("when a proposal names a repo other than the PR's or the home repo, the rep
   ]);
 });
 
+test("when a proposal writes its repo in another case, it lands in that repo", () => {
+  const scenario = given.a_report("One catch.");
+  given.a_proposal(scenario, { repo: "Acme/Shop" });
+  when.the_report_is_checked(scenario);
+  then.its_proposals_landed_in(scenario, ["acme/shop"]);
+});
+
+test("when the PR is in the home repo, an error names that repo once", () => {
+  const scenario = given.a_report("One catch.");
+  given.the_pr_is_in(scenario, "EduardBargues/software-factory-example-home-repo");
+  given.a_proposal(scenario, { repo: "acme/docs" });
+  when.the_report_is_checked(scenario);
+  then.it_was_invalid(scenario, [
+    "proposals[0].repo: must be EduardBargues/software-factory-example-home-repo, not acme/docs",
+  ]);
+});
+
 test("when two proposals share a title and a repo, the report is invalid", () => {
   const scenario = given.a_report("Clean cycle.");
   given.a_proposal(scenario, { title: "Lint bans bare except" });

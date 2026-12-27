@@ -7,6 +7,7 @@ type Fields = Record<string, unknown>;
 type Scenario = {
   report: { summary: string; proposals: Fields[] };
   output?: string;
+  prRepo: string;
   world: { checked?: CheckedReport; schema?: string };
 };
 
@@ -42,7 +43,11 @@ const errorsOf = ({ world }: Scenario): string[] => {
 
 export const given = {
   a_report(summary: string): Scenario {
-    return { report: { summary, proposals: [] }, world: {} };
+    return { report: { summary, proposals: [] }, prRepo: PR_REPO, world: {} };
+  },
+
+  the_pr_is_in(scenario: Scenario, repo: string): void {
+    scenario.prRepo = repo;
   },
 
   a_proposal(scenario: Scenario, over: Fields = {}): void {
@@ -77,7 +82,7 @@ export const when = {
   the_report_is_checked(scenario: Scenario): void {
     const output = scenario.output ?? JSON.stringify(scenario.report);
     scenario.world.checked = checkReport(
-      { output, repo: PR_REPO },
+      { output, repo: scenario.prRepo },
       { checkout: CHECKOUT, home: HOME },
     );
   },
@@ -95,6 +100,14 @@ export const outcome = {
     assert.deepEqual(
       checked.proposals.map((p) => p.title),
       titles,
+    );
+  },
+
+  its_proposals_landed_in({ world: { checked } }: Scenario, repos: string[]): void {
+    assert.equal(checked?.kind, "valid", JSON.stringify(checked));
+    assert.deepEqual(
+      checked.proposals.map((p) => p.repo),
+      repos,
     );
   },
 

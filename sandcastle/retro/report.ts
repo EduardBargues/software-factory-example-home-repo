@@ -111,16 +111,23 @@ const ranked = (proposals: readonly RetroProposal[]): RetroProposal[] =>
       impactOf(b) - impactOf(a),
   );
 
+const allowedRepos = (prRepo: string): string[] => [...new Set([prRepo, HOME_REPO])];
+
+const allowedRepo = (repo: string, prRepo: string): string | undefined =>
+  allowedRepos(prRepo).find((allowed) => allowed.toLowerCase() === repo.toLowerCase());
+
 function namingErrors(data: unknown, prRepo: string): string[] {
   const seen = new Map<string, number>();
   return namedProposals.parse(data).proposals.flatMap(({ title, repo }, index) => {
     if (repo === null) return [];
     const errors: string[] = [];
-    if (repo !== prRepo && repo !== HOME_REPO) {
-      errors.push(`proposals[${index}].repo: must be ${prRepo} or ${HOME_REPO}, not ${repo}`);
+    if (!allowedRepo(repo, prRepo)) {
+      errors.push(
+        `proposals[${index}].repo: must be ${allowedRepos(prRepo).join(" or ")}, not ${repo}`,
+      );
     }
     if (title === null) return errors;
-    const name = `${repo} ${inline(title).toLowerCase()}`;
+    const name = `${repo} ${inline(title)}`.toLowerCase();
     const first = seen.get(name);
     if (first === undefined) seen.set(name, index);
     else errors.push(`proposals[${index}]: has the same title and repo as proposals[${first}]`);
@@ -141,6 +148,10 @@ export function checkReport(
     ...namingErrors(data, repo),
   ];
   if (!checked.success || errors.length > 0) return { kind: "invalid", errors };
-  const { summary, proposals } = checked.data;
+  const { summary } = checked.data;
+  const proposals = checked.data.proposals.map((proposal) => ({
+    ...proposal,
+    repo: allowedRepo(proposal.repo, repo) ?? proposal.repo,
+  }));
   return { kind: "valid", summary, proposals: ranked(proposals) };
 }
