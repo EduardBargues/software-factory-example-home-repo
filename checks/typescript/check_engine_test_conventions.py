@@ -159,7 +159,7 @@ def check_file(name: str) -> list[str]:
     if home:
         errors.extend(check_imports(code, name, home))
     else:
-        errors.append(f"{path}:1: move the test to {TESTS_FOLDER}/<use case>/")
+        errors.append(f"{path}:1: move the test to {ENGINE}/{TESTS_FOLDER}/<use case>/")
     calls = list(test_calls(code))
     if not calls:
         errors.append(f"{path}:1: the file holds no scenario")

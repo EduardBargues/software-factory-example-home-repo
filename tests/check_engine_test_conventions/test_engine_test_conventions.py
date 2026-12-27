@@ -301,7 +301,9 @@ def test_when_the_interface_file_is_left_out_of_the_commit(scenario: Scenario) -
 def test_when_an_engine_test_lives_outside_a_use_case(scenario: Scenario, path: str) -> None:
     given.an_engine(scenario, files={path: GOOD}, interfaces=[INTERFACE])
     when.the_check_runs(scenario)
-    then.it_failed(scenario, saying=[f"sandcastle/{path}:1: move the test to tests/<use case>/"])
+    then.it_failed(
+        scenario, saying=[f"sandcastle/{path}:1: move the test to sandcastle/tests/<use case>/"]
+    )
 
 
 @pytest.mark.parametrize(
