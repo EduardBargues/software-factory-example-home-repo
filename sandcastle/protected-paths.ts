@@ -23,6 +23,8 @@ export const PROTECTED_AT_ROOT: readonly string[] = [
   "pytest.toml",
   "setup.cfg",
   "tox.ini",
+  "zizmor.yml",
+  "zizmor.yaml",
 ];
 
 export const PROTECTED_AT_ANY_DEPTH: readonly string[] = [

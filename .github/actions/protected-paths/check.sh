@@ -10,6 +10,7 @@ at_root=(
   .github .pre-commit-config.yaml .config CODING_STANDARDS.md
   .coveragerc .coveragerc.toml .gitleaks.toml .gitleaksignore .importlinter
   .mypy.ini mypy.ini .pytest.ini pytest.ini .pytest.toml pytest.toml setup.cfg tox.ini
+  zizmor.yml zizmor.yaml
 )
 at_any_depth=(.gitattributes .ruff.toml ruff.toml .shellcheckrc shellcheckrc)
 below_root=(pyproject.toml)

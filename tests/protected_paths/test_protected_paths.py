@@ -22,6 +22,10 @@ PROTECTED = {
     "pytest.toml": "[pytest]\n",
     "setup.cfg": "[mypy]\n",
     "tox.ini": "[pytest]\n",
+    "zizmor.yml": "rules: {}\
+",
+    "zizmor.yaml": "rules: {}\
+",
     ".ruff.toml": "[lint]\n",
     "ruff.toml": "[lint]\n",
     "src/pkg/.ruff.toml": "[lint]\n",

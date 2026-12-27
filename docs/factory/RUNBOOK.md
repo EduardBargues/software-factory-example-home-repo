@@ -6,7 +6,7 @@ How to **operate and debug** the factory pipeline in any child repo. To stand a 
 >
 > The tool config files are protected because they win over, or add to, the settings in the root `pyproject.toml`:
 >
-> - at the root: `.coveragerc`, `.coveragerc.toml`, `.gitleaks.toml`, `.gitleaksignore`, `.importlinter`, `mypy.ini`, `pytest.ini`, `pytest.toml` (the last three also with a leading dot), `setup.cfg` and `tox.ini`;
+> - at the root: `.coveragerc`, `.coveragerc.toml`, `.gitleaks.toml`, `.gitleaksignore`, `.importlinter`, `mypy.ini`, `pytest.ini`, `pytest.toml` (the last three also with a leading dot), `setup.cfg`, `tox.ini`, `zizmor.yml` and `zizmor.yaml`;
 > - at any depth: `ruff.toml` and `shellcheckrc`, also with a leading dot, and `.gitattributes`, which can hide files from diff-cover and gitleaks;
 > - below the root: `pyproject.toml`, because ruff reads the nearest one.
 >
