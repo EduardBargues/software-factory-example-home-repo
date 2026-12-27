@@ -5,13 +5,15 @@ description: Test-driven development. Use when the user wants to build features 
 
 # Test-Driven Development
 
-TDD is the red → green loop. This skill is the reference that makes that loop produce tests worth keeping: what a good test is, where tests go, the anti-patterns, and the rules of the loop. Every section applies on every cycle: consult them before and during the loop, not after.
+TDD is the red → green loop. This skill is the reference that makes that loop produce tests worth keeping: what a good test is, where tests go, the anti-patterns, the rules of the loop, and how to grade the tests once the loop is over. Every section but the last applies on every cycle: consult them before and during the loop, not after.
 
 When exploring the codebase, read `GLOSSARY.md` (if it exists) so test names and interface vocabulary match the project's domain language, and respect ADRs in the area you're touching.
 
 ## What a good test is
 
 Tests verify behavior through public interfaces, not implementation details. Code can change entirely; tests shouldn't. A good test reads like a specification: "user can checkout with valid cart" tells you exactly what capability exists, and it survives refactors because it doesn't care about internal structure.
+
+A good test fails when the behaviour breaks. Coverage shows which code ran; the **mutation score** shows whether the tests would notice a bug.
 
 See [tests.md](tests.md) for examples and [mocking.md](mocking.md) for mocking guidelines.
 
@@ -38,3 +40,12 @@ A test drives a module through its **interface**: everything a caller must know 
 - **Red before green.** Write the failing test first, then only enough code to pass it. Don't anticipate future tests or add speculative features.
 - **One slice at a time.** One interface, one test, one minimal implementation per cycle.
 - **Refactoring is not part of the loop.** It belongs to the review stage (see the `code-review` skill), not the red → green implementation cycle.
+
+## Grading the tests
+
+When a change touches Python code, `uv run mutation-run` breaks each changed line on purpose and lists every **surviving mutant**: a breakage no test noticed. It works on a copy of the repo. Run it with a 5-minute timeout, then sort every survivor:
+
+- **A real gap**: behaviour a caller relies on could break unnoticed. Add a scenario through the interface. To see it red, apply the survivor's diff to the code, run the scenario, then undo the diff. If the scenario shows the code itself is wrong, fix the code.
+- **Noise**: a reworded message, or a change no caller could observe. Leave it and note the reason in one line. A test written only to raise the score is worse than the survivor.
+
+The grade informs and never blocks. When the command is missing, fails or times out, carry on and report that it was skipped and why. "Nothing to grade" is an answer, not a failure.
