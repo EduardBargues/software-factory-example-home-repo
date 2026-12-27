@@ -1,5 +1,5 @@
 name: retro-report
-description: The retro report contract (sandcastle/retro-report-cli.ts). Outputs its JSON Schema; given a PR, stages its cycle in .factory/retro/ as the local runner does; given a report, validates it and files the retro ticket and its sub-issues.
+description: The retro report contract (sandcastle/retro-report-cli.ts). Outputs its JSON Schema; given a PR, stages its cycle in .factory/retro/ as the local runner does; given a report, validates it and files the retro ticket, with a sub-issue for each proposal worth building.
 
 inputs:
   pr:
