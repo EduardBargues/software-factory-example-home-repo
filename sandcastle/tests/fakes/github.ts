@@ -137,7 +137,8 @@ export function fakeGithub(
   const answerForRepo = repository && repoAnswers(repository);
   const saved = { ...process.env };
   t.after(() => {
-    process.env = saved;
+    for (const name of Object.keys(process.env)) if (!(name in saved)) delete process.env[name];
+    Object.assign(process.env, saved);
   });
   t.mock.method(globalThis, "setTimeout", (resume: () => void) => setImmediate(resume));
 
