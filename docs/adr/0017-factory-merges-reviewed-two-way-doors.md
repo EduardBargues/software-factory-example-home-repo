@@ -13,5 +13,5 @@ Once a human applies `agent:explore`, an `easy-call` cycle runs to the end witho
 
 - One-way doors never auto-merge.
 - A one-way door in a large change reaches the human in a **PR stack** ([ADR-0022](0022-one-way-doors-arrive-in-a-pr-stack.md)).
-- A PR that creates a **deep module**'s **interface** counts as a one-way door, since later code builds on it.
+- A PR that creates or changes a **deep module**'s **interface** counts as a one-way door, since later code builds on it.
 - A wrong `good-as-is` or `fixed` verdict merges unseen; the retro after the merge is where it surfaces.

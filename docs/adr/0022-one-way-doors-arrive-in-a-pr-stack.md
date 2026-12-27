@@ -3,8 +3,8 @@
 A one-way door needs human review (ADR-0017), but it usually arrives mixed into a large PR: #378 "Local and cloud runs read each task's Claude settings from one file (#350)" changed 25 files around an 11-line interface. So when a change holds a one-way door and is too big to read in one sitting, the agent opens a **PR stack**: exactly one PR is the one-way door, placed as low as its dependencies allow, and it is the only one the human reads. This holds for cloud runs, local runs and interactive sessions.
 
 - **When:** the change holds a one-way door and touches 6 or more files, not counting generated and empty ones. Otherwise it is one PR. The agent decides before it builds.
-- **One-way door:** creating a deep module's interface, breaking a consumer outside the repo, or anything else hard to reverse, such as data or destructive actions. Changing an existing interface is otherwise a two-way door.
-- **A new interface's PR** holds only the interface and its scenarios, marked as expected to fail. The PR above implements it.
+- **One-way door:** creating or changing a deep module's interface, breaking a consumer outside the repo, or anything else hard to reverse, such as data or destructive actions.
+- **An interface's PR** holds only the new or changed interface and the scenarios added or edited to back it, marked as expected to fail. The PR above implements it. An interface change with no added or edited scenario is not complete.
 - **Merging:** the PRs up to the first self-contained point land together in one all-or-nothing merge, so only working code reaches `main`. The human's merge is the approval.
 - **Review:** one review run per PR, from the bottom up, each seeing the whole stack. Only the top PR is checked against the ticket's acceptance criteria.
 
