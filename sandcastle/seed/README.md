@@ -50,7 +50,8 @@ Everything goes through the one seed; it passes your arguments to the engine:
 
 - Default `explore` is a **dry run** so a human reviews the AI verdict before it posts.
 - `--post` applies the owner/provenance label `sf:local` + the matching `verdict:*` label. On
-  `easy-call` it also applies `agent:implement`, so the poller goes on to implement.
+  `easy-call` it also applies `agent:implement`, so the poller goes on to implement, unless the
+  change touches a protected path: a human builds that.
 - The **poller** reacts to a human applying `sf:local` + `agent:explore` (route a ticket here
   by applying `sf:local`); dedup is the `verdict:*` label; blocked tickets are skipped silently.
 

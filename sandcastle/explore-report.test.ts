@@ -1,5 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { buildExploreReport, exploreJsonSchema, renderReport } from "./explore-report.ts";
 import type { ExploreReport, ExploreResult } from "./explore-report.ts";
 
@@ -253,4 +258,34 @@ test("a duplicate's ticket must be an issue reference GitHub links", () => {
   const errs = errorsOf(r);
   assert.ok(hasError(errs, "duplicates[0].ticket:"), JSON.stringify(errs));
   assert.ok(hasError(errs, "duplicates[1].ticket:"), JSON.stringify(errs));
+});
+
+test("the CLI hands an easy-call to implement, unless it touches a protected path", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "explore-report-"));
+  t.after(() => rmSync(dir, { recursive: true }));
+  const cli = fileURLToPath(new URL("explore-report-cli.ts", import.meta.url));
+  const [reportFile, noteFile] = [join(dir, "report.json"), join(dir, "note.md")];
+  const handOff = (report: ExploreReport) => {
+    writeFileSync(reportFile, JSON.stringify(report));
+    const label = execFileSync(process.execPath, [cli, "hand-off", reportFile, noteFile]);
+    return { label: label.toString().trim(), note: readFileSync(noteFile, "utf8") };
+  };
+
+  const clear = handOff(valid());
+  assert.equal(clear.label, "agent:implement");
+  assert.match(clear.note, /implement starts on its own/);
+
+  const guarded = handOff({
+    ...valid(),
+    where: [{ path: ".github/workflows/ci.yml", note: "x" }],
+  });
+  assert.equal(guarded.label, "");
+  assert.match(guarded.note, /a human has to build this.*`\.github\/workflows\/ci\.yml`/);
+
+  for (const value of ["needs-a-human", "blocked"] as const) {
+    assert.deepEqual(handOff({ ...valid(), verdict: { value, reason: "x" } }), {
+      label: "",
+      note: "",
+    });
+  }
 });

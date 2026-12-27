@@ -102,7 +102,8 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
 - **`explore`** → `run-explore.ts`. Default is a **dry run** (prints the verdict, posts
   nothing) so a human reviews the AI verdict first. `--post` comments the verdict and applies
   the owner/provenance label `sf:local` plus the matching `verdict:*` label (swap-don't-stack).
-  On `easy-call`, `--post` then applies `agent:implement`, so the poller goes on to implement
+  On `easy-call`, unless the report's `where` names a protected path, `--post` then applies
+  `agent:implement`, so the poller goes on to implement
   (ADR-0017); the cloud implementer skips the ticket because it carries `sf:local`.
   If that last label fails, the run exits non-zero and the poller won't explore the ticket again: add
   `agent:implement` by hand. The agent returns **structured data**: `run-explore.ts` passes the

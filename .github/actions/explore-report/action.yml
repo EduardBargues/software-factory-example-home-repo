@@ -1,5 +1,5 @@
 name: explore-report
-description: The explore report contract (sandcastle/explore-report.ts). Outputs its JSON Schema; given a report, validates it and renders the issue comment and the verdict.
+description: The explore report contract (sandcastle/explore-report.ts). Outputs its JSON Schema; given a report, validates it and renders the issue comment, the verdict and the hand-off to implement.
 
 inputs:
   report:
@@ -17,6 +17,12 @@ outputs:
   verdict:
     description: The validated verdict (easy-call, needs-a-human or blocked), when `report` is set and valid.
     value: ${{ steps.render.outputs.verdict }}
+  hand-off-label:
+    description: The label that starts implement. Empty when the ticket doesn't advance.
+    value: ${{ steps.render.outputs.hand-off-label }}
+  hand-off-file:
+    description: The rendered next-step comment for an easy-call ticket; an empty file for other verdicts.
+    value: ${{ steps.render.outputs.hand-off-file }}
 
 runs:
   using: composite
@@ -45,8 +51,11 @@ runs:
         REPORT: ${{ inputs.report }}
       run: |
         set -euo pipefail
-        report="$(mktemp)"; comment="$(mktemp)"
+        report="$(mktemp)"; comment="$(mktemp)"; note="$(mktemp)"
         printf '%s' "$REPORT" > "$report"
         verdict="$(node "$ENGINE_DIR/explore-report-cli.ts" render "$report" "$comment")"
+        label="$(node "$ENGINE_DIR/explore-report-cli.ts" hand-off "$report" "$note")"
         echo "comment-file=$comment" >> "$GITHUB_OUTPUT"
         echo "verdict=$verdict" >> "$GITHUB_OUTPUT"
+        echo "hand-off-label=$label" >> "$GITHUB_OUTPUT"
+        echo "hand-off-file=$note" >> "$GITHUB_OUTPUT"

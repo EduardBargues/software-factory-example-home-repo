@@ -146,8 +146,8 @@ console.log("\n======================================\n");
 
 if (post) {
   const footer = "\n\n<sub>— local sandcastle explore runner (coexisting pilot)</sub>";
-  const handOff = handOffOf(value);
-  const body = report.comment + handOff.note + footer;
+  const handOff = handOffOf(report.report);
+  const body = report.comment + (handOff ? `\n\n${handOff.note}` : "") + footer;
   gh(["issue", "comment", issue, ...repoArgs, "--body", body], { create: true });
 
   gh(["issue", "edit", issue, ...repoArgs, "--add-label", "sf:local"]);
@@ -158,7 +158,7 @@ if (post) {
     } catch {}
   }
   gh(["issue", "edit", issue, ...repoArgs, "--add-label", `verdict:${value}`]);
-  if (handOff.label) gh(["issue", "edit", issue, ...repoArgs, "--add-label", handOff.label]);
+  if (handOff?.label) gh(["issue", "edit", issue, ...repoArgs, "--add-label", handOff.label]);
   console.error(`[explore] posted comment + labels to #${number} (verdict:${value}).`);
 } else {
   console.error("[explore] dry run — nothing posted. Re-run with --post to comment.");

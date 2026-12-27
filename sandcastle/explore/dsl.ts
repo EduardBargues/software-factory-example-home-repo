@@ -200,6 +200,11 @@ export const given = {
     scenario.world.agent.answer = reporting({ risks: [risk] });
   },
 
+  the_agent_will_call_it_easy_touching(scenario: Scenario, ...paths: string[]): void {
+    const where = paths.map((path) => ({ path, note: "changes here" }));
+    scenario.world.agent.answer = reporting({ where });
+  },
+
   claude_will_fail(scenario: Scenario, error: string): void {
     scenario.world.agent.error = error;
   },

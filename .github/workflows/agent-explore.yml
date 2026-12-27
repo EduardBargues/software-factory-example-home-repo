@@ -171,7 +171,7 @@ jobs:
 
           case "$VERDICT" in
             easy-call)
-              echo "easy-call — the next step hands the ticket to implement" ;;
+              echo "easy-call — the next step hands the ticket to implement, or to a human if it touches a protected path" ;;
             needs-a-human)
               gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" \
                 --body "🧑‍🏫 **Needs a human.** If a grilling session would sharpen this ticket, apply the \`agent:grill-with-docs\` label — the grill-bot opens a Slack thread and grills it, then feeds a spec back. Otherwise, pick it up by hand." ;;
@@ -184,10 +184,13 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.FACTORY_PAT }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
+          HAND_OFF_LABEL: ${{ steps.report.outputs.hand-off-label }}
+          HAND_OFF_FILE: ${{ steps.report.outputs.hand-off-file }}
         run: |
-          gh issue edit "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --add-label "agent:implement"
-          gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" \
-            --body "✅ **easy-call** — well-scoped and ready to implement. Implement starts on its own."
+          if [ -n "$HAND_OFF_LABEL" ]; then
+            gh issue edit "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --add-label "$HAND_OFF_LABEL"
+          fi
+          gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body-file "$HAND_OFF_FILE"
 
       - name: Keep the run
         if: always()
