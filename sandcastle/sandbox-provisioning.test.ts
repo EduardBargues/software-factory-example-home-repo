@@ -1,7 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -11,6 +19,7 @@ import {
   preCommitHomeFor,
   provisionSandbox,
   resolveHubRef,
+  type Provisioning,
 } from "./sandbox-provisioning.ts";
 
 function git(cwd: string, ...args: string[]): string {
@@ -73,6 +82,19 @@ function moveTag(hub: string): void {
   git(hub, "tag", "-f", HUB_HOOKS_REF);
 }
 
+function withRuns(fn: (runs: { hub: string; startRun: () => Provisioning }) => void): void {
+  withScratch((dir) => {
+    const hub = fakeHub(dir);
+    const engine = fakeEngine(dir, hub);
+    fn({ hub, startRun: () => provisionSandbox(dir, engine, join(dir, "factory")) });
+  });
+}
+
+function lastUsedHoursAgo(path: string, hours: number): void {
+  const then = new Date(Date.now() - hours * 60 * 60 * 1000);
+  utimesSync(path, then, then);
+}
+
 test("run from a commit hook, the tests leave the caller's repo alone", () => {
   withScratch((dir) => {
     const caller = join(dir, "caller");
@@ -107,43 +129,67 @@ test("a tag that only shares a suffix with the wanted one is not taken for it", 
 });
 
 test("without a v0 move the next run reuses the warm pre-commit cache", () => {
-  withScratch((dir) => {
-    const hub = fakeHub(dir);
-    const engine = fakeEngine(dir, hub);
-    const factory = join(dir, "factory");
-    const first = provisionSandbox(dir, engine, factory);
+  withRuns(({ startRun }) => {
+    const first = startRun();
     writeFileSync(join(first.env.PRE_COMMIT_HOME!, "db.db"), "warm");
 
-    const second = provisionSandbox(dir, engine, factory);
+    const second = startRun();
 
     assert.equal(second.env.PRE_COMMIT_HOME, first.env.PRE_COMMIT_HOME);
     assert.ok(existsSync(join(second.env.PRE_COMMIT_HOME!, "db.db")));
   });
 });
 
-test("after v0 moves the next run gets an empty pre-commit cache and the old one is removed", () => {
-  withScratch((dir) => {
-    const hub = fakeHub(dir);
-    const engine = fakeEngine(dir, hub);
-    const factory = join(dir, "factory");
-    const before = provisionSandbox(dir, engine, factory);
-    writeFileSync(join(before.env.PRE_COMMIT_HOME!, "db.db"), "stale");
+test("after v0 moves the next run gets an empty pre-commit cache and leaves one used within 24 hours", () => {
+  withRuns(({ hub, startRun }) => {
+    const before = startRun();
+    writeFileSync(join(before.env.PRE_COMMIT_HOME!, "db.db"), "in use");
+    lastUsedHoursAgo(before.env.PRE_COMMIT_HOME!, 23);
 
     moveTag(hub);
-    const after = provisionSandbox(dir, engine, factory);
+    const after = startRun();
 
     assert.notEqual(after.hubCommit, before.hubCommit);
     assert.equal(after.hubCommit, git(hub, "rev-parse", "HEAD"));
     assert.deepEqual(readdirSync(after.env.PRE_COMMIT_HOME!), []);
+    assert.ok(existsSync(join(before.env.PRE_COMMIT_HOME!, "db.db")));
+  });
+});
+
+test("a run deletes a pre-commit cache unused for more than 24 hours", () => {
+  withRuns(({ hub, startRun }) => {
+    const before = startRun();
+    writeFileSync(join(before.env.PRE_COMMIT_HOME!, "db.db"), "stale");
+    lastUsedHoursAgo(before.env.PRE_COMMIT_HOME!, 25);
+
+    moveTag(hub);
+    startRun();
+
     assert.equal(existsSync(before.env.PRE_COMMIT_HOME!), false);
   });
 });
 
-test("a cache from before keying by hub commit is cleared on the first run", () => {
+test("a run starting on a warm pre-commit cache renews its 24 hours", () => {
+  withRuns(({ hub, startRun }) => {
+    const first = startRun();
+    writeFileSync(join(first.env.PRE_COMMIT_HOME!, "db.db"), "warm");
+    lastUsedHoursAgo(first.env.PRE_COMMIT_HOME!, 25);
+
+    startRun();
+    moveTag(hub);
+    startRun();
+
+    assert.ok(existsSync(join(first.env.PRE_COMMIT_HOME!, "db.db")));
+  });
+});
+
+test("a cache from before keying by hub commit is deleted once unused for more than 24 hours", () => {
   withScratch((dir) => {
     const root = join(dir, "sandcastle-precommit");
     mkdirSync(join(root, "repoabc123"), { recursive: true });
     writeFileSync(join(root, "db.db"), "legacy");
+    lastUsedHoursAgo(join(root, "repoabc123"), 25);
+    lastUsedHoursAgo(join(root, "db.db"), 25);
 
     preCommitHomeFor(root, "f00d");
 
