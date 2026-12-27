@@ -60,3 +60,10 @@ def test_when_the_engine_change_only_deletes_code(scenario: Scenario) -> None:
     result = when.the_changes_are_graded(scenario)
     then.there_was_nothing_to_grade(result, because=NO_CHANGE)
     then.the_working_tree_was_unchanged(scenario)
+
+
+def test_when_only_a_python_test_changed(scenario: Scenario) -> None:
+    given.a_change_in_a_python_test(scenario)
+    result = when.the_changes_are_graded(scenario)
+    then.there_was_nothing_to_grade(result, because=NO_CHANGE)
+    then.the_working_tree_was_unchanged(scenario)
