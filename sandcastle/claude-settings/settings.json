@@ -1,0 +1,30 @@
+{
+  "explore": {
+    "model": "claude-haiku-5-5",
+    "permission_mode": "plan",
+    "allowed_tools": ["Read", "Grep", "Glob", "Skill"],
+    "denied_tools": ["Bash", "Edit", "Write", "WebFetch", "WebSearch", "NotebookEdit"],
+    "max_turns": 40
+  },
+  "implement": {
+    "model": { "local": "claude-opus-5-6", "cloud": "claude-sonnet-5-6" },
+    "permission_mode": "acceptEdits",
+    "allowed_tools": ["Read", "Grep", "Glob", "Edit", "Write", "Bash", "Skill"],
+    "denied_tools": ["WebFetch", "WebSearch"],
+    "max_turns": 250
+  },
+  "review": {
+    "model": { "local": "claude-opus-5-6", "cloud": "claude-sonnet-5-6" },
+    "permission_mode": "acceptEdits",
+    "allowed_tools": ["Read", "Grep", "Glob", "Edit", "Write", "Bash", "Skill", "Agent"],
+    "denied_tools": ["WebFetch", "WebSearch"],
+    "max_turns": 250
+  },
+  "retro": {
+    "model": "claude-opus-5-6",
+    "permission_mode": "plan",
+    "allowed_tools": ["Read", "Grep", "Glob", "Skill"],
+    "denied_tools": ["Bash", "Edit", "Write", "WebFetch", "WebSearch", "NotebookEdit"],
+    "max_turns": 80
+  }
+}

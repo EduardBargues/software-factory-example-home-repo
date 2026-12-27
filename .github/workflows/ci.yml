@@ -12,7 +12,7 @@ env:
   PIP_CONFIG_FILE: ${{ github.workspace }}/.config/pip/pip.conf
 
 concurrency:
-  group: brakes-${{ github.ref }}
+  group: brakes-${{ github.event_name == 'push' && github.run_id || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -43,3 +43,21 @@ jobs:
 
       - name: Run all brakes
         run: uv run pre-commit run --all-files --show-diff-on-failure
+
+  release:
+    needs: brakes
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Move v0 to this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tip="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/main" --jq .object.sha)"
+          if [ "$tip" != "$GITHUB_SHA" ]; then
+            echo "main is now at ${tip}; leaving v0 alone."
+            exit 0
+          fi
+          gh api --method PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/v0" -f sha="$GITHUB_SHA" -F force=true

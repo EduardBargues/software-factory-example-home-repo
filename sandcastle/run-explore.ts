@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { run, claudeCode } from "@ai-hero/sandcastle";
+import { run } from "@ai-hero/sandcastle";
 import { seatbelt } from "@ai-hero/sandcastle/sandboxes/seatbelt";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -9,11 +9,12 @@ import { homedir } from "node:os";
 import { buildExploreReport, exploreJsonSchema, VERDICTS } from "./explore-report.ts";
 import { gh } from "./gh.ts";
 import { handOffOf } from "./hand-off.ts";
+import { localAgent, settingsOrExit } from "./local-agent.ts";
 import { recordRunOnExit, repoOf } from "./run-summary.ts";
 import { hubSkills } from "./sandbox-provisioning.ts";
 import { renderTicketIndex, TICKET_INDEX_FIELDS, TICKET_INDEX_LIMIT } from "./ticket-index.ts";
 
-const MODEL = process.env.SANDCASTLE_EXPLORE_MODEL ?? "claude-haiku-5-5";
+const SETTINGS = settingsOrExit("explore");
 const STACK = "python";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -62,7 +63,7 @@ const runRecord = recordRunOnExit({
   task: "explore",
   repo: repoOf(url),
   target: { kind: "issue", number },
-  model: MODEL,
+  model: SETTINGS.model,
   posted: post,
   dir: join(CONFIG_DIR, "logs"),
 });
@@ -103,22 +104,10 @@ if (Object.keys(authEnv).length === 0) {
   process.exit(3);
 }
 
-console.error(`[explore] issue #${number} — sandcastle Seatbelt sandbox, model ${MODEL}…`);
+console.error(`[explore] issue #${number} — sandcastle Seatbelt sandbox, model ${SETTINGS.model}…`);
 const skills = hubSkills(HERE);
 const result = await run({
-  agent: claudeCode(MODEL, {
-    permissionMode: "plan",
-    maxTurns: 40,
-    extraArgs: [
-      "--allowedTools",
-      "Read Grep Glob Skill",
-      "--disallowedTools",
-      "Bash Edit Write WebFetch WebSearch NotebookEdit",
-      ...skills.args,
-      "--json-schema",
-      exploreJsonSchema,
-    ],
-  }),
+  agent: localAgent(SETTINGS, [...skills.args, "--json-schema", exploreJsonSchema]),
   sandbox: seatbelt({ env: authEnv, mounts: [skills.mount] }),
   cwd: REPO_ROOT,
   branchStrategy: { type: "branch", branch: `sandcastle-explore/issue-${number}` },

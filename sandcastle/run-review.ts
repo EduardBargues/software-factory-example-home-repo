@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { run, claudeCode } from "@ai-hero/sandcastle";
+import { run } from "@ai-hero/sandcastle";
 import { seatbelt } from "@ai-hero/sandcastle/sandboxes/seatbelt";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { homedir, tmpdir } from "node:os";
 import { firstLineOf, messageOf, preservedWorktreeOf } from "./errors.ts";
 import { gh } from "./gh.ts";
+import { localAgent, settingsOrExit } from "./local-agent.ts";
 import { recordRunOnExit, repoOf } from "./run-summary.ts";
 import {
   HUB_HOOKS_REF,
@@ -19,10 +20,8 @@ import {
 import { buildReviewReport, reviewJsonSchema } from "./review-report.ts";
 import { protectedPathsTouched } from "./protected-paths.ts";
 
-const MODEL = process.env.SANDCASTLE_REVIEW_MODEL ?? "claude-opus-5-6";
+const SETTINGS = settingsOrExit("review");
 const STACK = "python";
-
-const MAX_TURNS = Number(process.env.SANDCASTLE_REVIEW_MAX_TURNS ?? 250);
 
 const BOT_NAME = "software-factory";
 const BOT_EMAIL = "software-factory@users.noreply.github.com";
@@ -113,7 +112,7 @@ const runRecord = recordRunOnExit({
   task: "review",
   repo: repoOf(prUrl),
   target: { kind: "pr", number },
-  model: MODEL,
+  model: SETTINGS.model,
   posted: post,
   dir: join(CONFIG_DIR, "logs"),
 });
@@ -186,7 +185,7 @@ if (!haveToken) {
 }
 
 console.error(
-  `[review] PR #${number} — sandcastle Seatbelt sandbox, model ${MODEL}, branch ${headRefName}…`,
+  `[review] PR #${number} — sandcastle Seatbelt sandbox, model ${SETTINGS.model}, branch ${headRefName}…`,
 );
 
 let provisioning;
@@ -206,19 +205,7 @@ const mounts = [...provisioning.mounts, skills.mount];
 let result;
 try {
   result = await run({
-    agent: claudeCode(MODEL, {
-      permissionMode: "acceptEdits",
-      maxTurns: MAX_TURNS,
-      extraArgs: [
-        "--allowedTools",
-        "Read Grep Glob Edit Write Bash Skill Agent",
-        "--disallowedTools",
-        "WebFetch WebSearch",
-        ...skills.args,
-        "--json-schema",
-        reviewJsonSchema,
-      ],
-    }),
+    agent: localAgent(SETTINGS, [...skills.args, "--json-schema", reviewJsonSchema]),
     sandbox: seatbelt({ env: authEnv, mounts }),
     cwd: REPO_ROOT,
     branchStrategy: { type: "branch", branch: headRefName },

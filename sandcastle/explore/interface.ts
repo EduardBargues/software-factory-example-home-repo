@@ -1,15 +1,11 @@
+import type { ClaudeSettings } from "../claude-settings/interface.ts";
 import type { ExploreReport } from "../explore-report.ts";
 
 export { explore } from "./explore.ts";
 
 export type TicketRef = { repo: string; number: number };
 
-export type AgentRequest = {
-  prompt: string;
-  model: string;
-  allowedTools: readonly string[];
-  jsonSchema: string;
-};
+export type AgentRequest = ClaudeSettings & { prompt: string; jsonSchema: string };
 
 export type Dependencies = {
   github: typeof fetch;
