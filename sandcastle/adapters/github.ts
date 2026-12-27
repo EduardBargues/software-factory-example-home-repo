@@ -15,6 +15,12 @@ export type IssueCreation =
   | { kind: "not-created"; reason: string }
   | { kind: "maybe-created"; reason: string };
 
+export type OpenIssue = CreatedIssue & { title: string; labels: string[] };
+
+export type OpenIssuesRead =
+  | { kind: "read"; issues: OpenIssue[] }
+  | { kind: "not-read"; reason: string };
+
 export type Issue = { title: string; body: string; open: boolean; labels: string[] };
 
 export type ListedIssue = {
@@ -28,8 +34,8 @@ export type ListedIssue = {
 export class GithubError extends Error {
   readonly status: number | undefined;
 
-  constructor(status: number | undefined, message: string) {
-    super(status === undefined ? message : `${status} ${message}`);
+  constructor(status: number | undefined, message: string, options?: ErrorOptions) {
+    super(status === undefined ? message : `${status} ${message}`, options);
     this.status = status;
   }
 }
@@ -52,7 +58,8 @@ function octokitThrough(fetch: typeof globalThis.fetch): Octokit {
 function octokitThrowingGithubErrors(fetch: typeof globalThis.fetch): Octokit {
   const octokit = octokitThrough(fetch);
   octokit.hook.error("request", (error) => {
-    throw new GithubError("response" in error ? error.response?.status : undefined, error.message);
+    const status = "response" in error ? error.response?.status : undefined;
+    throw new GithubError(status, error.message, { cause: error.cause });
   });
   return octokit;
 }
@@ -81,17 +88,26 @@ function failureOf(error: unknown): Failure {
   return { outcome, reason: `${error.status} ${reason}` };
 }
 
-async function sendUntilReceived<T>(request: () => Promise<T>): Promise<T> {
+async function sendAgainAfter<T>(
+  outcomes: readonly Failure["outcome"][],
+  request: () => Promise<T>,
+): Promise<T> {
   for (const delay of DEFAULT_DELAYS_MS) {
     try {
       return await request();
     } catch (error) {
-      if (failureOf(error).outcome !== "never-sent") throw error;
+      if (!outcomes.includes(failureOf(error).outcome)) throw error;
     }
     await new Promise<void>((resume) => setTimeout(resume, delay));
   }
   return request();
 }
+
+const sendUntilReceived = <T>(request: () => Promise<T>): Promise<T> =>
+  sendAgainAfter(["never-sent"], request);
+
+const readUntilAnswered = <T>(request: () => Promise<T>): Promise<T> =>
+  sendAgainAfter(["never-sent", "unknown"], request);
 
 const ownerAndName = (fullName: string): { owner: string; repo: string } => {
   const [owner = "", repo = ""] = fullName.split("/");
@@ -99,6 +115,19 @@ const ownerAndName = (fullName: string): { owner: string; repo: string } => {
 };
 
 const at = ({ repo, number }: IssueRef) => ({ ...ownerAndName(repo), issue_number: number });
+
+async function listIssues(
+  octokit: Octokit,
+  repo: string,
+  query: { state: "open" | "closed"; since?: string; labels?: string },
+) {
+  const listed = await octokit.paginate(octokit.rest.issues.listForRepo, {
+    ...ownerAndName(repo),
+    ...query,
+    per_page: 100,
+  });
+  return listed.filter((issue) => !issue.pull_request);
+}
 
 const nameOf = (label: string | { name?: string }): string =>
   typeof label === "string" ? label : (label.name ?? "");
@@ -122,6 +151,30 @@ export async function createIssue(
   } catch (error) {
     const { outcome, reason } = failureOf(error);
     return { kind: outcome === "unknown" ? "maybe-created" : "not-created", reason };
+  }
+}
+
+export async function openIssuesLabelled(
+  repo: string,
+  label: string,
+  fetch: typeof globalThis.fetch,
+): Promise<OpenIssuesRead> {
+  const octokit = octokitThrough(fetch);
+  try {
+    const listed = await readUntilAnswered(() =>
+      listIssues(octokit, repo, { state: "open", labels: label }),
+    );
+    const issues = listed.map(({ id, number, html_url: url, title, labels }) => ({
+      repo,
+      id,
+      number,
+      url,
+      title,
+      labels: labels.map(nameOf),
+    }));
+    return { kind: "read", issues };
+  } catch (error) {
+    return { kind: "not-read", reason: failureOf(error).reason };
   }
 }
 
@@ -183,22 +236,16 @@ export async function issuesOf(
 ): Promise<ListedIssue[]> {
   const octokit = octokitThrowingGithubErrors(fetch);
   const listed = async (query: { state: "open" | "closed"; since?: string }) => {
-    const issues = await octokit.paginate(octokit.rest.issues.listForRepo, {
-      ...ownerAndName(repo),
-      ...query,
-      per_page: 100,
-    });
-    return issues
-      .filter((issue) => !issue.pull_request)
-      .map(
-        (issue): ListedIssue => ({
-          number: issue.number,
-          title: issue.title,
-          state: query.state === "open" ? "OPEN" : "CLOSED",
-          closedAt: issue.closed_at,
-          body: issue.body ?? null,
-        }),
-      );
+    const issues = await listIssues(octokit, repo, query);
+    return issues.map(
+      (issue): ListedIssue => ({
+        number: issue.number,
+        title: issue.title,
+        state: query.state === "open" ? "OPEN" : "CLOSED",
+        closedAt: issue.closed_at,
+        body: issue.body ?? null,
+      }),
+    );
   };
   const open = await listed({ state: "open" });
   const closed = await listed({ state: "closed", since: closedSince.toISOString() });
@@ -211,7 +258,7 @@ export async function commentOn(
   fetch: typeof globalThis.fetch,
 ): Promise<void> {
   const { rest } = octokitThrowingGithubErrors(fetch);
-  await rest.issues.createComment({ ...at(issue), body });
+  await sendUntilReceived(() => rest.issues.createComment({ ...at(issue), body }));
 }
 
 export async function addLabels(

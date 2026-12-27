@@ -1,6 +1,6 @@
 import type { TestContext } from "node:test";
 import assert from "node:assert/strict";
-import { fakeGithub } from "../fakes/github.ts";
+import { fakeGithub, newIssue } from "../fakes/github.ts";
 import type { FakeGithub } from "../fakes/github.ts";
 import { checkRetroReport, fileRetroReport, retroJsonSchema } from "../../interface.ts";
 import type {
@@ -26,6 +26,8 @@ type FilingScenario = Scenario & {
   stopped?: unknown;
 };
 
+type Existing = { repo: string; number: number; title: string };
+
 type Price = {
   impact: RetroProposal["impact"]["level"];
   effort: RetroProposal["effort"]["size"];
@@ -33,6 +35,8 @@ type Price = {
 };
 
 const PR_REPO = "acme/shop";
+const RETRO_TICKET = 100;
+const SUB_ISSUE_LABELS = ["retro", "impact:medium", "effort:S"];
 const CHECKOUT = "/srv/work/shop";
 const HOME = "/srv/dev";
 
@@ -77,6 +81,9 @@ const filedIn = (repo: string, number: number): object => ({
   url: `https://github.com/${repo}/issues/${number}`,
 });
 
+const retroTicketIn = ({ github }: FilingScenario) =>
+  github.issues.find(({ number }) => number === RETRO_TICKET);
+
 const errorsOf = ({ world }: Scenario): string[] => {
   assert.equal(world.checked?.kind, "invalid");
   return world.checked.errors;
@@ -91,7 +98,13 @@ export const given = {
     return {
       ...given.a_report(summary),
       origin: ORIGIN,
-      github: fakeGithub(t, ["POST issues", "PATCH issue", "POST issue/sub_issues"]),
+      github: fakeGithub(t, [
+        "GET issues",
+        "POST issues",
+        "PATCH issue",
+        "POST issue/comments",
+        "POST issue/sub_issues",
+      ]),
     };
   },
 
@@ -132,7 +145,45 @@ export const given = {
   },
 
   github_refuses_the_first_sub_issue({ github }: FilingScenario): void {
+    github.failures = [null, null, "refused"];
+  },
+
+  github_times_out_on_the_list({ github }: FilingScenario): void {
+    github.failures = ["timeout"];
+  },
+
+  github_is_unreachable_for_the_comment({ github }: FilingScenario): void {
+    github.failures = [null, null, "unreachable"];
+  },
+
+  github_refuses_to_list_the_second_repo({ github }: FilingScenario): void {
     github.failures = [null, "refused"];
+  },
+
+  an_open_sub_issue({ github }: FilingScenario, issue: Existing): void {
+    github.issues.push(newIssue({ labels: SUB_ISSUE_LABELS, ...issue }));
+  },
+
+  open_sub_issues(scenario: FilingScenario, { count }: { count: number }): void {
+    for (let number = 1; number <= count; number++) {
+      given.an_open_sub_issue(scenario, { repo: PR_REPO, number, title: `Catch ${number}` });
+    }
+  },
+
+  an_open_pull_request({ github }: FilingScenario, pr: Existing): void {
+    github.issues.push(newIssue({ labels: SUB_ISSUE_LABELS, isPullRequest: true, ...pr }));
+  },
+
+  a_closed_sub_issue(scenario: FilingScenario, issue: Existing): void {
+    scenario.github.issues.push(newIssue({ labels: SUB_ISSUE_LABELS, state: "closed", ...issue }));
+  },
+
+  an_open_retro_ticket(scenario: FilingScenario, issue: Existing): void {
+    given.an_open_sub_issue(scenario, issue);
+  },
+
+  an_open_issue_retro_did_not_file({ github }: FilingScenario, issue: Existing): void {
+    github.issues.push(newIssue({ labels: ["impact:medium"], ...issue }));
   },
 
   the_token_is_replaced({ github }: FilingScenario): void {
@@ -213,17 +264,24 @@ export const when = {
 
 export const outcome = {
   the_retro_ticket_was_filed({ filing }: FilingScenario, number: number): void {
-    assert.deepEqual(filing, { kind: "filed", ticket: filedIn(PR_REPO, number), subIssues: [] });
+    assert.deepEqual(filing, {
+      kind: "filed",
+      ticket: filedIn(PR_REPO, number),
+      subIssues: [],
+      recurred: [],
+    });
   },
 
   the_sub_issues_were_filed(
     { filing }: FilingScenario,
     subIssues: { repo: string; number: number }[],
+    { recurred = [] }: { recurred?: { repo: string; number: number }[] } = {},
   ): void {
     assert.deepEqual(filing, {
       kind: "filed",
-      ticket: filedIn(PR_REPO, 100),
+      ticket: filedIn(PR_REPO, RETRO_TICKET),
       subIssues: subIssues.map(({ repo, number }) => filedIn(repo, number)),
+      recurred: recurred.map(({ repo, number }) => filedIn(repo, number)),
     });
   },
 
@@ -233,14 +291,37 @@ export const outcome = {
   ): void {
     assert.deepEqual(
       github.issues
-        .slice(1)
+        .filter(({ number }) => number > RETRO_TICKET)
         .map(({ repo, title, labels, parent }) => ({ repo, title, labels, parent })),
-      subIssues.map((expected) => ({ ...expected, parent: `${PR_REPO}#100` })),
+      subIssues.map((expected) => ({ ...expected, parent: `${PR_REPO}#${RETRO_TICKET}` })),
     );
   },
 
-  the_retro_ticket_listed({ github }: FilingScenario, lines: string[]): void {
-    const [, list = ""] = (github.issues[0]?.body ?? "").split(
+  only_these_recurred(
+    { filing }: FilingScenario,
+    recurred: { repo: string; number: number }[],
+  ): void {
+    assert.equal(filing?.kind, "filed");
+    assert.deepEqual(filing.subIssues, []);
+    assert.deepEqual(
+      filing.recurred,
+      recurred.map(({ repo, number }) => filedIn(repo, number)),
+    );
+  },
+
+  the_sub_issue_was_commented({ github }: FilingScenario, number: number, comment: string): void {
+    assert.deepEqual(github.issues.find((issue) => issue.number === number)?.comments, [comment]);
+  },
+
+  nothing_was_commented({ github }: FilingScenario): void {
+    assert.deepEqual(
+      github.issues.flatMap(({ comments }) => comments),
+      [],
+    );
+  },
+
+  the_retro_ticket_listed(scenario: FilingScenario, lines: string[]): void {
+    const [, list = ""] = (retroTicketIn(scenario)?.body ?? "").split(
       /^## Proposals by impact over effort$|^## Origin$/m,
     );
     assert.deepEqual(
@@ -267,8 +348,8 @@ export const outcome = {
     assert.ok(!body.includes("## Proposals"), body);
   },
 
-  the_retro_ticket_was_labelled({ github }: FilingScenario, labels: string[]): void {
-    assert.deepEqual(github.issues[0]?.labels, labels);
+  the_retro_ticket_was_labelled(scenario: FilingScenario, labels: string[]): void {
+    assert.deepEqual(retroTicketIn(scenario)?.labels, labels);
   },
 
   the_sub_issue_said({ github }: FilingScenario, title: string, ...texts: string[]): void {
@@ -296,8 +377,8 @@ export const outcome = {
     );
   },
 
-  the_retro_ticket_said({ github }: FilingScenario, ...texts: string[]): void {
-    for (const text of texts) assert.ok(github.issues[0]?.body.includes(text), text);
+  the_retro_ticket_said(scenario: FilingScenario, ...texts: string[]): void {
+    for (const text of texts) assert.ok(retroTicketIn(scenario)?.body.includes(text), text);
   },
 
   it_was_valid(scenario: Scenario, summary: string, titles: string[]): void {

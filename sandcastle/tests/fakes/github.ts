@@ -176,13 +176,23 @@ export function fakeGithub(t: TestContext, answers: readonly Action[]): FakeGith
       const target = github.issues.find((i) => i.repo === repo && i.number === Number(number));
       if (action === "GET issues") {
         const state = searchParams.get("state");
+        const labels = searchParams.get("labels")?.split(",") ?? [];
+        const matching = github.issues
+          .filter((i) => i.repo === repo && i.state === state)
+          .filter((i) => labels.every((name) => i.labels.includes(name)));
+        const perPage = Number(searchParams.get("per_page") ?? 30);
+        const page = Number(searchParams.get("page") ?? 1);
+        const next = new URL(String(input));
+        next.searchParams.set("page", String(page + 1));
+        const hasNext = matching.length > page * perPage;
         return Response.json(
-          github.issues.filter((i) => i.repo === repo && i.state === state).map(answerFor),
+          matching.slice((page - 1) * perPage, page * perPage).map(answerFor),
+          hasNext ? { headers: { link: `<${next}>; rel="next"` } } : {},
         );
       }
       if (action === "POST issues") {
         const { title, body, labels } = sent;
-        const next = FIRST_NUMBER + github.issues.length;
+        const next = Math.max(FIRST_NUMBER - 1, ...github.issues.map((i) => i.number)) + 1;
         const created = newIssue({ repo, number: next, title, body, labels });
         github.issues.push(created);
         github.writes.push({ did: `created ${repo}#${next}`, body });
@@ -207,6 +217,7 @@ export function fakeGithub(t: TestContext, answers: readonly Action[]): FakeGith
           );
         case "POST issue/comments":
           target.comments.push(sent.body);
+          github.writes.push({ did: `commented on ${repo}#${target.number}`, body: sent.body });
           return Response.json({ id: target.comments.length }, { status: 201 });
         case "POST issue/labels":
           if (sent.labels.includes(github.refusedLabel)) {
