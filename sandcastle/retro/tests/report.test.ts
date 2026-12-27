@@ -16,15 +16,17 @@ const FIELDS = [
 ];
 
 test("when a report is valid, its proposals rank by worth, impact over effort, then impact", () => {
-  const scenario = given.a_report("Five catches.");
+  const scenario = given.a_report("Six catches.");
   given.a_priced_proposal(scenario, "low-S", { impact: "low", effort: "S", worth: true });
   given.a_priced_proposal(scenario, "high-L", { impact: "high", effort: "L", worth: true });
+  given.a_priced_proposal(scenario, "medium-S", { impact: "medium", effort: "S", worth: true });
   given.a_priced_proposal(scenario, "high-S", { impact: "high", effort: "S", worth: true });
   given.a_priced_proposal(scenario, "skip-high-S", { impact: "high", effort: "S", worth: false });
   given.a_priced_proposal(scenario, "medium-M", { impact: "medium", effort: "M", worth: true });
   when.the_report_is_checked(scenario);
-  then.it_was_valid(scenario, "Five catches.", [
+  then.it_was_valid(scenario, "Six catches.", [
     "high-S",
+    "medium-S",
     "high-L",
     "medium-M",
     "low-S",
@@ -55,6 +57,8 @@ test("when fields are malformed, the report is invalid and names each one", () =
   given.a_proposal(scenario, { title: "Absolute path", paths: ["/etc/passwd"] });
   given.a_proposal(scenario, { title: "Impact", impact: { level: "high" } });
   given.a_proposal(scenario, { title: "Effort", effort: { size: "XL", reason: "r" } });
+  given.a_proposal(scenario, { title: "Effort reason", effort: { size: "S" } });
+  given.an_unknown_report_field(scenario);
   when.the_report_is_checked(scenario);
   then.it_was_invalid_at(scenario, [
     "summary",
@@ -66,6 +70,8 @@ test("when fields are malformed, the report is invalid and names each one", () =
     "proposals[5].paths[0]",
     "proposals[6].impact.reason",
     "proposals[7].effort.size",
+    "proposals[8].effort.reason",
+    "(report)",
   ]);
 });
 
@@ -95,6 +101,14 @@ test("when a text holds a local path or HTML, the report is invalid", () => {
     "proposals[1].change: contains a local/absolute path",
     "proposals[2].title: HTML/tags are not allowed",
   ]);
+});
+
+test("when the ticket itself caused a problem, the report is valid", () => {
+  const scenario = given.a_report("Two catches.");
+  given.a_proposal(scenario, { title: "Ask for the edge case", layer: "ticket-writing" });
+  given.a_proposal(scenario, { title: "Refuse vague tickets", layer: "ticket-quality" });
+  when.the_report_is_checked(scenario);
+  then.it_was_valid(scenario, "Two catches.", ["Ask for the edge case", "Refuse vague tickets"]);
 });
 
 test("when a proposal names a repo other than the PR's or the home repo, the report is invalid", () => {

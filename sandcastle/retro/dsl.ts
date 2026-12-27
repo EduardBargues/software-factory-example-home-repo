@@ -64,6 +64,10 @@ export const given = {
     scenario.report.proposals.push(rest);
   },
 
+  an_unknown_report_field(scenario: Scenario): void {
+    Object.assign(scenario.report, { extra: 1 });
+  },
+
   the_agent_answers(scenario: Scenario, output: string): void {
     scenario.output = output;
   },
