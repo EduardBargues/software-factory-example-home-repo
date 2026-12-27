@@ -65,6 +65,11 @@ test("when a comment fails, retro names what it already posted", async (t) => {
     maybePosted: null,
     reason: `can't comment on ${SEEN_BEFORE}: ${REFUSED}`,
   });
+  then.the_run_ended_with(scenario, {
+    outcome: "failure",
+    detail: `filing stopped part-way through ${RETRO_TICKET}: can't comment on ${SEEN_BEFORE}: ${REFUSED}; already posted: ${RETRO_TICKET}`,
+    posted: true,
+  });
 });
 
 test("when GitHub times out on a comment, retro says it may have been created", async (t) => {
