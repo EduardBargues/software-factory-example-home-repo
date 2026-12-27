@@ -1,0 +1,11 @@
+name: install-mutation-run
+description: Add the mutation-run command to the caller repo's own environment, from this action's own ref (the v0 pin). A repo with no Python environment is left as it is.
+
+runs:
+  using: composite
+  steps:
+    - name: Install the mutation run
+      shell: bash
+      env:
+        HUB_DIR: ${{ github.action_path }}/../../..
+      run: '"$HUB_DIR/scripts/install-mutation-run.sh"'

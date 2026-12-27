@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import {
+  accessSync,
+  constants,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -225,4 +227,14 @@ test("the agent finds the hub's skills in the hub clone, mounted read-only", () 
   const hubRoot = join("/factory", "sandcastle", "v0");
   assert.deepEqual(mount, { hostPath: hubRoot, sandboxPath: hubRoot, readonly: true });
   assert.deepEqual(args, ["--add-dir", hubRoot]);
+});
+
+test("the sandbox setup installs the mutation run from the engine's own hub clone", () => {
+  withScratch((dir) => {
+    const engine = fakeEngine(dir, fakeHub(dir));
+    const { env } = provisionSandbox(dir, engine, join(dir, "factory"));
+    assert.equal(env.FACTORY_HUB_DIR, dir);
+    const installer = /"\$FACTORY_HUB_DIR\/(\S+)"/.exec(SETUP_COMMAND)![1]!;
+    accessSync(join(import.meta.dirname, "..", installer), constants.X_OK);
+  });
 });
