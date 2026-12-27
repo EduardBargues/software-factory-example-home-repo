@@ -7,7 +7,7 @@ The PRs of one ticket, each based on the one below it, with exactly one **one-wa
 List the PRs from the bottom up, each with what it holds and its door. Every PR but one is a two-way door, and each passes the brakes on its own.
 
 - **Below the one-way door**: only what it depends on, such as a preparatory refactor. Place the one-way door as low as those dependencies allow.
-- **The one-way door**: for a deep module's interface, only the new or changed interface and the scenarios added or edited to back it, marked as expected to fail. Otherwise, only the hard-to-reverse part.
+- **The one-way door**: for a deep module's interface, only the new or changed interface and the scenarios added or edited to back it, marked as expected to fail. When changing an interface breaks its existing callers, add the smallest edit that keeps them passing, and nothing more. For any other one-way door, only the hard-to-reverse part.
 - **Above it**: the PR that implements the interface and removes every marker, then the wiring, consumers and docs.
 
 Interface changes that depend on each other are a single one-way door and share one PR.
@@ -29,11 +29,13 @@ gh stack init <bottom-branch>   # from an up-to-date main
 gh stack add <next-branch>      # once the current PR's commits are done
 ```
 
+Branches made with plain `git` are not a stack yet, and step 3 needs one: adopt them with `gh stack init <bottom-branch> … <top-branch>`.
+
 To change a lower PR later, run `gh stack checkout <pr or branch>` **before** committing to it, then `gh stack rebase` and `gh stack push`. A commit pushed any other way can leave the PRs above impossible to rebase with `gh stack`.
 
 **A second one-way door found midway** gets its own PR, as low as its dependencies allow. Tell the human there are two to read; both wait for them.
 
-Done when every PR's work is committed on its own branch, through the hook.
+Done when every PR's work is committed on its own branch, through the hook, and `gh stack view --json` lists the branches in order.
 
 ## 3. Open it
 
