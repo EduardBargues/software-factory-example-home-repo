@@ -1,5 +1,5 @@
 name: protected-paths
-description: Fail when the agent's commits (base to HEAD) touch the factory's protected paths (.github/, .pre-commit-config.yaml, .config/, CODING_STANDARDS.md, the brake tools' own config files such as ruff.toml, and any pyproject.toml below the root). Run it after the agent and before the push.
+description: Fail when the agent's commits (base to HEAD) touch the factory's protected paths (.github/, .pre-commit-config.yaml, .config/, CODING_STANDARDS.md, and tool config files such as ruff.toml; check.sh holds the full list). Run it after the agent and before the push.
 
 inputs:
   base:

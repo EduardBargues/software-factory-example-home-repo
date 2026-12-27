@@ -2,9 +2,9 @@
 
 How to **operate and debug** the factory pipeline in any child repo. To stand a new child up (labels, secrets, WIF, the PAT), see [`NEW-REPO-CHECKLIST.md`](NEW-REPO-CHECKLIST.md). For the multi-repo design, see [`SPEC.md`](SPEC.md). A child's own docs cover only what is specific to it; `-terraform` keeps its own runbook.
 
-> The factory is **built by hand**. The agent tasks must never edit `.github/`, `.pre-commit-config.yaml`, `.config/`, `CODING_STANDARDS.md` or a brake tool's own config file; implement and review runs enforce this with the hub's `protected-paths` check before pushing. So every change in this runbook is a hand-authored PR through branch protection.
+> The factory is **built by hand**. The agent tasks must never edit `.github/`, `.pre-commit-config.yaml`, `.config/`, `CODING_STANDARDS.md` or a tool config file; implement and review runs enforce this with the hub's `protected-paths` check before pushing. So every change in this runbook is a hand-authored PR through branch protection.
 >
-> The tool config files are protected because they win over, or add to, the settings in the root `pyproject.toml`:
+> A **tool config file** is protected because it can override or weaken a brake:
 >
 > - at the root: `.coveragerc`, `.coveragerc.toml`, `.gitleaks.toml`, `.gitleaksignore`, `.importlinter`, `mypy.ini`, `pytest.ini`, `pytest.toml` (the last three also with a leading dot), `setup.cfg`, `tox.ini`, `zizmor.yml` and `zizmor.yaml`;
 > - at any depth: `ruff.toml` and `shellcheckrc`, also with a leading dot, and `.gitattributes`, which can hide files from diff-cover and gitleaks;
@@ -46,7 +46,7 @@ To run a stage by hand, run its task skill in a Claude Code session (`/explore <
 A human always starts a ticket by applying `agent:explore` ([ADR-0020](../adr/0020-no-triage-labels.md)). From there an `easy-call` ticket advances to a reviewed PR on its own ([ADR-0017](../adr/0017-factory-merges-reviewed-two-way-doors.md)).
 
 - Only `easy-call` advances. `needs-a-human` and `blocked` stop at the explore comment.
-- An `easy-call` ticket whose report names a protected path (`.github/`, `.pre-commit-config.yaml`, `.config/`, `CODING_STANDARDS.md` or a tool config file listed above) under **Where** doesn't advance either. The next-step comment names the path, and a human builds it.
+- An `easy-call` ticket whose report names a protected path (listed above) under **Where** doesn't advance either. The next-step comment names the path, and a human builds it.
 - Explore and implement skip a ticket with open blockers and say so in a comment. Once they close, remove the stage's label and add it again. Implement fails when it can't read the blockers.
 - A ticket labelled `sf:local` belongs to the **local factory**, so the cloud tasks skip it silently (see [`sandcastle/README.md`](../../sandcastle/README.md)).
 - Labels accumulate as an **audit trail**; they are never removed.
@@ -101,7 +101,7 @@ Two keyless or scoped token mechanisms, worth knowing when debugging a run. Sett
 | `easy-call` verdict doesn't auto-advance | its next-step comment names a protected path; or the explore run could not apply `agent:implement` (its **Hand off the easy-call** step failed, usually an expired `FACTORY_PAT`), or the ticket already carried the label | for a protected path, build the ticket by hand; otherwise rotate `FACTORY_PAT` if it expired, then remove `agent:implement` if present and add it by hand |
 | `pip` / `pip-audit` / pre-commit install 401 | a token-gated private index in the machine's pip config | `PIP_CONFIG_FILE` points at public PyPI (`.config/pip/pip.conf`) |
 | a stage silently didn't run | `GITHUB_TOKEN` applied the label instead of `FACTORY_PAT` | apply triggering labels with `FACTORY_PAT` |
-| implement or review fails with "touch the factory's protected paths" | the agent's commits changed `.github/`, `.pre-commit-config.yaml`, `.config/`, `CODING_STANDARDS.md` or a tool config file such as `ruff.toml`; nothing was pushed | make that change by hand in its own PR, then re-run the stage |
+| implement or review fails with "touch the factory's protected paths" | the agent's commits changed a protected path (listed at the top of this runbook); nothing was pushed | make that change by hand in its own PR, then re-run the stage |
 | implement or review fails with "change brake settings in pyproject.toml" | the agent's commits added, changed or removed the settings it names, or lowered the coverage floor; nothing was pushed | if the change is right, make it by hand in its own PR, then re-run the stage |
 | implement or review fails with "the brake settings check could not run" | the comparison itself failed, usually because `pyproject.toml` on the base commit is not valid TOML or `uv` failed; nothing was pushed | read the error in the run log, fix it, then re-run the stage |
 | a stage silently didn't run on a ticket | the ticket carries `sf:local` | the local factory owns it; remove `sf:local` to hand it to the cloud |
