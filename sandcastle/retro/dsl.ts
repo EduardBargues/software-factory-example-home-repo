@@ -185,7 +185,10 @@ export const when = {
     const { origin, github, world } = scenario;
     assert.equal(world.checked?.kind, "valid", JSON.stringify(world.checked));
     const { summary, proposals } = world.checked;
-    scenario.filing = await fileReport({ origin, summary, proposals }, { github: github.fetch });
+    scenario.filing = await fileReport(
+      { origin, summary, ranked: proposals },
+      { github: github.fetch },
+    );
   },
 
   async the_report_is_filed_until_it_stops(scenario: FilingScenario): Promise<void> {

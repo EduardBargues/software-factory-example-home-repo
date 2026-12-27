@@ -8,10 +8,10 @@ import type { RetroProposal } from "./report.ts";
 const filed = ({ repo, number, url }: CreatedIssue): Filed => ({ repo, number, url });
 
 export async function fileReport(
-  { origin, summary, proposals }: FilingRequest,
+  { origin, summary, ranked }: FilingRequest,
   { github }: FilingDependencies,
 ): Promise<Filing> {
-  const filing = { origin, summary, ranked: proposals };
+  const filing = { origin, summary, ranked };
   const unlisted = renderUnlistedTicket(filing);
   const creation = await createIssue(unlisted, github);
   if (creation.kind !== "created") {
@@ -31,7 +31,7 @@ export async function fileReport(
 
   const listed: Listed[] = [];
   const subIssues: Filed[] = [];
-  for (const proposal of proposals) {
+  for (const proposal of ranked) {
     if (!proposal.worth_a_ticket) {
       listed.push({ proposal });
       continue;

@@ -17,7 +17,7 @@ export type CheckedReport =
 export type FilingRequest = {
   origin: RetroOrigin;
   summary: string;
-  proposals: RetroProposal[];
+  ranked: RetroProposal[];
 };
 
 export type FilingDependencies = { github: typeof fetch };
