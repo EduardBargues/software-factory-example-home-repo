@@ -59,7 +59,7 @@ const reporting = (changes: Partial<ExploreReport>): string =>
 const exploredTicket = ({ github }: Scenario): FakeGithub["issues"][number] =>
   github.issues[0] ?? assert.fail("GitHub's fake has no ticket");
 
-const commentsOn = ({ github }: Scenario): string[] => github.issues.flatMap((i) => i.comments);
+const allComments = ({ github }: Scenario): string[] => github.issues.flatMap((i) => i.comments);
 
 export const given = {
   an_open_ticket_will_be_explored(t: TestContext): Scenario {
@@ -156,7 +156,8 @@ export const given = {
   },
 
   github_will_fail(scenario: Scenario, error: string): void {
-    const [, status, message = ""] = /^(\d+) (.+)$/.exec(error) ?? [];
+    const [, status, message] = /^(\d+) (.+)$/.exec(error) ?? [];
+    assert.ok(status && message, `not "<status> <message>": ${error}`);
     scenario.github.outage = { status: Number(status), message };
   },
 };
@@ -196,13 +197,14 @@ export const outcome = {
   },
 
   the_ticket_got_one_comment_with(scenario: Scenario, ...texts: string[]): void {
-    const comments = commentsOn(scenario);
+    const { comments } = exploredTicket(scenario);
     assert.equal(comments.length, 1);
+    assert.deepEqual(allComments(scenario), comments);
     for (const text of texts) assert.ok(comments[0]?.includes(text), text);
   },
 
   the_ticket_got_no_comment(scenario: Scenario): void {
-    assert.deepEqual(commentsOn(scenario), []);
+    assert.deepEqual(allComments(scenario), []);
   },
 
   the_ticket_carries_only(scenario: Scenario, ...labels: string[]): void {
