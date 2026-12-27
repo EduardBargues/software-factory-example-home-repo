@@ -23,4 +23,4 @@ A one-way door needs human review (ADR-0017), but it usually arrives mixed into 
 - A ticket with two one-way doors gets `needs-a-human`. When implement finds the second one midway, each gets its own PR and both wait.
 - A `changes-required` verdict or a human rejection stops the stack until a human fixes it.
 - A stack is one **cycle**, so it gets one retro.
-- The factory depends on `gh stack`, which GitHub calls a public preview.
+- The factory depends on `gh stack`, which GitHub calls a public preview. The morning rebase is the exception: it uses plain `git`, because on a fresh checkout `gh stack rebase` fails once a lower PR has a new commit.

@@ -80,7 +80,7 @@ Two keyless or scoped token mechanisms, worth knowing when debugging a run. Sett
 - **Start work**: open an issue, or apply `agent:explore` to an existing one.
 - **Override a stage**: apply `agent:implement` or `agent:review` by hand to run that stage directly, e.g. after a `needs-a-human` verdict you judge safe.
 - **Re-run a stage**: remove, then re-add its label. Re-adding a label that is already there fires no event. A re-run of implement reuses the branch's open PR instead of opening a second one.
-- **Rebase a PR now**: add `agent:rebase` to the PR. The scheduled job rebases all open PRs each morning.
+- **Rebase a PR now**: add `agent:rebase` to the PR. The scheduled job rebases all open PRs each morning. A **PR stack** moves as a whole: labelling one of its PRs rebases them all, and on a conflict none of them changes and a comment names the PR that conflicts.
 - **Merge**: review marks the PR ready, and you merge.
 
 ---
