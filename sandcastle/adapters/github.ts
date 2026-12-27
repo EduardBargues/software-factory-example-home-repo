@@ -50,7 +50,11 @@ export class GithubError extends Error {
   readonly status: number | undefined;
   readonly failure: Failure;
 
-  constructor(status: number | undefined, message: string, failure: Failure) {
+  constructor(
+    status: number | undefined,
+    message: string,
+    failure: Failure = { outcome: "rejected", reason: message },
+  ) {
     super(status === undefined ? message : `${status} ${message}`);
     this.status = status;
     this.failure = failure;
