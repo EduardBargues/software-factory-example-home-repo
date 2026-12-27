@@ -100,3 +100,17 @@ test("when GitHub's answer to the create is cut off, it is not reported as filed
   then.it_may_have_been_filed(scenario, TITLE, "GitHub's answer was cut off");
   then.github_was_sent_the_create(scenario, { times: 1 });
 });
+
+test("when the token is replaced before a create is sent again, the new one is used", async (t) => {
+  const scenario = given.a_report_without_proposals(t, "Clean cycle.");
+  given.the_token_is_replaced_before_the_next_send(scenario);
+  await when.the_report_is_filed(scenario);
+  then.the_retro_ticket_was_filed(scenario, 100);
+});
+
+test("when only the developer's gh login holds a token, the retro ticket is filed", async (t) => {
+  const scenario = given.a_report_without_proposals(t, "Clean cycle.");
+  given.only_gh_holds_the_token(scenario);
+  await when.the_report_is_filed(scenario);
+  then.the_retro_ticket_was_filed(scenario, 100);
+});

@@ -111,6 +111,15 @@ export const given = {
     github.replaceToken();
   },
 
+  the_token_is_replaced_before_the_next_send({ github }: FilingScenario): void {
+    github.failures = ["unreachable"];
+    github.replacesTokenOnFailure = true;
+  },
+
+  only_gh_holds_the_token({ github }: FilingScenario): void {
+    github.keepTokenInGh();
+  },
+
   the_pr_is_in(scenario: Scenario, repo: string): void {
     scenario.prRepo = repo;
   },

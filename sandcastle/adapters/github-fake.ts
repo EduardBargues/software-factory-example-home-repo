@@ -1,5 +1,8 @@
 import type { TestContext } from "node:test";
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { delimiter, join } from "node:path";
 
 type Failure =
   | "unreachable"
@@ -18,7 +21,9 @@ export type FakeGithub = {
   issues: FakeIssue[];
   sends: number;
   failures: Failure[];
+  replacesTokenOnFailure: boolean;
   replaceToken: () => void;
+  keepTokenInGh: () => void;
 };
 
 const FIRST_NUMBER = 100;
@@ -65,10 +70,9 @@ const answerTo = (failure: Failure): Response => {
 };
 
 export function fakeGithub(t: TestContext): FakeGithub {
-  const savedToken = process.env.GH_TOKEN;
+  const saved = { ...process.env };
   t.after(() => {
-    if (savedToken === undefined) delete process.env.GH_TOKEN;
-    else process.env.GH_TOKEN = savedToken;
+    process.env = saved;
   });
   t.mock.method(globalThis, "setTimeout", (resume: () => void) => setImmediate(resume));
 
@@ -77,13 +81,25 @@ export function fakeGithub(t: TestContext): FakeGithub {
     issues: [],
     sends: 0,
     failures: [],
+    replacesTokenOnFailure: false,
     replaceToken() {
       process.env.GH_TOKEN = `fake-token-${++tokens}`;
+    },
+    keepTokenInGh() {
+      const bin = mkdtempSync(join(tmpdir(), "fake-gh-"));
+      t.after(() => rmSync(bin, { recursive: true }));
+      const script = `#!/bin/sh\n[ "$*" = "auth token" ] && echo fake-token-${tokens}\n`;
+      writeFileSync(join(bin, "gh"), script, { mode: 0o755 });
+      process.env.PATH = `${bin}${delimiter}${process.env.PATH}`;
+      delete process.env.GH_TOKEN;
     },
     async fetch(input, init) {
       github.sends++;
       const failure = github.failures.shift();
-      if (failure) return answerTo(failure);
+      if (failure) {
+        if (github.replacesTokenOnFailure) github.replaceToken();
+        return answerTo(failure);
+      }
       if (new Headers(init?.headers).get("authorization") !== `token fake-token-${tokens}`) {
         return Response.json({ message: "Bad credentials" }, { status: 401 });
       }
