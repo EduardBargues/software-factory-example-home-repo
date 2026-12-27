@@ -4,14 +4,9 @@ import type { Gh } from "./gh.ts";
 import { protectedOf } from "./protected-paths.ts";
 import { codeList, inline } from "./report-core.ts";
 import type { PrOutcome } from "./retro-cycle.ts";
-import {
-  goalSize,
-  rankProposals,
-  renderEvidence,
-  renderProposalBody,
-  splitByWorth,
-} from "./retro-report.ts";
-import type { GoalSize, RetroProposal } from "./retro-report.ts";
+import { goalSize, renderEvidence, renderProposalBody, splitByWorth } from "./retro-report.ts";
+import type { GoalSize } from "./retro-report.ts";
+import type { RetroProposal } from "./retro/interface.ts";
 
 export type RetroOrigin = {
   repo: string;
@@ -22,7 +17,7 @@ export type RetroOrigin = {
   missing: string[];
 };
 
-export type RetroFiling = { origin: RetroOrigin; summary: string; proposals: RetroProposal[] };
+export type RetroFiling = { origin: RetroOrigin; summary: string; ranked: RetroProposal[] };
 
 export type Issue = { repo: string; title: string; body: string; labels: string[] };
 export type Filed = { repo: string; id: number; number: number; url: string };
@@ -243,7 +238,7 @@ export function postRetro(filing: RetroFiling, gh: Gh): Posted {
     return open.get(repo) ?? [];
   };
   try {
-    const listed = rankProposals(filing.proposals).map((proposal): Listed => {
+    const listed = filing.ranked.map((proposal): Listed => {
       const match = openIn(proposal.repo).find(
         (o) => sameTitle(o.title) === sameTitle(proposal.title),
       );

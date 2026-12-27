@@ -47,13 +47,13 @@ Done when every candidate has a priced saving and a trade-off.
 
 ## 4. Fill the report
 
-Each part below is a field of the retro report schema; use these names exactly. Every candidate becomes a proposal: leave none out, however small, hard or low-value; the human picks which to tackle. A candidate with thin evidence is still listed, and says so. A candidate already fixed since the cycle (check the target repo's history after the PR closed) is no proposal: name its fix in `summary`.
+Each part below is a field of the retro report schema; use these names exactly. Every candidate becomes one proposal: leave none out, however small, hard or low-value; the human picks which to tackle. A candidate with thin evidence is still listed, and says so. A candidate already fixed since the cycle (check the target repo's history after the PR closed) is no proposal: name its fix in `summary`.
 
 - **`summary`** — the cycle and what you found, in one or two sentences.
 - **`proposals`** — one entry per candidate; empty when the cycle shows nothing to improve. Each has:
   - `title`: the proposal as a ticket title.
   - `layer`: the cheapest layer where a change would have caught the problem: `ticket-writing` (grilling, to-spec, to-tickets), `ticket-quality` (`ticket-quality.md`, the explore gate), `automated-check`, `coding-standard`, `task-skill` (a task skill or task prompt), `steering` (`CLAUDE.md`, navigation pointers) or `tooling` (the runner, staged inputs, tool economy, information access).
-  - `repo`: the repo the change lands in, as `owner/name`.
+  - `repo`: the repo the change lands in, as `owner/name`: the audited repo or the home repo.
   - `problem`: what went wrong or cost too much.
   - `evidence`: one to five entries, each the run or ticket event it `cites` and what `happened` in it.
   - `change`: the change to make.
