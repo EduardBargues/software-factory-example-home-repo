@@ -18,11 +18,18 @@ BODY = """{
 GOOD = f'{IMPORTS}test("when retro posts a report", async () => {BODY});\n'
 
 
-def refused_import(*, line: int, imported: str) -> str:
+def refused_import(
+    *,
+    line: int,
+    imported: str,
+    path: str = PATH,
+    dsl_folder: str = "tests/retro",
+    interface: str = INTERFACE,
+) -> str:
     return (
-        f"sandcastle/{PATH}:{line}: import only node:test, node:assert, a DSL in "
-        "sandcastle/tests/retro/, a fake in sandcastle/tests/fakes/ and "
-        f"sandcastle/{INTERFACE}, not '{imported}'"
+        f"sandcastle/{path}:{line}: import only node:test, node:assert, a DSL in "
+        f"sandcastle/{dsl_folder}/, a fake in sandcastle/tests/fakes/ and "
+        f"sandcastle/{interface}, not '{imported}'"
     )
 
 
@@ -71,7 +78,7 @@ def test_import_after_brackets_or_quotes_in_text_is_still_checked(
 
     when.the_check_runs(scenario)
 
-    assert scenario.outcome == Outcome(1, refused_import(line=10, imported="../parse.ts") + "\n")
+    then.it_reported_only(scenario, line=refused_import(line=10, imported="../parse.ts"))
 
 
 def test_import_inside_nested_template_braces_is_still_checked(scenario: Scenario) -> None:
@@ -166,9 +173,13 @@ def test_when_a_module_waiting_for_its_migration_imports_past_its_interface(
     when.the_check_runs(scenario)
     then.it_reported_only(
         scenario,
-        line="sandcastle/task-skills/tests/a.test.ts:3: import only node:test, "
-        "node:assert, a DSL in sandcastle/task-skills/, a fake in sandcastle/tests/fakes/ and "
-        "sandcastle/task-skills/interface.ts, not '../../interface.ts'",
+        line=refused_import(
+            line=3,
+            imported="../../interface.ts",
+            path="task-skills/tests/a.test.ts",
+            dsl_folder="task-skills",
+            interface="task-skills/interface.ts",
+        ),
     )
 
 
