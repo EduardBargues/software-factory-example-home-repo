@@ -63,9 +63,8 @@ When designing an interface, ask:
 
 - **Depth is a property of the interface, not the implementation.** A deep module can be internally composed of small, swappable parts; they just aren't part of the interface. Those **internal seams** stay private to the implementation: tests use only the **external seam** at the interface.
 - **The deletion test.** Imagine deleting the module. If complexity vanishes, it was a pass-through. If complexity reappears across N callers, it was earning its keep.
-- **The interface is the only test surface.** Every test is a scenario that runs a use case through the interface. Adapters and helpers get no tests of their own: the scenarios run them. If you want to test *past* the interface, the module is probably the wrong shape.
-- **Deep modules share no code.** Each has one file per use case and one adapter per technology, imports only its own files and third-party libraries, and repeats what it needs instead of sharing it. Where a repo's coding standards place adapters elsewhere, follow those.
-- **Fake the technology, never our own code.** The fakes live in the module's own DSL. Tests fake what the adapters talk to (GitHub's HTTP answers, the `claude` CLI), so every adapter runs for real.
+- **The interface is the only test surface.** Every test is a scenario that runs a use case, or one step of it, through the interface. Adapters, helpers and shared code get no tests of their own: the scenarios run them. If you want to test *past* the interface, the module is probably the wrong shape.
+- **Fake the technology, never our own code.** Tests fake what the adapters talk to (GitHub's HTTP answers, the `claude` CLI), so every adapter runs for real.
 - **One adapter means a hypothetical seam. Two adapters means a real one.** Don't introduce a seam unless something actually varies across it in production; a test fake doesn't count.
 
 ## Designing for testability

@@ -15,7 +15,7 @@ The steps are the same with a person or alone; who answers differs:
 
 Read `GLOSSARY.md`, the ADRs and coding standards for the area, the ticket, and the code of every current consumer.
 
-Say in one sentence what the module, or the new use case in it, does for its consumer. Offer one operation per use case. Split one into several only when a consumer has to act between them.
+Say in one sentence what the module, or the new use case in it, does for its consumer. Offer one operation per use case. Split it into steps only when a consumer has to act between them.
 
 Done when one sentence covers every current consumer.
 
