@@ -11,7 +11,8 @@ import { localAgent, settingsOrExit } from "./local-agent.ts";
 import { postRetro } from "./retro-post.ts";
 import type { Posted } from "./retro-post.ts";
 import { stageRetro, viewPr } from "./retro-stage.ts";
-import { buildRetroReport, retroJsonSchema } from "./retro-report.ts";
+import { renderRetroReport } from "./retro-report.ts";
+import { checkReport, retroJsonSchema } from "./retro/interface.ts";
 import { recordRunOnExit, repoOf } from "./run-summary.ts";
 import { hubSkills } from "./sandbox-provisioning.ts";
 
@@ -99,8 +100,11 @@ const result = await run({
 });
 
 runRecord.session(result);
-const report = buildRetroReport(result.stdout ?? "", { repoRoot: REPO_ROOT, home: homedir() });
-if (!report.ok) {
+const report = checkReport(
+  { output: result.stdout ?? "", repo },
+  { checkout: REPO_ROOT, home: homedir() },
+);
+if (report.kind === "invalid") {
   console.error(`[retro] PR #${prNumber}: the agent's retro report is INVALID — nothing filed:`);
   for (const e of report.errors) console.error(`  - ${e}`);
   runRecord.fail(`invalid report: ${report.errors.join("; ")}`);
@@ -108,7 +112,7 @@ if (!report.ok) {
 }
 
 console.log(`\n===== RETRO REPORT (PR #${prNumber}) =====\n`);
-console.log(report.body);
+console.log(renderRetroReport(report.summary, report.proposals));
 console.log(
   `\n## Missing runs\n${origin.missing.length ? origin.missing.map((m) => `- ${m}`).join("\n") : "None."}`,
 );

@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import type { Gh } from "./gh.ts";
 import { postRetro, renderRetroTicket, renderSubIssue } from "./retro-post.ts";
 import type { RetroFiling, RetroOrigin } from "./retro-post.ts";
-import type { RetroProposal } from "./retro-report.ts";
+import { renderRetroReport } from "./retro-report.ts";
+import type { RetroProposal } from "./retro/interface.ts";
 
 const origin = (): RetroOrigin => ({
   repo: "owner/child",
@@ -93,12 +94,12 @@ test("--post files one sub-issue per proposal worth building in its own repo, th
     origin: origin(),
     summary: "Two catches.",
     proposals: [
+      proposal(),
       proposal({
         title: "Hub skill names the seam",
         repo: "owner/hub",
         impact: { level: "low", reason: "r" },
       }),
-      proposal(),
     ],
   };
   const out = postRetro(filing, gh);
@@ -126,16 +127,16 @@ test("--post files one sub-issue per proposal worth building in its own repo, th
   );
 });
 
-test("the retro ticket names its origin, lists the sub-issues by impact over effort and spells out the rest", () => {
+test("the retro ticket names its origin, lists the sub-issues in ranked order and spells out the rest", () => {
   const { gh, calls } = fakeGh();
   postRetro(
     {
       origin: origin(),
       summary: "Three catches.",
       proposals: [
+        proposal({ title: "High", repo: "owner/hub", impact: { level: "high", reason: "r" } }),
         proposal({ title: "Low", impact: { level: "low", reason: "r" } }),
         proposal({ title: "Skip", worth_a_ticket: false }),
-        proposal({ title: "High", repo: "owner/hub", impact: { level: "high", reason: "r" } }),
       ],
     },
     gh,
@@ -425,5 +426,40 @@ test("two proposals with one title in the same retro file one sub-issue and comm
   assert.deepEqual(
     out.recurred.map((s) => s.number),
     [100],
+  );
+});
+
+test("a printed report spells out each proposal, those worth building first", () => {
+  const spelledOut = [
+    "**Impact: medium** — one redone turn · **Effort: S** — one line",
+    "",
+    "- **Layer:** automated-check",
+    "- **Repo:** owner/child",
+    "- **Problem:** Review fixed a bare except.",
+    "- **Evidence:**",
+    "  - review run 1: fixed a bare except",
+    "- **Change:** Enable ruff rule E722.",
+    "- **Paths:** `pyproject.toml`",
+  ];
+  const skipped = proposal({ title: "Skip", worth_a_ticket: false });
+  assert.equal(
+    renderRetroReport("Two catches.", [proposal(), skipped]),
+    [
+      "Two catches.",
+      "",
+      "## Worth building",
+      "",
+      "### Lint bans bare except",
+      ...spelledOut,
+      "",
+      "## Not worth building",
+      "",
+      "### Skip",
+      ...spelledOut,
+    ].join("\n"),
+  );
+  assert.match(
+    renderRetroReport("One catch.", [skipped]),
+    /\n## Worth building\nNone worth building\.\n\n## Not worth building\n\n### Skip\n/,
   );
 });
