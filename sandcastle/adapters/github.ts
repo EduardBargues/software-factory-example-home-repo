@@ -54,7 +54,7 @@ function failureOf(error: unknown): Failure {
   return { outcome, reason: `${error.status} ${reason}` };
 }
 
-async function sendOnce<T>(request: () => Promise<T>): Promise<T> {
+async function sendUntilReceived<T>(request: () => Promise<T>): Promise<T> {
   for (const delay of DEFAULT_DELAYS_MS) {
     try {
       return await request();
@@ -77,7 +77,7 @@ export async function createIssue(
 ): Promise<IssueCreation> {
   const { rest } = octokitThrough(fetch);
   try {
-    const { data } = await sendOnce(() =>
+    const { data } = await sendUntilReceived(() =>
       rest.issues.create({ ...ownerAndName(repo), title, body, labels }),
     );
     if (!data.html_url) return { kind: "maybe-created", reason: "GitHub's answer was cut off" };
@@ -97,7 +97,7 @@ export async function linkSubIssue(
   fetch: typeof globalThis.fetch,
 ): Promise<void> {
   const { rest } = octokitThrough(fetch);
-  await sendOnce(() =>
+  await sendUntilReceived(() =>
     rest.issues.addSubIssue({
       ...ownerAndName(parent.repo),
       issue_number: parent.number,
@@ -112,5 +112,7 @@ export async function rewriteIssue(
   fetch: typeof globalThis.fetch,
 ): Promise<void> {
   const { rest } = octokitThrough(fetch);
-  await sendOnce(() => rest.issues.update({ ...ownerAndName(repo), issue_number: number, body }));
+  await sendUntilReceived(() =>
+    rest.issues.update({ ...ownerAndName(repo), issue_number: number, body }),
+  );
 }
