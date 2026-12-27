@@ -153,3 +153,15 @@ test("when GitHub times out with an HTML page, the reason leaves the page out", 
     reason: `can't file "Lint bans bare except": 504 with an HTML page`,
   });
 });
+
+test("when the ticket's title holds HTML, the run summary gets it as plain text", async (t) => {
+  const scenario = given.a_report_to_file(t, "Clean cycle.");
+  given.the_ticket_is_titled(scenario, "Support <details>");
+  given.github_times_out_on_request(scenario, { after: 0 });
+  await when.the_report_is_filed(scenario);
+  then.the_run_ended_with(scenario, {
+    outcome: "failure",
+    detail: `filing failed: ${TIMED_OUT}; may have been created: Retro: #7 "Support details"`,
+    posted: false,
+  });
+});

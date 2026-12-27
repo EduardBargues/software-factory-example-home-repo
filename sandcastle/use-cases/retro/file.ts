@@ -17,6 +17,7 @@ import {
   sameTitle,
 } from "./tickets.ts";
 import type { Listed, RetroOrigin } from "./tickets.ts";
+import { plainLine } from "../../report-core.ts";
 import type { RetroProposal } from "./report.ts";
 
 export type RetroFilingRequest = {
@@ -59,7 +60,7 @@ const notFiled = (reason: string, maybePosted: string | null): RetroFilingResult
   reason,
   runEnd: {
     outcome: "failure",
-    detail: `filing failed: ${reason}${mayHaveBeenCreated(maybePosted)}`,
+    detail: plainLine(`filing failed: ${reason}${mayHaveBeenCreated(maybePosted)}`),
     posted: false,
   },
 });
@@ -106,7 +107,9 @@ export async function fileRetroReport(
     reason,
     runEnd: {
       outcome: "failure",
-      detail: `filing stopped part-way through ${ticket.url}: ${reason}${maybePosted === null ? "" : "; it may have been created"}; already posted: ${posted.join(", ")}`,
+      detail: plainLine(
+        `filing stopped part-way through ${ticket.url}: ${reason}${maybePosted === null ? "" : "; it may have been created"}; already posted: ${posted.join(", ")}`,
+      ),
       posted: true,
     },
   });
