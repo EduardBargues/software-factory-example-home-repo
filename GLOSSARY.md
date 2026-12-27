@@ -60,6 +60,7 @@ A PR moves **draft → in review → merged by the factory**, **ready for human 
 ## Quality & control
 
 - **Brake** — a control that stops a bad change. Three brakes, cheapest to most expensive: automated check, automated review, human review.
+- **Brake settings** — the settings in `pyproject.toml` that decide how strict an **automated check** is: coverage, pytest, ruff, mypy, import-linter, vulture and test conventions. An implement or review **run** can only raise the coverage floor; a human changes the rest. _Avoid: brake config, lint config._
 - **Accelerator** — a mechanism that raises throughput, used only once the brakes are trusted (*accelerate only once you can brake*): the explore→implement→review pipeline and its auto-chaining, the reusable workflows, `dev-setup`, and the trust ladder. _Counterpart of: brake._
 - **Automated check** — the first brake; deterministic. Fails the same way every time. Push every mechanizable rule down to this layer.
 - **Automated review** — the second brake; the `agent:review` run. Probabilistic (it is an agent).
