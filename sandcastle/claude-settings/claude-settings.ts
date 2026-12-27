@@ -5,7 +5,7 @@ import { messageOf } from "../errors.ts";
 import { zodErrors } from "../report-core.ts";
 import type { ClaudeSettings } from "./interface.ts";
 
-type Runner = "local" | "cloud";
+type RunKind = "local" | "cloud";
 type Environment = Readonly<Record<string, string | undefined>>;
 
 const SETTINGS_FILE = fileURLToPath(new URL("./settings.json", import.meta.url));
@@ -36,7 +36,7 @@ function tasksIn(file: string): Map<string, unknown> {
   }
 }
 
-function settingsFor(task: string, runner: Runner, file: string): ClaudeSettings {
+function settingsFor(task: string, kind: RunKind, file: string): ClaudeSettings {
   const tasks = tasksIn(file);
   if (!tasks.has(task)) throw new Error(`${file} has no settings for the task '${task}'`);
   const parsed = taskSettings.safeParse(tasks.get(task));
@@ -47,7 +47,7 @@ function settingsFor(task: string, runner: Runner, file: string): ClaudeSettings
   }
   const found = parsed.data;
   return {
-    model: typeof found.model === "string" ? found.model : found.model[runner],
+    model: typeof found.model === "string" ? found.model : found.model[kind],
     permissionMode: found.permission_mode,
     allowedTools: found.allowed_tools,
     deniedTools: found.denied_tools,
