@@ -69,3 +69,34 @@ test("when the token is replaced between filings, the next one still goes throug
   await when.the_report_is_filed(scenario);
   then.the_retro_ticket_was_filed(scenario, 101);
 });
+
+test("when connecting to GitHub times out, the create is sent again", async (t) => {
+  const scenario = given.a_report_without_proposals(t, "Clean cycle.");
+  given.connecting_to_github_times_out(scenario);
+  await when.the_report_is_filed(scenario);
+  then.the_retro_ticket_was_filed(scenario, 100);
+  then.github_was_sent_the_create(scenario, { times: 2 });
+});
+
+test("when the network is lost after the create leaves, it is not sent twice", async (t) => {
+  const scenario = given.a_report_without_proposals(t, "Clean cycle.");
+  given.the_network_is_lost_after_the_create_leaves(scenario);
+  await when.the_report_is_filed(scenario);
+  then.it_may_have_been_filed(scenario, TITLE, "read EHOSTUNREACH");
+  then.github_was_sent_the_create(scenario, { times: 1 });
+});
+
+test("when every GitHub address refuses the connection, the reason names the first", async (t) => {
+  const scenario = given.a_report_without_proposals(t, "Clean cycle.");
+  given.github_refuses_every_connection(scenario);
+  await when.the_report_is_filed(scenario);
+  then.nothing_was_filed(scenario, "connect ECONNREFUSED ::1:443");
+});
+
+test("when GitHub's answer to the create is cut off, it is not reported as filed", async (t) => {
+  const scenario = given.a_report_without_proposals(t, "Clean cycle.");
+  given.githubs_answer_is_cut_off(scenario);
+  await when.the_report_is_filed(scenario);
+  then.it_may_have_been_filed(scenario, TITLE, "GitHub's answer was cut off");
+  then.github_was_sent_the_create(scenario, { times: 1 });
+});

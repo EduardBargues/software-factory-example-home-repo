@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { Octokit } from "@octokit/rest";
-import { messageOf } from "../errors.ts";
+import { firstLineOf } from "../errors.ts";
 import { DEFAULT_DELAYS_MS } from "../gh.ts";
 
 export type NewIssue = { repo: string; title: string; body: string; labels: string[] };
@@ -11,16 +11,9 @@ export type IssueCreation =
   | { kind: "not-created"; reason: string }
   | { kind: "maybe-created"; reason: string };
 
-type Failure = { sent: "no" | "maybe" | "refused"; reason: string };
+type Failure = { outcome: "never-sent" | "unknown" | "rejected"; reason: string };
 
-const NOT_SENT_CODES: readonly unknown[] = [
-  "ENOTFOUND",
-  "EAI_AGAIN",
-  "ECONNREFUSED",
-  "ENETUNREACH",
-  "EHOSTUNREACH",
-  "UND_ERR_CONNECT_TIMEOUT",
-];
+const CONNECTING: readonly unknown[] = ["getaddrinfo", "connect"];
 
 const currentToken = async (): Promise<string> =>
   process.env.GH_TOKEN || (await promisify(execFile)("gh", ["auth", "token"])).stdout.trim();
@@ -33,19 +26,28 @@ function octokitThrough(fetch: typeof globalThis.fetch): Octokit {
   return octokit;
 }
 
-const networkCodeOf = (error: unknown): unknown => {
+function networkErrorsOf(error: unknown): unknown[] {
   const fetchError = error instanceof Error ? error.cause : undefined;
   const cause = fetchError instanceof Error ? fetchError.cause : undefined;
-  return cause instanceof Error && "code" in cause ? cause.code : undefined;
-};
+  if (cause instanceof AggregateError) return cause.errors;
+  return cause === undefined ? [] : [cause];
+}
+
+const neverConnected = (error: unknown): boolean =>
+  error instanceof Error &&
+  (("syscall" in error && CONNECTING.includes(error.syscall)) ||
+    ("code" in error && error.code === "UND_ERR_CONNECT_TIMEOUT"));
 
 function failureOf(error: unknown): Failure {
-  const reason = messageOf(error);
-  if (NOT_SENT_CODES.includes(networkCodeOf(error))) return { sent: "no", reason };
-  if (!(error instanceof Error && "status" in error)) return { sent: "refused", reason };
-  if (!("response" in error && error.response)) return { sent: "maybe", reason };
-  const sent = Number(error.status) >= 500 ? "maybe" : "refused";
-  return { sent, reason: `${error.status} ${reason}` };
+  const networkErrors = networkErrorsOf(error);
+  const reason = firstLineOf(networkErrors[0] ?? error);
+  if (networkErrors.length > 0 && networkErrors.every(neverConnected)) {
+    return { outcome: "never-sent", reason };
+  }
+  if (!(error instanceof Error && "status" in error)) return { outcome: "rejected", reason };
+  if (!("response" in error && error.response)) return { outcome: "unknown", reason };
+  const outcome = Number(error.status) >= 500 ? "unknown" : "rejected";
+  return { outcome, reason: `${error.status} ${reason}` };
 }
 
 async function sendCreate<T>(create: () => Promise<T>): Promise<T> {
@@ -53,7 +55,7 @@ async function sendCreate<T>(create: () => Promise<T>): Promise<T> {
     try {
       return await create();
     } catch (error) {
-      if (failureOf(error).sent !== "no") throw error;
+      if (failureOf(error).outcome !== "never-sent") throw error;
     }
     await new Promise<void>((resume) => setTimeout(resume, delay));
   }
@@ -70,9 +72,10 @@ export async function createIssue(
     const { data } = await sendCreate(() =>
       rest.issues.create({ owner, repo: name, title, body, labels }),
     );
+    if (!data.html_url) return { kind: "maybe-created", reason: "GitHub's answer was cut off" };
     return { kind: "created", issue: { repo, number: data.number, url: data.html_url } };
   } catch (error) {
-    const { sent, reason } = failureOf(error);
-    return { kind: sent === "maybe" ? "maybe-created" : "not-created", reason };
+    const { outcome, reason } = failureOf(error);
+    return { kind: outcome === "unknown" ? "maybe-created" : "not-created", reason };
   }
 }

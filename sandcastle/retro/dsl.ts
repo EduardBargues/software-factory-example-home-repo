@@ -79,6 +79,22 @@ export const given = {
     github.failures = Array.from({ length: sends }, () => "unreachable");
   },
 
+  connecting_to_github_times_out({ github }: FilingScenario): void {
+    github.failures = ["connect-timeout"];
+  },
+
+  github_refuses_every_connection({ github }: FilingScenario): void {
+    github.failures = Array.from({ length: 4 }, () => "connection-refused");
+  },
+
+  the_network_is_lost_after_the_create_leaves({ github }: FilingScenario): void {
+    github.failures = ["route-lost"];
+  },
+
+  githubs_answer_is_cut_off({ github }: FilingScenario): void {
+    github.failures = ["answer-cut-off"];
+  },
+
   github_times_out({ github }: FilingScenario): void {
     github.failures = ["timeout"];
   },

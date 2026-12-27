@@ -1,7 +1,15 @@
 import type { TestContext } from "node:test";
 import assert from "node:assert/strict";
 
-type Failure = "unreachable" | "dropped" | "timeout" | "refused";
+type Failure =
+  | "unreachable"
+  | "connect-timeout"
+  | "connection-refused"
+  | "dropped"
+  | "route-lost"
+  | "answer-cut-off"
+  | "timeout"
+  | "refused";
 
 type FakeIssue = { repo: string; title: string; body: string; labels: string[] };
 
@@ -15,15 +23,37 @@ export type FakeGithub = {
 
 const FIRST_NUMBER = 100;
 
-const networkError = (code: string, message: string): TypeError =>
-  new TypeError("fetch failed", { cause: Object.assign(new Error(message), { code }) });
+const systemError = (code: string, syscall: string, message: string): Error =>
+  Object.assign(new Error(message), { code, syscall });
+
+const fetchFailed = (cause: Error): TypeError => new TypeError("fetch failed", { cause });
+
+const refusedAt = (address: string): Error =>
+  systemError("ECONNREFUSED", "connect", `connect ECONNREFUSED ${address}`);
 
 const answerTo = (failure: Failure): Response => {
   switch (failure) {
     case "unreachable":
-      throw networkError("ENOTFOUND", "getaddrinfo ENOTFOUND api.github.com");
+      throw fetchFailed(
+        systemError("ENOTFOUND", "getaddrinfo", "getaddrinfo ENOTFOUND api.github.com"),
+      );
+    case "connect-timeout":
+      throw fetchFailed(systemError("ETIMEDOUT", "connect", "connect ETIMEDOUT 140.82.121.6:443"));
+    case "connection-refused":
+      throw fetchFailed(
+        Object.assign(new AggregateError([refusedAt("::1:443"), refusedAt("127.0.0.1:443")]), {
+          code: "ECONNREFUSED",
+        }),
+      );
     case "dropped":
-      throw networkError("UND_ERR_SOCKET", "other side closed");
+      throw fetchFailed(Object.assign(new Error("other side closed"), { code: "UND_ERR_SOCKET" }));
+    case "route-lost":
+      throw fetchFailed(systemError("EHOSTUNREACH", "read", "read EHOSTUNREACH"));
+    case "answer-cut-off":
+      return new Response(
+        new ReadableStream({ start: (body) => body.error(new TypeError("terminated")) }),
+        { status: 201, headers: { "content-type": "application/json; charset=utf-8" } },
+      );
     case "timeout":
       return Response.json({ message: "Gateway Timeout" }, { status: 504 });
     case "refused":
