@@ -1,0 +1,92 @@
+from pathlib import Path
+
+from checks.python.check_brake_settings import main
+from tests.workdir import GivenFiles, Scenario, ThenOutcome, Workdir
+
+PYPROJECT = """\
+[project]
+name = "child"
+dependencies = ["httpx>=0.27"]
+
+[dependency-groups]
+dev = ["ruff>=0.6"]
+
+[tool.uv]
+default-groups = ["dev"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["ANN"]
+
+[tool.mypy]
+strict = true
+
+[[tool.mypy.overrides]]
+module = ["child.__main__"]
+disallow_any_explicit = false
+
+[tool.vulture]
+min_confidence = 60
+
+[tool.pytest.ini_options]
+addopts = "--cov=child"
+
+[tool.coverage.run]
+branch = true
+
+[tool.coverage.report]
+fail_under = 80
+
+[tool.check-test-conventions]
+seams = ["child.use_cases"]
+
+[[tool.importlinter.contracts]]
+name = "Adapters are independent"
+modules = ["child.adapters.slack", "child.adapters.github"]
+"""
+
+
+class _Given(GivenFiles):
+    def a_repo_with_every_brake_setting(self, scenario: Scenario) -> None:
+        self.a_repo_with(scenario, PYPROJECT)
+
+    def a_repo_with(self, scenario: Scenario, pyproject: str) -> None:
+        self.files(scenario, {"README.md": "hi\n", "pyproject.toml": pyproject})
+        scenario.commit()
+        scenario.git("tag", "base")
+
+    def a_repo_without_a_pyproject(self, scenario: Scenario) -> None:
+        self.files(scenario, {"README.md": "hi\n"})
+        scenario.commit()
+        scenario.git("tag", "base")
+
+    def the_agent_will_replace(self, scenario: Scenario, old: str, new: str) -> None:
+        text = Path("pyproject.toml").read_text(encoding="utf-8")
+        assert old in text
+        self.the_agent_will_write(scenario, text.replace(old, new))
+
+    def the_agent_will_write(self, scenario: Scenario, pyproject: str) -> None:
+        self.files(scenario, {"pyproject.toml": pyproject})
+        scenario.commit()
+
+    def the_agent_will_delete_the_pyproject(self, scenario: Scenario) -> None:
+        Path("pyproject.toml").unlink()
+        scenario.commit()
+
+
+class _When:
+    def the_check_runs(self, scenario: Scenario) -> None:
+        scenario.run(main, [str(Path.cwd()), "base", "HEAD"])
+
+
+class _Then(ThenOutcome):
+    def it_refused_naming(self, workdir: Workdir, *settings: str) -> None:
+        assert workdir.outcome.code == 1, workdir.outcome.output
+        assert workdir.outcome.output.splitlines() == sorted(settings)
+
+
+given = _Given()
+when = _When()
+then = _Then()
