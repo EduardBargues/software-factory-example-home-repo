@@ -41,7 +41,7 @@ ticket published (drafted)
 | merge | — | — | human | — |
 | retro | `agent-retro.yml` (a thin caller of the hub's `agent-retro.yml`) | `retro` | `pull_request: closed` on an `agent/implement/` branch, merged or not | files the retro ticket, with a sub-issue for each proposal worth building |
 
-To run a stage by hand, run its task skill in a Claude Code session (`/explore <ticket>`, `/implement <ticket>`, `/review <branch or PR>`, `/retro <PR>`) from the home repo, or from a child repo with the home repo added.
+To run a stage by hand, run its task skill in a Claude Code session (`/explore <ticket>`, `/implement <ticket>`, `/review <branch or PR>`, `/retro <PR or ticket>`, or `/retro` alone for the current session) from the home repo, or from a child repo with the home repo added.
 
 A human always starts a ticket by applying `agent:explore` ([ADR-0020](../adr/0020-no-triage-labels.md)). From there an `easy-call` ticket advances to a reviewed PR on its own ([ADR-0017](../adr/0017-factory-merges-reviewed-two-way-doors.md)).
 
