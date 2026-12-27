@@ -217,57 +217,54 @@ environment, so a key exported in your shell can't silently shadow it. With no c
 Source it from your secret manager — **never hardcode or commit it**. Credentials are
 **per-dev**; they are never shared or pulled from the hub.
 
-## Deep modules, interfaces and scenarios
+## One app, its use cases and scenarios
 
-New engine code, and each **deep module** as it migrates (ADR-0018), follows the same rule as the Python
-stack's coding standards:
+The engine is one **deep module** (ADR-0023): one app whose **use cases** are independent of each other. The aim
+is that coding and testing are as simple as possible. New code follows these rules, and each use case follows
+them as it migrates:
 
-- **Each deep module is a named folder whose interface is the file `interface.ts`, and code outside it
-  imports only that file**, in production code and tests alike. It holds no logic beyond handing over
-  to the files behind it.
-- **A deep module has at least two files**: `interface.ts` and at least one file behind it with the logic,
-  however small. Every deep module has the same shape, so an agent never has to decide where
-  the logic or the entry point goes.
-- **Keep the interface small.** The interface file exposes only the operations outside callers use, plus the
-  types they need. Each operation is a complete step a caller would name (stage, post), never a
-  helper exposed for a test. Judge what it exposes, not its line count.
+- **Tests, composition roots and code outside the engine enter only through `interface.ts`.** It holds no logic beyond
+  handing over to the files behind it.
+- **The interface offers one operation per use case**, for local runs, and one per **step** the cloud calls. Each is
+  something a caller would name (stage, post), never a helper exposed for a test.
 - **Operations take typed requests**, never raw arguments (`argv`, unparsed text, loose strings).
 - **Parsing is its own operation, and it can refuse.** An input that makes no sense is refused there,
   never passed on.
 - **Dependency types are exported, and name only what the operation uses.**
 - **Scenarios come from the interface**: a value that makes no sense is a typing problem, not one more scenario.
-- **A composition root** (a runner script, a CLI) enters a deep module through its interface file, and only
-  wires real dependencies into it.
-- **Shared code belongs to no deep module.** Code several of them use has no interface file, and any of
-  them may import it.
-- **A deep module holds one use case, made of steps.** Each factory task is one use case. The interface offers the
-  whole use case for local runs, and the steps the cloud calls.
-- **A use case never talks to a technology directly.** It calls an **adapter**, one per technology,
-  which takes and returns typed values, makes no decisions and never calls another adapter.
+- **A composition root** (a runner script, a CLI) only wires real dependencies into the interface.
+- **Use cases never import each other.** Everything only one needs lives in its folder. When some need the same
+  code, each has its own copy.
+- **`common/` holds only what every use case needs**, configuration included.
+- **A use case never talks to a technology directly.** It calls an **adapter**, one per technology and shared by the
+  use cases, which takes and returns typed values, makes no decisions and never calls another adapter.
 - **`adapters/github.ts` reads its token again for each request**: `GH_TOKEN` when set, otherwise `gh auth token`.
-- **An adapter several deep modules use is shared code**, in `adapters/`. One that a single deep
-  module uses lives in its folder.
 
-Review enforces this for production code, and the two-file minimum, until an automated check does.
+Review enforces this until an automated check does.
 
-The layout the migrations move towards, shown for retro. `local.ts`, `cloud.ts`, `retro.ts` and
-`stage.ts` don't exist yet;
-today each task has its own `run-*.ts` and `*-cli.ts`:
+The layout the migrations move towards. Today only `adapters/` is in place: explore and retro still have their own
+interface, DSL and tests in a folder at the root, each task has its own `run-*.ts` and `*-cli.ts`, and the files
+several of them import sit at the root too:
 
 ```
+interface.ts                all that code outside the engine may import
 onboard.ts                  what a child's start.sh calls: setup, install, then local.ts
 local.ts                    runs a whole use case: local.ts retro 9 --post
 cloud.ts                    runs one step, for GitHub Actions: cloud.ts retro stage 9 …
+use-cases/
+└ retro/
+  ├ retro.ts                the use case: chains the steps
+  ├ stage.ts, file.ts       the steps, one file each
+  └ report.ts               the step that checks the report, and rules that touch no technology
 adapters/
-├ github.ts                 one file per technology, shared by the deep modules (GitHub through Octokit)
-└ github-fake.ts            GitHub's fake HTTP answers, imported only by DSLs
-retro/
-├ interface.ts              the interface: all that outside code may import
-├ retro.ts                  the use case: chains the steps
-├ stage.ts, file.ts         the steps, one file each
-├ report.ts                 the step that checks the report, and rules that touch no technology
-├ dsl.ts                    given / when / outcome (or several: <part>-dsl.ts)
-└ tests/<scenarios>.test.ts one or more files, named for what they cover
+└ github.ts                 one file per technology (GitHub through Octokit)
+common/                     only what every use case needs
+tests/
+├ retro/
+│ ├ dsl.ts                  given / when / outcome (or several: <part>-dsl.ts)
+│ └ <scenarios>.test.ts     one or more files, named for what they cover
+└ fakes/
+  └ github.ts               one fake per technology, imported only by DSLs
 ```
 
 A DSL exports `given`, `when` and `outcome`, never `then`: oxlint rejects a module that exports
@@ -277,7 +274,7 @@ A DSL exports `given`, `when` and `outcome`, never `then`: oxlint rejects a modu
 import { given, when, outcome as then } from "../dsl.ts";
 ```
 
-Every engine test is a **scenario** that drives one deep module through its interface: **given** preconditions
+Every engine test is a **scenario** that drives the engine through its interface: **given** preconditions
 inside the system, **when** an external action through the interface, **then**
 assertions. **when → then** may repeat to assert an intermediate state. The DSL fakes only
 external dependencies (GitHub's API, `gh`, the `claude` CLI, `git`, the SDK), never our own code, and a scenario
@@ -286,10 +283,11 @@ records two things:
 - **World**: everything that went outside (calls to `gh`, messages, stdout, exit code).
 - **State**: what the system stored (files and data).
 
-Each `then` helper reads only one of them; review enforces that split. Shared code has no tests of
-its own, adapters included: the deep modules' scenarios cover it. A composition root has none either.
+Each `then` helper reads only one of them; review enforces that split. Nothing behind the
+interface has tests of its own, adapters included: the scenarios cover it. A composition root has none either.
 
-`check-engine-test-conventions` enforces the mechanical rules on every engine test file:
+`check-engine-test-conventions` enforces the mechanical rules on every engine test file, still for the
+current layout, where a migrated use case is a module of its own:
 
 - it lives in its module's `tests/` folder and is named `*.test.ts`;
 - each test name is a literal starting with `when `;

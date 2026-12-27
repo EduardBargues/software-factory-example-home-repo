@@ -3,6 +3,8 @@
 Conventions the factory enforces — some as automated **checks**, the rest by the **review**
 brake (for what no check can express). Grown and pruned via `/retro`.
 
+The two architecture sections are a starting point. This repo decides how its code is structured, so change them to fit.
+
 ## Architecture — ports & adapters
 
 - **One technology per adapter.** Technology-specific code (an HTTP client, a cloud SDK, a CLI) lives in its own `src/<pkg>/adapters/<tech>.py` and speaks only that technology. *(Where adapters exist, enforce independence + inward imports with import-linter.)*
