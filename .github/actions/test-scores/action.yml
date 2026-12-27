@@ -6,7 +6,7 @@ outputs:
     description: The coverage of the whole repo.
     value: ${{ steps.score.outputs.coverage }}
   mutation_score:
-    description: The mutation score of the whole repo.
+    description: The mutation score of the whole repo. Also empty when nothing in it can be broken.
     value: ${{ steps.score.outputs.mutation_score }}
   changed_mutation_score:
     description: The mutation score of the lines the commit changed. Also empty when it changed no code that can be broken.
