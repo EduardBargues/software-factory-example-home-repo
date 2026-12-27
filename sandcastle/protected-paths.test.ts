@@ -92,6 +92,7 @@ test("protectedOf keeps only the protected paths", () => {
       "pyproject.toml",
       "./pyproject.toml",
       "src/pyproject.toml",
+      "src/.gitattributes",
     ]),
     [
       ".github/workflows/ci.yml",
@@ -105,6 +106,7 @@ test("protectedOf keeps only the protected paths", () => {
       "ruff.toml:3",
       "src/pkg/.ruff.toml",
       "src/pyproject.toml",
+      "src/.gitattributes",
     ],
   );
 });

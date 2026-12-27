@@ -7,7 +7,7 @@ How to **operate and debug** the factory pipeline in any child repo. To stand a 
 > The tool config files are protected because they win over, or add to, the settings in the root `pyproject.toml`:
 >
 > - at the root: `.coveragerc`, `.coveragerc.toml`, `.gitleaks.toml`, `.gitleaksignore`, `.importlinter`, `mypy.ini`, `pytest.ini`, `pytest.toml` (the last three also with a leading dot), `setup.cfg` and `tox.ini`;
-> - at any depth: `ruff.toml` and `shellcheckrc`, also with a leading dot;
+> - at any depth: `ruff.toml` and `shellcheckrc`, also with a leading dot, and `.gitattributes`, which can hide files from diff-cover and gitleaks;
 > - below the root: `pyproject.toml`, because ruff reads the nearest one.
 >
 > The root `pyproject.toml` stays editable, because agents change dependencies there, but its **brake settings** don't: coverage, pytest, ruff, mypy, import-linter, vulture and test conventions. Before pushing, implement and review runs compare those settings between the commit the agent started from and its last commit with the hub's `brake-settings` check, and refuse any difference except a higher coverage floor (`fail_under`).

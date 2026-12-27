@@ -11,7 +11,7 @@ at_root=(
   .coveragerc .coveragerc.toml .gitleaks.toml .gitleaksignore .importlinter
   .mypy.ini mypy.ini .pytest.ini pytest.ini .pytest.toml pytest.toml setup.cfg tox.ini
 )
-at_any_depth=(.ruff.toml ruff.toml .shellcheckrc shellcheckrc)
+at_any_depth=(.gitattributes .ruff.toml ruff.toml .shellcheckrc shellcheckrc)
 below_root=(pyproject.toml)
 
 touched="$(git log --format= --name-only --no-renames "$base..$head" -- \

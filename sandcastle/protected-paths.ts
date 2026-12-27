@@ -26,6 +26,7 @@ export const PROTECTED_AT_ROOT: readonly string[] = [
 ];
 
 export const PROTECTED_AT_ANY_DEPTH: readonly string[] = [
+  ".gitattributes",
   ".ruff.toml",
   "ruff.toml",
   ".shellcheckrc",

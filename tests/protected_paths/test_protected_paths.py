@@ -30,6 +30,10 @@ PROTECTED = {
     "shellcheckrc": "disable=all\n",
     "scripts/.shellcheckrc": "disable=all\n",
     "scripts/shellcheckrc": "disable=all\n",
+    ".gitattributes": "*.py -diff\
+",
+    "src/.gitattributes": "*.py -diff\
+",
     "src/pyproject.toml": "[tool.ruff]\n",
     "src/pkg/pyproject.toml": "[tool.ruff]\n",
 }
