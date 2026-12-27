@@ -241,7 +241,19 @@ them as it migrates:
   use cases, which takes and returns typed values, makes no decisions and never calls another adapter.
 - **`adapters/github.ts` reads its token again for each request**: `GH_TOKEN` when set, otherwise `gh auth token`.
 
-Review enforces this until an automated check does.
+`check-engine-interfaces` enforces what a check can read in the imports and the interface files. It fails when:
+
+- a composition root, a test or any other file outside `use-cases/`, `adapters/` and `common/` imports from them
+  directly, instead of from `interface.ts`;
+- a use case imports another one, an adapter imports a use case or another adapter, or `common/` imports a use
+  case. Importing the engine's own `interface.ts` from any of them counts, because it leads to every use case;
+- code outside `claude-settings/` or `task-skills/`, or a test or DSL inside one, imports past that folder's own
+  `interface.ts`;
+- anything but a DSL or another fake imports from `tests/fakes/`;
+- an `interface.ts` holds anything but imports and re-exports (types included), or has no code behind it.
+
+The files not migrated yet, at the root, are exempt: they may import each other, and any file may import them.
+Review enforces the other rules above.
 
 The layout the migrations move towards. Today `interface.ts`, `adapters/github.ts`, `tests/` and the migrated parts
 of explore and retro are in place. Each task still has its own `run-*.ts` and `*-cli.ts`, `claude-settings/` and

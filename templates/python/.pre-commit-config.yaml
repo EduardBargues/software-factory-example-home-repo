@@ -87,4 +87,5 @@ repos:
       - id: check-file-size
         types: [python]
       - id: check-test-conventions
+      - id: check-interfaces
       - id: bump-coverage-baseline
