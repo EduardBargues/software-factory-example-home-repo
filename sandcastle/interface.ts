@@ -27,6 +27,7 @@ export { recordTicket } from "./use-cases/ticket-record/ticket-record.ts";
 export type {
   FinishedPr,
   RecordTicket,
+  TaskNumbers,
   TicketRecord,
   TicketRecordDependencies,
   TicketRecordFailure,

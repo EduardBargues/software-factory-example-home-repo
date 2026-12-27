@@ -3,11 +3,22 @@ import { fail } from "node:assert/strict";
 import { recordTicket } from "../../interface.ts";
 import type { TicketRecord, TicketRecordRefusal, TicketRecording } from "../../interface.ts";
 
-type Task = "explore" | "implement" | "review" | "retro";
+type Task = keyof TicketRecord["tasks"];
 
 type FinishedCycle = { ticket?: number; pr?: number; at?: string };
 
-type Run = { minutes?: number; dollars?: number; model?: string; at?: string; of?: number };
+type TokenCounts = [input: number, output: number, cacheRead: number, cacheCreation: number];
+
+type Run = {
+  minutes?: number;
+  dollars?: number;
+  tokens?: TokenCounts;
+  model?: string;
+  at?: string;
+  of?: number;
+};
+
+type TaskSplit = { runs: number; agent_minutes: number; cost_usd: number; tokens: TokenCounts };
 
 type Scenario = { pr: number; github: typeof fetch; recording?: TicketRecording };
 
@@ -32,7 +43,9 @@ type Given = {
 };
 
 type Then = {
-  the_recording_ended_with: (scenario: Scenario, record: TicketRecord) => void;
+  the_recording_ended_with: (scenario: Scenario, totals: Omit<TicketRecord, "tasks">) => void;
+  the_record_split_by_task: (scenario: Scenario, expected: Record<Task, TaskSplit>) => void;
+  the_tasks_used: (scenario: Scenario, expected: Record<Task, string[]>) => void;
   the_record_said: (scenario: Scenario, expected: Partial<TicketRecord>) => void;
   it_was_skipped: (scenario: Scenario) => void;
   it_was_refused: (scenario: Scenario, reason: TicketRecordRefusal) => void;
@@ -80,6 +93,8 @@ export const when = {
 
 export const outcome: Then = {
   the_recording_ended_with: notImplemented,
+  the_record_split_by_task: notImplemented,
+  the_tasks_used: notImplemented,
   the_record_said: notImplemented,
   it_was_skipped: notImplemented,
   it_was_refused: notImplemented,

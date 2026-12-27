@@ -15,10 +15,26 @@ test("when a PR merges, its record sums the ticket's kept runs, the retro includ
     pr: 193,
     outcome: "merged",
     finished_at: "2026-12-27T11:46:13Z",
-    models: ["claude-opus-5-6"],
     agent_minutes: 11.1,
     cost_usd: 3.13,
     cost_complete: true,
+  });
+});
+
+test("when a ticket is recorded, its record splits the numbers by task", {
+  expectFailure: /not implemented/,
+}, async (t) => {
+  const scenario = given.a_merged_pr(t);
+  given.a_kept_run(scenario, "explore", { minutes: 1, dollars: 0.1, tokens: [1, 2, 3, 4] });
+  given.a_kept_run(scenario, "explore", { minutes: 2, dollars: 0.2, tokens: [10, 20, 30, 40] });
+  given.a_kept_run(scenario, "review", { minutes: 3, dollars: 0.4, tokens: [5, 6, 7, 8] });
+  given.a_kept_run(scenario, "retro", { minutes: 4, dollars: 1.6, tokens: [9, 8, 7, 6] });
+  await when.the_ticket_is_recorded(scenario);
+  then.the_record_split_by_task(scenario, {
+    explore: { runs: 2, agent_minutes: 3, cost_usd: 0.3, tokens: [11, 22, 33, 44] },
+    implement: { runs: 0, agent_minutes: 0, cost_usd: 0, tokens: [0, 0, 0, 0] },
+    review: { runs: 1, agent_minutes: 3, cost_usd: 0.4, tokens: [5, 6, 7, 8] },
+    retro: { runs: 1, agent_minutes: 4, cost_usd: 1.6, tokens: [9, 8, 7, 6] },
   });
 });
 
@@ -56,15 +72,21 @@ test("when other tickets have kept runs, they don't count", {
   then.the_record_said(scenario, { agent_minutes: 4, cost_usd: 0.7, cost_complete: true });
 });
 
-test("when runs used several models, the record names each once", {
+test("when tasks used several models, the record names each task's models once", {
   expectFailure: /not implemented/,
 }, async (t) => {
   const scenario = given.a_merged_pr(t);
-  given.a_kept_run(scenario, "explore", { model: "claude-sonnet-5-5" });
-  given.a_kept_run(scenario, "implement", { model: "claude-opus-5-6" });
+  given.a_kept_run(scenario, "explore", { model: "claude-haiku-5-5" });
+  given.a_kept_run(scenario, "review", { model: "claude-sonnet-5-5" });
+  given.a_kept_run(scenario, "review", { model: "claude-opus-5-6" });
   given.a_kept_run(scenario, "review", { model: "claude-sonnet-5-5" });
   await when.the_ticket_is_recorded(scenario);
-  then.the_record_said(scenario, { models: ["claude-opus-5-6", "claude-sonnet-5-5"] });
+  then.the_tasks_used(scenario, {
+    explore: ["claude-haiku-5-5"],
+    implement: [],
+    review: ["claude-opus-5-6", "claude-sonnet-5-5"],
+    retro: [],
+  });
 });
 
 test("when a run has no cost, the record's cost is incomplete", {
@@ -113,9 +135,10 @@ test("when a ticket needed a second PR, each record counts only its own runs", {
   expectFailure: /not implemented/,
 }, async (t) => {
   const scenario = given.a_pr_closed_unmerged(t, { ticket: 7, pr: 8, at: "2026-12-02T00:00:00Z" });
+  given.a_kept_run(scenario, "explore", { dollars: 8, at: "2026-11-30T00:00:00Z" });
   given.a_kept_run(scenario, "implement", { dollars: 1, at: "2026-12-01T00:00:00Z" });
   await when.the_ticket_is_recorded(scenario);
-  then.the_record_said(scenario, { pr: 8, cost_usd: 1 });
+  then.the_record_said(scenario, { pr: 8, cost_usd: 9 });
 
   given.another_merged_pr(scenario, { ticket: 7, pr: 9, at: "2026-12-04T00:00:00Z" });
   given.a_kept_run(scenario, "implement", { dollars: 2, at: "2026-12-03T00:00:00Z" });
@@ -124,5 +147,5 @@ test("when a ticket needed a second PR, each record counts only its own runs", {
   then.the_record_said(scenario, { pr: 9, cost_usd: 6 });
 
   await when.the_ticket_is_recorded(scenario, { pr: 8 });
-  then.the_record_said(scenario, { pr: 8, cost_usd: 1 });
+  then.the_record_said(scenario, { pr: 8, cost_usd: 9 });
 });
