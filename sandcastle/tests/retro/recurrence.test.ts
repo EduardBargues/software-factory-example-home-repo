@@ -108,3 +108,33 @@ test("when only a pull request matches, a new sub-issue is filed", async (t) => 
   then.the_sub_issues_were_filed(scenario, [{ repo: "acme/shop", number: 101 }]);
   then.nothing_was_commented(scenario);
 });
+
+test("when GitHub times out on the open sub-issues, they are read again", async (t) => {
+  const scenario = given.a_report_to_file(t, "One catch, again.");
+  given.an_open_sub_issue(scenario, {
+    repo: "acme/shop",
+    number: 50,
+    title: "Lint bans bare except",
+  });
+  given.a_proposal(scenario, { title: "Lint bans bare except" });
+  given.github_times_out_on_the_list(scenario);
+  await when.the_report_is_filed(scenario);
+  then.the_sub_issues_were_filed(scenario, [], { recurred: [{ repo: "acme/shop", number: 50 }] });
+});
+
+test("when GitHub fails before it receives the comment, it is sent again", async (t) => {
+  const scenario = given.a_report_to_file(t, "One catch, again.");
+  given.an_open_sub_issue(scenario, {
+    repo: "acme/shop",
+    number: 50,
+    title: "Lint bans bare except",
+  });
+  given.a_proposal(scenario, { title: "Lint bans bare except" });
+  given.github_is_unreachable_for_the_comment(scenario);
+  await when.the_report_is_filed(scenario);
+  then.github_was_written_in_order(scenario, [
+    "created acme/shop#100",
+    "commented on acme/shop#50",
+    "rewrote acme/shop#100",
+  ]);
+});

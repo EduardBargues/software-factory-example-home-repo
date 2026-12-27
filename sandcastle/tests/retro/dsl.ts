@@ -148,6 +148,14 @@ export const given = {
     github.failures = [null, null, "refused"];
   },
 
+  github_times_out_on_the_list({ github }: FilingScenario): void {
+    github.failures = ["timeout"];
+  },
+
+  github_is_unreachable_for_the_comment({ github }: FilingScenario): void {
+    github.failures = [null, null, "unreachable"];
+  },
+
   github_refuses_to_list_the_second_repo({ github }: FilingScenario): void {
     github.failures = [null, "refused"];
   },
