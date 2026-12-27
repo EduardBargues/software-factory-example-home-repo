@@ -231,6 +231,11 @@ stack's coding standards:
 - **Keep the interface small.** The interface file exposes only the operations outside callers use, plus the
   types they need. Each operation is a complete step a caller would name (stage, post), never a
   helper exposed for a test. Judge what it exposes, not its line count.
+- **Operations take typed requests**, never raw arguments (`argv`, unparsed text, loose strings).
+- **Parsing is its own operation, and it can refuse.** An input that makes no sense is refused there,
+  never passed on.
+- **Dependency types are exported, and name only what the operation uses.**
+- **Scenarios come from the interface**: a value that makes no sense is a typing problem, not one more scenario.
 - **A composition root** (a runner script, a CLI) enters a deep module through its interface file, and only
   wires real dependencies into it.
 - **Shared code belongs to no deep module.** Code several of them use has no interface file, and any of

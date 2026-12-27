@@ -15,6 +15,10 @@ brake (for what no check can express). Grown and pruned via `/retro`.
 - **Each deep module is a named folder whose interface is the file `interface.py`, and code outside it imports only that file.** This holds for production code and tests alike. It holds no logic beyond handing over to the files behind it.
 - **A deep module has at least two files**: `interface.py` and at least one file behind it with the logic, however small. Every deep module has the same shape, so an agent never has to decide where the logic or the entry point goes.
 - **Keep the interface small.** The interface file exposes only the operations outside callers use, plus the types they need. Each operation is a complete step a caller would name (stage, post), never a helper exposed for a test. Judge what it exposes, not its line count.
+- **Operations take typed requests**, never raw arguments (`argv`, unparsed text, loose strings).
+- **Parsing is its own operation, and it can refuse.** An input that makes no sense is refused there, never passed on.
+- **Dependency types are exported, and name only what the operation uses.**
+- **Scenarios come from the interface**: a value that makes no sense is a typing problem, not one more scenario.
 - **A composition root** (a script, a CLI, `__main__`) **enters a deep module through its interface file**, and only wires real dependencies into it.
 - **Shared code belongs to no deep module.** Code several of them use has no interface file and no tests of its own, and any of them may import it; their scenarios cover it.
 
