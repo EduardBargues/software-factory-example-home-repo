@@ -1,6 +1,6 @@
 import { createIssue, linkSubIssue, rewriteIssue } from "../adapters/github.ts";
 import type { CreatedIssue } from "../adapters/github.ts";
-import { renderRetroTicket, renderSubIssue } from "../retro-post.ts";
+import { renderRetroTicket, renderSubIssue, renderUnlistedTicket } from "../retro-post.ts";
 import type { Listed } from "../retro-post.ts";
 import type { Filed, Filing, FilingDependencies, FilingRequest } from "./interface.ts";
 import type { RetroProposal } from "./report.ts";
@@ -12,7 +12,7 @@ export async function fileReport(
   { github }: FilingDependencies,
 ): Promise<Filing> {
   const filing = { origin, summary, ranked: proposals };
-  const unlisted = renderRetroTicket(filing, null);
+  const unlisted = renderUnlistedTicket(filing);
   const creation = await createIssue(unlisted, github);
   if (creation.kind !== "created") {
     const maybePosted = creation.kind === "maybe-created" ? unlisted.title : null;
