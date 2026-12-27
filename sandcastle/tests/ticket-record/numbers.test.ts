@@ -1,9 +1,7 @@
 import { test } from "node:test";
 import { given, when, outcome as then } from "./dsl.ts";
 
-test("when a PR merges, its record sums the ticket's kept runs, the retro included", {
-  expectFailure: /not implemented/,
-}, async (t) => {
+test("when a PR merges, its record sums the ticket's kept runs, the retro included", async (t) => {
   const scenario = given.a_merged_pr(t, { ticket: 184, pr: 193, at: "2026-12-27T11:46:13Z" });
   given.a_kept_run(scenario, "explore", { minutes: 1.5, dollars: 0.0512 });
   given.a_kept_run(scenario, "implement", { minutes: 4, dollars: 0.7 });
@@ -21,9 +19,7 @@ test("when a PR merges, its record sums the ticket's kept runs, the retro includ
   });
 });
 
-test("when a ticket is recorded, its record splits the numbers by task", {
-  expectFailure: /not implemented/,
-}, async (t) => {
+test("when a ticket is recorded, its record splits the numbers by task", async (t) => {
   const scenario = given.a_merged_pr(t);
   given.a_kept_run(scenario, "explore", { minutes: 1, dollars: 0.1, tokens: [1, 2, 3, 4] });
   given.a_kept_run(scenario, "explore", { minutes: 2, dollars: 0.2, tokens: [10, 20, 30, 40] });
@@ -38,18 +34,14 @@ test("when a ticket is recorded, its record splits the numbers by task", {
   });
 });
 
-test("when a PR closes unmerged, its record says closed", {
-  expectFailure: /not implemented/,
-}, async (t) => {
+test("when a PR closes unmerged, its record says closed", async (t) => {
   const scenario = given.a_pr_closed_unmerged(t);
   given.a_kept_run(scenario, "implement", { minutes: 4, dollars: 0.7 });
   await when.the_ticket_is_recorded(scenario);
   then.the_record_said(scenario, { outcome: "closed", agent_minutes: 4, cost_usd: 0.7 });
 });
 
-test("when a task ran more than once, every run counts", {
-  expectFailure: /not implemented/,
-}, async (t) => {
+test("when a task ran more than once, every run counts", async (t) => {
   const scenario = given.a_merged_pr(t);
   given.a_kept_run(scenario, "explore", { minutes: 1, dollars: 0.1 });
   given.a_kept_run(scenario, "explore", { minutes: 2, dollars: 0.2 });
@@ -59,9 +51,7 @@ test("when a task ran more than once, every run counts", {
   then.the_record_said(scenario, { agent_minutes: 10, cost_usd: 1.5, cost_complete: true });
 });
 
-test("when other tickets have kept runs, they don't count", {
-  expectFailure: /not implemented/,
-}, async (t) => {
+test("when other tickets have kept runs, they don't count", async (t) => {
   const scenario = given.a_merged_pr(t, { ticket: 18, pr: 19 });
   given.a_kept_run(scenario, "implement", { minutes: 4, dollars: 0.7 });
   given.a_kept_run(scenario, "implement", { minutes: 5, dollars: 5, of: 184 });
@@ -72,9 +62,7 @@ test("when other tickets have kept runs, they don't count", {
   then.the_record_said(scenario, { agent_minutes: 4, cost_usd: 0.7, cost_complete: true });
 });
 
-test("when tasks used several models, the record names each task's models once", {
-  expectFailure: /not implemented/,
-}, async (t) => {
+test("when tasks used several models, the record names each task's models once", async (t) => {
   const scenario = given.a_merged_pr(t);
   given.a_kept_run(scenario, "explore", { model: "claude-haiku-5-5" });
   given.a_kept_run(scenario, "review", { model: "claude-sonnet-5-5" });
@@ -89,9 +77,7 @@ test("when tasks used several models, the record names each task's models once",
   });
 });
 
-test("when a run has no cost, the record's cost is incomplete", {
-  expectFailure: /not implemented/,
-}, async (t) => {
+test("when a run has no cost, the record's cost is incomplete", async (t) => {
   const scenario = given.a_merged_pr(t);
   given.a_kept_run(scenario, "implement", { minutes: 4, dollars: 0.7 });
   given.a_kept_run_without_a_cost(scenario, "retro", { minutes: 30 });
@@ -99,9 +85,7 @@ test("when a run has no cost, the record's cost is incomplete", {
   then.the_record_said(scenario, { agent_minutes: 34, cost_usd: 0.7, cost_complete: false });
 });
 
-test("when a run's artifact has expired, the record's cost is incomplete", {
-  expectFailure: /not implemented/,
-}, async (t) => {
+test("when a run's artifact has expired, the record's cost is incomplete", async (t) => {
   const scenario = given.a_merged_pr(t);
   given.an_expired_run(scenario, "explore");
   given.a_kept_run(scenario, "implement", { minutes: 4, dollars: 0.7 });
@@ -109,17 +93,13 @@ test("when a run's artifact has expired, the record's cost is incomplete", {
   then.the_record_said(scenario, { agent_minutes: 4, cost_usd: 0.7, cost_complete: false });
 });
 
-test("when no run was kept, the record's cost is incomplete", {
-  expectFailure: /not implemented/,
-}, async (t) => {
+test("when no run was kept, the record's cost is incomplete", async (t) => {
   const scenario = given.a_merged_pr(t);
   await when.the_ticket_is_recorded(scenario);
   then.the_record_said(scenario, { agent_minutes: 0, cost_usd: 0, cost_complete: false });
 });
 
-test("when another ticket finished while this one ran, all of this one's runs count", {
-  expectFailure: /not implemented/,
-}, async (t) => {
+test("when another ticket finished while this one ran, all of this one's runs count", async (t) => {
   const scenario = given.a_merged_pr(t, { ticket: 7, pr: 8, at: "2026-12-02T00:00:00Z" });
   await when.the_ticket_is_recorded(scenario);
   then.the_record_said(scenario, { ticket: 7 });
@@ -131,9 +111,7 @@ test("when another ticket finished while this one ran, all of this one's runs co
   then.the_record_said(scenario, { ticket: 10, cost_usd: 3 });
 });
 
-test("when a ticket needed a second PR, each record counts only its own runs", {
-  expectFailure: /not implemented/,
-}, async (t) => {
+test("when a ticket needed a second PR, each record counts only its own runs", async (t) => {
   const scenario = given.a_pr_closed_unmerged(t, { ticket: 7, pr: 8, at: "2026-12-02T00:00:00Z" });
   given.a_kept_run(scenario, "explore", { dollars: 8, at: "2026-11-30T00:00:00Z" });
   given.a_kept_run(scenario, "implement", { dollars: 1, at: "2026-12-01T00:00:00Z" });
