@@ -458,8 +458,11 @@ test("a printed report spells out each proposal, those worth building first", ()
       ...spelledOut,
     ].join("\n"),
   );
+});
+
+test("a printed report with nothing worth building says so above the rest", () => {
   assert.match(
-    renderRetroReport("One catch.", [skipped]),
+    renderRetroReport("One catch.", [proposal({ title: "Skip", worth_a_ticket: false })]),
     /\n## Worth building\nNone worth building\.\n\n## Not worth building\n\n### Skip\n/,
   );
 });
