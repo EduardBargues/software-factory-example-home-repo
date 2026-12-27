@@ -5,7 +5,12 @@ from collections.abc import Iterator
 from typing import NamedTuple
 
 from checks.common.git_base import merge_base, text_at
-from checks.typescript.engine_code import EDGE, Token, arguments, code_tokens
+from checks.typescript.check_engine_test_conventions.engine_code import (
+    EDGE,
+    Token,
+    arguments,
+    code_tokens,
+)
 from checks.typescript.engine_files import (
     DSL_FILE,
     ENGINE,

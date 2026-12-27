@@ -2,7 +2,7 @@ import os
 import stat
 from pathlib import Path
 
-from checks.python.bump_coverage_baseline import main
+from checks.python.bump_coverage_baseline.interface import main
 from tests.workdir import GivenFiles, ThenOutcome, Workdir
 
 

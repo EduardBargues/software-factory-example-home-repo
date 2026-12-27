@@ -1,10 +1,9 @@
 import argparse
 import json
 import os
-import sys
 from pathlib import Path
 
-from checks.common.comment_detection import (
+from checks.common.check_comments.comment_detection import (
     EXEMPT_DIRECTIVES,
     Comment,
     DetectionError,
@@ -200,7 +199,3 @@ def main(argv: list[str] | None = None) -> int:
     except DetectionError as error:
         print(f"comment-check: cannot read {error}. Fix the file so it parses.")
         return 1
-
-
-if __name__ == "__main__":
-    sys.exit(main())

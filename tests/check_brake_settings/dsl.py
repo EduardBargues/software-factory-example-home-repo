@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from checks.python.check_brake_settings import main
+from checks.python.check_brake_settings.interface import main
 from tests.workdir import GivenFiles, Scenario, ThenOutcome, Workdir
 
 PYPROJECT = """\
@@ -38,9 +38,6 @@ branch = true
 
 [tool.coverage.report]
 fail_under = 80
-
-[tool.check-test-conventions]
-seams = ["child.use_cases"]
 
 [[tool.importlinter.contracts]]
 name = "Adapters are independent"

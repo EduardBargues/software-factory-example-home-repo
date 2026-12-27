@@ -1,4 +1,4 @@
-from checks.common.check_file_size import main
+from checks.common.check_file_size.interface import main
 from tests.workdir import GivenFiles, ThenOutcome, Workdir
 
 

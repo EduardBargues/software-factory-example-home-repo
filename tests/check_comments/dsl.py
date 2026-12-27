@@ -2,7 +2,7 @@ import json
 import re
 from pathlib import Path
 
-from checks.common.check_comments import main
+from checks.common.check_comments.interface import main
 from tests.workdir import Outcome, Scenario, ThenOutcome
 
 BASELINE = ".comment-baseline.json"

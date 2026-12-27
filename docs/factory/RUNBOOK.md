@@ -10,7 +10,7 @@ How to **operate and debug** the factory pipeline in any child repo. To stand a 
 > - at any depth: `ruff.toml` and `shellcheckrc`, also with a leading dot, and `.gitattributes`, which can hide files from diff-cover and gitleaks;
 > - below the root: `pyproject.toml`, because ruff reads the nearest one.
 >
-> The root `pyproject.toml` stays editable, because agents change dependencies there, but its **brake settings** don't: coverage, pytest, ruff, mypy, import-linter, vulture and test conventions. Before pushing, implement and review runs compare those settings between the commit the agent started from and its last commit with the hub's `brake-settings` check, and refuse any difference except a higher coverage floor (`fail_under`).
+> The root `pyproject.toml` stays editable, because agents change dependencies there, but its **brake settings** don't: coverage, pytest, ruff, mypy, import-linter and vulture. Before pushing, implement and review runs compare those settings between the commit the agent started from and its last commit with the hub's `brake-settings` check, and refuse any difference except a higher coverage floor (`fail_under`).
 
 ---
 

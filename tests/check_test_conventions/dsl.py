@@ -1,4 +1,4 @@
-from checks.python.check_test_conventions import main
+from checks.python.check_test_conventions.interface import main
 from tests.workdir import GivenFiles, ThenOutcome, Workdir
 
 

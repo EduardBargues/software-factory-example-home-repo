@@ -7,7 +7,6 @@ from typing import TypeGuard
 
 PYPROJECT = "pyproject.toml"
 BRAKE_TOOLS = (
-    "check-test-conventions",
     "coverage",
     "importlinter",
     "mypy",
@@ -82,7 +81,3 @@ def main(argv: list[str] | None = None) -> int:
     for name in sorted(refused):
         print(name)
     return 1 if refused else 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

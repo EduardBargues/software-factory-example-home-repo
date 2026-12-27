@@ -1,4 +1,4 @@
-from tests.dsl import Scenario, given, then, when
+from tests.version.dsl import Scenario, given, then, when
 
 
 def test_when_reading_the_package_version(scenario: Scenario) -> None:
