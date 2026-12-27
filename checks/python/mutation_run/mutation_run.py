@@ -1,13 +1,14 @@
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
 from checks.common.git_base import known_merge_base
-from checks.python.mutation_run.broken_copy import Mutant, Stopped
+from checks.python.mutation_run.broken_copy import Lines, Mutant, Stopped
 from checks.python.mutation_run.changed_lines import changed_lines
 from checks.python.mutation_run.engine_code import engine_code
 from checks.python.mutation_run.mutmut_copy import break_a_copy
-from checks.python.mutation_run.repo_settings import repo_settings
+from checks.python.mutation_run.repo_settings import RepoSettings, repo_settings
 from checks.python.mutation_run.stryker_copy import break_an_engine_copy
 
 Scope = Literal["changes", "all"]
@@ -54,24 +55,27 @@ def mutation_run(repo: Path, scope: Scope) -> Graded | NothingToGrade | Failed:
         if not python_lines and not engine_lines:
             return NothingToGrade("no changed code that coverage counts")
     mutants: list[Mutant] = []
-    if python_lines is None or python_lines:
-        broken = break_a_copy(repo, settings, python_lines)
+    for broken in _break_copies(repo, settings, python_lines, engine, engine_lines):
         if isinstance(broken, Stopped):
-            return _failed(broken)
-        mutants += broken
-    if engine and (engine_lines is None or engine_lines):
-        broken = break_an_engine_copy(repo, list(engine_lines or engine), engine_lines)
-        if isinstance(broken, Stopped):
-            return _failed(broken)
+            reason = "the tests already fail" if broken.by_the_tests else f"{broken.tool} failed"
+            return Failed(reason, broken.output)
         mutants += broken
     if not mutants:
         return NothingToGrade("nothing in this code can be broken")
     return _graded(mutants)
 
 
-def _failed(stopped: Stopped) -> Failed:
-    reason = "the tests already fail" if stopped.by_the_tests else f"{stopped.tool} failed"
-    return Failed(reason, stopped.output)
+def _break_copies(
+    repo: Path,
+    settings: RepoSettings,
+    python_lines: Lines | None,
+    engine: list[str],
+    engine_lines: Lines | None,
+) -> Iterator[list[Mutant] | Stopped]:
+    if engine and engine_lines != {}:
+        yield break_an_engine_copy(repo, list(engine_lines or engine), engine_lines)
+    if python_lines != {}:
+        yield break_a_copy(repo, settings, python_lines)
 
 
 def _graded(mutants: list[Mutant]) -> Graded:

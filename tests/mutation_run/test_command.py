@@ -34,6 +34,15 @@ src/shop/price.py:2 no test runs this
 BOTH_LANGUAGES = """\
 Mutation score: 0% (0 of 3 mutants caught)
 
+sandcastle/price.ts:2 no test caught this
+--- sandcastle/price.ts
++++ sandcastle/price.ts
+@@ -1,3 +1,3 @@
+ export function total(price: number): number {
+-  return price + 21;
++  return price - 21;
+ }
+
 src/shop/price.py:2 no test caught this
 --- src/shop/price.py
 +++ src/shop/price.py
@@ -49,15 +58,6 @@ src/shop/price.py:2 no test caught this
  def total(price: int) -> int:
 -    return price + 21
 +    return price + 22
-
-sandcastle/price.ts:2 no test caught this
---- sandcastle/price.ts
-+++ sandcastle/price.ts
-@@ -1,3 +1,3 @@
- export function total(price: number): number {
--  return price + 21;
-+  return price - 21;
- }
 """
 
 
