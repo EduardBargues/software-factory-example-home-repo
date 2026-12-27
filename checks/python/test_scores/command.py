@@ -2,7 +2,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from checks.python.test_scores.scores import Blank, test_scores
+from checks.python.test_scores.scores import Blank, score_tests
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -13,7 +13,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("base", help="the commit before the change, such as HEAD^")
     args = parser.parse_args(argv)
     failed = False
-    for name, score in test_scores(Path.cwd(), args.base):
+    for name, score in score_tests(Path.cwd(), args.base):
         if isinstance(score, Blank):
             print(f"{name} is blank: {score.reason}\n{score.output}".rstrip(), file=sys.stderr)
             failed = failed or score.failed

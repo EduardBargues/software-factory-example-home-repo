@@ -20,7 +20,7 @@ class Blank:
     failed: bool
 
 
-def test_scores(repo: Path, base: str) -> Iterator[tuple[str, str | Blank]]:
+def score_tests(repo: Path, base: str) -> Iterator[tuple[str, str | Blank]]:
     yield "coverage", _coverage(repo)
     yield "changed_mutation_score", _mutation_score(repo, "changes", base)
     yield "mutation_score", _mutation_score(repo, "all")
