@@ -22,12 +22,14 @@ from checks.typescript.engine_files import (
     engine_files,
 )
 
+type EngineCode = dict[str, list[Token]]
+
 USE_CASES = "use-cases"
 ADAPTERS = "adapters"
 COMMON = "common"
 BEHIND_THE_INTERFACE = (USE_CASES, ADAPTERS, COMMON)
 ENTER_THE_ENGINE = f"enter the engine only through {ENGINE}/{INTERFACE_FILE}"
-NO_USE_CASE = {
+USE_CASE_RULES = {
     USE_CASES: "a use case never imports another use case",
     ADAPTERS: "an adapter never imports a use case",
     COMMON: "common never imports a use case",
@@ -52,13 +54,13 @@ def rule_inside(name: str, imported: str) -> str | None:
     imported_part, imported_unit, *_ = [*imported.split("/"), ""]
     is_itself = (part, unit) == (imported_part, imported_unit)
     if imported == INTERFACE_FILE or (imported_part == USE_CASES and not is_itself):
-        return NO_USE_CASE[part]
+        return USE_CASE_RULES[part]
     if part == imported_part == ADAPTERS and not is_itself:
         return "an adapter never imports another adapter"
     return None
 
 
-def interface_passed(name: str, imported: str, files: dict[str, list[Token]]) -> str | None:
+def interface_passed(name: str, imported: str, files: EngineCode) -> str | None:
     folder = imported.partition("/")[0]
     interface = f"{folder}/{INTERFACE_FILE}"
     if interface not in files or imported == interface:
@@ -69,9 +71,7 @@ def interface_passed(name: str, imported: str, files: dict[str, list[Token]]) ->
     return interface
 
 
-def import_error(
-    name: str, imported: str, target: str, files: dict[str, list[Token]]
-) -> str | None:
+def import_error(name: str, imported: str, target: str, files: EngineCode) -> str | None:
     if FAKE_FILE.search(imported):
         may_import = DSL_FILE.search(name) or FAKE_FILE.search(name)
         return None if may_import else f"only a DSL may import a fake, not '{target}'"
@@ -85,7 +85,7 @@ def import_error(
     return None
 
 
-def check_imports(name: str, files: dict[str, list[Token]]) -> Iterator[str]:
+def check_imports(name: str, files: EngineCode) -> Iterator[str]:
     for line, target, _ in imports(files[name]):
         if target.startswith("."):
             imported = imported_file(name, target)
@@ -103,9 +103,7 @@ def first_logic(code: list[Token]) -> Token | None:
     return tokens[index] if index < len(tokens) else None
 
 
-def check_shape(
-    interface: str, files: dict[str, list[Token]], composition_roots: list[str]
-) -> Iterator[str]:
+def check_shape(interface: str, files: EngineCode, composition_roots: list[str]) -> Iterator[str]:
     if logic := first_logic(files[interface]):
         yield (
             f"{ENGINE}/{interface}:{logic.line}: an interface file holds only imports and "
