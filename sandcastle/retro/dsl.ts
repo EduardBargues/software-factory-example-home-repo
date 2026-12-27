@@ -41,8 +41,8 @@ const errorsOf = ({ world }: Scenario): string[] => {
 };
 
 export const given = {
-  a_report_without_proposals(): Scenario {
-    return { report: { summary: "Clean cycle.", proposals: [] }, world: {} };
+  a_report(summary: string): Scenario {
+    return { report: { summary, proposals: [] }, world: {} };
   },
 
   a_proposal(scenario: Scenario, over: Fields = {}): void {
@@ -62,10 +62,6 @@ export const given = {
   a_proposal_without(scenario: Scenario, field: string): void {
     const { [field]: _, ...rest } = proposal({ title: `No ${field}` });
     scenario.report.proposals.push(rest);
-  },
-
-  the_summary_reads(scenario: Scenario, summary: string): void {
-    scenario.report.summary = summary;
   },
 
   the_agent_answers(scenario: Scenario, output: string): void {

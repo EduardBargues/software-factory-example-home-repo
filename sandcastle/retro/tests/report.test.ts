@@ -16,8 +16,7 @@ const FIELDS = [
 ];
 
 test("when a report is valid, its proposals rank by worth, impact over effort, then impact", () => {
-  const scenario = given.a_report_without_proposals();
-  given.the_summary_reads(scenario, "Five catches.");
+  const scenario = given.a_report("Five catches.");
   given.a_priced_proposal(scenario, "low-S", { impact: "low", effort: "S", worth: true });
   given.a_priced_proposal(scenario, "high-L", { impact: "high", effort: "L", worth: true });
   given.a_priced_proposal(scenario, "high-S", { impact: "high", effort: "S", worth: true });
@@ -34,21 +33,20 @@ test("when a report is valid, its proposals rank by worth, impact over effort, t
 });
 
 test("when a report has no proposals, it is valid", () => {
-  const scenario = given.a_report_without_proposals();
+  const scenario = given.a_report("Clean cycle.");
   when.the_report_is_checked(scenario);
   then.it_was_valid(scenario, "Clean cycle.", []);
 });
 
 test("when the agent's output is not JSON, the report is invalid", () => {
-  const scenario = given.a_report_without_proposals();
+  const scenario = given.a_report("Clean cycle.");
   given.the_agent_answers(scenario, "## Proposals\nNone.");
   when.the_report_is_checked(scenario);
   then.it_was_not_json(scenario);
 });
 
 test("when fields are malformed, the report is invalid and names each one", () => {
-  const scenario = given.a_report_without_proposals();
-  given.the_summary_reads(scenario, " ");
+  const scenario = given.a_report(" ");
   given.a_proposal(scenario, { title: "Layer", layer: "vibes" });
   given.a_proposal(scenario, { title: "Extra", extra: 1 });
   given.a_proposal(scenario, { title: "Evidence", evidence: [] });
@@ -72,8 +70,7 @@ test("when fields are malformed, the report is invalid and names each one", () =
 });
 
 test("when a report breaks several rules, every error is listed", () => {
-  const scenario = given.a_report_without_proposals();
-  given.the_summary_reads(scenario, "see ~/notes");
+  const scenario = given.a_report("see ~/notes");
   given.a_proposal(scenario, { layer: "vibes" });
   given.a_proposal(scenario, { repo: "acme/docs" });
   given.a_proposal(scenario);
@@ -87,8 +84,7 @@ test("when a report breaks several rules, every error is listed", () => {
 });
 
 test("when a text holds a local path or HTML, the report is invalid", () => {
-  const scenario = given.a_report_without_proposals();
-  given.the_summary_reads(scenario, "see /Users/dev/notes");
+  const scenario = given.a_report("see /Users/dev/notes");
   given.a_proposal(scenario, { title: "Checkout", problem: "in /srv/work/shop/src" });
   given.a_proposal(scenario, { title: "Home", change: "edit /srv/dev/.zshrc" });
   given.a_proposal(scenario, { title: "Use <b>bold</b>" });
@@ -102,7 +98,7 @@ test("when a text holds a local path or HTML, the report is invalid", () => {
 });
 
 test("when a proposal names a repo other than the PR's or the home repo, the report is invalid", () => {
-  const scenario = given.a_report_without_proposals();
+  const scenario = given.a_report("Clean cycle.");
   given.a_proposal(scenario);
   given.a_proposal(scenario, { repo: "EduardBargues/software-factory-example-home-repo" });
   given.a_proposal(scenario, { repo: "acme/docs" });
@@ -113,7 +109,7 @@ test("when a proposal names a repo other than the PR's or the home repo, the rep
 });
 
 test("when two proposals share a title and a repo, the report is invalid", () => {
-  const scenario = given.a_report_without_proposals();
+  const scenario = given.a_report("Clean cycle.");
   given.a_proposal(scenario, { title: "Lint bans bare except" });
   given.a_proposal(scenario, { title: "lint bans  bare except" });
   when.the_report_is_checked(scenario);
@@ -121,7 +117,7 @@ test("when two proposals share a title and a repo, the report is invalid", () =>
 });
 
 test("when two proposals share a title but not a repo, the report is valid", () => {
-  const scenario = given.a_report_without_proposals();
+  const scenario = given.a_report("Clean cycle.");
   given.a_proposal(scenario);
   given.a_proposal(scenario, { repo: "EduardBargues/software-factory-example-home-repo" });
   when.the_report_is_checked(scenario);
@@ -129,7 +125,7 @@ test("when two proposals share a title but not a repo, the report is valid", () 
 });
 
 test("when a caller asks for the schema, it gets the one reports are checked against", () => {
-  const scenario = given.a_report_without_proposals();
+  const scenario = given.a_report("Clean cycle.");
   for (const field of FIELDS) given.a_proposal_without(scenario, field);
   when.the_schema_is_requested(scenario);
   then.the_schema_required(scenario, FIELDS);
