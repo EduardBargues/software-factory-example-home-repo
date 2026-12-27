@@ -116,6 +116,19 @@ const ownerAndName = (fullName: string): { owner: string; repo: string } => {
 
 const at = ({ repo, number }: IssueRef) => ({ ...ownerAndName(repo), issue_number: number });
 
+async function listIssues(
+  octokit: Octokit,
+  repo: string,
+  query: { state: "open" | "closed"; since?: string; labels?: string },
+) {
+  const listed = await octokit.paginate(octokit.rest.issues.listForRepo, {
+    ...ownerAndName(repo),
+    ...query,
+    per_page: 100,
+  });
+  return listed.filter((issue) => !issue.pull_request);
+}
+
 const nameOf = (label: string | { name?: string }): string =>
   typeof label === "string" ? label : (label.name ?? "");
 
@@ -149,23 +162,16 @@ export async function openIssuesLabelled(
   const octokit = octokitThrough(fetch);
   try {
     const listed = await readUntilAnswered(() =>
-      octokit.paginate(octokit.rest.issues.listForRepo, {
-        ...ownerAndName(repo),
-        state: "open",
-        labels: label,
-        per_page: 100,
-      }),
+      listIssues(octokit, repo, { state: "open", labels: label }),
     );
-    const issues = listed
-      .filter((issue) => !issue.pull_request)
-      .map(({ id, number, html_url: url, title, labels }) => ({
-        repo,
-        id,
-        number,
-        url,
-        title,
-        labels: labels.map(nameOf),
-      }));
+    const issues = listed.map(({ id, number, html_url: url, title, labels }) => ({
+      repo,
+      id,
+      number,
+      url,
+      title,
+      labels: labels.map(nameOf),
+    }));
     return { kind: "read", issues };
   } catch (error) {
     return { kind: "not-read", reason: failureOf(error).reason };
@@ -230,22 +236,16 @@ export async function issuesOf(
 ): Promise<ListedIssue[]> {
   const octokit = octokitThrowingGithubErrors(fetch);
   const listed = async (query: { state: "open" | "closed"; since?: string }) => {
-    const issues = await octokit.paginate(octokit.rest.issues.listForRepo, {
-      ...ownerAndName(repo),
-      ...query,
-      per_page: 100,
-    });
-    return issues
-      .filter((issue) => !issue.pull_request)
-      .map(
-        (issue): ListedIssue => ({
-          number: issue.number,
-          title: issue.title,
-          state: query.state === "open" ? "OPEN" : "CLOSED",
-          closedAt: issue.closed_at,
-          body: issue.body ?? null,
-        }),
-      );
+    const issues = await listIssues(octokit, repo, query);
+    return issues.map(
+      (issue): ListedIssue => ({
+        number: issue.number,
+        title: issue.title,
+        state: query.state === "open" ? "OPEN" : "CLOSED",
+        closedAt: issue.closed_at,
+        body: issue.body ?? null,
+      }),
+    );
   };
   const open = await listed({ state: "open" });
   const closed = await listed({ state: "closed", since: closedSince.toISOString() });
