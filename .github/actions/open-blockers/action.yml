@@ -1,0 +1,28 @@
+name: open-blockers
+description: Check whether a ticket has open blockers, including cross-repo ones, before implement. When it has, comment their names on the ticket. Fails when the blockers can't be read.
+
+inputs:
+  issue-number:
+    description: The ticket to check.
+    required: true
+  token:
+    description: A token that can read the ticket's blockers and comment on it.
+    required: true
+
+outputs:
+  proceed:
+    description: "'true' when the ticket has no open blockers, 'false' when it has."
+    value: ${{ steps.check.outputs.proceed }}
+
+runs:
+  using: composite
+  steps:
+    - id: check
+      shell: bash
+      env:
+        CHECK: ${{ github.action_path }}/check.sh
+        GH_TOKEN: ${{ inputs.token }}
+        ISSUE_NUMBER: ${{ inputs.issue-number }}
+      run: |
+        set -euo pipefail
+        bash "$CHECK" "$GITHUB_REPOSITORY" "$ISSUE_NUMBER" >> "$GITHUB_OUTPUT"

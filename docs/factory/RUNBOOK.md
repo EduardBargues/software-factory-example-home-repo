@@ -38,7 +38,7 @@ To run a stage by hand, run its task skill in a Claude Code session (`/explore <
 A human always starts a ticket by applying `agent:explore` ([ADR-0020](../adr/0020-no-triage-labels.md)). From there an `easy-call` ticket advances to a reviewed PR on its own ([ADR-0017](../adr/0017-factory-merges-reviewed-two-way-doors.md)).
 
 - Only `easy-call` advances. `needs-a-human` and `blocked` stop at the explore comment.
-- Explore skips a ticket with open blockers and says so in a comment. Re-apply `agent:explore` once they close.
+- Explore and implement skip a ticket with open blockers and say so in a comment. Re-apply the stage's label once they close. Implement fails when it can't read the blockers.
 - A ticket labelled `sf:local` belongs to the **local factory**, so the cloud tasks skip it silently (see [`sandcastle/README.md`](../../sandcastle/README.md)).
 - Labels accumulate as an **audit trail**; they are never removed.
 - **Human merge is the final gate.** Auto-merge is off.

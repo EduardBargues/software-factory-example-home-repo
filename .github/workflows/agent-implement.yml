@@ -29,16 +29,13 @@ permissions:
   contents: read
 
 jobs:
-  implement:
+  gate:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 5
     permissions:
       contents: read
-      id-token: write
-      issues: write
-    env:
-      PIP_CONFIG_FILE: ${{ github.workspace }}/.config/pip/pip.conf
-      BRANCH: agent/implement/issue-${{ github.event.issue.number }}
+    outputs:
+      proceed: ${{ steps.blockers.outputs.proceed }}
     steps:
       - name: Authorize the labeler
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
@@ -54,6 +51,26 @@ jobs:
               core.setFailed(`${actor} lacks triage+ permission; refusing to run the factory.`);
             }
 
+      - name: Refuse a ticket with open blockers
+        id: blockers
+        uses: EduardBargues/software-factory-example-home-repo/.github/actions/open-blockers@v0
+        with:
+          issue-number: ${{ github.event.issue.number }}
+          token: ${{ secrets.FACTORY_PAT }}
+
+  implement:
+    needs: gate
+    if: needs.gate.outputs.proceed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+      issues: write
+    env:
+      PIP_CONFIG_FILE: ${{ github.workspace }}/.config/pip/pip.conf
+      BRANCH: agent/implement/issue-${{ github.event.issue.number }}
+    steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
