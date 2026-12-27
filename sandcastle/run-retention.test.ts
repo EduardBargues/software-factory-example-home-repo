@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -208,4 +208,18 @@ test("the kept transcript drops the duplicate tool result copy and opaque thinki
   const kept = keepRun(agent(), JSON.stringify(user), end(), NOW);
   assert.ok(kept.ok);
   assert.ok(!kept.transcript.text.includes("tool_use_result"));
+});
+
+test("the cloud's step for an invalid retro report says why, as plain text for the kept summary", () => {
+  const dir = mkdtempSync(join(tmpdir(), "retro-report-"));
+  const [report, origin] = [join(dir, "report.json"), join(dir, "origin.json")];
+  writeFileSync(report, "<p>\nnot json");
+  writeFileSync(origin, JSON.stringify({ repo: "acme/shop" }));
+  const cli = join(HERE, "retro-report-cli.ts");
+  const step = spawnSync(process.execPath, [cli, "post", report, origin], { encoding: "utf8" });
+  assert.equal(step.status, 1);
+  const [outcome, detail = "", posted] = step.stdout.split("\n");
+  assert.equal(outcome, "outcome=failure");
+  assert.match(detail, /^detail=invalid report: the agent output is not valid JSON \([^<>]*\)$/);
+  assert.equal(posted, "posted=false");
 });

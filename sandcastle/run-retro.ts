@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { homedir } from "node:os";
 import { gh } from "./gh.ts";
 import { localAgent, settingsOrExit } from "./local-agent.ts";
+import { plainLine } from "./report-core.ts";
 import { stageRetro, viewPr } from "./retro-stage.ts";
 import { renderRetroReport } from "./retro-report.ts";
 import { checkRetroReport, fileRetroReport, retroJsonSchema } from "./interface.ts";
@@ -104,7 +105,7 @@ const report = checkRetroReport(
 if (report.kind === "invalid") {
   console.error(`[retro] PR #${prNumber}: the agent's retro report is INVALID — nothing filed:`);
   for (const e of report.errors) console.error(`  - ${e}`);
-  runRecord.fail(`invalid report: ${report.errors.join("; ")}`);
+  runRecord.fail(plainLine(`invalid report: ${report.errors.join("; ")}`));
   process.exit(1);
 }
 
