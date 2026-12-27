@@ -1,6 +1,9 @@
+import type { TestContext } from "node:test";
 import assert from "node:assert/strict";
-import { checkReport, retroJsonSchema } from "./interface.ts";
-import type { CheckedReport, RetroProposal } from "./interface.ts";
+import { fakeGithub } from "../adapters/github-fake.ts";
+import type { FakeGithub } from "../adapters/github-fake.ts";
+import { checkReport, fileReport, retroJsonSchema } from "./interface.ts";
+import type { CheckedReport, Filing, RetroOrigin, RetroProposal } from "./interface.ts";
 
 type Fields = Record<string, unknown>;
 
@@ -11,6 +14,8 @@ type Scenario = {
   world: { checked?: CheckedReport; schema?: string };
 };
 
+type FilingScenario = { origin: RetroOrigin; summary: string; github: FakeGithub; filing?: Filing };
+
 type Price = {
   impact: RetroProposal["impact"]["level"];
   effort: RetroProposal["effort"]["size"];
@@ -20,6 +25,26 @@ type Price = {
 const PR_REPO = "acme/shop";
 const CHECKOUT = "/srv/work/shop";
 const HOME = "/srv/dev";
+
+const ORIGIN: RetroOrigin = {
+  repo: PR_REPO,
+  ticket: { number: 7, title: "Poll skips closed issues" },
+  pr: {
+    number: 9,
+    title: "Skip closed issues",
+    url: "https://github.com/acme/shop/pull/9",
+    outcome: "merged",
+  },
+  runs: [
+    {
+      name: "run-review-9-1-2",
+      run: "https://github.com/acme/shop/actions/runs/1",
+      artifact: "https://github.com/acme/shop/actions/runs/1/artifacts/5",
+    },
+  ],
+  local: ["run-explore-7-3.json"],
+  missing: ["implement: run 4 kept no artifact"],
+};
 
 const proposal = (over: Fields): Fields => ({
   title: "Lint bans bare except",
@@ -44,6 +69,55 @@ const errorsOf = ({ world }: Scenario): string[] => {
 export const given = {
   a_report(summary: string): Scenario {
     return { report: { summary, proposals: [] }, prRepo: PR_REPO, world: {} };
+  },
+
+  a_report_without_proposals(t: TestContext, summary: string): FilingScenario {
+    return { origin: ORIGIN, summary, github: fakeGithub(t) };
+  },
+
+  github_is_unreachable({ github }: FilingScenario, { sends }: { sends: number }): void {
+    github.failures = Array.from({ length: sends }, () => "unreachable");
+  },
+
+  connecting_to_github_times_out({ github }: FilingScenario): void {
+    github.failures = ["connect-timeout"];
+  },
+
+  github_refuses_every_connection({ github }: FilingScenario): void {
+    github.failures = Array.from({ length: 4 }, () => "connection-refused");
+  },
+
+  the_network_is_lost_after_the_create_leaves({ github }: FilingScenario): void {
+    github.failures = ["route-lost"];
+  },
+
+  githubs_answer_is_cut_off({ github }: FilingScenario): void {
+    github.failures = ["answer-cut-off"];
+  },
+
+  github_times_out({ github }: FilingScenario): void {
+    github.failures = ["timeout"];
+  },
+
+  the_connection_drops({ github }: FilingScenario): void {
+    github.failures = ["dropped"];
+  },
+
+  github_refuses({ github }: FilingScenario): void {
+    github.failures = ["refused"];
+  },
+
+  the_token_is_replaced({ github }: FilingScenario): void {
+    github.replaceToken();
+  },
+
+  the_token_is_replaced_before_the_next_send({ github }: FilingScenario): void {
+    github.failures = ["unreachable"];
+    github.replacesTokenOnFailure = true;
+  },
+
+  only_gh_holds_the_token({ github }: FilingScenario): void {
+    github.keepTokenInGh();
   },
 
   the_pr_is_in(scenario: Scenario, repo: string): void {
@@ -87,12 +161,46 @@ export const when = {
     );
   },
 
+  async the_report_is_filed(scenario: FilingScenario): Promise<void> {
+    const { origin, summary, github } = scenario;
+    scenario.filing = await fileReport({ origin, summary }, { github: github.fetch });
+  },
+
   the_schema_is_requested(scenario: Scenario): void {
     scenario.world.schema = retroJsonSchema;
   },
 };
 
 export const outcome = {
+  the_retro_ticket_was_filed({ filing }: FilingScenario, number: number): void {
+    const url = `https://github.com/${PR_REPO}/issues/${number}`;
+    assert.deepEqual(filing, { kind: "filed", ticket: { repo: PR_REPO, number, url } });
+  },
+
+  nothing_was_filed({ filing, github }: FilingScenario, reason: string): void {
+    assert.deepEqual(filing, { kind: "not-filed", maybePosted: null, reason });
+    assert.deepEqual(github.issues, []);
+  },
+
+  it_may_have_been_filed({ filing }: FilingScenario, title: string, reason: string): void {
+    assert.deepEqual(filing, { kind: "not-filed", maybePosted: title, reason });
+  },
+
+  github_was_sent_the_create({ github }: FilingScenario, { times }: { times: number }): void {
+    assert.equal(github.sends, times);
+  },
+
+  github_holds_only({ github }: FilingScenario, ...titles: string[]): void {
+    assert.deepEqual(
+      github.issues.map(({ repo, title, labels }) => ({ repo, title, labels })),
+      titles.map((title) => ({ repo: PR_REPO, title, labels: ["retro"] })),
+    );
+  },
+
+  the_retro_ticket_said({ github }: FilingScenario, ...texts: string[]): void {
+    for (const text of texts) assert.ok(github.issues[0]?.body.includes(text), text);
+  },
+
   it_was_valid(scenario: Scenario, summary: string, titles: string[]): void {
     const { checked } = scenario.world;
     assert.equal(checked?.kind, "valid", JSON.stringify(checked));

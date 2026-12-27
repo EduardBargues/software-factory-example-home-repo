@@ -188,6 +188,7 @@ def test_when_brackets_in_text_precede_a_broken_rule(scenario: Scenario) -> None
         ('import { post } from "./../../review/interface.ts";', "./../../review/interface.ts"),
         ('import { post } from "../posting/interface.ts";', "../posting/interface.ts"),
         ('import { given as g } from "../../review/dsl.ts";', "../../review/dsl.ts"),
+        ('import { fake } from "../../adapters/github-fake.ts";', "../../adapters/github-fake.ts"),
         ('import { helper } from "./helper.ts";', "./helper.ts"),
         ('import "../setup.ts";', "../setup.ts"),
         ('export * from "../parse.ts";', "../parse.ts"),
@@ -219,6 +220,15 @@ def test_when_a_large_module_nests_its_tests_and_names_its_dsl(scenario: Scenari
     )
     given.an_engine(
         scenario, files={"retro/tests/posting/a.test.ts": source}, interfaces=[INTERFACE]
+    )
+    when.the_check_runs(scenario)
+    then.it_passed(scenario)
+
+
+@pytest.mark.parametrize("path", ["adapters/github-fake.ts", "retro/tests/github-fake.ts"])
+def test_when_the_engine_holds_a_fake(scenario: Scenario, path: str) -> None:
+    given.an_engine(
+        scenario, files={PATH: GOOD, path: "export const github = 1;\n"}, interfaces=[INTERFACE]
     )
     when.the_check_runs(scenario)
     then.it_passed(scenario)

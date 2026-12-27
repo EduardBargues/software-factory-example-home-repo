@@ -244,13 +244,15 @@ stack's coding standards:
   whole use case for local runs, and the steps the cloud calls.
 - **A use case never talks to a technology directly.** It calls an **adapter**, one per technology,
   which takes and returns typed values, makes no decisions and never calls another adapter.
+- **`adapters/github.ts` reads its token again for each request**: `GH_TOKEN` when set, otherwise `gh auth token`.
 - **An adapter several deep modules use is shared code**, in `adapters/`. One that a single deep
   module uses lives in its folder.
 
 Review enforces this for production code, and the two-file minimum, until an automated check does.
 
-The layout the migrations move towards, shown for retro. `local.ts`, `cloud.ts` and `adapters/` don't
-exist yet; today each task has its own `run-*.ts` and `*-cli.ts`:
+The layout the migrations move towards, shown for retro. `local.ts`, `cloud.ts`, `retro.ts` and
+`stage.ts` don't exist yet;
+today each task has its own `run-*.ts` and `*-cli.ts`:
 
 ```
 onboard.ts                  what a child's start.sh calls: setup, install, then local.ts
@@ -310,8 +312,8 @@ type checker. To work on the engine, run `npm ci` in `sandcastle/` first so the 
 The engine tests also measure line coverage, and `check-engine-coverage` compares it with
 `coverage-baseline.json`, which may only rise: the hook raises it when coverage improves, and a run
 below it fails. Each check uses up `coverage.lcov`, so run the tests again before checking by hand.
-Files no test loads count as uncovered; test files, `tests/` folders and DSL files
-(`dsl.ts`, `*-dsl.ts`) don't count at all. When an entry point becomes a **composition root**, add
+Files no test loads count as uncovered; test files, `tests/` folders, DSL files
+(`dsl.ts`, `*-dsl.ts`) and fakes (`*-fake.ts`) don't count at all. When an entry point becomes a **composition root**, add
 its path to `composition_roots` there to leave it out; one that still holds logic stays counted.
 
 Oxlint lints the engine with its default rules, and any warning fails the hook. Biome only
