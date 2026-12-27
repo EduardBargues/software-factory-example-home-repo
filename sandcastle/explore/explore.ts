@@ -1,8 +1,9 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildExploreReport, exploreJsonSchema } from "../explore-report.ts";
-import type { Verdict } from "../explore-report.ts";
-import { handOffOf } from "../hand-off.ts";
+import type { ExploreReport, Verdict } from "../explore-report.ts";
+import { easyCallHandOff } from "../hand-off.ts";
+import type { HandOff } from "../hand-off.ts";
 import { RECENT_DAYS, renderTicketIndex } from "../ticket-index.ts";
 import { GithubError, githubFor } from "./github.ts";
 import type {
@@ -17,10 +18,14 @@ import type {
 const PROMPT_FILE = new URL("../../prompts/python/explore.prompt.md", import.meta.url);
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const NEXT_STEPS: Record<Exclude<Verdict, "easy-call">, string> = {
-  "needs-a-human":
-    "🧑‍🏫 **Next step:** apply the `agent:grill-with-docs` label to grill this ticket in Slack, or pick it up by hand.",
-  blocked: "⛔ **Next step:** add what is missing, then apply the `agent:explore` label again.",
+const HAND_OFFS: Record<Verdict, (report: ExploreReport) => HandOff> = {
+  "easy-call": easyCallHandOff,
+  "needs-a-human": () => ({
+    note: "🧑‍🏫 **Next step:** apply the `agent:grill-with-docs` label to grill this ticket in Slack, or pick it up by hand.",
+  }),
+  blocked: () => ({
+    note: "⛔ **Next step:** add what is missing, then apply the `agent:explore` label again.",
+  }),
 };
 
 const refused = (refusal: Refusal): Exploration => ({ result: "refused", refusal });
@@ -69,15 +74,14 @@ const run: Explore = async (ref, { github: fetch, claude, checkout, supportedRep
   const built = buildExploreReport(answer, { repoRoot: checkout });
   if (!built.ok) return failed({ reason: "invalid-report", errors: built.errors });
 
-  const handOff = handOffOf(built.report);
-  const nextStep = built.verdict === "easy-call" ? handOff?.note : NEXT_STEPS[built.verdict];
-  await github.comment(`${built.comment}\n\n${nextStep}`);
+  const handOff = HAND_OFFS[built.verdict](built.report);
+  await github.comment(`${built.comment}\n\n${handOff.note}`);
   const verdict = `verdict:${built.verdict}`;
   const labels = await github.addLabels(["sf:github", verdict]);
   for (const label of labels) {
     if (label.startsWith("verdict:") && label !== verdict) await github.removeLabel(label);
   }
-  if (handOff?.label) await github.addLabels([handOff.label]);
+  if (handOff.label) await github.addLabels([handOff.label]);
   return { result: "explored", report: built.report };
 };
 
