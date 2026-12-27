@@ -1,12 +1,13 @@
 # The factory merges two-way-door PRs whose review verdict is good-as-is or fixed
 
-Once a human applies `agent:explore`, an `easy-call` cycle runs to the end without them: implement, review, and, when the review verdict is `good-as-is` or `fixed` and explore classed the change a two-way door, the factory merges the PR itself. A `changes-required` verdict or a one-way door goes to the human. Every merge or close triggers a retro, and the human reads every retro report and decides which proposals become tickets. This reverses "auto-merge is off; a human merges every PR": the human's review moves from each diff to each retro.
+Once a human applies `agent:explore`, an `easy-call` cycle runs to the end without them: implement, review, and, when the review verdict is `good-as-is` or `fixed` and explore classed the change a two-way door, the factory merges the PR itself. A `changes-required` verdict or a one-way door goes to the human. Every merge or close triggers a retro, and the human reads every retro report. Retro files the proposals it rates worth building as tickets, and the human decides which tickets to start and which other proposals to file. This reverses "auto-merge is off; a human merges every PR": the human's review moves from each diff to each retro.
 
 ## Considered options
 
 - **Keep a human merging every PR.** Rejected: reviewing every diff is the load this removes; the review run's verdict already separates the PRs that need a human.
 - **Audit-sample human review, lowering the share as metrics earn it.** Rejected for now: it needs per-cycle metrics, which belong to a separate observability effort measuring the factory from outside.
-- **Let retro file its proposals as tickets on its own.** Rejected: the human reading every retro is the remaining brake, and choosing what to file is how it brakes.
+- **Let retro file every proposal as a ticket.** Rejected: two cycles opened 23 tickets, 17 of them rated not worth building.
+- **Let retro file no tickets.** Rejected: a good proposal in a report nobody acts on is lost. The human still brakes by choosing which tickets to start.
 
 ## Consequences
 

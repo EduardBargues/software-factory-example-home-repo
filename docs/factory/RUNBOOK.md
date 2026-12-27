@@ -31,7 +31,7 @@ ticket published (drafted)
 | implement | `agent-implement.yml` (a thin caller of the hub's `agent-implement.yml`) | `implement` | `issues: labeled` | opens a draft PR (`Closes #N`), adds `agent:review` |
 | review | `agent-review.yml` (a thin caller of the hub's `agent-review.yml`) | `review` | `pull_request: labeled` | marks the PR ready, or labels it `review:changes-required` and keeps it draft |
 | merge | — | — | human | — |
-| retro | `agent-retro.yml` (a thin caller of the hub's `agent-retro.yml`) | `retro` | `pull_request: closed` on an `agent/implement/` branch, merged or not | files the retro ticket and its sub-issues |
+| retro | `agent-retro.yml` (a thin caller of the hub's `agent-retro.yml`) | `retro` | `pull_request: closed` on an `agent/implement/` branch, merged or not | files the retro ticket, with a sub-issue for each proposal worth building |
 
 To run a stage by hand, run its task skill in a Claude Code session (`/explore <ticket>`, `/implement <ticket>`, `/review <branch or PR>`, `/retro <PR>`) from the home repo, or from a child repo with the home repo added.
 
@@ -39,7 +39,7 @@ A human always starts a ticket by applying `agent:explore` ([ADR-0020](../adr/00
 
 - Only `easy-call` advances. `needs-a-human` and `blocked` stop at the explore comment.
 - An `easy-call` ticket whose report names a protected path (`.github/`, `.pre-commit-config.yaml`, `.config/` or `CODING_STANDARDS.md`) under **Where** doesn't advance either. The next-step comment names the path, and a human builds it.
-- Explore skips a ticket with open blockers and says so in a comment. Re-apply `agent:explore` once they close.
+- Explore and implement skip a ticket with open blockers and say so in a comment. Once they close, remove the stage's label and add it again. Implement fails when it can't read the blockers.
 - A ticket labelled `sf:local` belongs to the **local factory**, so the cloud tasks skip it silently (see [`sandcastle/README.md`](../../sandcastle/README.md)).
 - Labels accumulate as an **audit trail**; they are never removed.
 - **Human merge is the final gate.** Auto-merge is off.
