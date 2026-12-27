@@ -44,7 +44,10 @@ const shape = z
             z.strictObject({
               criterion: text(300, "An acceptance criterion from the spec."),
               met: z.boolean().describe("Whether the diff satisfies it."),
-              evidence: text(300, "How the diff meets it, or what is missing."),
+              evidence: text(
+                300,
+                "How the diff meets it and the test that would fail if it broke, or what is missing. When no test can cover it, say so and name the other evidence.",
+              ),
             }),
           )
           .min(1)
