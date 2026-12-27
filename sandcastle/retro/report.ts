@@ -91,10 +91,13 @@ export type RetroProposal = z.infer<typeof proposalShape>;
 
 export const retroJsonSchema = JSON.stringify(shape.toJSONSchema({ target: "draft-07" }));
 
-const namedProposal = z.object({ title: z.string(), repo: z.string().regex(REPO_RE) });
-const namedProposals = z
-  .object({ proposals: z.array(namedProposal.nullable().catch(null)) })
-  .catch({ proposals: [] });
+const namedProposal = z
+  .object({
+    title: z.string().nullable().catch(null),
+    repo: z.string().regex(REPO_RE).nullable().catch(null),
+  })
+  .catch({ title: null, repo: null });
+const namedProposals = z.object({ proposals: z.array(namedProposal) }).catch({ proposals: [] });
 
 const impactOf = (p: RetroProposal): number => IMPACT_LEVELS.indexOf(p.impact.level) + 1;
 const impactPerEffort = (p: RetroProposal): number =>
@@ -110,13 +113,13 @@ const ranked = (proposals: readonly RetroProposal[]): RetroProposal[] =>
 
 function namingErrors(data: unknown, prRepo: string): string[] {
   const seen = new Map<string, number>();
-  return namedProposals.parse(data).proposals.flatMap((proposal, index) => {
-    if (!proposal) return [];
-    const { title, repo } = proposal;
+  return namedProposals.parse(data).proposals.flatMap(({ title, repo }, index) => {
+    if (repo === null) return [];
     const errors: string[] = [];
     if (repo !== prRepo && repo !== HOME_REPO) {
       errors.push(`proposals[${index}].repo: must be ${prRepo} or ${HOME_REPO}, not ${repo}`);
     }
+    if (title === null) return errors;
     const name = `${repo} ${inline(title).toLowerCase()}`;
     const first = seen.get(name);
     if (first === undefined) seen.set(name, index);

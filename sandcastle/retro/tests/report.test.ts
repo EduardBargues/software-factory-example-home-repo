@@ -80,12 +80,15 @@ test("when a report breaks several rules, every error is listed", () => {
   given.a_proposal(scenario, { layer: "vibes" });
   given.a_proposal(scenario, { repo: "acme/docs" });
   given.a_proposal(scenario);
+  given.a_proposal(scenario, { title: 7, repo: "acme/docs" });
   when.the_report_is_checked(scenario);
   then.it_was_invalid_at(scenario, [
     "proposals[0].layer",
+    "proposals[3].title",
     "summary",
     "proposals[1].repo",
     "proposals[2]",
+    "proposals[3].repo",
   ]);
 });
 
