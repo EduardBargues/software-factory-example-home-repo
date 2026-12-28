@@ -1,6 +1,5 @@
 import { GithubError } from "../../adapters/github/client.ts";
-import { commentsOn, rewriteComment } from "../../adapters/github/comments.ts";
-import { commentOn } from "../../adapters/github/issues.ts";
+import { commentOn, commentsOn, rewriteComment } from "../../adapters/github/comments.ts";
 import { readPull } from "../../adapters/github/pulls.ts";
 import type { PullRef } from "../../adapters/github/pulls.ts";
 import { MARKER, gradedComment, ungradedComment } from "./comment.ts";

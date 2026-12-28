@@ -1,4 +1,3 @@
-import subprocess
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -10,7 +9,7 @@ from checks.python.mutation_run.interface import (
     Scope,
     mutation_run,
 )
-from checks.python.repo_python import python_of
+from checks.python.repo_python import run_module
 
 
 @dataclass(frozen=True)
@@ -27,24 +26,13 @@ def score_tests(repo: Path, base: str) -> Iterator[tuple[str, str | Blank]]:
 
 
 def _coverage(repo: Path) -> str | Blank:
-    tests = _run(repo, "pytest", "--cov-fail-under=0")
+    tests = run_module(repo, "pytest", "--cov-fail-under=0")
     if tests.returncode != 0:
         return Blank("the tests already fail", tests.stdout, failed=True)
-    report = _run(repo, "coverage", "report", "--format=total", "--fail-under=0")
+    report = run_module(repo, "coverage", "report", "--format=total", "--fail-under=0")
     if report.returncode != 0:
         return Blank("the repo doesn't measure it", report.stdout, failed=True)
     return report.stdout.strip()
-
-
-def _run(repo: Path, module: str, *args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        [str(python_of(repo)), "-m", module, *args],
-        cwd=repo,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        encoding="utf-8",
-        check=False,
-    )
 
 
 def _mutation_score(repo: Path, scope: Scope, base: str | None = None) -> str | Blank:

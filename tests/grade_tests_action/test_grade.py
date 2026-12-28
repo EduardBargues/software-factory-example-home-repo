@@ -8,7 +8,7 @@ import pytest
 HUB = Path(__file__).resolve().parents[2]
 SCRIPT = HUB / ".github/actions/grade-tests/grade.sh"
 GRADING = {"result": "nothing-to-grade", "commit": "abc", "reason": "no code"}
-RUN_IT = '#!/bin/sh\nshift 3\nexec "$@"\n'
+RUN_IT = '#!/bin/sh\n[ "$1 $2 $3" = "-k 30s 26m" ] || exit 9\nshift 3\nexec "$@"\n'
 
 
 def fake(folder: Path, name: str, script: str) -> None:

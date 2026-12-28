@@ -62,6 +62,7 @@ export type FakeGithub = {
 };
 
 const FIRST_NUMBER = 100;
+const FIRST_BOT_COMMENT = 1000;
 
 const idOf = (number: number): number => number * 10;
 
@@ -84,7 +85,8 @@ export const newIssue = (
   ...issue,
 });
 
-const commentIdOf = ({ number }: FakeIssue, index: number): number => number * 1000 + index;
+const commentIdOf = ({ number }: FakeIssue, index: number): number =>
+  number * FIRST_BOT_COMMENT + index;
 
 const labelsOf = ({ labels }: FakeIssue): object[] => labels.map((name) => ({ name }));
 
@@ -238,6 +240,9 @@ export function fakeGithub(
         return Response.json(answerFor(created), { status: 201 });
       }
       if (action === "PATCH comment") {
+        if (Number(commentId) < FIRST_BOT_COMMENT) {
+          return Response.json({ message: "Forbidden" }, { status: 403 });
+        }
         const written = github.issues.find(
           (i) => i.repo === repo && i.comments[Number(commentId) - commentIdOf(i, 0)] !== undefined,
         );
@@ -282,7 +287,10 @@ export function fakeGithub(
         case "POST issue/comments":
           target.comments.push(sent.body);
           github.writes.push({ did: `commented on ${repo}#${target.number}`, body: sent.body });
-          return Response.json({ id: target.comments.length }, { status: 201 });
+          return Response.json(
+            { id: commentIdOf(target, target.comments.length - 1) },
+            { status: 201 },
+          );
         case "POST issue/labels":
           if (sent.labels.includes(github.refusedLabel)) {
             return Response.json({ message: "Resource not accessible" }, { status: 403 });

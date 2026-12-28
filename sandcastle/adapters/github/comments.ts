@@ -24,6 +24,15 @@ export async function commentsOn(
   }));
 }
 
+export async function commentOn(
+  issue: IssueRef,
+  body: string,
+  fetch: typeof globalThis.fetch,
+): Promise<void> {
+  const { rest } = octokitThrowingGithubErrors(fetch);
+  await sendUntilReceived(() => rest.issues.createComment({ ...at(issue), body }));
+}
+
 export async function rewriteComment(
   repo: string,
   id: number,

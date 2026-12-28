@@ -1,17 +1,16 @@
 import json
-import subprocess
 import tempfile
 from pathlib import Path
 
-from checks.python.repo_python import python_of
+from checks.python.repo_python import run_module
 
 
 def changed_coverage(repo: Path, base: str) -> float | None:
     with tempfile.TemporaryDirectory() as folder:
         covered = Path(folder) / "coverage.xml"
         report = Path(folder) / "changed.json"
-        _run(repo, "pytest", f"--cov-report=xml:{covered}")
-        _run(
+        run_module(repo, "pytest", f"--cov-report=xml:{covered}")
+        run_module(
             repo,
             "diff_cover.diff_cover_tool",
             str(covered),
@@ -24,9 +23,3 @@ def changed_coverage(repo: Path, base: str) -> float | None:
     lines: int = measured["total_num_lines"]
     missed: int = measured["total_num_violations"]
     return round(100 - missed * 100 / lines, 2) if lines else None
-
-
-def _run(repo: Path, module: str, *args: str) -> None:
-    subprocess.run(
-        [str(python_of(repo)), "-m", module, *args], cwd=repo, capture_output=True, check=False
-    )
