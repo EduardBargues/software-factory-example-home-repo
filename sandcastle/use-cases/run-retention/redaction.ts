@@ -6,7 +6,7 @@ type Redacted = { text: string; secrets: SecretCounts; leftovers: string[] };
 
 const KEY_START = "-----BEGIN [A-Z ]*PRIVATE KEY-----";
 const KEY_END = "-----END [A-Z ]*PRIVATE KEY-----";
-const WITHIN_ONE_JSON_STRING = String.raw`(?:[^"\\]|\\.)*?`;
+const WITHIN_ONE_JSON_STRING = String.raw`(?:(?!-----BEGIN)[^"\\]|\\.)*?`;
 
 const SECRETS: readonly (readonly [SecretKind, RegExp])[] = [
   ["anthropic", /sk-ant-[A-Za-z0-9_-]+/g],

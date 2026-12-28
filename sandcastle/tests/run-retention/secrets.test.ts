@@ -74,3 +74,25 @@ test("a local path in the outcome detail means nothing is kept", (t) => {
   const retention = run.keep({ outcomeDetail: "see /home/runner/work/x.py" });
   assertRefused(run, retention, "unsafe-outcome-detail", "path");
 });
+
+test("a private key split over two texts of one transcript line means nothing is kept", (t) => {
+  const run = finishedExploreRun(t);
+  const text = (content: string) => ({ type: "text", text: content });
+  const content = [text(`${keyMarker("BEGIN")}\nMIIfake`), text(`MIIfake\n${keyMarker("END")}`)];
+  run.recordTranscript(JSON.stringify({ type: "assistant", message: { content } }));
+  assertRefused(
+    run,
+    run.keep(),
+    "unredactable-transcript",
+    "a private key with no end marker",
+    "a private key with no start marker",
+  );
+});
+
+test("thousands of key beginnings in one line are refused without a stall", (t) => {
+  const run = finishedExploreRun(t);
+  run.recordTranscript(toolResult(keyMarker("BEGIN").repeat(20_000)));
+  const started = performance.now();
+  assertRefused(run, run.keep(), "unredactable-transcript", "a private key with no end marker");
+  assert.ok(performance.now() - started < 5000);
+});
