@@ -15,6 +15,7 @@ import {
   retroJsonSchema,
   stageRetro,
 } from "./interface.ts";
+import { describeMissing } from "./retro-report.ts";
 import { recordRunOnExit } from "./run-summary.ts";
 import { hubSkills } from "./sandbox-provisioning.ts";
 
@@ -125,7 +126,7 @@ if (report.kind === "invalid") {
 console.log(`\n===== RETRO REPORT (PR #${prNumber}) =====\n`);
 console.log(renderRetroReport(report.summary, report.proposals));
 console.log(
-  `\n## Missing runs\n${cycle.missingRuns.length ? cycle.missingRuns.map(({ task, reason }) => `- ${task}: ${reason}`).join("\n") : "None."}`,
+  `\n## Missing runs\n${cycle.missingRuns.length ? cycle.missingRuns.map((run) => `- ${describeMissing(run)}`).join("\n") : "None."}`,
 );
 console.log("\n==========================================\n");
 

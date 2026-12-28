@@ -19,15 +19,6 @@ export type CycleRuns = {
   missingRuns: MissingRun[];
 };
 
-const WHY_MISSING: Record<MissingRun["reason"], string> = {
-  "none-kept": "no run was kept",
-  expired: "a kept run expired",
-  "still-running": "still running",
-};
-
-export const describeMissing = ({ task, reason }: MissingRun): string =>
-  `${task}: ${WHY_MISSING[reason]}`;
-
 const RUN_AND_ATTEMPT = /^\d+-\d+$/;
 
 export function runsOfCycle(

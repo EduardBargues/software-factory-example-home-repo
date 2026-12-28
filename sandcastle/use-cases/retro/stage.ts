@@ -24,8 +24,9 @@ import { openIssuesLabelled } from "../../adapters/github/issues.ts";
 import { readPullDiff } from "../../adapters/github/pulls.ts";
 import { renderPr, renderRunsIndex, renderTicket } from "./cycle-files.ts";
 import type { Comment } from "./cycle-files.ts";
+import { describeMissing } from "../../retro-report.ts";
 import { transcriptOf } from "../../run-summary.ts";
-import { describeMissing, runsOfCycle } from "./runs.ts";
+import { runsOfCycle } from "./runs.ts";
 import type { CycleRuns, MissingRun } from "./runs.ts";
 import { RETRO_LABEL, isRetroTicketOf } from "./tickets.ts";
 

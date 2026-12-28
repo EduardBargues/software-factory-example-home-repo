@@ -1,10 +1,15 @@
 import type { CreatedIssue, NewIssue } from "../../adapters/github/issues.ts";
 import { protectedOf } from "../../protected-paths.ts";
 import { codeList, inline } from "../../report-core.ts";
-import { goalSize, renderEvidence, renderProposalBody, splitByWorth } from "../../retro-report.ts";
+import {
+  describeMissing,
+  goalSize,
+  renderEvidence,
+  renderProposalBody,
+  splitByWorth,
+} from "../../retro-report.ts";
 import type { GoalSize } from "../../retro-report.ts";
 import type { RetroProposal } from "./report.ts";
-import { describeMissing } from "./runs.ts";
 import type { StagedRetroCycle } from "./stage.ts";
 
 export type RetroFilingRequest = {
