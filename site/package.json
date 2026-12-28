@@ -1,0 +1,13 @@
+{
+  "name": "factory-ticket-records-page",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The web page that shows every child repo's ticket records.",
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

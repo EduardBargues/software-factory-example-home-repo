@@ -1,0 +1,9 @@
+{
+  "extends": "../sandcastle/tsconfig.json",
+  "compilerOptions": {
+    "lib": ["esnext", "dom", "dom.iterable"],
+    "typeRoots": ["../sandcastle/node_modules/@types"]
+  },
+  "include": ["**/*.ts"],
+  "exclude": ["dist"]
+}

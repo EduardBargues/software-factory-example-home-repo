@@ -15,6 +15,7 @@ aws.json
 sandcastle/node_modules/
 sandcastle/.test-scratch/
 sandcastle/coverage.lcov
+site/dist/
 
 __pycache__/
 .venv/

@@ -1,0 +1,151 @@
+import assert from "node:assert/strict";
+import { loadRecords, showRange } from "../records/interface.ts";
+import type {
+  ChildRepo,
+  LoadedRecords,
+  LoadedRepo,
+  NumberName,
+  NumberView,
+  Range,
+  RangeView,
+} from "../records/interface.ts";
+
+type StoredRecord = Record<string, unknown>;
+
+type Answer = () => Response;
+
+type Scenario = {
+  repos: ChildRepo[];
+  answers: Map<string, Answer>;
+  records?: LoadedRecords;
+  view?: RangeView;
+};
+
+type Figure = Pick<NumberView, "figure" | "isAtLeast">;
+
+const recordsUrl = (repo: ChildRepo): string =>
+  `https://raw.githubusercontent.com/${repo}/metrics/ticket-records.jsonl`;
+
+const recordOf = (pr: number, fields: StoredRecord): StoredRecord => ({
+  ticket: pr - 1,
+  pr,
+  outcome: "merged",
+  finished_at: `2026-12-01T00:00:${String(pr).padStart(2, "0")}Z`,
+  stops: 0,
+  failed_runs: 0,
+  agent_minutes: 10,
+  cost_usd: 1,
+  cost_complete: true,
+  coverage: 90,
+  mutation_score: 80,
+  changed_mutation_score: 70,
+  ...fields,
+});
+
+const fakeGithub =
+  (answers: Map<string, Answer>): typeof fetch =>
+  async (url) =>
+    (answers.get(String(url)) ?? (() => new Response("404: Not Found", { status: 404 })))();
+
+const answerFor = (scenario: Scenario, repo: ChildRepo, answer: Answer): void => {
+  scenario.repos.push(repo);
+  scenario.answers.set(recordsUrl(repo), answer);
+};
+
+const viewOf = ({ view }: Scenario): RangeView => view ?? assert.fail("no range was shown");
+
+const numberIn = (scenario: Scenario, name: NumberName): NumberView | undefined =>
+  viewOf(scenario).numbers.find((number) => number.name === name);
+
+export const given = {
+  no_child_repos(): Scenario {
+    return { repos: [], answers: new Map() };
+  },
+
+  a_repo_with_records(scenario: Scenario, repo: ChildRepo, records: StoredRecord[]): void {
+    const lines = records.map((fields, index) => recordOf(index + 1, fields));
+    const text = lines.map((line) => `${JSON.stringify(line)}\n`).join("");
+    answerFor(scenario, repo, () => new Response(text));
+  },
+
+  a_repo_whose_file_is(scenario: Scenario, repo: ChildRepo, text: string): void {
+    answerFor(scenario, repo, () => new Response(text));
+  },
+
+  a_repo_without_a_file({ repos }: Scenario, repo: ChildRepo): void {
+    repos.push(repo);
+  },
+
+  a_repo_github_fails_for(scenario: Scenario, repo: ChildRepo, status: number): void {
+    answerFor(scenario, repo, () => new Response("", { status }));
+  },
+
+  a_repo_that_cannot_be_reached(scenario: Scenario, repo: ChildRepo): void {
+    answerFor(scenario, repo, () => {
+      throw new TypeError("Failed to fetch");
+    });
+  },
+};
+
+export const when = {
+  async the_range_is_shown(scenario: Scenario, range: Partial<Range> = {}): Promise<void> {
+    const github = fakeGithub(scenario.answers);
+    scenario.records ??= await loadRecords(scenario.repos, { github });
+    scenario.view = showRange(scenario.records, { repo: "all", last: "all", ...range });
+  },
+};
+
+export const outcome = {
+  the_prs_are(scenario: Scenario, expected: string[]): void {
+    const shown = viewOf(scenario).tickets.map(({ prUrl }) => prUrl);
+    assert.deepEqual(
+      shown,
+      expected.map((pr) => `https://github.com/${pr}`),
+    );
+  },
+
+  the_figure_is(scenario: Scenario, name: NumberName, expected: number | null): void {
+    outcome.the_figure_reads(scenario, name, { figure: expected, isAtLeast: false });
+  },
+
+  the_figure_is_at_least(scenario: Scenario, name: NumberName, expected: number): void {
+    outcome.the_figure_reads(scenario, name, { figure: expected, isAtLeast: true });
+  },
+
+  the_figure_reads(scenario: Scenario, name: NumberName, expected: Figure): void {
+    const { figure, isAtLeast } = numberIn(scenario, name) ?? assert.fail(`${name} is left out`);
+    assert.deepEqual({ figure, isAtLeast }, expected);
+  },
+
+  the_figures_by_repo_are(
+    scenario: Scenario,
+    name: NumberName,
+    expected: Record<ChildRepo, number | null>,
+  ): void {
+    const byRepo = numberIn(scenario, name)?.byRepo ?? assert.fail(`${name} is left out`);
+    assert.deepEqual(
+      Object.fromEntries(byRepo.map(({ repo, figure }) => [repo, figure])),
+      expected,
+    );
+  },
+
+  the_number_is_left_out(scenario: Scenario, name: NumberName): void {
+    assert.equal(numberIn(scenario, name), undefined);
+  },
+
+  the_tickets_show(scenario: Scenario, name: NumberName, expected: (number | null)[]): void {
+    assert.deepEqual(
+      viewOf(scenario).tickets.map(({ numbers }) => numbers[name]),
+      expected,
+    );
+  },
+
+  the_counts_are(scenario: Scenario, expected: { merged: number; closed: number }): void {
+    const { merged, closed } = viewOf(scenario);
+    assert.deepEqual({ merged, closed }, expected);
+  },
+
+  the_repos_are({ records }: Scenario, expected: LoadedRepo[]): void {
+    assert.deepEqual(records?.repos, expected);
+  },
+};
