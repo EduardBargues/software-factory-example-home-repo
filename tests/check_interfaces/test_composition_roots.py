@@ -7,28 +7,29 @@ DECISION = "a composition root only wires dependencies; move this decision behin
 
 
 @pytest.mark.parametrize(
-    "statement",
+    ("statement", "line"),
     [
-        "if TOKEN:\n    run()",
-        "limit = 3 if TOKEN else 5",
-        "for order in ORDERS:\n    run(order)",
-        "async def main():\n    async for order in ORDERS: ...",
-        "while True:\n    run()",
-        "try:\n    run()\nfinally:\n    stop()",
-        "try:\n    run()\nexcept* ValueError:\n    stop()",
-        "match TOKEN:\n    case _: ...",
-        "names = [order.name for order in ORDERS]",
-        "names = {order.name for order in ORDERS}",
-        "names = {order.name: order for order in ORDERS}",
-        "run(order.name for order in ORDERS)",
-        'token = TOKEN or ""',
-        "ready = TOKEN and ORDERS",
+        ("if TOKEN:\n    run()", 3),
+        ("limit = 3 if TOKEN else 5", 3),
+        ("for order in ORDERS:\n    run(order)", 3),
+        ("async def main():\n    async for order in ORDERS: ...", 4),
+        ("while True:\n    run()", 3),
+        ("try:\n    run()\nfinally:\n    stop()", 3),
+        ("try:\n    run()\nexcept* ValueError:\n    stop()", 3),
+        ("match TOKEN:\n    case _: ...", 3),
+        ("names = [order.name for order in ORDERS]", 3),
+        ("names = {order.name for order in ORDERS}", 3),
+        ("names = {order.name: order for order in ORDERS}", 3),
+        ("run(order.name for order in ORDERS)", 3),
+        ('token = TOKEN or ""', 3),
+        ("ready = TOKEN and ORDERS", 3),
     ],
 )
-def test_when_a_composition_root_makes_a_decision(scenario: Scenario, statement: str) -> None:
+def test_when_a_composition_root_makes_a_decision(
+    scenario: Scenario, statement: str, line: int
+) -> None:
     given.a_repo(scenario, files={"pkg/__main__.py": f"import json\n\n{statement}\n"})
     when.the_check_runs(scenario)
-    line = 4 if "async for" in statement else 3
     then.it_reported_only(scenario, f"pkg/__main__.py:{line}: {DECISION}")
 
 
