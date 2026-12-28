@@ -131,7 +131,7 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
 - **`review`** → `run-review.ts`. Reviews an **existing PR** (argument is a **PR number**, not an
   issue): the host checks out the PR's **own head branch** into an isolated worktree and stages the
   PR **diff**, the originating **spec** and the PR's **base** as files (`.factory/diff.patch`,
-  `.factory/spec.md` — found via the PR's `closingIssuesReferences` — and `.factory/base.sha`), so the
+  `.factory/spec.md` — found via the PR's `closingIssuesReferences` —, `.factory/base.sha` and the PR's body, `.factory/pr-body.md`), so the
   sandbox reads them with **no network**. The agent runs the hub's `review` task skill, which finds problems with `code-review`
   (the hub clone is mounted read-only and added with `--add-dir`, so Claude Code discovers its skills),
   then **commits fixes through the brakes _inside_ the sandbox** (same write mode / toolchain /
@@ -370,7 +370,7 @@ the run before Claude starts.
 - **review** ← `.github/workflows/agent-review.yml`: runs the hub's `review` task skill, with a stronger model locally (same
   subscription-economics divergence as implement), hub skills via `--add-dir`, inputs `.factory/diff.patch`
   (PR diff vs `main`) + `.factory/spec.md` (the linked issue/spec, via `closingIssuesReferences`)
-  + `.factory/base.sha` (the `code-review` fixed point),
+  + `.factory/base.sha` (the `code-review` fixed point) + `.factory/pr-body.md` (whose reasons for test gaps it judges),
   commit author `software-factory <…>`, output = the validated review report rendered as a PR comment, the PR
   marked **ready**, or labelled `review:changes-required` and kept draft when the verdict is `changes-required`. Same deliberate **divergences** as implement (ADR-0008): brakes **inside** the
   sandbox via the `core.hooksPath` hook; push/comment/ready with the **dev's `gh` auth** (vs

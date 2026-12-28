@@ -1,0 +1,20 @@
+name: grade-tests
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: grade-tests-${{ github.event.pull_request.number }}
+  cancel-in-progress: ${{ github.event.action != 'edited' }}
+
+jobs:
+  tests:
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
+    uses: EduardBargues/software-factory-example-home-repo/.github/workflows/grade-tests.yml@v0

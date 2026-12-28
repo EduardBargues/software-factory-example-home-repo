@@ -82,6 +82,11 @@ jobs:
           git diff origin/main...HEAD > .factory/diff.patch
           git rev-parse origin/main > .factory/base.sha
 
+      - name: Stage the PR body as data
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+        run: gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json body --jq .body > .factory/pr-body.md
+
       - name: Stage the originating spec as data
         env:
           GH_TOKEN: ${{ secrets.FACTORY_PAT }}

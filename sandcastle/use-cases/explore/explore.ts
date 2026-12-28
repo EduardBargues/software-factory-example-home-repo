@@ -8,9 +8,9 @@ import { easyCallHandOff } from "../../hand-off.ts";
 import type { HandOff } from "../../hand-off.ts";
 import { RECENT_DAYS, renderTicketIndex } from "../../ticket-index.ts";
 import { GithubError } from "../../adapters/github/client.ts";
+import { commentOn } from "../../adapters/github/comments.ts";
 import {
   addLabels,
-  commentOn,
   issuesOf,
   openBlockersOf,
   readIssue,

@@ -31,6 +31,7 @@ type FakeIssue = {
   isPullRequest: boolean;
   blockers: { repo: string; number: number }[];
   comments: string[];
+  peopleSay: string[];
   createdAt: string;
 };
 
@@ -40,7 +41,9 @@ type Action =
   | "GET issue"
   | "PATCH issue"
   | "GET issue/dependencies/blocked_by"
+  | "GET issue/comments"
   | "POST issue/comments"
+  | "PATCH comment"
   | "POST issue/labels"
   | "DELETE issue/labels"
   | "POST issue/sub_issues";
@@ -59,10 +62,12 @@ export type FakeGithub = {
 };
 
 const FIRST_NUMBER = 100;
+const FIRST_BOT_COMMENT = 1000;
 
 const idOf = (number: number): number => number * 10;
 
 const ISSUES_PATH = /^\/repos\/([^/]+\/[^/]+)\/issues(?:\/(\d+)(\/.+)?)?$/;
+const COMMENT_PATH = /^\/repos\/([^/]+\/[^/]+)\/issues\/comments\/(\d+)$/;
 const LABEL_PATH = /^\/labels\/(.+)$/;
 
 export const newIssue = (
@@ -75,9 +80,13 @@ export const newIssue = (
   isPullRequest: false,
   blockers: [],
   comments: [],
+  peopleSay: [],
   createdAt: "2026-11-01T00:00:00Z",
   ...issue,
 });
+
+const commentIdOf = ({ number }: FakeIssue, index: number): number =>
+  number * FIRST_BOT_COMMENT + index;
 
 const labelsOf = ({ labels }: FakeIssue): object[] => labels.map((name) => ({ name }));
 
@@ -177,9 +186,12 @@ export function fakeGithub(
     async fetch(input, init) {
       const { pathname, searchParams } = new URL(String(input));
       const [, , kind, name = ""] = REPO_PATH.exec(pathname) ?? [];
-      const [, repo = "", number, rest = ""] = ISSUES_PATH.exec(pathname) ?? [];
+      const [, commentRepo, commentId] = COMMENT_PATH.exec(pathname) ?? [];
+      const [, repo = commentRepo ?? "", number, rest = ""] = ISSUES_PATH.exec(pathname) ?? [];
       const [, label = ""] = LABEL_PATH.exec(rest) ?? [];
-      const asked = `${init?.method} ${number ? "issue" : "issues"}${label ? "/labels" : rest}`;
+      const asked = commentId
+        ? `${init?.method} comment`
+        : `${init?.method} ${number ? "issue" : "issues"}${label ? "/labels" : rest}`;
       const action = repo ? answers.find((answer) => answer === asked) : undefined;
       if (action === "POST issues") github.sends++;
       if (github.outage) {
@@ -227,6 +239,18 @@ export function fakeGithub(
         github.writes.push({ did: `created ${repo}#${next}`, body });
         return Response.json(answerFor(created), { status: 201 });
       }
+      if (action === "PATCH comment") {
+        if (Number(commentId) < FIRST_BOT_COMMENT) {
+          return Response.json({ message: "Forbidden" }, { status: 403 });
+        }
+        const written = github.issues.find(
+          (i) => i.repo === repo && i.comments[Number(commentId) - commentIdOf(i, 0)] !== undefined,
+        );
+        if (!written) return Response.json({ message: "Not Found" }, { status: 404 });
+        written.comments[Number(commentId) - commentIdOf(written, 0)] = sent.body;
+        github.writes.push({ did: `rewrote a comment on ${repo}#${written.number}` });
+        return Response.json({ id: Number(commentId) });
+      }
       if (!target) return Response.json({ message: "Not Found" }, { status: 404 });
       switch (action) {
         case "GET issue":
@@ -244,10 +268,29 @@ export function fakeGithub(
               )
               .map(answerFor),
           );
+        case "GET issue/comments": {
+          const said = [
+            ...target.peopleSay.map((body, index) => ({
+              id: index + 1,
+              body,
+              user: { type: "User" },
+            })),
+            ...target.comments.map((body, index) => ({
+              id: commentIdOf(target, index),
+              body,
+              user: { type: "Bot" },
+            })),
+          ];
+          const { shown, headers } = pageOf(said, String(input));
+          return Response.json(shown, { headers });
+        }
         case "POST issue/comments":
           target.comments.push(sent.body);
           github.writes.push({ did: `commented on ${repo}#${target.number}`, body: sent.body });
-          return Response.json({ id: target.comments.length }, { status: 201 });
+          return Response.json(
+            { id: commentIdOf(target, target.comments.length - 1) },
+            { status: 201 },
+          );
         case "POST issue/labels":
           if (sent.labels.includes(github.refusedLabel)) {
             return Response.json({ message: "Resource not accessible" }, { status: 403 });

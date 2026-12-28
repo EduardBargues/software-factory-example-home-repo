@@ -1,4 +1,9 @@
 {
-  "line_percent": 75.98,
-  "composition_roots": ["claude-settings-cli.ts", "task-skills-cli.ts", "ticket-record-cli.ts"]
+  "line_percent": 76.93,
+  "composition_roots": [
+    "check-test-gaps-cli.ts",
+    "claude-settings-cli.ts",
+    "task-skills-cli.ts",
+    "ticket-record-cli.ts"
+  ]
 }

@@ -9,7 +9,7 @@ import {
 
 export type PullRef = { repo: string; number: number };
 
-export type Pull = { branch: string; merged: boolean; closedAt: string | null };
+export type Pull = { branch: string; merged: boolean; closedAt: string | null; body: string };
 
 export async function readPull(
   { repo, number }: PullRef,
@@ -20,8 +20,13 @@ export async function readPull(
     .get({ ...ownerAndName(repo), pull_number: number })
     .catch(undefinedWhenNotFound);
   if (!found) return undefined;
-  const { head, merged_at, closed_at } = found.data;
-  return { branch: head.ref, merged: merged_at !== null, closedAt: closed_at };
+  const { head, merged_at, closed_at, body } = found.data;
+  return {
+    branch: head.ref,
+    merged: merged_at !== null,
+    closedAt: closed_at,
+    body: body ?? "",
+  };
 }
 
 export type PullDiff = { kind: "read"; text: string } | { kind: "too-large" };

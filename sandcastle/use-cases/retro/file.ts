@@ -1,6 +1,6 @@
 import { GithubError } from "../../adapters/github/client.ts";
+import { commentOn } from "../../adapters/github/comments.ts";
 import {
-  commentOn,
   createIssue,
   linkSubIssue,
   openIssuesLabelled,

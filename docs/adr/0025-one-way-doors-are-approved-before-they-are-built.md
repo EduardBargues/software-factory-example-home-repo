@@ -9,7 +9,7 @@ The human decides what is hard to undo, and a process they trust judges everythi
 - **What makes the rest trustworthy:** the brakes, a separate review run, and mutation testing (ADR-0021), whose unanswered new gaps block a PR. The factory merges a PR when all of them pass.
 - **What the human still reviews:** changes to the brakes and workflows themselves, since they are what is being trusted, and every retro report (ADR-0017).
 
-Until the factory grades every PR's tests (#466 "A PR can't merge with an unanswered test gap") and merges on its own (#274 "Spec: the factory runs a ticket from explore to merge on its own"), a human still merges.
+Until the factory merges on its own (#274 "Spec: the factory runs a ticket from explore to merge on its own"), a human still merges.
 
 ## Considered options
 
