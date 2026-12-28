@@ -1,4 +1,4 @@
-import type { CreatedIssue, NewIssue } from "../../adapters/github.ts";
+import type { CreatedIssue, NewIssue } from "../../adapters/github/issues.ts";
 import { protectedOf } from "../../protected-paths.ts";
 import { codeList, inline } from "../../report-core.ts";
 import type { PrOutcome } from "../../retro-cycle.ts";

@@ -1,13 +1,14 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { GithubError } from "../../adapters/github/client.ts";
 import {
-  GithubError,
   readIssueHistory,
   readPullHistory,
   reviewCommentsOn,
   timelineOf,
-} from "../../adapters/github.ts";
-import type { IssueRef, PullHistory, TimelineEvent } from "../../adapters/github.ts";
+} from "../../adapters/github/histories.ts";
+import type { IssueRef } from "../../adapters/github/client.ts";
+import type { PullHistory, TimelineEvent } from "../../adapters/github/histories.ts";
 import { renderPr, renderTicket } from "../../retro-cycle.ts";
 import type { Comment } from "../../retro-cycle.ts";
 
