@@ -3,9 +3,7 @@ import pytest
 from tests.check_interfaces.dsl import given, then, when
 from tests.workdir import Scenario
 
-DECISION = (
-    "an entry point only wires dependencies together; move this decision behind an interface file"
-)
+DECISION = "a composition root only wires dependencies; move this decision behind an interface file"
 
 
 @pytest.mark.parametrize(
@@ -27,7 +25,7 @@ DECISION = (
         "ready = TOKEN and ORDERS",
     ],
 )
-def test_when_an_entry_point_makes_a_decision(scenario: Scenario, statement: str) -> None:
+def test_when_a_composition_root_makes_a_decision(scenario: Scenario, statement: str) -> None:
     given.a_repo(scenario, files={"pkg/__main__.py": f"import json\n\n{statement}\n"})
     when.the_check_runs(scenario)
     line = 4 if "async for" in statement else 3
@@ -35,7 +33,7 @@ def test_when_an_entry_point_makes_a_decision(scenario: Scenario, statement: str
 
 
 @pytest.mark.parametrize("guard", ["", 'if __name__ == "__main__":\n    '])
-def test_when_an_entry_point_only_wires(scenario: Scenario, guard: str) -> None:
+def test_when_a_composition_root_only_wires(scenario: Scenario, guard: str) -> None:
     given.a_repo(
         scenario,
         files={
@@ -65,7 +63,7 @@ def test_when_an_entry_point_only_wires(scenario: Scenario, guard: str) -> None:
         ('def main():\n    if __name__ == "__main__":\n        run()\n', (2,)),
     ],
 )
-def test_when_an_entry_point_adds_a_decision_to_its_guard(
+def test_when_a_composition_root_adds_a_decision_to_its_guard(
     scenario: Scenario, text: str, lines: tuple[int, ...]
 ) -> None:
     given.a_repo(scenario, files={"pkg/__main__.py": text})
@@ -73,7 +71,7 @@ def test_when_an_entry_point_adds_a_decision_to_its_guard(
     then.it_reported_only(scenario, *(f"pkg/__main__.py:{line}: {DECISION}" for line in lines))
 
 
-def test_when_an_entry_point_makes_several_decisions(scenario: Scenario) -> None:
+def test_when_a_composition_root_makes_several_decisions(scenario: Scenario) -> None:
     given.a_repo(
         scenario,
         files={
@@ -86,7 +84,7 @@ def test_when_an_entry_point_makes_several_decisions(scenario: Scenario) -> None
     then.it_reported_only(scenario, *(f"pkg/__main__.py:{line}: {DECISION}" for line in (2, 3, 5)))
 
 
-def test_when_a_script_that_is_not_an_entry_point_file_makes_decisions(
+def test_when_a_script_not_named_main_makes_decisions(
     scenario: Scenario,
 ) -> None:
     given.a_repo(
