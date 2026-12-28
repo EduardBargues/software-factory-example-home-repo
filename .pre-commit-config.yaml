@@ -83,6 +83,12 @@ repos:
         types: [python]
         pass_filenames: false
         always_run: true
+      - id: diff-cover
+        name: diff-cover (90% patch coverage vs origin/main)
+        entry: uv run diff-cover coverage.xml --compare-branch=origin/main --fail-under=90
+        language: system
+        pass_filenames: false
+        always_run: true
       - id: tsc
         name: tsc (strict, sandcastle engine)
         entry: sandcastle/node_modules/.bin/tsc -p sandcastle
