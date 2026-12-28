@@ -182,6 +182,24 @@ test("a blocking finding makes the verdict changes-required", () => {
   assert.equal(expectOk(verdictOf(r, false)).verdict, "changes-required");
 });
 
+test("a security problem left unfixed makes the verdict changes-required, shown as its own kind", () => {
+  const r = clean();
+  r.fixed = [{ path: "src/a.py", note: "renamed helper" }];
+  r.left = [
+    {
+      kind: "security",
+      path: "src/a.py:7",
+      note: "a ticket title reaches the shell; its author can run commands",
+    },
+  ];
+  const out = expectOk(verdictOf(r, true));
+  assert.equal(out.verdict, "changes-required");
+  assert.match(
+    out.body,
+    /\n- \*\*security\*\* `src\/a\.py:7` — a ticket title reaches the shell; its author can run commands\n/,
+  );
+});
+
 test("with nothing blocking or unmet, fixes make the verdict fixed", () => {
   const r = clean();
   r.fixed = [{ path: "src/a.py", note: "renamed helper" }];

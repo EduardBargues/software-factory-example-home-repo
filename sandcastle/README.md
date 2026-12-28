@@ -142,7 +142,7 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   as-is — prints the plan); `--post` performs the write-back. It stops at a **ready PR** — never
   auto-merge (the human merge gate stays intact). Like explore, the agent returns **structured data**
   through `--json-schema`; the schema is defined once, in Zod, in `review-report.ts`. The runner
-  re-checks stdout against it (shape, then the **consistency** rules: any `blocking` finding or
+  re-checks stdout against it (shape, then the **consistency** rules: any `blocking` or `security` finding or
   unmet spec criterion ⇒ `changes-required`; a finding listed in both `fixed` and `left` fails), then
   checks the listed `fixed` against the fix commits it actually observed, then the leak pass — then
   renders the PR comment from one fixed template (Fixed → Left for a human → Spec ✅/❌ → Test grading → Verdict). The test grading is CI's, for the
