@@ -1,4 +1,5 @@
 import type { TestContext } from "node:test";
+import assert from "node:assert/strict";
 import {
   existsSync,
   mkdirSync,
@@ -109,9 +110,13 @@ export async function stage(
   const localRunsFolder = join(root, ".sandcastle", "logs");
   if (stageHolds) write(stagedFilesFolder, stageHolds);
   if (localRuns) write(localRunsFolder, localRuns);
+  const scratch = join(root, "tmp");
+  mkdirSync(scratch);
+  process.env.TMPDIR = scratch;
   const staging = await stageRetro(
     { repo, pr },
     { github: github.fetch, stagedFilesFolder, localRunsFolder },
   );
+  assert.deepEqual(readdirSync(scratch), []);
   return { staging, files: filesIn(stagedFilesFolder) };
 }

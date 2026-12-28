@@ -132,6 +132,8 @@ test("a cycle's kept runs are staged, each with its summary and transcript", asy
       keptRun("run-explore-77-602-1"),
       keptRun("run-review-7-603-1"),
       keptRun("run-retro-9-604-1"),
+      keptRun("run-explore-7-605-1-logs"),
+      keptRun("run-explore-7-old-606-1"),
     ];
   });
   const { keptCloudRuns, missingRuns, localRunSummaryFiles } = cycleIn(staging);
@@ -164,6 +166,28 @@ test("a cycle's kept runs are staged, each with its summary and transcript", asy
       "",
     ].join("\n"),
   );
+});
+
+test("kept runs are listed in the order they ran, whatever their task", async (t) => {
+  const { staging } = await stage(t, (cycle) => {
+    cycle.keptRuns = [
+      keptRun("run-explore-7-504-1"),
+      keptRun("run-review-9-503-1"),
+      keptRun("run-explore-7-501-10"),
+    ];
+  });
+  assert.deepEqual(
+    cycleIn(staging).keptCloudRuns.map(({ artifactName }) => artifactName),
+    ["run-explore-7-501-10", "run-review-9-503-1", "run-explore-7-504-1"],
+  );
+});
+
+test("a repo without a review workflow has no review running", async (t) => {
+  const { staging } = await stage(t, (cycle) => {
+    cycle.keptRuns = [keptRun("run-explore-7-501-1"), keptRun("run-implement-7-502-1")];
+    cycle.broken = { answer: "the review runs", how: "not-found" };
+  });
+  assert.deepEqual(cycleIn(staging).missingRuns, [missing("review", "none-kept")]);
 });
 
 test("kept runs are found on every page of the list", async (t) => {

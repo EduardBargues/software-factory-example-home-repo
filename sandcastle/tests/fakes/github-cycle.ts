@@ -37,7 +37,7 @@ export type FakeCycle = {
   pull: FakePull;
   tickets: FakeTicket[];
   isHidden: boolean;
-  broken?: { answer: string; how: "timeout" | "cut-off" | "misshapen" };
+  broken?: { answer: string; how: "timeout" | "cut-off" | "misshapen" | "not-found" };
 };
 
 export const at = (time: string): string => `2026-12-23T${time}:00Z`;
@@ -202,6 +202,7 @@ export function answerOr(
 ): Response {
   if (broken?.answer !== name) return answer();
   if (broken.how === "timeout") return timedOut();
+  if (broken.how === "not-found") return Response.json({ message: "Not Found" }, { status: 404 });
   return broken.how === "cut-off" ? cutOff(200) : Response.json(misshapen);
 }
 
