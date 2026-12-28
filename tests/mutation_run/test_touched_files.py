@@ -64,7 +64,7 @@ def test_an_old_gap_beside_a_changed_line_is_listed_as_old(scenario: Scenario) -
 
 def test_the_score_before_the_change_comes_from_the_earlier_tests(scenario: Scenario) -> None:
     scenario.write({"src/shop/extra.py": REFUND})
-    given._a_shop_on_a_branch(scenario, price=BOTH, test="total(100)\n    refund(100)")
+    given.a_shop_on_a_branch(scenario, price=BOTH, test="total(100)\n    refund(100)")
     PRICE.write_text(BOTH.replace("5", "21"), encoding="utf-8")
     python_test(scenario, "assert total(100) == 121\n    refund(100)")
     scenario.commit()
@@ -77,7 +77,7 @@ def test_the_score_before_the_change_comes_from_the_earlier_tests(scenario: Scen
 
 def test_an_engine_file_has_its_old_gaps_and_its_earlier_score(scenario: Scenario) -> None:
     scenario.write({str(ENGINE_STOCK): ENGINE_REFUND})
-    given._an_engine_on_a_branch(scenario, price=ENGINE_BOTH, test="total(100);\n  refund(100)")
+    given.an_engine_on_a_branch(scenario, price=ENGINE_BOTH, test="total(100);\n  refund(100)")
     ENGINE_PRICE.write_text(ENGINE_BOTH.replace("+ 5", "+ 21"), encoding="utf-8")
     test = Path("sandcastle/price.test.ts")
     test.write_text(
@@ -95,7 +95,7 @@ def test_an_engine_file_has_its_old_gaps_and_its_earlier_score(scenario: Scenari
 
 
 def test_a_change_that_only_deletes_code_grades_the_rest_of_the_file(scenario: Scenario) -> None:
-    given._a_shop_on_a_branch(scenario, price=BOTH, test="total(100)")
+    given.a_shop_on_a_branch(scenario, price=BOTH, test="total(100)")
     PRICE.write_text(TOTAL, encoding="utf-8")
     scenario.commit()
 
@@ -116,7 +116,7 @@ def test_an_engine_change_that_only_deletes_code_grades_the_rest(scenario: Scena
 
 def test_a_renamed_file_is_compared_with_its_old_path(scenario: Scenario) -> None:
     price = f"{BOTH}\n\nTAX = 5\n"
-    given._a_shop_on_a_branch(scenario, price=price, test="assert total(100) == 105")
+    given.a_shop_on_a_branch(scenario, price=price, test="assert total(100) == 105")
     scenario.git("mv", str(PRICE), str(STOCK))
     STOCK.write_text(price.replace("TAX = 5", "TAX = 21"), encoding="utf-8")
     test = Path("tests/test_price.py")
@@ -141,7 +141,7 @@ def test_an_added_file_has_no_earlier_score(scenario: Scenario, *, committed: bo
 
 
 def test_an_earlier_file_nothing_could_break_has_no_earlier_score(scenario: Scenario) -> None:
-    given._a_shop_on_a_branch(scenario, price="TAX = 5\n", test="assert TAX")
+    given.a_shop_on_a_branch(scenario, price="TAX = 5\n", test="assert TAX")
     PRICE.write_text(f"TAX = 5\n\n\n{TOTAL}", encoding="utf-8")
     scenario.commit()
 
@@ -161,11 +161,11 @@ def test_an_earlier_run_that_fails_leaves_the_current_score(scenario: Scenario) 
 
 
 def test_an_earlier_engine_run_that_fails_leaves_the_python_scores(scenario: Scenario) -> None:
-    given._an_engine_on_a_branch(
+    given.an_engine_on_a_branch(
         scenario, test="assert.equal(total(100), 121)", python_test="total(100)"
     )
-    given._tax_is_added(ENGINE_PRICE)
-    given._tax_is_added(PRICE)
+    given.tax_is_added(ENGINE_PRICE)
+    given.tax_is_added(PRICE)
     scenario.commit()
 
     engine, python = graded(scenario).files
@@ -190,7 +190,7 @@ def test_an_earlier_run_mutmut_cannot_finish_says_the_tool_failed(scenario: Scen
 
 
 def test_earlier_settings_that_cannot_be_read_leave_the_current_score(scenario: Scenario) -> None:
-    given._a_shop(scenario, test="total(100)")
+    given.a_shop(scenario, test="total(100)")
     Path("pyproject.toml").unlink()
     scenario.commit()
     scenario.start_feature_branch_in_a_clone()
@@ -208,7 +208,7 @@ def test_the_earlier_code_runs_in_a_repo_below_the_git_root(scenario: Scenario) 
     shop = Path("shop-repo")
     shop.mkdir()
     scenario.monkeypatch.chdir(shop)
-    given._a_shop(scenario, test="total(100)")
+    given.a_shop(scenario, test="total(100)")
     scenario.monkeypatch.chdir("..")
     scenario.start_feature_branch_in_a_clone()
     scenario.monkeypatch.chdir(shop)
@@ -219,7 +219,7 @@ def test_the_earlier_code_runs_in_a_repo_below_the_git_root(scenario: Scenario) 
 
 def test_a_deleted_file_leaves_nothing_to_grade(scenario: Scenario) -> None:
     scenario.write({str(STOCK): REFUND})
-    given._a_shop_on_a_branch(scenario, test="total(100)")
+    given.a_shop_on_a_branch(scenario, test="total(100)")
     STOCK.unlink()
     scenario.commit()
 
@@ -229,7 +229,7 @@ def test_a_deleted_file_leaves_nothing_to_grade(scenario: Scenario) -> None:
 
 
 def test_a_touched_file_nothing_can_break_leaves_nothing_to_grade(scenario: Scenario) -> None:
-    given._a_shop_on_a_branch(scenario, price="TAX = 5\n", test="assert TAX")
+    given.a_shop_on_a_branch(scenario, price="TAX = 5\n", test="assert TAX")
     PRICE.write_text("TAX = 21\n", encoding="utf-8")
 
     assert mutation_run(Path.cwd(), "files") == NothingToGrade("nothing in this code can be broken")

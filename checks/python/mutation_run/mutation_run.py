@@ -28,7 +28,7 @@ class Survivor:
 class Graded:
     caught: int
     survivors: tuple[Survivor, ...]
-    files: tuple[FileScore, ...] = ()
+    files: tuple[FileScore, ...]
 
     @property
     def score(self) -> float:

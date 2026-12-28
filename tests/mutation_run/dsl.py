@@ -55,57 +55,57 @@ def remember_working_tree(scenario: Scenario) -> None:
 
 class _Given:
     def a_changed_line_no_test_checks(self, scenario: Scenario) -> None:
-        self._a_shop_on_a_branch(scenario, test="total(100)")
-        self._tax_is_added()
+        self.a_shop_on_a_branch(scenario, test="total(100)")
+        self.tax_is_added()
         scenario.commit()
 
     def a_changed_line_every_test_checks(self, scenario: Scenario) -> None:
-        self._a_shop_on_a_branch(scenario, test="assert total(100) == 121")
-        self._tax_is_added()
+        self.a_shop_on_a_branch(scenario, test="assert total(100) == 121")
+        self.tax_is_added()
         scenario.commit()
 
     def a_changed_line_some_tests_check(self, scenario: Scenario) -> None:
-        self._a_shop_on_a_branch(scenario, test="assert total(100) > 100")
-        self._tax_is_added()
+        self.a_shop_on_a_branch(scenario, test="assert total(100) > 100")
+        self.tax_is_added()
         scenario.commit()
 
     def a_changed_line_no_test_runs(self, scenario: Scenario) -> None:
-        self._a_shop_on_a_branch(scenario, test="assert total(100) == 105")
+        self.a_shop_on_a_branch(scenario, test="assert total(100) == 105")
         PRICE.write_text(f"{TOTAL}\n\n{REFUND}", encoding="utf-8")
         scenario.commit()
 
     def a_changed_file_no_test_runs(self, scenario: Scenario) -> None:
-        self._a_shop_on_a_branch(scenario, test="assert total")
-        self._tax_is_added()
+        self.a_shop_on_a_branch(scenario, test="assert total")
+        self.tax_is_added()
         scenario.commit()
 
     def an_unchanged_line_no_test_checks(self, scenario: Scenario) -> None:
-        self._a_shop(
+        self.a_shop(
             scenario,
             price=f"{TOTAL}\n\n{REFUND}",
             test="assert total(100) == 105\n    refund(100)",
         )
 
     def a_changed_line_beside_an_unchanged_one_no_test_checks(self, scenario: Scenario) -> None:
-        self._a_shop_on_a_branch(
+        self.a_shop_on_a_branch(
             scenario,
             price=f"{TOTAL}\n\n{REFUND}",
             test="assert total(100) == 121\n    refund(100)",
         )
-        self._tax_is_added()
+        self.tax_is_added()
         scenario.commit()
 
     def a_merged_line_no_test_checks(self, scenario: Scenario) -> None:
-        self._a_shop(scenario, test="total(100)")
-        self._tax_is_added()
+        self.a_shop(scenario, test="total(100)")
+        self.tax_is_added()
         scenario.commit()
 
     def an_uncommitted_line_no_test_checks(self, scenario: Scenario) -> None:
-        self._a_shop_on_a_branch(scenario, test="total(100)")
-        self._tax_is_added()
+        self.a_shop_on_a_branch(scenario, test="total(100)")
+        self.tax_is_added()
 
     def an_untracked_file_no_test_runs(self, scenario: Scenario) -> None:
-        self._a_shop_on_a_branch(scenario, test="assert total(100) == 105")
+        self.a_shop_on_a_branch(scenario, test="assert total(100) == 105")
         scenario.write({str(STOCK): REFUND})
 
     def the_repo_has_its_own_python(self, scenario: Scenario) -> None:
@@ -115,74 +115,74 @@ class _Given:
         python.chmod(0o755)
 
     def no_code_change(self, scenario: Scenario) -> None:
-        self._a_shop_on_a_branch(scenario, test="total(100)")
+        self.a_shop_on_a_branch(scenario, test="total(100)")
         scenario.write({"README.md": "A shop.\n"})
         scenario.commit()
 
     def a_change_nothing_can_break(self, scenario: Scenario) -> None:
-        self._a_shop_on_a_branch(scenario, test="total(100)")
+        self.a_shop_on_a_branch(scenario, test="total(100)")
         PRICE.write_text(f"{TOTAL}\n\nTAX = 21\n", encoding="utf-8")
         scenario.commit()
 
     def a_change_in_a_file_left_out_of_coverage(self, scenario: Scenario) -> None:
-        self._a_shop_on_a_branch(
+        self.a_shop_on_a_branch(
             scenario,
             settings=f'{PYPROJECT}\n[tool.coverage.run]\nomit = ["{PRICE}"]\n',
             test="total(100)",
         )
-        self._tax_is_added()
+        self.tax_is_added()
         scenario.commit()
 
     def python_tests_that_already_fail(self, scenario: Scenario) -> None:
-        self._a_shop_on_a_branch(scenario, test="assert total(100) == 5")
-        self._tax_is_added()
+        self.a_shop_on_a_branch(scenario, test="assert total(100) == 5")
+        self.tax_is_added()
         scenario.commit()
 
     def no_base_commit(self, scenario: Scenario) -> None:
-        self._a_shop(scenario, test="assert total(100) == 105")
+        self.a_shop(scenario, test="assert total(100) == 105")
 
     def mutmut_fails(self, scenario: Scenario) -> None:
-        self._a_shop_on_a_branch(
+        self.a_shop_on_a_branch(
             scenario,
             settings=PYPROJECT.replace("addopts", 'pythonpath = ["src/shop"]\naddopts'),
             module="price",
             test="total(100)",
         )
-        self._tax_is_added()
+        self.tax_is_added()
         scenario.commit()
 
     def a_changed_engine_line_no_test_checks(self, scenario: Scenario) -> None:
-        self._an_engine_on_a_branch(scenario, test="total(100)")
-        self._tax_is_added(ENGINE_PRICE)
+        self.an_engine_on_a_branch(scenario, test="total(100)")
+        self.tax_is_added(ENGINE_PRICE)
         scenario.commit()
 
     def a_changed_engine_line_every_test_checks(self, scenario: Scenario) -> None:
-        self._an_engine_on_a_branch(scenario, test="assert.equal(total(100), 121)")
-        self._tax_is_added(ENGINE_PRICE)
+        self.an_engine_on_a_branch(scenario, test="assert.equal(total(100), 121)")
+        self.tax_is_added(ENGINE_PRICE)
         scenario.commit()
 
     def a_changed_engine_line_no_test_runs(self, scenario: Scenario) -> None:
-        self._an_engine_on_a_branch(scenario, test="assert.ok(total)")
-        self._tax_is_added(ENGINE_PRICE)
+        self.an_engine_on_a_branch(scenario, test="assert.ok(total)")
+        self.tax_is_added(ENGINE_PRICE)
         scenario.commit()
 
     def a_changed_engine_line_beside_an_unchanged_one_no_test_checks(
         self, scenario: Scenario
     ) -> None:
-        self._an_engine_on_a_branch(
+        self.an_engine_on_a_branch(
             scenario,
             price=f"{ENGINE_TOTAL}\n{ENGINE_REFUND}",
             test="assert.equal(total(100), 121);\n  refund(100)",
         )
-        self._tax_is_added(ENGINE_PRICE)
+        self.tax_is_added(ENGINE_PRICE)
         scenario.commit()
 
     def an_uncommitted_engine_line_no_test_checks(self, scenario: Scenario) -> None:
-        self._an_engine_on_a_branch(scenario, test="total(100)")
-        self._tax_is_added(ENGINE_PRICE)
+        self.an_engine_on_a_branch(scenario, test="total(100)")
+        self.tax_is_added(ENGINE_PRICE)
 
     def a_changed_engine_line_with_an_emoji_no_test_checks(self, scenario: Scenario) -> None:
-        self._an_engine_on_a_branch(scenario, test="label(100)")
+        self.an_engine_on_a_branch(scenario, test="label(100)")
         ENGINE_PRICE.write_text(
             f"{ENGINE_TOTAL}\nexport const label = (price: number) => `💶 ${{price + 21}}`;\n",
             encoding="utf-8",
@@ -197,24 +197,24 @@ class _Given:
         )
 
     def a_changed_python_line_and_engine_line_no_test_checks(self, scenario: Scenario) -> None:
-        self._an_engine_on_a_branch(scenario, test="total(100)", python_test="total(100)")
-        self._tax_is_added()
-        self._tax_is_added(ENGINE_PRICE)
+        self.an_engine_on_a_branch(scenario, test="total(100)", python_test="total(100)")
+        self.tax_is_added()
+        self.tax_is_added(ENGINE_PRICE)
         scenario.commit()
 
     def an_engine_change_nothing_can_break(self, scenario: Scenario) -> None:
-        self._an_engine_on_a_branch(scenario, test="total(100)")
+        self.an_engine_on_a_branch(scenario, test="total(100)")
         ENGINE_PRICE.write_text(f"{ENGINE_TOTAL}\nexport type Price = number;\n", encoding="utf-8")
         scenario.commit()
 
     def an_added_engine_function_no_test_runs(self, scenario: Scenario) -> None:
-        self._an_engine_on_a_branch(scenario, test="assert.equal(total(100), 105)")
+        self.an_engine_on_a_branch(scenario, test="assert.equal(total(100), 105)")
         ENGINE_PRICE.write_text(f"{ENGINE_TOTAL}\n{ENGINE_REFUND}", encoding="utf-8")
         scenario.commit()
 
     def two_changed_engine_lines_around_one_no_test_checks(self, scenario: Scenario) -> None:
         lines = "[\n  price + 5,\n  price * 2,\n  price + 6,\n]"
-        self._an_engine_on_a_branch(
+        self.an_engine_on_a_branch(
             scenario,
             price=f"export const total = (price: number) => {lines};\n",
             test="const [a, , c] = total(100);\n  assert.deepEqual([a, c], [121, 122])",
@@ -226,7 +226,7 @@ class _Given:
         scenario.commit()
 
     def a_changed_engine_constant_checked_when_it_loads(self, scenario: Scenario) -> None:
-        self._an_engine_on_a_branch(
+        self.an_engine_on_a_branch(
             scenario,
             price=(
                 "const checked = (price: number) => {\n"
@@ -240,7 +240,7 @@ class _Given:
         scenario.commit()
 
     def a_changed_line_inside_an_engine_condition_no_test_checks(self, scenario: Scenario) -> None:
-        self._an_engine_on_a_branch(
+        self.an_engine_on_a_branch(
             scenario,
             price=(
                 "export function total(a: boolean, b: boolean): boolean {\n"
@@ -253,50 +253,50 @@ class _Given:
         scenario.commit()
 
     def an_untracked_link_to_nowhere(self, scenario: Scenario) -> None:
-        self._an_engine_on_a_branch(scenario, test="total(100)")
+        self.an_engine_on_a_branch(scenario, test="total(100)")
         ENGINE_STOCK.symlink_to("missing.ts")
 
     def an_untracked_engine_file_no_test_runs(self, scenario: Scenario) -> None:
-        self._an_engine_on_a_branch(scenario, test="assert.equal(total(100), 105)")
+        self.an_engine_on_a_branch(scenario, test="assert.equal(total(100), 105)")
         scenario.write({str(ENGINE_STOCK): ENGINE_REFUND})
 
     def an_engine_change_that_only_deletes_code(self, scenario: Scenario) -> None:
-        self._an_engine_on_a_branch(
+        self.an_engine_on_a_branch(
             scenario, price=f"{ENGINE_TOTAL}\n{ENGINE_REFUND}", test="total(100)"
         )
         ENGINE_PRICE.write_text(ENGINE_TOTAL, encoding="utf-8")
         scenario.commit()
 
     def a_change_in_engine_code_left_out_of_coverage(self, scenario: Scenario) -> None:
-        self._an_engine_on_a_branch(scenario, test="total(100)")
+        self.an_engine_on_a_branch(scenario, test="total(100)")
         ENGINE_CLI.write_text("console.log(1 + 21);\n", encoding="utf-8")
         scenario.commit()
 
     def a_change_in_a_python_test(self, scenario: Scenario) -> None:
-        self._a_shop_on_a_branch(scenario, test="total(100)")
+        self.a_shop_on_a_branch(scenario, test="total(100)")
         scenario.write({"tests/test_stock.py": f"{TOTAL}\n\ndef test_stock():\n    total(1)\n"})
         scenario.commit()
 
     def a_change_in_an_engine_test(self, scenario: Scenario) -> None:
-        self._an_engine_on_a_branch(scenario, test="total(100)")
+        self.an_engine_on_a_branch(scenario, test="total(100)")
         test = Path("sandcastle/price.test.ts")
         test.write_text(test.read_text(encoding="utf-8").replace("100", "200"), encoding="utf-8")
         scenario.commit()
 
     def engine_tests_that_already_fail(self, scenario: Scenario) -> None:
-        self._an_engine_on_a_branch(scenario, test="assert.equal(total(100), 5)")
-        self._tax_is_added(ENGINE_PRICE)
+        self.an_engine_on_a_branch(scenario, test="assert.equal(total(100), 5)")
+        self.tax_is_added(ENGINE_PRICE)
         scenario.commit()
 
     def an_engine_change_without_its_packages(self, scenario: Scenario) -> None:
         self.a_changed_engine_line_no_test_checks(scenario)
         Path("sandcastle/node_modules").unlink()
 
-    def _tax_is_added(self, price: Path = PRICE) -> None:
+    def tax_is_added(self, price: Path = PRICE) -> None:
         text = price.read_text(encoding="utf-8")
         price.write_text(text.replace("return price + 5", "return price + 21", 1), encoding="utf-8")
 
-    def _an_engine_on_a_branch(
+    def an_engine_on_a_branch(
         self,
         scenario: Scenario,
         *,
@@ -333,13 +333,13 @@ class _Given:
                 ),
             }
         )
-        self._a_shop(scenario, test=python_test)
+        self.a_shop(scenario, test=python_test)
         self._the_engine_packages_are_installed()
 
     def _the_engine_packages_are_installed(self) -> None:
         Path("sandcastle/node_modules").symlink_to(ENGINE_PACKAGES)
 
-    def _a_shop_on_a_branch(
+    def a_shop_on_a_branch(
         self,
         scenario: Scenario,
         *,
@@ -348,10 +348,10 @@ class _Given:
         settings: str = PYPROJECT,
         module: str = "shop.price",
     ) -> None:
-        self._a_shop(scenario, test=test, price=price, settings=settings, module=module)
+        self.a_shop(scenario, test=test, price=price, settings=settings, module=module)
         scenario.start_feature_branch_in_a_clone()
 
-    def _a_shop(
+    def a_shop(
         self,
         scenario: Scenario,
         *,
@@ -425,7 +425,7 @@ class _Then:
         self._it_listed_a_function_run_by_no_test(result, ENGINE_PRICE, first_line=5)
 
     def it_caught(self, result: Result, *, mutants: int) -> None:
-        assert result == Graded(caught=mutants, survivors=())
+        assert result == Graded(caught=mutants, survivors=(), files=())
 
     def it_listed_the_changed_engine_condition_as_a_survivor(self, result: Result) -> None:
         assert isinstance(result, Graded), result
