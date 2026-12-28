@@ -122,15 +122,18 @@ Bash(open path/to/show-me-{description}.html)
 
 ### Approving a one-way door
 
-The user knows the goal, not where the pieces live. Orient them first, then ask. Show three things, in this order:
+The user knows neither the ticket's reason nor where the pieces live. Orient them first, then ask. Show four things, in this order:
 
-1. **The map**: a Mermaid flowchart of the whole system around the change, not only the part that changes. Include each repo, GitHub workflow, **deep module**, **interface**, **consumer** and data store involved, grouped by where it lives. Give each kind its own colour, dash what is new, and label the arrows with what crosses them.
-2. **The interaction**: a Mermaid sequence diagram of the main path, from the person or event that starts it, through the consumer and the interface, to the dependencies.
-3. **The decision**: exactly what a yes covers. For an interface, its types and its "when / feedback" table; for anything else, what becomes hard to undo and who it affects.
+1. **Why**: the problem in plain words, what this change contributes to solving it, and what it leaves to other tickets.
+2. **What changes**: a Mermaid flowchart of the path the change sits on, about seven boxes, so the new piece stands out. Name each box by what it does for the user; keep files, repos and layers for the text. Colour means one thing only: exists today, new, or comes later. Say what data really is and where it is kept ("a file attached to the CI run, kept 30 days"), in a plain box: a cylinder claims a database.
+3. **The interaction**: a Mermaid sequence diagram of the main path, from the person or event that starts it, through the consumer and the interface, to the dependencies.
+4. **The decision**: exactly what a yes covers. For an interface, its types and its "when / feedback" table; for anything else, what becomes hard to undo and who it affects.
 
-The terminal shows Mermaid as source, so draw both diagrams in a copy of [map-template.html](map-template.html), outside the repo. Take every name from the code or the workflow file. Render the page, look at it, and open it once both diagrams draw without an error. In the reply, put a plain-text version of the map, one line each on where the code lives, who calls the interface and what triggers it, then the decision and the question.
+When the change touches a check, a merge or a comment, add a small flowchart of what blocks the PR and what only informs.
 
-Done when the page is open, and the reply alone tells the user where the interface lives, who calls it and what a yes covers.
+The terminal shows Mermaid as source, so draw the diagrams in a copy of [map-template.html](map-template.html), outside the repo. Take every name from the code or the workflow file. Render the page, look at it, and open it once every diagram draws without an error. In the reply, put the why in one or two sentences, a plain-text version of the flowchart, one line each on where the code lives, who calls the interface and what triggers it, then the decision and the question.
+
+Done when the page is open, and the reply alone tells the user why the change is worth making, where the interface lives, who calls it and what a yes covers.
 
 ### guidance
 
