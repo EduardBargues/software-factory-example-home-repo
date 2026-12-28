@@ -41,7 +41,7 @@ Mutation score: 0% (0 of 4 mutants caught)
 sandcastle/price.ts: 0% (0 of 2), before the change 0% (0 of 2)
 src/shop/price.py: 0% (0 of 2), before the change 0% (0 of 2)
 
-sandcastle/price.ts:1 no test caught this (old)
+sandcastle/price.ts:1 no test caught this (new)
 --- sandcastle/price.ts
 +++ sandcastle/price.ts
 @@ -1,3 +1 @@

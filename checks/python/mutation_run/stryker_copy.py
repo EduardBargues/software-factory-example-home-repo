@@ -93,30 +93,34 @@ def break_an_engine_copy(
         )
         if run.returncode != 0:
             return Stopped("StrykerJS", run.stdout, by_the_tests=TESTS_FAILED in run.stdout)
-        found = _mutants(json.loads(report.read_text(encoding="utf-8")), lines)
-        return [mutant for mutant in found if mutant.new or scope != "changes"]
+        return _mutants(json.loads(report.read_text(encoding="utf-8")), lines, scope)
 
 
-def _mutants(report: StrykerReport, lines: Lines) -> list[Mutant]:
+def _mutants(report: StrykerReport, lines: Lines, scope: Scope) -> list[Mutant]:
     found = [
         Mutant(
             file=str(ENGINE / name),
             line=mutant["location"]["start"]["line"],
             status=STATUSES[mutant["status"]],
             diff=_diff(str(ENGINE / name), mutated["source"], mutant),
-            new=_breaks_a_change(mutant, lines[str(ENGINE / name)]),
+            new=any(_changed(mutant, lines[str(ENGINE / name)])),
         )
         for name, mutated in report["files"].items()
         for mutant in mutated["mutants"]
         if mutant["status"] in STATUSES
+        and (scope != "changes" or _breaks_a_change(mutant, lines[str(ENGINE / name)]))
     ]
     return sorted(found, key=lambda mutant: (mutant.file, mutant.line, mutant.diff))
 
 
 def _breaks_a_change(mutant: StrykerMutant, changed: list[int]) -> bool:
-    span = range(mutant["location"]["start"]["line"], mutant["location"]["end"]["line"] + 1)
-    touched = [line in changed for line in span]
+    touched = _changed(mutant, changed)
     return all(touched) if mutant["mutatorName"] in EMPTIES_A_CONTAINER else any(touched)
+
+
+def _changed(mutant: StrykerMutant, changed: list[int]) -> list[bool]:
+    span = range(mutant["location"]["start"]["line"], mutant["location"]["end"]["line"] + 1)
+    return [line in changed for line in span]
 
 
 def _diff(file: str, source: str, mutant: StrykerMutant) -> str:

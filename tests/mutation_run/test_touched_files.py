@@ -261,3 +261,9 @@ def test_the_whole_repo_has_neither_new_nor_old_gaps(scenario: Scenario) -> None
     assert isinstance(result, Graded), result
     assert survivors(result) == {(PRICE, 6, None)}
     assert result.files == ()
+
+
+def test_an_engine_mutant_that_overlaps_a_changed_line_is_new(scenario: Scenario) -> None:
+    given.a_changed_engine_line_no_test_checks(scenario)
+
+    assert survivors(graded(scenario)) == {(ENGINE_PRICE, 1, True), (ENGINE_PRICE, 2, True)}
