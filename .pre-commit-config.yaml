@@ -47,13 +47,13 @@ repos:
     hooks:
       - id: oxlint
         args: [--deny-warnings]
-        files: ^sandcastle/
+        files: ^(sandcastle|site)/
 
   - repo: https://github.com/biomejs/pre-commit
     rev: v2.6.10
     hooks:
       - id: biome-format
-        files: ^(sandcastle/.*\.(ts|json)|biome\.json)$
+        files: ^((sandcastle|site)/.*\.(ts|json)|biome\.json)$
 
   - repo: local
     hooks:
@@ -100,6 +100,18 @@ repos:
         entry: npm --prefix sandcastle test
         language: system
         files: ^(sandcastle/.*\.(ts|json)|prompts/.*\.md|\.claude/skills/[^/]+/SKILL\.md)$
+        pass_filenames: false
+      - id: tsc-site
+        name: tsc (strict, ticket records page)
+        entry: sandcastle/node_modules/.bin/tsc -p site
+        language: system
+        files: ^(site/.*\.(ts|json)|sandcastle/tsconfig\.json)$
+        pass_filenames: false
+      - id: site-tests
+        name: node --test (ticket records page)
+        entry: npm --prefix site test
+        language: system
+        files: ^site/.*\.(ts|json)$
         pass_filenames: false
       - id: check-engine-coverage
         name: coverage baseline (sandcastle engine, may only rise)
