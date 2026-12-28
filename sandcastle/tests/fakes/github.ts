@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
+import { cutOff, pageOf, timedOut } from "./answers.ts";
+import { cycleAnswer } from "./github-cycle.ts";
+import type { FakeCycle } from "./github-cycle.ts";
 import { REPO_PATH, repoAnswers } from "./github-repo.ts";
 import type { FakeRepo } from "./github-repo.ts";
 
@@ -119,12 +122,9 @@ const answerTo = (failure: Failure): Response => {
     case "route-lost":
       throw fetchFailed(systemError("EHOSTUNREACH", "read", "read EHOSTUNREACH"));
     case "answer-cut-off":
-      return new Response(
-        new ReadableStream({ start: (body) => body.error(new TypeError("terminated")) }),
-        { status: 201, headers: { "content-type": "application/json; charset=utf-8" } },
-      );
+      return cutOff(201);
     case "timeout":
-      return Response.json({ message: "Gateway Timeout" }, { status: 504 });
+      return timedOut();
     case "timeout-page":
       return new Response("<html>\r\n<head><title>504 Gateway Time-out</title></head>\r\n</html>", {
         status: 504,
@@ -141,7 +141,7 @@ const answerTo = (failure: Failure): Response => {
 export function fakeGithub(
   t: TestContext,
   answers: readonly Action[],
-  repository?: FakeRepo,
+  { repository, cycle }: { repository?: FakeRepo; cycle?: FakeCycle } = {},
 ): FakeGithub {
   const answerForRepo = repository && repoAnswers(repository);
   const saved = { ...process.env };
@@ -190,6 +190,8 @@ export function fakeGithub(
         return Response.json({ message: "Bad credentials" }, { status: 401 });
       }
       const sent = init?.body ? JSON.parse(String(init.body)) : {};
+      const answered = cycle && cycleAnswer(cycle, { url: String(input), sent });
+      if (answered) return Object.defineProperty(answered, "url", { value: String(input) });
       if (kind && answerForRepo) {
         const method = init?.method ?? "GET";
         const response = answerForRepo(kind, name, { method, url: String(input), sent });
@@ -203,15 +205,8 @@ export function fakeGithub(
         const matching = github.issues
           .filter((i) => i.repo === repo && i.state === state)
           .filter((i) => labels.every((name) => i.labels.includes(name)));
-        const perPage = Number(searchParams.get("per_page") ?? 30);
-        const page = Number(searchParams.get("page") ?? 1);
-        const next = new URL(String(input));
-        next.searchParams.set("page", String(page + 1));
-        const hasNext = matching.length > page * perPage;
-        return Response.json(
-          matching.slice((page - 1) * perPage, page * perPage).map(answerFor),
-          hasNext ? { headers: { link: `<${next}>; rel="next"` } } : {},
-        );
+        const { shown, headers } = pageOf(matching, String(input));
+        return Response.json(shown.map(answerFor), { headers });
       }
       if (action === "POST issues") {
         const { title, body, labels } = sent;

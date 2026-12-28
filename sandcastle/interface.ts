@@ -22,6 +22,13 @@ export type {
   RetroCheckRequest,
   RetroProposal,
 } from "./use-cases/retro/report.ts";
+export { stageRetro } from "./use-cases/retro/stage.ts";
+export type {
+  RetroStaging,
+  RetroStagingDependencies,
+  RetroStagingRequest,
+  StagedRetroOrigin,
+} from "./use-cases/retro/stage.ts";
 export type { RetroFilingRequest, RetroOrigin } from "./use-cases/retro/tickets.ts";
 export { recordTicket } from "./use-cases/ticket-record/ticket-record.ts";
 export type {
