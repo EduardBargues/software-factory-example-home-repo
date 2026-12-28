@@ -1,14 +1,14 @@
-import { TARGET_KIND, TASKS } from "./run-summary.ts";
+import { TARGET_KIND, TASKS } from "../../run-summary.ts";
 
-export const REVIEW_MARKER = "## Automated review";
-export const FACTORY_AUTHOR = "software-factory";
+const REVIEW_MARKER = "## Automated review";
+const FACTORY_AUTHOR = "software-factory";
 
 export type CycleTask = Exclude<(typeof TASKS)[number], "retro">;
-export const CYCLE_TASKS: readonly CycleTask[] = TASKS.filter((t): t is CycleTask => t !== "retro");
+const CYCLE_TASKS: readonly CycleTask[] = TASKS.filter((t): t is CycleTask => t !== "retro");
 
 export type Comment = { author: string; body: string; at: string };
-export type Commit = { oid: string; headline: string; at: string; authors: string[] };
-export type TimelineEvent = {
+type Commit = { oid: string; headline: string; at: string; authors: string[] };
+type TimelineEvent = {
   event: string;
   at: string | null;
   actor: string | null;
@@ -16,10 +16,10 @@ export type TimelineEvent = {
   body?: string | null;
   source?: string | null;
 };
-export type Edit = { at: string; editor: string | null; diff: string | null };
-export type Link = { number: number; title: string; state?: string };
+type Edit = { at: string; editor: string | null; diff: string | null };
+type Link = { number: number; title: string; state?: string };
 
-export type Ticket = {
+type Ticket = {
   number: number;
   title: string;
   body: string;
@@ -34,39 +34,24 @@ export type Ticket = {
   blocking: Link[];
 };
 
-export type Pr = {
+type StagedPr = {
   number: number;
   title: string;
   body: string;
   url: string;
-  state: string;
   mergedAt: string | null;
   closedAt: string | null;
   headRefName: string;
-  closingIssues: number[];
   commits: Commit[];
   comments: Comment[];
   timeline: TimelineEvent[];
 };
 
-export type Artifact = { id: number; name: string; expired: boolean; runId: number };
-export type LocalRun = { summary: string; transcript: string | null };
-export type WorkflowRun = { task: CycleTask; id: number; conclusion: string };
-
-const ARTIFACT_RE = /^run-([a-z]+)-(\d+)-\d+-\d+$/;
-
-export function ticketOf(pr: Pr): number | null {
-  const closing = pr.closingIssues[0];
-  if (closing !== undefined) return closing;
-  const m = /issue-(\d+)$/.exec(pr.headRefName);
-  return m?.[1] ? Number(m[1]) : null;
-}
-
-type StagedPr = Omit<Pr, "state" | "closingIssues">;
+type LocalRun = { summary: string; transcript: string | null };
 
 const isReview = (c: Comment): boolean => c.body.startsWith(REVIEW_MARKER);
 
-export function afterReview(pr: StagedPr): {
+function afterReview(pr: StagedPr): {
   reviewAt: string | null;
   report: string | null;
   commits: Commit[];
@@ -106,18 +91,8 @@ function eventLines(e: TimelineEvent): string[] {
 const timeline = (events: readonly TimelineEvent[]): string =>
   events.length ? events.flatMap(eventLines).join("\n") : "None.";
 
-export type PrOutcome = "merged" | "closed" | "open";
-
-export const prOutcome = (pr: Pick<Pr, "mergedAt" | "closedAt">): PrOutcome =>
-  pr.mergedAt ? "merged" : pr.closedAt ? "closed" : "open";
-
-const OUTCOME_LINE: Record<PrOutcome, (pr: StagedPr) => string> = {
-  merged: (pr) => `merged at ${pr.mergedAt}`,
-  closed: (pr) => `closed without merging at ${pr.closedAt}`,
-  open: () => "still open",
-};
-
-const outcomeOf = (pr: StagedPr): string => OUTCOME_LINE[prOutcome(pr)](pr);
+const outcomeOf = ({ mergedAt, closedAt }: StagedPr): string =>
+  mergedAt ? `merged at ${mergedAt}` : `closed without merging at ${closedAt}`;
 
 export function renderPr(pr: StagedPr): string {
   const after = afterReview(pr);
@@ -193,54 +168,18 @@ export function renderTicket(t: Ticket): string {
   ].join("\n");
 }
 
-export type CycleTarget = { task: CycleTask; target: number; prefix: string };
-
-export function cycleTargets(ticket: number | null, pr: number): CycleTarget[] {
-  return CYCLE_TASKS.flatMap((task) => {
+export function cycleTargets(ticket: number, pr: number): { task: CycleTask; prefix: string }[] {
+  return CYCLE_TASKS.map((task) => {
     const target = TARGET_KIND[task] === "pr" ? pr : ticket;
-    return target === null ? [] : [{ task, target, prefix: `run-${task}-${target}-` }];
+    return { task, prefix: `run-${task}-${target}-` };
   });
-}
-
-export function cycleRuns(input: {
-  ticket: number | null;
-  pr: number;
-  artifacts: readonly Artifact[];
-  workflowRuns: readonly WorkflowRun[];
-  local: readonly string[];
-}): { kept: Artifact[]; missing: string[] } {
-  const targets = cycleTargets(input.ticket, input.pr);
-  const ours = input.artifacts.filter((a) => {
-    const m = ARTIFACT_RE.exec(a.name);
-    return targets.some((t) => t.task === m?.[1] && t.target === Number(m?.[2]));
-  });
-  const withArtifact = new Set(ours.map((a) => a.runId));
-  const missing = [
-    ...ours.filter((a) => a.expired).map((a) => `${a.name}: the artifact expired`),
-    ...input.workflowRuns
-      .filter((r) => !withArtifact.has(r.id))
-      .map(
-        (r) =>
-          `${r.task} run ${r.id} (${r.conclusion}): no kept artifact (the agent may not have run)`,
-      ),
-    ...targets
-      .filter(
-        ({ task, prefix }) =>
-          !ours.some((a) => a.name.startsWith(prefix)) &&
-          !input.workflowRuns.some((r) => r.task === task) &&
-          !input.local.some((f) => f.startsWith(prefix)),
-      )
-      .map(({ task, target }) => `${task}: no run found for #${target}`),
-  ];
-  const kept = ours.filter((a) => !a.expired).sort((a, b) => a.runId - b.runId);
-  return { kept, missing };
 }
 
 const localLine = ({ summary, transcript }: LocalRun): string =>
   `- runs/local/${summary} · ${transcript ? `runs/local/${transcript}` : "no transcript kept"}`;
 
 export function renderRunsIndex(runs: {
-  kept: readonly Artifact[];
+  kept: readonly { name: string }[];
   local: readonly LocalRun[];
   missing: readonly string[];
 }): string {

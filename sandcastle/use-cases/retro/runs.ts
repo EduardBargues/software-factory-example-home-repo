@@ -1,6 +1,6 @@
 import type { Artifact, WorkflowRun } from "../../adapters/github/actions.ts";
-import { cycleTargets } from "../../retro-cycle.ts";
-import type { CycleTask } from "../../retro-cycle.ts";
+import { cycleTargets } from "./cycle-files.ts";
+import type { CycleTask } from "./cycle-files.ts";
 
 export type MissingRun = {
   task: CycleTask;
@@ -18,6 +18,15 @@ export type CycleRuns = {
   localRunSummaryFiles: string[];
   missingRuns: MissingRun[];
 };
+
+const WHY_MISSING: Record<MissingRun["reason"], string> = {
+  "none-kept": "no run was kept",
+  expired: "a kept run expired",
+  "still-running": "still running",
+};
+
+export const describeMissing = ({ task, reason }: MissingRun): string =>
+  `${task}: ${WHY_MISSING[reason]}`;
 
 const RUN_AND_ATTEMPT = /^\d+-\d+$/;
 

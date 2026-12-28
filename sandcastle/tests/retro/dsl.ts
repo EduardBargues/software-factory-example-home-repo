@@ -6,9 +6,9 @@ import { checkRetroReport, fileRetroReport, retroJsonSchema } from "../../interf
 import type {
   CheckedRetroReport,
   RetroFilingResult,
-  RetroOrigin,
   RetroProposal,
   RetroRunEnd,
+  StagedRetroCycle,
 } from "../../interface.ts";
 
 type Fields = Record<string, unknown>;
@@ -21,7 +21,7 @@ type Scenario = {
 };
 
 type FilingScenario = Scenario & {
-  origin: RetroOrigin;
+  cycle: StagedRetroCycle;
   github: FakeGithub;
   filing?: RetroFilingResult;
 };
@@ -40,7 +40,7 @@ const SUB_ISSUE_LABELS = ["retro", "impact:medium", "effort:S"];
 const CHECKOUT = "/srv/work/shop";
 const HOME = "/srv/dev";
 
-const ORIGIN: RetroOrigin = {
+const CYCLE: StagedRetroCycle = {
   repo: PR_REPO,
   ticket: { number: 7, title: "Poll skips closed issues" },
   pr: {
@@ -49,15 +49,16 @@ const ORIGIN: RetroOrigin = {
     url: "https://github.com/acme/shop/pull/9",
     outcome: "merged",
   },
-  runs: [
+  keptCloudRuns: [
     {
-      name: "run-review-9-1-2",
-      run: "https://github.com/acme/shop/actions/runs/1",
-      artifact: "https://github.com/acme/shop/actions/runs/1/artifacts/5",
+      artifactName: "run-review-9-1-2",
+      workflowRunUrl: "https://github.com/acme/shop/actions/runs/1",
+      artifactUrl: "https://github.com/acme/shop/actions/runs/1/artifacts/5",
     },
   ],
-  local: ["run-explore-7-3.json"],
-  missing: ["implement: run 4 kept no artifact"],
+  localRunSummaryFiles: ["run-explore-7-3.json"],
+  missingRuns: [{ task: "implement", reason: "none-kept" }],
+  prDiff: "staged",
 };
 
 const proposal = (over: Fields): Fields => ({
@@ -102,7 +103,7 @@ export const given = {
   a_report_to_file(t: TestContext, summary: string): FilingScenario {
     return {
       ...given.a_report(summary),
-      origin: { ...ORIGIN },
+      cycle: { ...CYCLE },
       github: fakeGithub(t, [
         "GET issues",
         "POST issues",
@@ -117,13 +118,12 @@ export const given = {
     return given.a_report_to_file(t, summary);
   },
 
-  the_pr_names_no_ticket(scenario: FilingScenario): void {
-    scenario.origin = { ...scenario.origin, ticket: null };
+  the_diff_was_too_large({ cycle }: FilingScenario): void {
+    cycle.prDiff = "too-large";
   },
 
-  the_ticket_is_titled({ origin }: FilingScenario, title: string): void {
-    assert.ok(origin.ticket);
-    origin.ticket = { ...origin.ticket, title };
+  the_ticket_is_titled({ cycle }: FilingScenario, title: string): void {
+    cycle.ticket = { ...cycle.ticket, title };
   },
 
   github_is_unreachable({ github }: FilingScenario, { sends }: { sends: number }): void {
@@ -264,11 +264,11 @@ export const when = {
 
   async the_report_is_filed(scenario: FilingScenario): Promise<void> {
     when.the_report_is_checked(scenario);
-    const { origin, github, world } = scenario;
+    const { cycle, github, world } = scenario;
     assert.equal(world.checked?.kind, "valid", JSON.stringify(world.checked));
     const { summary, proposals } = world.checked;
     scenario.filing = await fileRetroReport(
-      { origin, summary, ranked: proposals },
+      { cycle, summary, ranked: proposals },
       { github: github.fetch },
     );
   },
@@ -401,6 +401,11 @@ export const outcome = {
       github.issues.map(({ repo, title, labels }) => ({ repo, title, labels })),
       titles.map((title) => ({ repo: PR_REPO, title, labels: ["retro"] })),
     );
+  },
+
+  the_retro_ticket_ended(scenario: FilingScenario, lines: string[]): void {
+    const body = retroTicketIn(scenario)?.body ?? "";
+    assert.equal(body.split("\n").slice(-lines.length).join("\n"), lines.join("\n"));
   },
 
   the_retro_ticket_said(scenario: FilingScenario, ...texts: string[]): void {

@@ -1,22 +1,14 @@
 import type { CreatedIssue, NewIssue } from "../../adapters/github/issues.ts";
 import { protectedOf } from "../../protected-paths.ts";
 import { codeList, inline } from "../../report-core.ts";
-import type { PrOutcome } from "../../retro-cycle.ts";
 import { goalSize, renderEvidence, renderProposalBody, splitByWorth } from "../../retro-report.ts";
 import type { GoalSize } from "../../retro-report.ts";
 import type { RetroProposal } from "./report.ts";
-
-export type RetroOrigin = {
-  repo: string;
-  ticket: { number: number; title: string } | null;
-  pr: { number: number; title: string; url: string; outcome: PrOutcome };
-  runs: { name: string; run: string; artifact: string }[];
-  local: string[];
-  missing: string[];
-};
+import { describeMissing } from "./runs.ts";
+import type { StagedRetroCycle } from "./stage.ts";
 
 export type RetroFilingRequest = {
-  origin: RetroOrigin;
+  cycle: StagedRetroCycle;
   summary: string;
   ranked: RetroProposal[];
 };
@@ -26,14 +18,17 @@ export const RETRO_LABEL = "retro";
 const ref = (repo: string, number: number, title: string): string =>
   `${repo}#${number} "${inline(title)}"`;
 
-const originRef = (o: RetroOrigin): string =>
-  o.ticket
-    ? `${ref(o.repo, o.ticket.number, o.ticket.title)}, PR ${ref(o.repo, o.pr.number, o.pr.title)}`
-    : `PR ${ref(o.repo, o.pr.number, o.pr.title)}`;
+const originRef = ({ repo, ticket, pr }: StagedRetroCycle): string =>
+  `${ref(repo, ticket.number, ticket.title)}, PR ${ref(repo, pr.number, pr.title)}`;
+
+const prLine = (url: string): string => `- PR: ${url} (`;
+
+export const isRetroTicketOf = (prUrl: string, { body }: { body: string }): boolean =>
+  body.includes(prLine(prUrl));
 
 const IMPACT_PREFIX = "impact:";
 
-const GOAL_TITLE = /^Retro: (PR )?#\d/;
+const GOAL_TITLE = /^Retro: #\d/;
 
 export const isRetroSubIssue = ({ title, labels }: { title: string; labels: string[] }): boolean =>
   labels.includes(RETRO_LABEL) &&
@@ -57,7 +52,7 @@ const retroLabels = (p: RetroProposal): string[] => [
   `effort:${p.effort.size}`,
 ];
 
-export function renderSubIssue(p: RetroProposal, origin: RetroOrigin): NewIssue {
+export function renderSubIssue(p: RetroProposal, cycle: StagedRetroCycle): NewIssue {
   const touched = protectedOf(p.paths);
   return {
     repo: p.repo,
@@ -71,7 +66,7 @@ export function renderSubIssue(p: RetroProposal, origin: RetroOrigin): NewIssue 
           ]
         : []),
       "",
-      `From the retro of ${originRef(origin)}.`,
+      `From the retro of ${originRef(cycle)}.`,
     ].join("\n"),
     labels: retroLabels(p),
   };
@@ -101,11 +96,11 @@ const inTicket = (l: Listed): l is InTicket => l.filed !== undefined;
 
 export function renderRecurrence(
   p: RetroProposal,
-  origin: RetroOrigin,
+  cycle: StagedRetroCycle,
   ticket: CreatedIssue,
 ): string {
   return [
-    `Seen again in the retro of ${originRef(origin)}, listed in ${ticket.url}.`,
+    `Seen again in the retro of ${originRef(cycle)}, listed in ${ticket.url}.`,
     "",
     ...renderEvidence(p),
   ].join("\n");
@@ -135,38 +130,36 @@ function renderList(listed: readonly Listed[]): string[] {
   ];
 }
 
-export const renderUnlistedTicket = ({ origin, summary, ranked }: RetroFilingRequest): NewIssue =>
-  renderTicket(origin, summary, ranked, []);
+export const renderUnlistedTicket = ({ cycle, summary, ranked }: RetroFilingRequest): NewIssue =>
+  renderTicket(cycle, summary, ranked, []);
 
 export const renderRetroTicket = (
-  { origin, summary }: RetroFilingRequest,
+  { cycle, summary }: RetroFilingRequest,
   listed: readonly Listed[],
 ): NewIssue =>
   renderTicket(
-    origin,
+    cycle,
     summary,
     listed.map((l) => l.proposal),
     renderList(listed),
   );
 
 function renderTicket(
-  origin: RetroOrigin,
+  cycle: StagedRetroCycle,
   summary: string,
   proposals: readonly RetroProposal[],
   list: readonly string[],
 ): NewIssue {
   const size = goalSize(splitByWorth(proposals, (p) => p).worth);
-  const title = origin.ticket
-    ? `Retro: #${origin.ticket.number} "${inline(origin.ticket.title)}"`
-    : `Retro: PR #${origin.pr.number} "${inline(origin.pr.title)}"`;
+  const { repo, ticket, pr, keptCloudRuns, localRunSummaryFiles, missingRuns, prDiff } = cycle;
   return {
-    repo: origin.repo,
-    title,
+    repo,
+    title: `Retro: #${ticket.number} "${inline(ticket.title)}"`,
     body: [
       "## Why",
       "",
       `- **Problem:** ${inline(summary)}`,
-      `- **Origin:** the retro of ${originRef(origin)} (${origin.pr.outcome}).`,
+      `- **Origin:** the retro of ${originRef(cycle)} (${pr.outcome}).`,
       ...(size
         ? [
             `- **Impact:** ${size.impact}`,
@@ -178,18 +171,22 @@ function renderTicket(
       ...list,
       "## Origin",
       "",
-      `- Ticket: ${origin.ticket ? ref(origin.repo, origin.ticket.number, origin.ticket.title) : "none (the PR names no closing issue)"}`,
-      `- PR: ${origin.pr.url} (${origin.pr.outcome})`,
+      `- Ticket: ${ref(repo, ticket.number, ticket.title)}`,
+      `${prLine(pr.url)}${pr.outcome})`,
       "- Kept runs:",
-      ...(origin.runs.length
-        ? origin.runs.map((r) => `  - [${r.name}](${r.run}) · [artifact](${r.artifact})`)
+      ...(keptCloudRuns.length
+        ? keptCloudRuns.map(
+            ({ artifactName, workflowRunUrl, artifactUrl }) =>
+              `  - [${artifactName}](${workflowRunUrl}) · [artifact](${artifactUrl})`,
+          )
         : ["  - none"]),
-      ...(origin.local.length
-        ? ["- Local runs (not uploaded):", ...origin.local.map((f) => `  - \`${f}\``)]
+      ...(localRunSummaryFiles.length
+        ? ["- Local runs (not uploaded):", ...localRunSummaryFiles.map((f) => `  - \`${f}\``)]
         : []),
-      ...(origin.missing.length
-        ? ["- Missing runs:", ...origin.missing.map((m) => `  - ${inline(m)}`)]
+      ...(missingRuns.length
+        ? ["- Missing runs:", ...missingRuns.map((run) => `  - ${describeMissing(run)}`)]
         : []),
+      ...(prDiff === "too-large" ? ["- Diff: not staged, GitHub says it is too large"] : []),
     ].join("\n"),
     labels: goalLabels(size),
   };

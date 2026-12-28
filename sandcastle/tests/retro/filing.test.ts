@@ -13,11 +13,19 @@ test("when a report has no proposals, only the retro ticket is filed, naming its
     "- **Problem:** Clean cycle.",
     '- **Origin:** the retro of acme/shop#7 "Poll skips closed issues", PR acme/shop#9 "Skip closed issues" (merged).',
     "No proposals: the cycle shows nothing to improve.",
-    "- PR: https://github.com/acme/shop/pull/9 (merged)",
-    "[run-review-9-1-2](https://github.com/acme/shop/actions/runs/1)",
-    "`run-explore-7-3.json`",
-    "implement: run 4 kept no artifact",
   );
+  then.the_retro_ticket_ended(scenario, [
+    "## Origin",
+    "",
+    '- Ticket: acme/shop#7 "Poll skips closed issues"',
+    "- PR: https://github.com/acme/shop/pull/9 (merged)",
+    "- Kept runs:",
+    "  - [run-review-9-1-2](https://github.com/acme/shop/actions/runs/1) · [artifact](https://github.com/acme/shop/actions/runs/1/artifacts/5)",
+    "- Local runs (not uploaded):",
+    "  - `run-explore-7-3.json`",
+    "- Missing runs:",
+    "  - implement: no run was kept",
+  ]);
 });
 
 test("when GitHub fails before it receives the create, it is sent again", async (t) => {
@@ -115,10 +123,9 @@ test("when only the developer's gh login holds a token, the retro ticket is file
   then.the_retro_ticket_was_filed(scenario, 100);
 });
 
-test("when the PR names no ticket, the retro ticket is named after the PR", async (t) => {
+test("when the diff was too large to stage, the retro ticket says so", async (t) => {
   const scenario = given.a_report_without_proposals(t, "Clean cycle.");
-  given.the_pr_names_no_ticket(scenario);
+  given.the_diff_was_too_large(scenario);
   await when.the_report_is_filed(scenario);
-  then.github_holds_only(scenario, 'Retro: PR #9 "Skip closed issues"');
-  then.the_retro_ticket_said(scenario, "- Ticket: none (the PR names no closing issue)");
+  then.the_retro_ticket_said(scenario, "- Diff: not staged, GitHub says it is too large");
 });

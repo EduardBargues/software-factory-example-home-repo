@@ -20,6 +20,7 @@ const HOME_7 = { repo: "acme/home", number: 7 };
 
 const EVERY_ANSWER = [
   "PR #9",
+  "the open retro issues",
   "the timeline of PR #9",
   "the review comments of PR #9",
   "ticket #7",
@@ -581,16 +582,18 @@ test("a PR whose ticket doesn't exist is refused, saying so", async (t) => {
 
 for (const answer of EVERY_ANSWER) {
   test(`staging stops when GitHub doesn't answer with ${answer}`, async (t) => {
-    const staged = await stage(t, (cycle) => {
+    const change = (cycle: Cycle): void => {
       cycle.broken = { answer, how: "timeout" };
-    });
+    };
+    const staged = await stage(t, change, { willPost: true });
     assert.deepEqual(staged, unreadable(`can't read ${answer}: 504 Gateway Timeout`));
   });
 
   test(`staging stops when GitHub cuts off ${answer}`, async (t) => {
-    const staged = await stage(t, (cycle) => {
+    const change = (cycle: Cycle): void => {
       cycle.broken = { answer, how: "cut-off" };
-    });
+    };
+    const staged = await stage(t, change, { willPost: true });
     assert.deepEqual(staged, unreadable(`can't read ${answer}: GitHub's answer is unreadable`));
   });
 }

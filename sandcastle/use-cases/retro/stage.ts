@@ -12,22 +12,24 @@ import { join } from "node:path";
 import { artifactsOf, downloadArtifact, workflowRunsOn } from "../../adapters/github/actions.ts";
 import type { Artifact } from "../../adapters/github/actions.ts";
 import { GithubError } from "../../adapters/github/client.ts";
+import type { IssueRef } from "../../adapters/github/client.ts";
 import {
   readIssueHistory,
   readPullHistory,
   reviewCommentsOn,
   timelineOf,
 } from "../../adapters/github/histories.ts";
-import type { IssueRef } from "../../adapters/github/client.ts";
 import type { PullHistory, TimelineEvent } from "../../adapters/github/histories.ts";
+import { openIssuesLabelled } from "../../adapters/github/issues.ts";
 import { readPullDiff } from "../../adapters/github/pulls.ts";
-import { renderPr, renderRunsIndex, renderTicket } from "../../retro-cycle.ts";
-import type { Comment } from "../../retro-cycle.ts";
+import { renderPr, renderRunsIndex, renderTicket } from "./cycle-files.ts";
+import type { Comment } from "./cycle-files.ts";
 import { transcriptOf } from "../../run-summary.ts";
-import { runsOfCycle } from "./runs.ts";
+import { describeMissing, runsOfCycle } from "./runs.ts";
 import type { CycleRuns, MissingRun } from "./runs.ts";
+import { RETRO_LABEL, isRetroTicketOf } from "./tickets.ts";
 
-export type RetroStagingRequest = { repo: string; pr: number };
+export type RetroStagingRequest = { repo: string; pr: number; willPost: boolean };
 
 export type RetroStagingDependencies = {
   github: typeof fetch;
@@ -53,14 +55,6 @@ export type RetroStaging =
 const REVIEW_WORKFLOW = "agent-review.yml";
 
 const NO_DIFF = "No diff: GitHub refuses to send it because it is too large.\n";
-
-const WHY_MISSING: Record<MissingRun["reason"], string> = {
-  "none-kept": "no run was kept",
-  expired: "a kept run expired",
-  "still-running": "still running",
-};
-
-const describeMissing = ({ task, reason }: MissingRun): string => `${task}: ${WHY_MISSING[reason]}`;
 
 const TICKET_IN_BRANCH = /(?<![A-Za-z0-9])issue-(\d+)(?![A-Za-z0-9])/;
 
@@ -123,6 +117,21 @@ const commentIn = ({ actor, body, at }: TimelineEvent): Comment => ({
   body: body ?? "",
   at: at ?? "",
 });
+
+async function refuseSecondPost(
+  prName: string,
+  { repo, url }: PullHistory,
+  github: typeof fetch,
+): Promise<void> {
+  const open = await openIssuesLabelled(repo, RETRO_LABEL, github);
+  if (open.kind === "not-read") {
+    throw new StagingStopped("unreadable", `can't read the open retro issues: ${open.reason}`);
+  }
+  const earlier = open.issues.find((issue) => isRetroTicketOf(url, issue));
+  if (earlier) {
+    refuse(`${prName} already has an open retro ticket, ${earlier.url}: close it to post another`);
+  }
+}
 
 async function findRuns(
   { ticket, pr }: { ticket: number; pr: number },
@@ -195,7 +204,7 @@ async function writeStagedFiles(
 }
 
 async function stage(
-  { repo: askedRepo, pr: number }: RetroStagingRequest,
+  { repo: askedRepo, pr: number, willPost }: RetroStagingRequest,
   dependencies: RetroStagingDependencies,
 ): Promise<StagedRetroCycle> {
   const { github, stagedFilesFolder } = dependencies;
@@ -207,6 +216,7 @@ async function stage(
   const { repo } = pull;
   const { closedAt } = pull;
   if (!closedAt) return refuse(`${prName} is still open`);
+  if (willPost) await refuseSecondPost(prName, pull, github);
   const ref = ticketOf(prName, pull);
   const ticket =
     (await reading(`ticket #${ref.number}`, readIssueHistory(ref, github))) ??
