@@ -21,6 +21,47 @@
       </form>
     </header>
     <main>
+      <details id="legend" open>
+        <summary>What do these numbers mean?</summary>
+        <dl>
+          <div>
+            <dt>Ticket</dt>
+            <dd>One piece of work for the factory: a GitHub issue that agents turn into a PR. It shows here once that PR is merged or closed.</dd>
+          </div>
+          <div>
+            <dt>Tasks</dt>
+            <dd>The agents' steps on a ticket: <b>explore</b> sizes it up, <b>implement</b> writes the code and opens the PR, <b>review</b> checks and fixes it, and <b>retro</b> looks back for improvements.</dd>
+          </div>
+          <div>
+            <dt>Stop</dt>
+            <dd>The ticket had to wait for a person: explore found it needs a human decision, or review found changes it could not make itself. Merging is not a stop.</dd>
+          </div>
+          <div>
+            <dt>Coverage</dt>
+            <dd>The share of the repo's code that its tests run.</dd>
+          </div>
+          <div>
+            <dt>Mutation score</dt>
+            <dd>The code is broken on purpose in many small ways. The score is the share of those breaks that the tests catch, for the whole repo and for only the lines the ticket changed.</dd>
+          </div>
+          <div>
+            <dt>Failed run</dt>
+            <dd>One execution of a task that crashed or ran out of time, so it gave no usable result.</dd>
+          </div>
+          <div>
+            <dt>Agent minutes</dt>
+            <dd>How long agents worked on the ticket, over all its tasks. Waiting time is not included.</dd>
+          </div>
+          <div>
+            <dt>Cost</dt>
+            <dd>An estimate of what the agents used, at API prices. The figure divides the dollars of every ticket shown by the tickets that merged, so work that was thrown away counts too.</dd>
+          </div>
+          <div>
+            <dt>Signs</dt>
+            <dd>– means not measured. ≥ means some of the cost is missing. A hollow dot is a ticket closed without merging.</dd>
+          </div>
+        </dl>
+      </details>
       <ul id="notices"></ul>
       <p id="summary" role="status">Loading the ticket records…</p>
       <div id="numbers"></div>

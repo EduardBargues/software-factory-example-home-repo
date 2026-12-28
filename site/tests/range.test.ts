@@ -67,3 +67,11 @@ test("when the range is empty, no number is shown", async () => {
   then.the_prs_are(scenario, []);
   then.the_number_is_left_out(scenario, "cost_usd");
 });
+
+test("when tickets are shown, each links to its ticket and its PR", async () => {
+  const scenario = given.no_child_repos();
+  given.a_repo_with_records(scenario, "acme/shop", [{ ticket: 7, pr: 9 }]);
+  await when.the_range_is_shown(scenario);
+  then.the_tickets_link_to(scenario, ["acme/shop/issues/7"]);
+  then.the_prs_are(scenario, ["acme/shop/pull/9"]);
+});

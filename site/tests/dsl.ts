@@ -104,6 +104,13 @@ export const outcome = {
     );
   },
 
+  the_tickets_link_to(scenario: Scenario, expected: string[]): void {
+    assert.deepEqual(
+      viewOf(scenario).tickets.map(({ ticketUrl }) => ticketUrl),
+      expected.map((ticket) => `https://github.com/${ticket}`),
+    );
+  },
+
   the_figure_is(scenario: Scenario, name: NumberName, expected: number | null): void {
     outcome.the_figure_reads(scenario, name, { figure: expected, isAtLeast: false });
   },

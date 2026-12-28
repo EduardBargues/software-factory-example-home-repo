@@ -14,6 +14,7 @@ export type NumberName =
 export type Ticket = {
   repo: ChildRepo;
   ticket: number;
+  ticketUrl: string;
   pr: number;
   prUrl: string;
   outcome: "merged" | "closed";
@@ -68,6 +69,7 @@ function parseTicket(repo: ChildRepo, line: string): Ticket {
   return {
     repo,
     ticket,
+    ticketUrl: `https://github.com/${repo}/issues/${ticket}`,
     pr,
     prUrl: `https://github.com/${repo}/pull/${pr}`,
     outcome,
