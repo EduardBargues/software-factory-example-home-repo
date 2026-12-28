@@ -1,30 +1,66 @@
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import {
-  GithubError,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { artifactsOf, downloadArtifact, workflowRunsOn } from "../../adapters/github/actions.ts";
+import type { Artifact } from "../../adapters/github/actions.ts";
+import { GithubError } from "../../adapters/github/client.ts";
+import {
   readIssueHistory,
   readPullHistory,
   reviewCommentsOn,
   timelineOf,
-} from "../../adapters/github.ts";
-import type { IssueRef, PullHistory, TimelineEvent } from "../../adapters/github.ts";
-import { renderPr, renderTicket } from "../../retro-cycle.ts";
+} from "../../adapters/github/histories.ts";
+import type { IssueRef } from "../../adapters/github/client.ts";
+import type { PullHistory, TimelineEvent } from "../../adapters/github/histories.ts";
+import { readPullDiff } from "../../adapters/github/pulls.ts";
+import { renderPr, renderRunsIndex, renderTicket } from "../../retro-cycle.ts";
 import type { Comment } from "../../retro-cycle.ts";
+import { transcriptOf } from "../../run-summary.ts";
+import { runsOfCycle } from "./runs.ts";
+import type { CycleRuns, MissingRun } from "./runs.ts";
 
 export type RetroStagingRequest = { repo: string; pr: number };
 
-export type RetroStagingDependencies = { github: typeof fetch; stageDir: string };
+export type RetroStagingDependencies = {
+  github: typeof fetch;
+  stagedFilesFolder: string;
+  localRunsFolder: string;
+};
 
-export type StagedRetroOrigin = {
+export type StagedRetroCycle = {
   repo: string;
   ticket: { number: number; title: string };
   pr: { number: number; title: string; url: string; outcome: "merged" | "closed" };
+  keptCloudRuns: { artifactName: string; workflowRunUrl: string; artifactUrl: string }[];
+  localRunSummaryFiles: string[];
+  missingRuns: MissingRun[];
+  prDiff: "staged" | "too-large";
 };
 
 export type RetroStaging =
-  | { kind: "staged"; origin: StagedRetroOrigin }
+  | { kind: "staged"; cycle: StagedRetroCycle }
   | { kind: "refused"; reason: string }
   | { kind: "unreadable"; reason: string };
+
+const REVIEW_WORKFLOW = "agent-review.yml";
+
+const NO_DIFF = "No diff: GitHub refuses to send it because it is too large.\n";
+
+const WHY_MISSING: Record<MissingRun["reason"], string> = {
+  "none-kept": "no run was kept",
+  expired: "a kept run expired",
+  "still-running": "still running",
+};
+
+const describeMissing = ({ task, reason }: MissingRun): string => `${task}: ${WHY_MISSING[reason]}`;
 
 const TICKET_IN_BRANCH = /(?<![A-Za-z0-9])issue-(\d+)(?![A-Za-z0-9])/;
 
@@ -88,20 +124,100 @@ const commentIn = ({ actor, body, at }: TimelineEvent): Comment => ({
   at: at ?? "",
 });
 
+async function findRuns(
+  { ticket, pr }: { ticket: number; pr: number },
+  { repo, branch, closedAt }: { repo: string; branch: string; closedAt: string },
+  { github, localRunsFolder }: RetroStagingDependencies,
+): Promise<CycleRuns> {
+  const branchReviewRuns =
+    (await reading("the review runs", workflowRunsOn({ repo, branch }, REVIEW_WORKFLOW, github))) ??
+    [];
+  const reviewRuns = branchReviewRuns.filter(
+    ({ createdAt }) => Date.parse(createdAt) <= Date.parse(closedAt),
+  );
+  const artifacts = await reading("the kept runs", artifactsOf(repo, github));
+  const localRunsFolderFileNames = existsSync(localRunsFolder) ? readdirSync(localRunsFolder) : [];
+  const runs = runsOfCycle({ ticket, pr }, { artifacts, reviewRuns, localRunsFolderFileNames });
+  if (runs.keptArtifacts.length + runs.localRunSummaryFiles.length > 0) return runs;
+  const missing = runs.missingRuns.map(describeMissing).join(", ");
+  return refuse(`PR #${pr}'s cycle has no kept run, in the cloud or locally: ${missing}`);
+}
+
+async function writeRuns(
+  repo: string,
+  { keptArtifacts, localRunSummaryFiles, missingRuns }: CycleRuns,
+  { localRunsFolder, unfinishedFolder }: { localRunsFolder: string; unfinishedFolder: string },
+): Promise<void> {
+  const localFolder = join(unfinishedFolder, "runs", "local");
+  mkdirSync(localFolder, { recursive: true });
+  for (const artifact of keptArtifacts) {
+    const folder = join(unfinishedFolder, "runs", artifact.name);
+    await reading(artifact.name, downloadArtifact(repo, artifact, folder));
+  }
+  const local = localRunSummaryFiles.map((summary) => {
+    const transcript = transcriptOf(summary);
+    return {
+      summary,
+      transcript: existsSync(join(localRunsFolder, transcript)) ? transcript : null,
+    };
+  });
+  const localFiles = local.flatMap(({ summary, transcript }) =>
+    transcript ? [summary, transcript] : [summary],
+  );
+  for (const file of localFiles) cpSync(join(localRunsFolder, file), join(localFolder, file));
+  const missing = missingRuns.map(describeMissing);
+  writeFileSync(
+    join(unfinishedFolder, "runs.md"),
+    renderRunsIndex({ kept: keptArtifacts, local, missing }),
+  );
+}
+
+const keptCloudRun = (repo: string, { id, name, runId }: Artifact) => {
+  const workflowRunUrl = `https://github.com/${repo}/actions/runs/${runId}`;
+  return { artifactName: name, workflowRunUrl, artifactUrl: `${workflowRunUrl}/artifacts/${id}` };
+};
+
+async function writeStagedFiles(
+  repo: string,
+  { files, runs }: { files: Record<string, string>; runs: CycleRuns },
+  { stagedFilesFolder, localRunsFolder }: RetroStagingDependencies,
+): Promise<void> {
+  const unfinishedFolder = mkdtempSync(join(tmpdir(), "retro-cycle-"));
+  try {
+    for (const [name, text] of Object.entries(files)) {
+      writeFileSync(join(unfinishedFolder, name), text);
+    }
+    await writeRuns(repo, runs, { localRunsFolder, unfinishedFolder });
+    cpSync(unfinishedFolder, stagedFilesFolder, { recursive: true });
+  } finally {
+    rmSync(unfinishedFolder, { recursive: true });
+  }
+}
+
 async function stage(
   { repo: askedRepo, pr: number }: RetroStagingRequest,
-  { github, stageDir }: RetroStagingDependencies,
-): Promise<StagedRetroOrigin> {
+  dependencies: RetroStagingDependencies,
+): Promise<StagedRetroCycle> {
+  const { github, stagedFilesFolder } = dependencies;
+  rmSync(stagedFilesFolder, { recursive: true, force: true });
   const prName = `PR #${number}`;
   const pull =
     (await reading(prName, readPullHistory({ repo: askedRepo, number }, github))) ??
     refuse(`${askedRepo} has no ${prName}`);
   const { repo } = pull;
-  if (!pull.closedAt) return refuse(`${prName} is still open`);
+  const { closedAt } = pull;
+  if (!closedAt) return refuse(`${prName} is still open`);
   const ref = ticketOf(prName, pull);
   const ticket =
     (await reading(`ticket #${ref.number}`, readIssueHistory(ref, github))) ??
     refuse(`${repo} has no ticket #${ref.number}, which ${prName} names`);
+
+  const { title, url, branch, mergedAt } = pull;
+  const runs = await findRuns(
+    { ticket: ref.number, pr: number },
+    { repo, branch, closedAt },
+    dependencies,
+  );
 
   const ticketTimeline = await reading(
     `the timeline of ticket #${ref.number}`,
@@ -121,8 +237,10 @@ async function stage(
     })),
   ].toSorted((a, b) => a.at.localeCompare(b.at));
 
-  const { title, url, branch, mergedAt } = pull;
+  const diff = await reading(`the diff of ${prName}`, readPullDiff({ repo, number }, github));
+
   const files = {
+    "diff.patch": diff.kind === "read" ? diff.text : NO_DIFF,
     "pr.md": renderPr({
       ...pull,
       number,
@@ -136,14 +254,16 @@ async function stage(
       timeline: ticketTimeline,
     }),
   };
-  rmSync(stageDir, { recursive: true, force: true });
-  mkdirSync(stageDir, { recursive: true });
-  for (const [name, text] of Object.entries(files)) writeFileSync(join(stageDir, name), text);
+  await writeStagedFiles(repo, { files, runs }, dependencies);
 
   return {
     repo,
     ticket: { number: ticket.number, title: ticket.title },
     pr: { number, title, url, outcome: mergedAt ? "merged" : "closed" },
+    keptCloudRuns: runs.keptArtifacts.map((artifact) => keptCloudRun(repo, artifact)),
+    localRunSummaryFiles: runs.localRunSummaryFiles,
+    missingRuns: runs.missingRuns,
+    prDiff: diff.kind === "read" ? "staged" : "too-large",
   };
 }
 
@@ -152,7 +272,7 @@ export async function stageRetro(
   dependencies: RetroStagingDependencies,
 ): Promise<RetroStaging> {
   try {
-    return { kind: "staged", origin: await stage(request, dependencies) };
+    return { kind: "staged", cycle: await stage(request, dependencies) };
   } catch (error) {
     if (error instanceof StagingStopped) return { kind: error.kind, reason: error.message };
     throw error;

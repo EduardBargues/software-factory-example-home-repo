@@ -10,6 +10,8 @@ import type {
   RangeView,
   TaskName,
   TaskNumberName,
+  Totals,
+  Week,
 } from "../records/interface.ts";
 
 type StoredRecord = Record<string, unknown>;
@@ -156,16 +158,28 @@ export const outcome = {
     assert.deepEqual({ figure, isAtLeast }, expected);
   },
 
-  the_figures_by_repo_are(
+  the_figures_before_are(
     scenario: Scenario,
-    name: NumberName,
-    expected: Record<ChildRepo, number | null>,
+    expected: Partial<Record<NumberName, Figure | null>>,
   ): void {
-    const byRepo = numberIn(scenario, name)?.byRepo ?? assert.fail(`${name} is left out`);
-    assert.deepEqual(
-      Object.fromEntries(byRepo.map(({ repo, figure }) => [repo, figure])),
-      expected,
-    );
+    const before = viewOf(scenario).numbers.map(({ name, before: figure }) => [name, figure]);
+    assert.partialDeepStrictEqual(Object.fromEntries(before), expected);
+  },
+
+  the_tickets_before_are(scenario: Scenario, expected: number): void {
+    assert.equal(viewOf(scenario).ticketsBefore, expected);
+  },
+
+  the_weeks_are(scenario: Scenario, expected: Week[]): void {
+    assert.deepEqual(viewOf(scenario).weeks, expected);
+  },
+
+  the_totals_are(scenario: Scenario, expected: Partial<Totals>): void {
+    assert.partialDeepStrictEqual(viewOf(scenario).totals, expected);
+  },
+
+  the_time_to_merge_is(scenario: Scenario, expected: RangeView["timeToMerge"]): void {
+    assert.deepEqual(viewOf(scenario).timeToMerge, expected);
   },
 
   the_numbers_are(scenario: Scenario, expected: NumberName[]): void {
@@ -231,7 +245,7 @@ export const outcome = {
   },
 
   the_counts_are(scenario: Scenario, expected: { merged: number; closed: number }): void {
-    const { merged, closed } = viewOf(scenario);
+    const { merged, closed } = viewOf(scenario).totals;
     assert.deepEqual({ merged, closed }, expected);
   },
 

@@ -1,17 +1,17 @@
 import { z } from "zod";
 import {
-  GithubError,
   artifactsOf,
-  createBranchWithOnly,
   jobsOf,
-  readFileOn,
   readFromArtifact,
-  readIssue,
-  readPull,
-  replaceFileOn,
   workflowRunsSince,
-} from "../../adapters/github.ts";
-import type { Artifact, Job } from "../../adapters/github.ts";
+} from "../../adapters/github/actions.ts";
+import { GithubError } from "../../adapters/github/client.ts";
+import { createBranchWithOnly, readFileOn, replaceFileOn } from "../../adapters/github/files.ts";
+import { readIssue } from "../../adapters/github/issues.ts";
+import { readPull } from "../../adapters/github/pulls.ts";
+import type { Artifact, Job } from "../../adapters/github/actions.ts";
+import { elapsedOf } from "./elapsed.ts";
+import type { Elapsed } from "./elapsed.ts";
 
 export type FinishedPr = { repo: string; number: number; scores?: MeasuredScores };
 
@@ -43,6 +43,7 @@ export type TicketRecord = TestScores & {
   agent_minutes: number;
   cost_usd: number;
   cost_complete: boolean;
+  elapsed_minutes: Elapsed | null;
   tasks: Record<"explore" | "implement" | "review" | "retro", TaskNumbers>;
 };
 
@@ -276,6 +277,11 @@ const run: RecordTicket = async (pr, { github }) => {
   };
   const allCosted = runs.every(({ cost_usd }) => cost_usd !== undefined);
 
+  const beforeTheEnd = [...explore, ...implement, ...review].map((each) => ({
+    ...each,
+    isStop: isStop(each),
+  }));
+
   const record: TicketRecord = {
     ticket,
     pr: pr.number,
@@ -287,6 +293,8 @@ const run: RecordTicket = async (pr, { github }) => {
     cost_usd: dollarsOf(runs),
     ...scoresOf((pull.merged && pr.scores) || {}),
     cost_complete: runs.length > 0 && expired.length === 0 && allCosted,
+    elapsed_minutes:
+      expired.length === 0 ? elapsedOf(beforeTheEnd, from.getTime(), Date.parse(finishedAt)) : null,
     tasks,
   };
 

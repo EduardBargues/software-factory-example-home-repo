@@ -48,11 +48,6 @@ h2 {
   font-size: 1.2rem;
 }
 
-h3 {
-  margin: 0;
-  font-size: 0.95rem;
-}
-
 select,
 input,
 button {
@@ -124,17 +119,42 @@ a {
   color: var(--muted);
 }
 
-.cards {
+#answers {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(21rem, 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(24rem, 100%), 1fr));
   gap: 1rem;
 }
 
-.number {
+.answer {
+  min-width: 0;
   padding: 1rem;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--card);
+}
+
+.answer:nth-child(-n + 2) {
+  grid-column: 1 / -1;
+}
+
+.answer h2 {
+  font-size: 1.05rem;
+}
+
+.answer table {
+  margin-top: 0.5rem;
+}
+
+.answer .now {
+  font-weight: 600;
+}
+
+.better {
+  color: var(--series-2);
+}
+
+.worse {
+  color: var(--series-5);
 }
 
 .figure {
@@ -175,24 +195,40 @@ svg text {
   font-size: 11px;
 }
 
-svg .grid {
-  stroke: var(--line);
+svg rect {
+  fill: var(--series);
 }
 
 svg polyline {
   fill: none;
   stroke: var(--series);
-  stroke-width: 2;
+  stroke-width: 1.5;
 }
 
 svg circle {
   fill: var(--series);
-  stroke: var(--series);
-  stroke-width: 1.5;
 }
 
-svg circle.closed {
-  fill: var(--card);
+svg.trend {
+  width: 10rem;
+  margin: 0 0 0 auto;
+}
+
+svg.share {
+  height: 4px;
+  margin-top: 0.25rem;
+}
+
+svg.split {
+  margin-bottom: 0.75rem;
+}
+
+svg .grid {
+  stroke: var(--line);
+}
+
+.series-idle {
+  --series: var(--muted);
 }
 
 .series-0 {
@@ -219,17 +255,8 @@ svg circle.closed {
   --series: var(--series-5);
 }
 
-.number > .unit {
-  margin: 0.25rem 0;
-}
-
-#by-task,
 #tickets {
   margin-top: 2rem;
-}
-
-#by-task h2 {
-  margin-bottom: 0.75rem;
 }
 
 .bar {

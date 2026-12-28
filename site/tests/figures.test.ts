@@ -70,21 +70,12 @@ test("when no record in the range has a number, the number is left out", async (
   then.the_figure_is(scenario, "coverage", 90);
 });
 
-test("when all repos are shown, each number also has a figure per repo", async () => {
+test("when both repos have records, a figure covers the tickets of both", async () => {
   const scenario = given.no_child_repos();
   given.a_repo_with_records(scenario, "acme/shop", [{ coverage: 90 }, { coverage: 80 }]);
-  given.a_repo_with_records(scenario, "acme/bot", [{ coverage: null }]);
+  given.a_repo_with_records(scenario, "acme/bot", [{ coverage: 70 }]);
   await when.the_range_is_shown(scenario);
-  then.the_figure_is(scenario, "coverage", 85);
-  then.the_figures_by_repo_are(scenario, "coverage", { "acme/shop": 85, "acme/bot": null });
-});
-
-test("when a repo's merged tickets have no cost, its cost is missing", async () => {
-  const scenario = given.no_child_repos();
-  given.a_repo_with_records(scenario, "acme/shop", [{ cost_usd: 3 }]);
-  given.a_repo_with_records(scenario, "acme/bot", [{ cost_usd: null }]);
-  await when.the_range_is_shown(scenario);
-  then.the_figures_by_repo_are(scenario, "cost_usd", { "acme/shop": 3, "acme/bot": null });
+  then.the_figure_is(scenario, "coverage", 80);
 });
 
 test("when nothing merged and a cost is incomplete, the cost is missing", async () => {

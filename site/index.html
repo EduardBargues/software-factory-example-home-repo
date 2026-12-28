@@ -34,7 +34,19 @@
           </div>
           <div>
             <dt>Stop</dt>
-            <dd>The ticket had to wait for a person: explore found it needs a human decision, or review found changes it could not make itself. Merging is not a stop. Each stop counts for the task that asked, so only explore and review have them.</dd>
+            <dd>The ticket had to wait for a person: explore found it needs a human decision, or review found changes it could not make itself. Merging is not a stop, so a ticket <b>goes through without me</b> when it merges with no stops. Each stop counts for the task that asked, so only explore and review have them.</dd>
+          </div>
+          <div>
+            <dt>Before, now and change</dt>
+            <dd>Now is the tickets picked at the top. Before is as many tickets that finished just before them. With few tickets, a small change means little.</dd>
+          </div>
+          <div>
+            <dt>Weeks</dt>
+            <dd>From Monday to Sunday, by the day the ticket finished. The first week can be incomplete, because the range starts at a ticket and not at a Monday.</dd>
+          </div>
+          <div>
+            <dt>From asking to merged</dt>
+            <dd>The time from opening the ticket to merging its PR. <b>Before the first run</b> is the ticket sitting unstarted. <b>Waiting for a person</b> is the time after a stop, and from the last run to the merge. <b>Between runs</b> is the factory getting to the next step.</dd>
           </div>
           <div>
             <dt>Coverage</dt>
@@ -58,17 +70,13 @@
           </div>
           <div>
             <dt>Signs</dt>
-            <dd>– means not measured. ≥ means some of the cost is missing. A hollow dot is a ticket closed without merging.</dd>
+            <dd>– means not measured. ≥ means some of the cost is missing.</dd>
           </div>
         </dl>
       </details>
       <ul id="notices"></ul>
       <p id="summary" role="status">Loading the ticket records…</p>
-      <div id="numbers" class="cards"></div>
-      <section id="by-task" hidden>
-        <h2>By task</h2>
-        <div id="task-numbers" class="cards"></div>
-      </section>
+      <div id="answers"></div>
       <div id="tickets" hidden></div>
     </main>
     <noscript>This page needs JavaScript to load the ticket records.</noscript>

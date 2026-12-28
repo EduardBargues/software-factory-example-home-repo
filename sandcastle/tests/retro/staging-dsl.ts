@@ -1,4 +1,5 @@
 import type { TestContext } from "node:test";
+import assert from "node:assert/strict";
 import {
   existsSync,
   mkdirSync,
@@ -9,18 +10,22 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { stageRetro } from "../../interface.ts";
 import type { RetroStaging } from "../../interface.ts";
+import { fakeGh } from "../fakes/gh.ts";
 import { newCycle } from "../fakes/github-cycle.ts";
+import type { FakeRepo } from "../fakes/github-repo.ts";
 import { fakeGithub } from "../fakes/github.ts";
 import type { FakeGithub } from "../fakes/github.ts";
 
 export { at, commented, committed, newTicket, reviewComment } from "../fakes/github-cycle.ts";
 
-export type Cycle = ReturnType<typeof newCycle>;
-
 type Files = Record<string, string>;
+
+type Task = "explore" | "implement" | "review";
+
+type KeptRun = FakeRepo["artifacts"][number] & { files?: Files };
 
 type Asked = {
   repo?: string;
@@ -29,10 +34,58 @@ type Asked = {
   stageHolds?: Files;
 };
 
+const AGENT_FILES: Files = { "run-summary.json": "{}", "transcript.jsonl": "{}\n" };
+
+export const keptRun = (
+  name: `run-${string}`,
+  { expired = false, files = AGENT_FILES }: { expired?: boolean; files?: Files } = {},
+): KeptRun => {
+  const runId = Number(name.split("-").at(-2));
+  return { id: runId * 10, name, runId, expired, files };
+};
+
+export const reviewRun = (
+  id: number,
+  conclusion: "success" | null,
+  { branch = "agent/implement/issue-7", attempt = 1, createdAt = "2026-12-23T14:00:00Z" } = {},
+): FakeRepo["workflowRuns"][number] => ({
+  id,
+  workflow: "agent-review.yml",
+  branch,
+  createdAt,
+  conclusion,
+  jobs: [{ name: "review", attempt, conclusion, startedAt: "2026-12-23T14:00:00Z", steps: [] }],
+});
+
+const newStagedCycle = () => ({
+  ...newCycle(),
+  keptRuns: [
+    keptRun("run-explore-7-501-1"),
+    keptRun("run-implement-7-502-1"),
+    keptRun("run-review-9-503-1"),
+  ],
+  workflows: ["agent-review.yml"],
+  reviewRuns: [reviewRun(503, "success")],
+  localRuns: undefined as Files | undefined,
+  downloadFailures: [] as { message: string; halfWrittenFile?: string }[],
+});
+
+export type Cycle = ReturnType<typeof newStagedCycle>;
+
+export const missing = (task: Task, reason: string): object => ({ task, reason });
+
+const write = (folder: string, files: Files): void => {
+  mkdirSync(folder, { recursive: true });
+  for (const [name, text] of Object.entries(files)) writeFileSync(join(folder, name), text);
+};
+
 const filesIn = (folder: string): Files | undefined =>
   existsSync(folder)
     ? Object.fromEntries(
-        readdirSync(folder).map((name) => [name, readFileSync(join(folder, name), "utf8")]),
+        readdirSync(folder, { recursive: true, withFileTypes: true })
+          .filter((entry) => entry.isFile())
+          .map(({ parentPath, name }) => join(parentPath, name))
+          .map((path) => [relative(folder, path), readFileSync(path, "utf8")]),
       )
     : undefined;
 
@@ -41,17 +94,37 @@ export async function stage(
   change: (cycle: Cycle) => void = () => {},
   { repo = "acme/shop", pr = 9, failures = [], stageHolds }: Asked = {},
 ): Promise<{ staging: RetroStaging; files: Files | undefined }> {
-  const cycle = newCycle();
+  const cycle = newStagedCycle();
   change(cycle);
-  const github = fakeGithub(t, [], { cycle });
+  const { keptRuns, workflows, reviewRuns, localRuns } = cycle;
+  const repository = {
+    pulls: [],
+    branches: {},
+    artifacts: keptRuns,
+    workflows,
+    workflowRuns: reviewRuns,
+  };
+  const github = fakeGithub(t, [], { cycle, repository });
+  const gh = fakeGh(t, cycle.repo);
+  for (const { runId: id, name: artifact, files, expired } of keptRuns) {
+    if (files && !expired) gh.keep({ id, artifact, files });
+  }
+  for (const { message, halfWrittenFile } of cycle.downloadFailures)
+    gh.failNext(message, halfWrittenFile);
   github.failures = failures;
   const root = mkdtempSync(join(tmpdir(), "retro-staging-"));
   t.after(() => rmSync(root, { recursive: true }));
-  const stageDir = join(root, ".factory", "retro");
-  if (stageHolds) mkdirSync(stageDir, { recursive: true });
-  for (const [name, text] of Object.entries(stageHolds ?? {})) {
-    writeFileSync(join(stageDir, name), text);
-  }
-  const staging = await stageRetro({ repo, pr }, { github: github.fetch, stageDir });
-  return { staging, files: filesIn(stageDir) };
+  const stagedFilesFolder = join(root, ".factory", "retro");
+  const localRunsFolder = join(root, ".sandcastle", "logs");
+  if (stageHolds) write(stagedFilesFolder, stageHolds);
+  if (localRuns) write(localRunsFolder, localRuns);
+  const scratch = join(root, "tmp");
+  mkdirSync(scratch);
+  process.env.TMPDIR = scratch;
+  const staging = await stageRetro(
+    { repo, pr },
+    { github: github.fetch, stagedFilesFolder, localRunsFolder },
+  );
+  assert.deepEqual(readdirSync(scratch), []);
+  return { staging, files: filesIn(stagedFilesFolder) };
 }

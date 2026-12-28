@@ -17,6 +17,18 @@ Coverage and mutation scores are measured on the merge commit, never copied from
 | speed | How long do agents work on a ticket? | Agent minutes |
 | cost | What does a merged ticket cost? | Dollars of every ticket in the range, over the tickets that merged |
 
+A record also splits the time from opening the ticket to finishing its PR: before the first run, agents working, waiting for a human (after a **stop**, and from the last run to the merge) and between runs. It is blank when a run's artifact has expired. An hour of waiting costs no agent minutes, so without this split it would stay invisible.
+
+The page is built around the questions someone would act on, not around one chart per number:
+
+| Question | Answer |
+|---|---|
+| Is the factory getting better? | Every number for the last N tickets against the N before |
+| Which task uses or wastes the most? | Cost, agent minutes, runs, failed runs and stops per task |
+| How many tickets go through without me? | Share of tickets merged without a stop, per week |
+| What do I get for the money? | Merged tickets and dollars, per week |
+| How long from asking to merged? | The time split above, on average |
+
 ## Considered options
 
 - **Langfuse, LangSmith or Arize Phoenix.** Rejected: they trace runs, tokens and cost, but their docs show no tracking of merges, coverage or mutation scores. We would still compute most of the numbers ourselves.
