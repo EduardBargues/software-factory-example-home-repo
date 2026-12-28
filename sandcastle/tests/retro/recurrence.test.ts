@@ -136,6 +136,15 @@ test("when GitHub's list of open sub-issues is cut off once, it is read again an
   then.the_sub_issues_were_filed(scenario, [], { recurred: [{ repo: "acme/shop", number: 50 }] });
 });
 
+test("when the second page of open sub-issues is cut off, the list is read again and the match is seen before", async (t) => {
+  const scenario = given.a_report_to_file(t, "One catch, again.");
+  given.open_sub_issues(scenario, { count: 101 });
+  given.a_proposal(scenario, { title: "Catch 101" });
+  given.githubs_second_answer_is_cut_off(scenario);
+  await when.the_report_is_filed(scenario);
+  then.only_these_recurred(scenario, [{ repo: "acme/shop", number: 101 }]);
+});
+
 test("when GitHub's list of open sub-issues is cut off every time, nothing is filed and the reason is given", async (t) => {
   const scenario = given.a_report_to_file(t, "One catch.");
   given.a_proposal(scenario, { title: "Lint bans bare except" });
