@@ -1,9 +1,7 @@
 import { test } from "node:test";
 import { given, when, outcome as then } from "./dsl.ts";
 
-test("when all repos are shown, their tickets are merged into one list by finish time", {
-  expectFailure: /not implemented/,
-}, async () => {
+test("when all repos are shown, their tickets are merged into one list by finish time", async () => {
   const scenario = given.no_child_repos();
   given.a_repo_with_records(scenario, "acme/shop", [
     { finished_at: "2026-12-01T10:00:00Z" },
@@ -14,9 +12,7 @@ test("when all repos are shown, their tickets are merged into one list by finish
   then.the_prs_are(scenario, ["acme/shop/pull/1", "acme/bot/pull/1", "acme/shop/pull/2"]);
 });
 
-test("when one repo is picked, only its tickets are shown", {
-  expectFailure: /not implemented/,
-}, async () => {
+test("when one repo is picked, only its tickets are shown", async () => {
   const scenario = given.no_child_repos();
   given.a_repo_with_records(scenario, "acme/shop", [{ stops: 4 }]);
   given.a_repo_with_records(scenario, "acme/bot", [{ stops: 2 }]);
@@ -26,9 +22,7 @@ test("when one repo is picked, only its tickets are shown", {
   then.the_figures_by_repo_are(scenario, "stops", { "acme/bot": 2 });
 });
 
-test("when the last 2 tickets are picked, the figures cover only those", {
-  expectFailure: /not implemented/,
-}, async () => {
+test("when the last 2 tickets are picked, the figures cover only those", async () => {
   const scenario = given.no_child_repos();
   given.a_repo_with_records(scenario, "acme/shop", [{ stops: 9 }, { stops: 1 }, { stops: 2 }]);
   await when.the_range_is_shown(scenario, { last: 2 });
@@ -36,9 +30,7 @@ test("when the last 2 tickets are picked, the figures cover only those", {
   then.the_figure_is(scenario, "stops", 1.5);
 });
 
-test("when the last tickets of all repos are picked, they are counted across the repos", {
-  expectFailure: /not implemented/,
-}, async () => {
+test("when the last tickets of all repos are picked, they are counted across the repos", async () => {
   const scenario = given.no_child_repos();
   given.a_repo_with_records(scenario, "acme/shop", [
     { finished_at: "2026-12-01T10:00:00Z" },
@@ -52,18 +44,14 @@ test("when the last tickets of all repos are picked, they are counted across the
   then.the_prs_are(scenario, ["acme/bot/pull/2", "acme/shop/pull/2"]);
 });
 
-test("when the range is longer than the history, it goes back to the first record", {
-  expectFailure: /not implemented/,
-}, async () => {
+test("when the range is longer than the history, it goes back to the first record", async () => {
   const scenario = given.no_child_repos();
   given.a_repo_with_records(scenario, "acme/shop", [{}, {}]);
   await when.the_range_is_shown(scenario, { last: 30 });
   then.the_prs_are(scenario, ["acme/shop/pull/1", "acme/shop/pull/2"]);
 });
 
-test("when the range changes, the same loaded records are shown again", {
-  expectFailure: /not implemented/,
-}, async () => {
+test("when the range changes, the same loaded records are shown again", async () => {
   const scenario = given.no_child_repos();
   given.a_repo_with_records(scenario, "acme/shop", [{ stops: 3 }, { stops: 1 }]);
   await when.the_range_is_shown(scenario, { last: 1 });
@@ -72,9 +60,7 @@ test("when the range changes, the same loaded records are shown again", {
   then.the_figure_is(scenario, "stops", 2);
 });
 
-test("when the range is empty, no number is shown", {
-  expectFailure: /not implemented/,
-}, async () => {
+test("when the range is empty, no number is shown", async () => {
   const scenario = given.no_child_repos();
   given.a_repo_with_records(scenario, "acme/shop", [{}]);
   await when.the_range_is_shown(scenario, { last: 0 });

@@ -129,6 +129,13 @@ export const outcome = {
     );
   },
 
+  the_numbers_are(scenario: Scenario, expected: NumberName[]): void {
+    assert.deepEqual(
+      viewOf(scenario).numbers.map(({ name }) => name),
+      expected,
+    );
+  },
+
   the_number_is_left_out(scenario: Scenario, name: NumberName): void {
     assert.equal(numberIn(scenario, name), undefined);
   },
