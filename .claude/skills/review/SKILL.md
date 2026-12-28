@@ -32,17 +32,19 @@ Done when every finding is routed.
 
 ## 4. Commit each fix
 
-Make each fix its own commit, so a human can scan or revert fixes one by one. The repo's pre-commit hook runs the **brakes** on every `git commit` and is the source of truth.
+Make each fix its own commit, so a human can scan or revert fixes one by one. The repo's pre-commit hook runs **brakes** on every `git commit`. Some repos leave the test suites out of it.
 
 - When the hook blocks a commit, read its output and fix the real problem. When a brake auto-fixed files, `git add` them and commit again.
 - Every commit goes through the hook: keep `--no-verify` and `core.hooksPath` untouched, and leave the brakes and their config as they are.
 - Stage only your fixes, never `.factory/` (a git-ignored scratch dir).
 
-When the diff touches Python or engine code, grade the final change once, after the last fix: call the Skill tool with "tdd" and follow its "Grading the tests". A real gap is a missing test, so a FIX: commit it like the others.
+After the last fix, run the repo's full test suite once, even when you fixed nothing. A failure this change causes is a finding: route it like the others.
+
+When the diff touches Python or engine code and the full suite passes, grade the final change once: call the Skill tool with "tdd" and follow its "Grading the tests". A real gap is a missing test, so a FIX: commit it like the others, then run the full suite again.
 
 CI blocks the PR while a survivor has no reason under `**Left:**` in the PR body, but only you judge whether each reason holds. Compare every reason there with the survivor's diff. A weak reason hides a real gap (a caller would notice the breakage), or doesn't say why the breakage is harmless. It is a finding: a FIX when a test closes the gap, else a LEAVE. When noise has no reason yet, or your fixes moved its line, write the reason in the PR body (by hand), or give its location and reason as a LEAVE (in the factory, where you can't edit the body).
 
-Done when the change is graded or the grading was skipped, every reason in the PR body is judged, and every FIX finding is committed with every brake green and the working tree is clean.
+Done when the full suite passes on the last commit or its failure is routed, the change is graded or the grading was skipped, every reason in the PR body is judged, and every FIX finding is committed with every brake green and the working tree is clean.
 
 ## 5. Fill the report
 

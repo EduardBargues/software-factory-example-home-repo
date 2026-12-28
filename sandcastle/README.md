@@ -307,17 +307,19 @@ shrink. When you migrate or delete a listed file, remove its entry in the same c
 
 The engine is TypeScript that Node ≥ 24 runs through its built-in type stripping, with no build
 step. So the code uses only erasable syntax (no `enum`, `namespace` or parameter properties),
-and relative imports name the `.ts` file. Strict `tsc` (`tsconfig.json`, no emit) and the
-engine tests run as hub pre-commit hooks and in the hub's CI. TypeScript, `@types/node`
-and StrykerJS (the engine's half of `uv run mutation-run`) are dev dependencies: `bootstrap.ts`
-installs with `npm ci --omit=dev`, so no run ships them. Run `npm ci` in `sandcastle/` before
-any hub commit: the hooks need `tsc`, and the hub's Python tests run StrykerJS. The `overrides` in
-`package.json` move StrykerJS's `glob` and `minimatch` to versions without known vulnerabilities;
-drop them once StrykerJS depends on fixed ones.
+and relative imports name the `.ts` file. Strict `tsc` (`tsconfig.json`, no emit)
+runs on every hub commit and in the hub's CI. The engine tests don't run on commit: they run in CI
+and in the full run before you finish (see the hub's [`CLAUDE.md`](../CLAUDE.md)). TypeScript,
+`@types/node` and StrykerJS (the engine's half of `uv run mutation-run`) are dev dependencies:
+`bootstrap.ts` installs with `npm ci --omit=dev`, so no run ships them. Run `npm ci` in
+`sandcastle/` before any hub commit, because the hooks need `tsc`. The full run needs it too: the
+hub's Python tests run StrykerJS. The `overrides` in `package.json` move StrykerJS's
+`glob` and `minimatch` to versions without known vulnerabilities; drop them once StrykerJS depends on fixed ones.
 
 The engine tests also measure line coverage, and `check-engine-coverage` compares it with
-`coverage-baseline.json`, which may only rise: the hook raises it when coverage improves, and a run
-below it fails. Each check uses up `coverage.lcov`, so run the tests again before checking by hand.
+`coverage-baseline.json`, which may only rise: a local full run that improves coverage raises it
+and fails once, so commit the new number and run again. A run below it fails. Each
+check uses up `coverage.lcov`, so run the tests again before checking by hand.
 Files no test loads count as uncovered; test files, `tests/` folders (fakes included) and DSL files
 (`dsl.ts`, `*-dsl.ts`) don't count at all. When an entry point becomes a **composition root**, add
 its path to `composition_roots` there to leave it out; one that still holds logic stays counted.

@@ -62,9 +62,6 @@ def main() -> int:
         return 1
     if percent > baseline and not os.environ.get("CI"):
         BASELINE.write_text(PERCENT.sub(rf"\g<1>{percent}", text), encoding="utf-8")
-        print(
-            f"engine-coverage: raised {BASELINE} {baseline:.2f}% -> {percent:.2f}%. "
-            "Stage it and commit again."
-        )
+        print(f"engine-coverage: raised {BASELINE} {baseline:.2f}% -> {percent:.2f}%. Commit it.")
         return 1
     return 0

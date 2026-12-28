@@ -10,6 +10,8 @@ import { createBranchWithOnly, readFileOn, replaceFileOn } from "../../adapters/
 import { readIssue } from "../../adapters/github/issues.ts";
 import { readPull } from "../../adapters/github/pulls.ts";
 import type { Artifact, Job } from "../../adapters/github/actions.ts";
+import { elapsedOf } from "./elapsed.ts";
+import type { Elapsed } from "./elapsed.ts";
 
 export type FinishedPr = { repo: string; number: number; scores?: MeasuredScores };
 
@@ -22,6 +24,7 @@ export type TestScores = {
 };
 
 export type TaskNumbers = {
+  stops: number;
   runs: number;
   models: string[];
   failed_runs: number;
@@ -40,6 +43,7 @@ export type TicketRecord = TestScores & {
   agent_minutes: number;
   cost_usd: number;
   cost_complete: boolean;
+  elapsed_minutes: Elapsed | null;
   tasks: Record<"explore" | "implement" | "review" | "retro", TaskNumbers>;
 };
 
@@ -121,7 +125,10 @@ const dollarsOf = (runs: KeptRun[]): number =>
 const tokensOf = (runs: KeptRun[], kind: keyof TaskNumbers["tokens"]): number =>
   sum(runs.map(({ tokens }) => tokens?.[kind] ?? 0));
 
+const isStop = ({ detail }: KeptRun): boolean => STOPPING_VERDICTS.includes(detail);
+
 const numbersOf = (runs: KeptRun[], failedRuns: number): TaskNumbers => ({
+  stops: runs.filter(isStop).length,
   runs: runs.length,
   models: [...new Set(runs.map(({ model }) => model))].toSorted(),
   failed_runs: failedRuns,
@@ -134,8 +141,6 @@ const numbersOf = (runs: KeptRun[], failedRuns: number): TaskNumbers => ({
     cache_creation: tokensOf(runs, "cache_creation"),
   },
 });
-
-const isStop = ({ detail }: KeptRun): boolean => STOPPING_VERDICTS.includes(detail);
 
 const agentStarted = ({ steps }: Job, task: Task): boolean =>
   steps.some(({ name, conclusion }) => name.toLowerCase() === task && conclusion !== "skipped");
@@ -272,17 +277,24 @@ const run: RecordTicket = async (pr, { github }) => {
   };
   const allCosted = runs.every(({ cost_usd }) => cost_usd !== undefined);
 
+  const beforeTheEnd = [...explore, ...implement, ...review].map((each) => ({
+    ...each,
+    isStop: isStop(each),
+  }));
+
   const record: TicketRecord = {
     ticket,
     pr: pr.number,
     outcome: pull.merged ? "merged" : "closed",
     finished_at: finishedAt,
-    stops: runs.filter(isStop).length,
+    stops: sum(Object.values(tasks).map(({ stops }) => stops)),
     failed_runs: sum(Object.values(tasks).map(({ failed_runs }) => failed_runs)),
     agent_minutes: minutesOf(runs),
     cost_usd: dollarsOf(runs),
     ...scoresOf((pull.merged && pr.scores) || {}),
     cost_complete: runs.length > 0 && expired.length === 0 && allCosted,
+    elapsed_minutes:
+      expired.length === 0 ? elapsedOf(beforeTheEnd, from.getTime(), Date.parse(finishedAt)) : null,
     tasks,
   };
 

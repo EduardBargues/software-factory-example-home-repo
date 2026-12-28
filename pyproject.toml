@@ -30,6 +30,7 @@ dev = [
     "diff-cover>=11",
     "pre-commit>=4.7.0",
     "types-pygments==2.21.0.20261122",
+    "pytest-xdist>=3.9.0",
 ]
 
 [[tool.uv.index]]

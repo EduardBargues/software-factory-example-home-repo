@@ -1,59 +1,148 @@
-import { NUMBER_NAMES } from "./load.ts";
-import type { ChildRepo, LoadedRecords, NumberName, Ticket } from "./load.ts";
+import { NUMBER_NAMES, TASK_NAMES, TASK_NUMBER_NAMES, TIME_PARTS } from "./load.ts";
+import type {
+  ChildRepo,
+  LoadedRecords,
+  NumberName,
+  TaskName,
+  TaskNumberName,
+  Ticket,
+  TimeSpent,
+} from "./load.ts";
 
 export type Range = { repo: ChildRepo | "all"; last: number | "all" };
 
-export type NumberView = {
-  name: NumberName;
-  figure: number | null;
-  isAtLeast: boolean;
-  byRepo: { repo: ChildRepo; figure: number | null; isAtLeast: boolean }[];
+export type Figure = { figure: number | null; isAtLeast: boolean };
+
+export type NumberView = Figure & { name: NumberName; before: Figure | null };
+
+export type TaskNumberView = {
+  name: TaskNumberName;
+  byTask: (Figure & { task: TaskName })[];
 };
 
-export type RangeView = {
+export type Totals = {
   merged: number;
   closed: number;
+  stopsKnown: number;
+  withoutHuman: number;
+  cost: Figure;
+};
+
+export type Week = Totals & { monday: string };
+
+export type RangeView = {
+  totals: Totals;
+  weeks: Week[];
   numbers: NumberView[];
+  ticketsBefore: number;
+  taskNumbers: TaskNumberView[];
+  taskModels: { task: TaskName; models: string[] }[];
+  timeToMerge: { tickets: number; averageMinutes: TimeSpent } | null;
   tickets: Ticket[];
 };
 
 export type ShowRange = (records: LoadedRecords, range: Range) => RangeView;
 
-type Figure = { figure: number | null; isAtLeast: boolean };
+const DAY = 24 * 60 * 60 * 1000;
+const WEEK = 7 * DAY;
+const FIRST_MONDAY = 4 * DAY;
 
 const sum = (values: number[]): number => values.reduce((total, value) => total + value, 0);
 
-const mergedIn = (tickets: Ticket[]): number =>
-  tickets.filter(({ outcome }) => outcome === "merged").length;
+const isMerged = ({ outcome }: Ticket): boolean => outcome === "merged";
 
-function figureOf(name: NumberName, tickets: Ticket[]): Figure {
-  const values = tickets.map(({ numbers }) => numbers[name]).filter((value) => value !== null);
+function figureOf(
+  name: NumberName | TaskNumberName,
+  tickets: Ticket[],
+  valueOf: (ticket: Ticket) => number | null,
+): Figure {
+  const values = tickets.map(valueOf).filter((value) => value !== null);
   const isCost = name === "cost_usd";
-  const over = isCost ? mergedIn(tickets) : values.length;
+  const over = isCost ? tickets.filter(isMerged).length : values.length;
   const figure = over > 0 && values.length > 0 ? sum(values) / over : null;
   const isAtLeast = isCost && figure !== null && tickets.some(({ costComplete }) => !costComplete);
   return { figure, isAtLeast };
 }
 
+function taskNumbersOf(tickets: Ticket[]): TaskNumberView[] {
+  const shown = TASK_NUMBER_NAMES.filter((name) =>
+    tickets.some(({ tasks }) => TASK_NAMES.some((task) => tasks[task].numbers[name] !== null)),
+  );
+  return shown.map((name) => ({
+    name,
+    byTask: TASK_NAMES.map((task) => ({
+      task,
+      ...figureOf(name, tickets, ({ tasks }) => tasks[task].numbers[name]),
+    })),
+  }));
+}
+
+function totalsOf(tickets: Ticket[]): Totals {
+  const merged = tickets.filter(isMerged);
+  const costs = tickets.map(({ numbers }) => numbers.cost_usd).filter((cost) => cost !== null);
+  const isUnknown = tickets.length > 0 && costs.length === 0;
+  return {
+    merged: merged.length,
+    closed: tickets.length - merged.length,
+    stopsKnown: tickets.filter(({ numbers }) => numbers.stops !== null).length,
+    withoutHuman: merged.filter(({ numbers }) => numbers.stops === 0).length,
+    cost: {
+      figure: isUnknown ? null : sum(costs),
+      isAtLeast: !isUnknown && tickets.some(({ costComplete }) => !costComplete),
+    },
+  };
+}
+
+const weekOf = ({ finishedAt }: Ticket): number =>
+  Math.floor((Date.parse(finishedAt) - FIRST_MONDAY) / WEEK);
+
+function weeksOf(tickets: Ticket[]): Week[] {
+  const byWeek = Map.groupBy(tickets, weekOf);
+  const [first = 0, last = -1] = [tickets.at(0), tickets.at(-1)].map((ticket) =>
+    ticket ? weekOf(ticket) : undefined,
+  );
+  return Array.from({ length: last - first + 1 }, (_, index) => ({
+    monday: new Date((first + index) * WEEK + FIRST_MONDAY).toISOString().slice(0, 10),
+    ...totalsOf(byWeek.get(first + index) ?? []),
+  }));
+}
+
+function timeToMergeOf(tickets: Ticket[]): RangeView["timeToMerge"] {
+  const spent = tickets
+    .filter(isMerged)
+    .map(({ minutesSpent }) => minutesSpent)
+    .filter((minutes) => minutes !== null);
+  if (spent.length === 0) return null;
+  const averages = TIME_PARTS.map((part) => [
+    part,
+    sum(spent.map((minutes) => minutes[part])) / spent.length,
+  ]);
+  return { tickets: spent.length, averageMinutes: Object.fromEntries(averages) as TimeSpent };
+}
+
 export const showRange: ShowRange = ({ tickets: all }, { repo: picked, last }) => {
   const ofRepo = all.filter(({ repo }) => picked === "all" || repo === picked);
-  const tickets = last === "all" ? ofRepo : ofRepo.slice(Math.max(0, ofRepo.length - last));
-  const repos = [...new Set(tickets.map(({ repo }) => repo))].toSorted();
+  const start = last === "all" ? 0 : Math.max(0, ofRepo.length - last);
+  const tickets = ofRepo.slice(start);
+  const before = last === "all" ? [] : ofRepo.slice(Math.max(0, start - last), start);
   const shown = NUMBER_NAMES.filter((name) =>
     tickets.some(({ numbers }) => numbers[name] !== null),
   );
-  const merged = mergedIn(tickets);
   return {
-    merged,
-    closed: tickets.length - merged,
+    totals: totalsOf(tickets),
+    weeks: weeksOf(tickets),
     numbers: shown.map((name) => ({
       name,
-      ...figureOf(name, tickets),
-      byRepo: repos.map((repo) => {
-        const ofThisRepo = tickets.filter((ticket) => ticket.repo === repo);
-        return { repo, ...figureOf(name, ofThisRepo) };
-      }),
+      ...figureOf(name, tickets, ({ numbers }) => numbers[name]),
+      before: before.length > 0 ? figureOf(name, before, ({ numbers }) => numbers[name]) : null,
     })),
+    ticketsBefore: before.length,
+    taskNumbers: taskNumbersOf(tickets),
+    taskModels: TASK_NAMES.map((task) => ({
+      task,
+      models: [...new Set(tickets.flatMap(({ tasks }) => tasks[task].models))].toSorted(),
+    })),
+    timeToMerge: timeToMergeOf(tickets),
     tickets,
   };
 };

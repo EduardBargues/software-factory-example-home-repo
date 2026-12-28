@@ -1,74 +1,74 @@
-import type { NumberName } from "./records/interface.ts";
+import type { NumberName, TaskName, TaskNumberName, TimePart } from "./records/interface.ts";
 
-type Label = {
-  question: string;
-  unit: string;
-  column: string;
+export type Label = {
+  name: string;
   isPercentage: boolean;
+  isHigherBetter: boolean;
   format: (value: number) => string;
 };
 
-const decimal = (value: number): string => value.toLocaleString("en", { maximumFractionDigits: 1 });
+export const decimal = (value: number): string =>
+  value.toLocaleString("en", { maximumFractionDigits: 1 });
 const percentage = (value: number): string => `${decimal(value)}%`;
-const dollars = (value: number): string =>
+export const dollars = (value: number): string =>
   value.toLocaleString("en", { style: "currency", currency: "USD" });
 
 export const MISSING = "–";
 
+const count = (name: string): Label => ({
+  name,
+  isPercentage: false,
+  isHigherBetter: false,
+  format: decimal,
+});
+const score = (name: string): Label => ({
+  name,
+  isPercentage: true,
+  isHigherBetter: true,
+  format: percentage,
+});
+const cost = (name: string): Label => ({ ...count(name), format: dollars });
+
 export const LABELS: Record<NumberName, Label> = {
-  stops: {
-    question: "How often does a ticket stop for the human?",
-    unit: "stops per ticket",
-    column: "Stops",
-    isPercentage: false,
-    format: decimal,
-  },
-  coverage: {
-    question: "How much of the code do the tests run?",
-    unit: "coverage",
-    column: "Coverage",
-    isPercentage: true,
-    format: percentage,
-  },
-  mutation_score: {
-    question: "Would the tests notice if the code broke?",
-    unit: "mutation score, whole repo",
-    column: "Mutation score",
-    isPercentage: true,
-    format: percentage,
-  },
-  changed_mutation_score: {
-    question: "Would they notice in the lines a ticket changed?",
-    unit: "mutation score, changed lines",
-    column: "Changed lines",
-    isPercentage: true,
-    format: percentage,
-  },
-  failed_runs: {
-    question: "Does a run finish with a usable result?",
-    unit: "failed runs per ticket",
-    column: "Failed runs",
-    isPercentage: false,
-    format: decimal,
-  },
-  agent_minutes: {
-    question: "How long do agents work on a ticket?",
-    unit: "agent minutes per ticket",
-    column: "Agent minutes",
-    isPercentage: false,
-    format: decimal,
-  },
-  cost_usd: {
-    question: "What does a merged ticket cost?",
-    unit: "per merged ticket",
-    column: "Cost",
-    isPercentage: false,
-    format: dollars,
-  },
+  stops: count("Stops per ticket"),
+  coverage: score("Coverage"),
+  mutation_score: score("Mutation score, whole repo"),
+  changed_mutation_score: score("Mutation score, changed lines"),
+  failed_runs: count("Failed runs per ticket"),
+  agent_minutes: count("Agent minutes per ticket"),
+  cost_usd: cost("Cost per merged ticket"),
 };
 
-export const written = (name: NumberName, value: number | null, isAtLeast = false): string =>
-  value === null ? MISSING : `${isAtLeast ? "≥ " : ""}${LABELS[name].format(value)}`;
+export const TASKS: TaskName[] = ["explore", "implement", "review", "retro"];
+
+export const TASK_LABELS: Record<TaskNumberName, Label> = {
+  cost_usd: cost("Cost per merged ticket"),
+  agent_minutes: count("Agent minutes per ticket"),
+  runs: count("Runs per ticket"),
+  failed_runs: count("Failed runs per ticket"),
+  stops: count("Stops per ticket"),
+};
+
+export const TIME_LABELS: Record<TimePart, string> = {
+  before_start: "Before the first run",
+  working: "Agents working",
+  waiting_for_human: "Waiting for a person",
+  between_runs: "Between runs",
+};
+
+export const written = ({ format }: Label, value: number | null, isAtLeast = false): string =>
+  value === null ? MISSING : `${isAtLeast ? "≥ " : ""}${format(value)}`;
+
+export const counted = (amount: number, noun: string): string =>
+  `${amount} ${noun}${amount === 1 ? "" : "s"}`;
+
+export function duration(minutes: number): string {
+  const whole = Math.round(minutes);
+  const [days, hours, rest] = [Math.floor(whole / 1440), Math.floor(whole / 60) % 24, whole % 60];
+  if (days > 0) return `${days} d ${hours} h`;
+  if (hours > 0) return `${hours} h ${rest} min`;
+  return whole === 0 && minutes > 0 ? "< 1 min" : `${rest} min`;
+}
 
 export const dateOf = (finishedAt: string): string =>
   new Date(finishedAt).toLocaleDateString("en", {

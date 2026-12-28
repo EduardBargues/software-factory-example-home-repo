@@ -16,7 +16,7 @@ import type { FakeRepo } from "../fakes/github-repo.ts";
 
 type Task = keyof TicketRecord["tasks"];
 
-type FinishedCycle = { ticket?: number; pr?: number; at?: string };
+type FinishedCycle = { ticket?: number; pr?: number; opened?: string; at?: string };
 
 type TokenCounts = [input: number, output: number, cacheRead: number, cacheCreation: number];
 
@@ -179,6 +179,7 @@ const recordFor = (pr: number): Omit<TicketRecord, "tasks"> => ({
   coverage: null,
   mutation_score: null,
   changed_mutation_score: null,
+  elapsed_minutes: null,
 });
 
 const storedRecords = ({ repo }: Scenario): TicketRecord[] => {
@@ -212,11 +213,17 @@ export const given = {
 
   another_merged_pr(
     scenario: Scenario,
-    { ticket = 7, pr = 9, at = "2026-12-27T11:46:13Z" }: FinishedCycle,
+    { ticket = 7, pr = 9, opened, at = "2026-12-27T11:46:13Z" }: FinishedCycle,
   ): void {
     Object.assign(scenario, { ticket, pr });
     scenario.github.issues.push(
-      newIssue({ repo: REPO, number: ticket, title: "Poll each repo once", state: "closed" }),
+      newIssue({
+        repo: REPO,
+        number: ticket,
+        title: "Poll each repo once",
+        state: "closed",
+        ...(opened && { createdAt: opened }),
+      }),
     );
     scenario.repo.pulls.push({
       number: pr,
@@ -360,9 +367,12 @@ export const when = {
 };
 
 export const outcome = {
-  the_recording_ended_with({ recording }: Scenario, totals: Omit<TicketRecord, "tasks">): void {
+  the_recording_ended_with(
+    { recording }: Scenario,
+    totals: Omit<TicketRecord, "tasks" | "elapsed_minutes">,
+  ): void {
     assert.ok(recording?.result === "recorded", JSON.stringify(recording));
-    const { tasks: _, ...recorded } = recording.record;
+    const { tasks: _, elapsed_minutes: __, ...recorded } = recording.record;
     assert.deepEqual(recorded, totals);
   },
 
@@ -386,6 +396,18 @@ export const outcome = {
     const { tasks } = recording.record;
     const failed = Object.entries(tasks).map(([task, { failed_runs }]) => [task, failed_runs]);
     assert.deepEqual(Object.fromEntries(failed), expected);
+  },
+
+  the_time_was_spent({ recording }: Scenario, expected: TicketRecord["elapsed_minutes"]): void {
+    assert.ok(recording?.result === "recorded", JSON.stringify(recording));
+    assert.deepEqual(recording.record.elapsed_minutes, expected);
+  },
+
+  the_tasks_stopped({ recording }: Scenario, expected: Record<Task, number>): void {
+    assert.ok(recording?.result === "recorded", JSON.stringify(recording));
+    const { tasks } = recording.record;
+    const stopped = Object.entries(tasks).map(([task, { stops }]) => [task, stops]);
+    assert.deepEqual(Object.fromEntries(stopped), expected);
   },
 
   the_record_said({ recording }: Scenario, expected: Partial<TicketRecord>): void {

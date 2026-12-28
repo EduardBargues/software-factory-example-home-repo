@@ -1,14 +1,16 @@
-import type { NumberName, Ticket } from "./records/interface.ts";
-import { LABELS, dateOf, nameOf, written } from "./labels.ts";
+import type { Week } from "./records/interface.ts";
 
 type Point = { x: number; y: number };
 
+export type WeekBar = { value: number | null; label: string };
+
+export type Part = { series: string; amount: number; about: string };
+
 const WIDTH = 360;
-const HEIGHT = 150;
-const LEFT = 48;
-const RIGHT = WIDTH - 10;
-const TOP = 12;
-const BOTTOM = HEIGHT - 24;
+const HEIGHT = 170;
+const TOP = 18;
+const BOTTOM = HEIGHT - 22;
+const MOST_LABELS = 10;
 
 function svg(name: string, attributes: Record<string, string | number>, text = ""): SVGElement {
   const element = document.createElementNS("http://www.w3.org/2000/svg", name);
@@ -17,12 +19,8 @@ function svg(name: string, attributes: Record<string, string | number>, text = "
   return element;
 }
 
-function scaleOf(name: NumberName, values: number[]): { low: number; high: number } {
-  if (LABELS[name].isPercentage) {
-    return { low: Math.min(90, Math.floor(Math.min(...values) / 10) * 10), high: 100 };
-  }
-  return { low: 0, high: Math.max(...values) || 1 };
-}
+const drawing = (name: string, width: number, height: number, about: string): SVGElement =>
+  svg("svg", { viewBox: `0 0 ${width} ${height}`, class: name, role: "img", "aria-label": about });
 
 function unbrokenLines(points: (Point | null)[]): Point[][] {
   const lines: Point[][] = [[]];
@@ -30,58 +28,83 @@ function unbrokenLines(points: (Point | null)[]): Point[][] {
     if (point) lines.at(-1)?.push(point);
     else lines.push([]);
   }
-  return lines.filter(({ length }) => length > 1);
+  return lines.filter(({ length }) => length > 0);
 }
 
-function dot(name: NumberName, ticket: Ticket, { x, y }: Point): SVGElement {
-  const circle = svg("circle", { cx: x, cy: y, r: 3.5, class: ticket.outcome });
-  const value = written(name, ticket.numbers[name], name === "cost_usd" && !ticket.costComplete);
-  const about = `${nameOf(ticket.repo)} #${ticket.ticket}, ${dateOf(ticket.finishedAt)}`;
-  circle.append(svg("title", {}, `${about}: ${value}`));
-  return circle;
-}
-
-export function chartOf(
-  name: NumberName,
-  tickets: Ticket[],
-  seriesOf: (repo: string) => string,
-): SVGElement {
-  const values = tickets.map(({ numbers }) => numbers[name]).filter((value) => value !== null);
-  const { low, high } = scaleOf(name, values);
-  const step = (RIGHT - LEFT - 12) / Math.max(1, tickets.length - 1);
-  const pointOf = (ticket: Ticket, index: number): Point | null => {
-    const value = ticket.numbers[name];
+export function trendOf(values: (number | null)[], about: string): SVGElement {
+  const [width, height, edge] = [160, 32, 4];
+  const known = values.filter((value) => value !== null);
+  const [low, high] = [Math.min(...known), Math.max(...known)];
+  const step = (width - 2 * edge) / Math.max(1, values.length - 1);
+  const points = values.map((value, index) => {
     if (value === null) return null;
-    const x = tickets.length === 1 ? (LEFT + RIGHT) / 2 : LEFT + 6 + index * step;
-    return { x, y: BOTTOM - ((value - low) / (high - low)) * (BOTTOM - TOP) };
-  };
-  const placed = tickets.map((ticket, index) => ({ ticket, point: pointOf(ticket, index) }));
+    const share = high === low ? 0.5 : (value - low) / (high - low);
+    return { x: edge + index * step, y: height - edge - share * (height - 2 * edge) };
+  });
+  const trend = drawing("trend series-0", width, height, about);
+  for (const line of unbrokenLines(points)) {
+    const [only] = line;
+    if (line.length === 1 && only) trend.append(svg("circle", { cx: only.x, cy: only.y, r: 2.5 }));
+    else trend.append(svg("polyline", { points: line.map(({ x, y }) => `${x},${y}`).join(" ") }));
+  }
+  return trend;
+}
 
-  const label = `${LABELS[name].question} One point per ticket; the table below has the values.`;
-  const chart = svg("svg", { viewBox: `0 0 ${WIDTH} ${HEIGHT}`, role: "img", "aria-label": label });
-  for (const [value, y] of [
-    [high, TOP],
-    [low, BOTTOM],
-  ] as const) {
-    chart.append(
-      svg("line", { x1: LEFT, x2: RIGHT, y1: y, y2: y, class: "grid" }),
-      svg("text", { x: LEFT - 6, y: y + 4, "text-anchor": "end" }, LABELS[name].format(value)),
-    );
-  }
-  const [first, last] = [tickets.at(0), tickets.at(-1)];
-  if (first) chart.append(svg("text", { x: LEFT, y: HEIGHT - 6 }, dateOf(first.finishedAt)));
-  if (last && last !== first) {
-    const at = { x: RIGHT, y: HEIGHT - 6, "text-anchor": "end" };
-    chart.append(svg("text", at, dateOf(last.finishedAt)));
-  }
-  for (const repo of new Set(tickets.map((ticket) => ticket.repo))) {
-    const ofRepo = placed.filter(({ ticket }) => ticket.repo === repo);
-    const series = svg("g", { class: seriesOf(repo) });
-    for (const line of unbrokenLines(ofRepo.map(({ point }) => point))) {
-      series.append(svg("polyline", { points: line.map(({ x, y }) => `${x},${y}`).join(" ") }));
+const shortDate = (day: string): string =>
+  new Date(day).toLocaleDateString("en", { day: "numeric", month: "short", timeZone: "UTC" });
+
+export function weeklyBars(
+  weeks: Week[],
+  series: string,
+  about: string,
+  barOf: (week: Week) => WeekBar,
+  top?: number,
+): SVGElement {
+  const bars = weeks.map((week) => ({ ...barOf(week), monday: week.monday }));
+  const high = top ?? (Math.max(...bars.map(({ value }) => value ?? 0)) || 1);
+  const step = WIDTH / Math.max(4, bars.length);
+  const chart = drawing(series, WIDTH, HEIGHT, `${about} One bar per week.`);
+  chart.append(svg("line", { x1: 0, x2: WIDTH, y1: BOTTOM, y2: BOTTOM, class: "grid" }));
+  const labelEvery = Math.ceil(bars.length / 6);
+  for (const [index, { value, label, monday }] of bars.entries()) {
+    const middle = (index + 0.5) * step;
+    const at = { x: middle, "text-anchor": "middle" };
+    const height = ((value ?? 0) / high) * (BOTTOM - TOP);
+    const width = Math.min(48, step * 0.75);
+    const bar = svg("rect", { x: middle - width / 2, y: BOTTOM - height, width, height });
+    bar.append(svg("title", {}, `Week of ${shortDate(monday)}: ${label}`));
+    chart.append(bar);
+    if (bars.length <= MOST_LABELS) {
+      chart.append(svg("text", { ...at, y: BOTTOM - height - 5 }, label));
     }
-    for (const { ticket, point } of ofRepo) if (point) series.append(dot(name, ticket, point));
-    chart.append(series);
+    if (index % labelEvery === 0) {
+      chart.append(svg("text", { ...at, y: HEIGHT - 6 }, shortDate(monday)));
+    }
   }
   return chart;
+}
+
+export function splitBar(parts: Part[], about: string): SVGElement {
+  const total = parts.reduce((sum, { amount }) => sum + amount, 0) || 1;
+  const chart = drawing("split", WIDTH, 28, about);
+  let x = 0;
+  for (const { series, amount, about: title } of parts) {
+    const width = (amount / total) * WIDTH;
+    const part = svg("rect", { x, y: 0, width, height: 28, class: series });
+    part.append(svg("title", {}, title));
+    chart.append(part);
+    x += width;
+  }
+  return chart;
+}
+
+export function shareBar(share: number, series: string): SVGElement {
+  const bar = svg("svg", {
+    viewBox: "0 0 100 6",
+    preserveAspectRatio: "none",
+    class: `share ${series}`,
+    "aria-hidden": "true",
+  });
+  bar.append(svg("rect", { x: 0, y: 0, width: share * 100, height: 6 }));
+  return bar;
 }
