@@ -20,7 +20,7 @@ Call the Skill tool with "pr" and check the change against its list of **one-way
 
 When it holds one, a human approves it before you build. For an interface, first follow the `codebase-design` skill's DESIGN-AN-INTERFACE.md.
 
-- **By hand**: call the Skill tool with "show-me" and show only the one-way door. For an interface, that is its types and its "when / feedback" table; for anything else, what becomes hard to undo and who it affects. Ask for a yes, a no or feedback, and build only after a yes.
+- **By hand**: call the Skill tool with "show-me" and follow its "Approving a one-way door". Ask for a yes, a no or feedback, and build only after a yes.
 - **In the factory**: build what the ticket records as approved. When it records nothing for this one-way door, take the strictest choice and mark the door "not approved" in the PR body, so the PR waits for a human.
 
 Ask again when building shows that an approved one-way door has to change, or uncovers another one.

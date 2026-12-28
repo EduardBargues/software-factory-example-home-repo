@@ -120,6 +120,18 @@ function expandSkill(command: string): string {
 Bash(open path/to/show-me-{description}.html)
 ```
 
+### Approving a one-way door
+
+The user knows the goal, not where the pieces live. Orient them first, then ask. Show three things, in this order:
+
+1. **The map**: a Mermaid flowchart of the whole system around the change, not only the part that changes. Include each repo, GitHub workflow, **deep module**, **interface**, **consumer** and data store involved, grouped by where it lives. Give each kind its own colour, dash what is new, and label the arrows with what crosses them.
+2. **The interaction**: a Mermaid sequence diagram of the main path, from the person or event that starts it, through the consumer and the interface, to the dependencies.
+3. **The decision**: exactly what a yes covers. For an interface, its types and its "when / feedback" table; for anything else, what becomes hard to undo and who it affects.
+
+The terminal shows Mermaid as source, so draw both diagrams in a copy of [map-template.html](map-template.html), outside the repo. Take every name from the code or the workflow file. Render the page, look at it, and open it once both diagrams draw without an error. In the reply, put a plain-text version of the map, one line each on where the code lives, who calls the interface and what triggers it, then the decision and the question.
+
+Done when the page is open, and the reply alone tells the user where the interface lives, who calls it and what a yes covers.
+
 ### guidance
 
 Place each visual next to the short text it supports. Keep only the calls, files, props, states, and boundaries needed to answer the user's current question or the options to resolve the current discussion point.

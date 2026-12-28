@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>TITLE: the moving pieces</title>
+    <style>
+      :root { color-scheme: light; }
+      body { max-width: 1750px; margin: 0 auto; padding: 24px 16px; background: #f6f7f9; color: #1c2127; font: 16px/1.5 system-ui, sans-serif; }
+      .diagram { padding: 16px; overflow-x: auto; border: 1px solid #d9dde2; border-radius: 10px; background: #fff; }
+      .key span { display: inline-block; margin: 0 8px 6px 0; padding: 2px 10px; border: 2px solid; border-radius: 6px; }
+      .consumer { background: #e2f4ee; border-color: #0f8062 !important; }
+      .interface { background: #ffe3cc; border-color: #c2570c !important; }
+      .behind { background: #e3edfb; border-color: #1f6fc9 !important; }
+      .data { background: #fff6d6; border-color: #a67600 !important; }
+      .new { border-color: #1c2127 !important; border-style: dashed !important; }
+    </style>
+  </head>
+  <body>
+    <h1>TITLE: the moving pieces</h1>
+    <p class="key">
+      <span class="consumer">consumer (calls an interface)</span>
+      <span class="interface">interface</span>
+      <span class="behind">code behind it</span>
+      <span class="data">data</span>
+      <span class="new">dashed: new</span>
+    </p>
+
+    <h2>1. The whole system</h2>
+    <p>ONE SENTENCE: how the parts connect.</p>
+    <div class="diagram"><pre class="mermaid">
+flowchart TB
+  start(["What starts it"])
+  subgraph child["CHILD REPO: name"]
+    caller["workflow.yml"]
+    file[("data file")]
+  end
+  subgraph hub["HOME REPO"]
+    subgraph module["Deep module: folder/"]
+      entry["interface.ts<br/>operation()"] --> logic["logic.ts"]
+    end
+    root["cli.ts"] --> entry
+  end
+  start --> caller --> root
+  logic -->|"what crosses"| file
+  classDef consumer fill:#e2f4ee,stroke:#0f8062,stroke-width:2px
+  classDef iface fill:#ffe3cc,stroke:#c2570c,stroke-width:2px
+  classDef behind fill:#e3edfb,stroke:#1f6fc9,stroke-width:2px
+  classDef data fill:#fff6d6,stroke:#a67600,stroke-width:2px
+  class root consumer
+  class entry iface
+  class logic behind
+  class file data
+  style module stroke-dasharray:6 4,stroke:#1c2127,stroke-width:2px
+    </pre></div>
+
+    <h2>2. How the consumer uses the interface</h2>
+    <p>ONE SENTENCE: who calls it, when, and what it hides from them.</p>
+    <div class="diagram"><pre class="mermaid">
+sequenceDiagram
+  actor You
+  participant C as cli.ts (consumer)
+  participant I as interface.ts
+  participant D as dependency
+  You->>C: start it
+  C->>I: operation(input)
+  I->>D: what it reads or changes
+  D-->>I: answer
+  I-->>C: result
+  C-->>You: what you see
+    </pre></div>
+
+    <script type="module">
+      import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.17.2/dist/mermaid.esm.min.mjs";
+      mermaid.initialize({ startOnLoad: false, theme: "neutral" });
+      await mermaid.run();
+    </script>
+  </body>
+</html>
