@@ -126,8 +126,15 @@ def check_shape(interface: Path, files: dict[Path, ast.Module]) -> Iterator[str]
         )
 
 
+def is_plain_main_guard(statement: ast.stmt) -> bool:
+    match statement:
+        case ast.If(test=test, orelse=[]):
+            return ast.unparse(test) == "__name__ == '__main__'"
+    return False
+
+
 def check_entry_point(path: Path, tree: ast.Module) -> Iterator[str]:
-    guards = set(filter(is_main_guard, tree.body))
+    guards = set(filter(is_plain_main_guard, tree.body))
     lines = {
         node.lineno for node in ast.walk(tree) if isinstance(node, DECISIONS) and node not in guards
     }

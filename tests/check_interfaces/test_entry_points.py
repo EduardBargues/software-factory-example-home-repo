@@ -54,20 +54,23 @@ def test_when_an_entry_point_only_wires(scenario: Scenario, guard: str) -> None:
 
 
 @pytest.mark.parametrize(
-    ("text", "line"),
+    ("text", "lines"),
     [
-        ('if __name__ == "__main__":\n    if TOKEN:\n        run()\n', 2),
-        ('if __name__ == "__main__":\n    run()\nelif TOKEN:\n    stop()\n', 3),
-        ('if __name__ == "__main__" and TOKEN:\n    run()\n', 1),
-        ('def main():\n    if __name__ == "__main__":\n        run()\n', 2),
+        ('if __name__ == "__main__":\n    if TOKEN:\n        run()\n', (2,)),
+        ('if __name__ == "__main__":\n    run()\nelif TOKEN:\n    stop()\n', (1, 3)),
+        ('if __name__ == "__main__":\n    run()\nelse:\n    stop()\n', (1,)),
+        ('if __name__ != "__main__":\n    run()\n', (1,)),
+        ('if __name__ == "other":\n    run()\n', (1,)),
+        ('if __name__ == "__main__" and TOKEN:\n    run()\n', (1,)),
+        ('def main():\n    if __name__ == "__main__":\n        run()\n', (2,)),
     ],
 )
 def test_when_an_entry_point_adds_a_decision_to_its_guard(
-    scenario: Scenario, text: str, line: int
+    scenario: Scenario, text: str, lines: tuple[int, ...]
 ) -> None:
     given.a_repo(scenario, files={"pkg/__main__.py": text})
     when.the_check_runs(scenario)
-    then.it_reported_only(scenario, f"pkg/__main__.py:{line}: {DECISION}")
+    then.it_reported_only(scenario, *(f"pkg/__main__.py:{line}: {DECISION}" for line in lines))
 
 
 def test_when_an_entry_point_makes_several_decisions(scenario: Scenario) -> None:
