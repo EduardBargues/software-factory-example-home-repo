@@ -123,6 +123,27 @@ test("when GitHub times out on the open sub-issues, they are read again", async 
   then.the_sub_issues_were_filed(scenario, [], { recurred: [{ repo: "acme/shop", number: 50 }] });
 });
 
+test("when GitHub's list of open sub-issues is cut off once, it is read again and the match is seen before", async (t) => {
+  const scenario = given.a_report_to_file(t, "One catch, again.");
+  given.an_open_sub_issue(scenario, {
+    repo: "acme/shop",
+    number: 50,
+    title: "Lint bans bare except",
+  });
+  given.a_proposal(scenario, { title: "Lint bans bare except" });
+  given.githubs_list_is_cut_off(scenario, { times: 1 });
+  await when.the_report_is_filed(scenario);
+  then.the_sub_issues_were_filed(scenario, [], { recurred: [{ repo: "acme/shop", number: 50 }] });
+});
+
+test("when GitHub's list of open sub-issues is cut off every time, nothing is filed and the reason is given", async (t) => {
+  const scenario = given.a_report_to_file(t, "One catch.");
+  given.a_proposal(scenario, { title: "Lint bans bare except" });
+  given.githubs_list_is_cut_off(scenario, { times: 4 });
+  await when.the_report_is_filed(scenario);
+  then.nothing_was_filed(scenario, "GitHub's answer is unreadable");
+});
+
 test("when GitHub fails before it receives the comment, it is sent again", async (t) => {
   const scenario = given.a_report_to_file(t, "One catch, again.");
   given.an_open_sub_issue(scenario, {

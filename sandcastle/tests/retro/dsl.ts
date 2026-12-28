@@ -174,6 +174,10 @@ export const given = {
     github.failures = ["timeout"];
   },
 
+  githubs_list_is_cut_off({ github }: FilingScenario, { times }: { times: number }): void {
+    github.failures = Array.from({ length: times }, () => "answer-cut-off");
+  },
+
   github_is_unreachable_for_the_comment({ github }: FilingScenario): void {
     github.failures = [null, null, "unreachable"];
   },
