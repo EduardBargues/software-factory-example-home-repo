@@ -10,7 +10,7 @@ def changed_coverage(repo: Path, base: str) -> float | None:
     with tempfile.TemporaryDirectory() as folder:
         covered = Path(folder) / "coverage.xml"
         report = Path(folder) / "changed.json"
-        _run(repo, "pytest", "--cov-fail-under=0", f"--cov-report=xml:{covered}")
+        _run(repo, "pytest", f"--cov-report=xml:{covered}")
         _run(
             repo,
             "diff_cover.diff_cover_tool",

@@ -31,6 +31,22 @@ Coverage of changed lines: 96%
   ]);
 });
 
+test("the comment shows an answered gap with its reason and asks for nothing", async (t) => {
+  const pr = anOpenPr(t, "**Left:** `src/git.py:15` — rewords a log: harmless  ");
+  await pr.check(gradedWith([gap("src/git.py", 15)], 9));
+  assert.deepEqual(pr.comments, [
+    `<!-- test-gaps -->
+**Tests graded: 1 gap left, all answered**
+
+- \`src/git.py:15\` rewords a log: harmless
+
+Score of changed lines: 90% (9 of 10 mutants caught)
+Coverage of changed lines: 96%
+
+<sub>Commit abc1234</sub>`,
+  ]);
+});
+
 test("a gap no test runs says so", async (t) => {
   const pr = anOpenPr(t);
   await pr.check(gradedWith([{ ...gap("src/poll.py", 42), reached: false }]));
@@ -70,7 +86,7 @@ test("a comment too long for GitHub leaves the diffs out", async (t) => {
   await pr.check(gradedWith([gap("src/poll.py", 1, long), gap("src/poll.py", 2, long)]));
   const [comment = ""] = pr.comments;
   assert.ok(comment.length < 1000);
-  assert.match(comment, /`src\/poll\.py:2` needs a test or a reason/);
+  assert.match(comment, /`src\/poll\.py:2` needs a test or a reason\n\nScore/);
 });
 
 test("the result stands when the comment can't be posted", async (t) => {

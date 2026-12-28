@@ -1,4 +1,6 @@
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 from checks.python.grade_tests.interface import main
@@ -69,6 +71,24 @@ def test_the_coverage_is_of_the_changed_lines_only(scenario: Scenario) -> None:
     change(scenario, {str(PRICE): f"{TOTAL}\n\n{REFUND}"})
 
     assert graded(scenario)["coverage"] == 50.0
+
+
+def test_coverage_below_the_floor_is_still_given(scenario: Scenario) -> None:
+    shop_with(scenario, "assert total(100) == 105")
+    change(scenario, {str(PRICE): f"{TOTAL}\n\n{REFUND}{REFUND.replace('refund', 'undo')}"})
+
+    assert graded(scenario)["coverage"] == 50.0
+
+
+def test_only_the_grading_is_printed(scenario: Scenario) -> None:
+    shop_with(scenario, "assert total(100) > 100")
+    change(scenario, {str(PRICE): TAXED})
+
+    command = "from checks.python.grade_tests.interface import main; main([])"
+    done = subprocess.run([sys.executable, "-c", command], capture_output=True, check=True)
+
+    assert json.loads(done.stdout)["result"] == "graded"
+    assert done.stderr == b""
 
 
 def test_a_repo_that_does_not_measure_coverage_is_still_graded(scenario: Scenario) -> None:

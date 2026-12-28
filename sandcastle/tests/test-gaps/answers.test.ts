@@ -34,6 +34,15 @@ test("a reason after a code block and a hidden comment counts", async (t) => {
   assert.deepEqual(await pr.check(gradedWith([gap("src/poll.py", 42)])), PASSED);
 });
 
+test("reasons without bullets count, also after a line that mentions a # sign", async (t) => {
+  const pr = anOpenPr(
+    t,
+    `${LEFT}\n\`src/poll.py:41\` see # 12\n\`src/poll.py:42\` rewords a log\n\`src/poll.py:43\` rewords a log`,
+  );
+  const gaps = [41, 42, 43].map((line) => gap("src/poll.py", line));
+  assert.deepEqual(await pr.check(gradedWith(gaps)), PASSED);
+});
+
 test("several locations and a range share one reason", async (t) => {
   const pr = anOpenPr(
     t,
@@ -61,6 +70,7 @@ const NOT_REASONS: Record<string, string> = {
   "a location followed only by punctuation": `${LEFT}\`src/poll.py:42\`: ...`,
   "the file name without its path": `${LEFT}\`poll.py:42\` rewords a log`,
   "a line the gap moved away from": `${LEFT}\`src/poll.py:41\` rewords a log`,
+  "a location before any heading": "`src/poll.py:42` retries once more",
   "a location outside Left": "## Summary\n\n`src/poll.py:42` retries once more",
   "a location under the heading after Left": `${LEFT}none\n\n## Merge Danger\n\n\`src/poll.py:42\` retries`,
   "a location in a code block": `${LEFT}\n\`\`\`\n\`src/poll.py:42\` rewords a log\n\`\`\`\n`,
