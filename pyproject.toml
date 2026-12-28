@@ -75,6 +75,7 @@ addopts = "--cov=checks --cov-report=term-missing --cov-report=xml"
 
 [tool.coverage.run]
 branch = true
+omit = ["checks/**/__main__.py"]
 
 [tool.coverage.report]
 show_missing = true
