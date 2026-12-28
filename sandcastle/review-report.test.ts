@@ -201,6 +201,16 @@ test("a security problem left unfixed makes the verdict changes-required, shown 
   );
 });
 
+test("a cross-cutting security finding makes the verdict changes-required, without fixes and after other findings", () => {
+  const r = clean();
+  r.left.push({
+    kind: "security",
+    path: null,
+    note: "anyone who can comment gets a token that can push",
+  });
+  assert.equal(expectOk(verdictOf(r, false)).verdict, "changes-required");
+});
+
 test("with nothing blocking or unmet, fixes make the verdict fixed", () => {
   const r = clean();
   r.fixed = [{ path: "src/a.py", note: "renamed helper" }];

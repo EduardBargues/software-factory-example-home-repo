@@ -21,7 +21,10 @@ const shape = z
       .array(
         z.strictObject({
           path: repoPath.describe("A repo-relative file, optionally with a line range."),
-          note: text(300, "What you changed and committed."),
+          note: text(
+            300,
+            "What you changed and committed. For a security finding, start with Security: and say what an attacker needed and what they gained.",
+          ),
         }),
       )
       .max(10)
