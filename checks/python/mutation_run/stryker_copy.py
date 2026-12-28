@@ -10,6 +10,7 @@ from checks.python.mutation_run.broken_copy import (
     SURVIVED,
     Lines,
     Mutant,
+    Scope,
     Stopped,
     copy_working_files,
 )
@@ -54,7 +55,7 @@ class StrykerReport(TypedDict):
 
 
 def break_an_engine_copy(
-    repo: Path, files: list[str], lines: Lines | None
+    repo: Path, packages: Path, lines: Lines, scope: Scope
 ) -> list[Mutant] | Stopped:
     with TemporaryDirectory(prefix="mutation-run-") as scratch:
         copy = Path(scratch).resolve() / "repo"
@@ -62,7 +63,7 @@ def break_an_engine_copy(
         config = copy.with_name("stryker.json")
         copy_working_files(repo, copy)
         engine = copy / ENGINE
-        (engine / "node_modules").symlink_to(repo.resolve() / ENGINE / "node_modules")
+        (engine / "node_modules").symlink_to(packages)
         options = {
             "testRunner": "tap",
             "plugins": ["@stryker-mutator/tap-runner"],
@@ -70,7 +71,7 @@ def break_an_engine_copy(
                 "testFiles": ["**/*.test.ts"],
                 "nodeArgs": ["--test-reporter=tap", "-r", "{{hookFile}}", "{{testFile}}"],
             },
-            "mutate": [Path(file).relative_to(ENGINE).as_posix() for file in files],
+            "mutate": [Path(file).relative_to(ENGINE).as_posix() for file in lines],
             "inPlace": True,
             "tempDirName": str(copy.with_name("stryker")),
             "reporters": ["json"],
@@ -88,21 +89,22 @@ def break_an_engine_copy(
         )
         if run.returncode != 0:
             return Stopped("StrykerJS", run.stdout, by_the_tests=TESTS_FAILED in run.stdout)
-        return _mutants(json.loads(report.read_text(encoding="utf-8")), lines)
+        found = _mutants(json.loads(report.read_text(encoding="utf-8")), lines)
+        return [mutant for mutant in found if mutant.changed or scope != "changes"]
 
 
-def _mutants(report: StrykerReport, lines: Lines | None) -> list[Mutant]:
+def _mutants(report: StrykerReport, lines: Lines) -> list[Mutant]:
     found = [
         Mutant(
             file=str(ENGINE / name),
             line=mutant["location"]["start"]["line"],
             status=STATUSES[mutant["status"]],
             diff=_diff(str(ENGINE / name), mutated["source"], mutant),
+            changed=_breaks_a_change(mutant, lines[str(ENGINE / name)]),
         )
         for name, mutated in report["files"].items()
         for mutant in mutated["mutants"]
         if mutant["status"] in STATUSES
-        and (lines is None or _breaks_a_change(mutant, lines[str(ENGINE / name)]))
     ]
     return sorted(found, key=lambda mutant: (mutant.file, mutant.line, mutant.diff))
 

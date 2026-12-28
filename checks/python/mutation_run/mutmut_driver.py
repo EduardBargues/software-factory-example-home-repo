@@ -10,6 +10,7 @@ from mutmut.stats import status_by_exit_code
 from mutmut.utils.file_utils import walk_mutatable_files
 
 Lines = dict[str, list[int]]
+Found = tuple[SourceFileMutationData, str, int, bool]
 
 generate = mutmut.create_mutants
 
@@ -21,14 +22,16 @@ def mutated_files() -> Iterator[SourceFileMutationData]:
         yield data
 
 
-def mutants(wanted: Lines | None) -> list[tuple[SourceFileMutationData, str, int]]:
+def mutants(wanted: Lines | None, scope: str) -> list[Found]:
     found = []
     for data in mutated_files():
         for name in data.exit_code_by_key:
             span = data.source_span_by_key.get(name)
             first, last = (span.start_line, span.end_line) if span else (1, 1)
-            if wanted is None or any(first <= line <= last for line in wanted[str(data.path)]):
-                found.append((data, name, first))
+            lines = wanted[str(data.path)] if wanted else []
+            changed = any(first <= line <= last for line in lines)
+            if changed or scope != "changes":
+                found.append((data, name, first, changed))
     return found
 
 
@@ -37,26 +40,27 @@ def status_of(data: SourceFileMutationData, name: str) -> str:
     return "no tests" if exit_code is None else status_by_exit_code[exit_code]
 
 
-def write_report(wanted: Lines | None, report: Path) -> None:
+def write_report(wanted: Lines | None, scope: str, report: Path) -> None:
     entries = [
         {
             "file": str(data.path),
             "line": line,
             "status": status_of(data, name),
             "diff": get_diff_for_mutant(name, path=data.path),
+            "changed": changed,
         }
-        for data, name, line in mutants(wanted)
+        for data, name, line, changed in mutants(wanted, scope)
     ]
     report.write_text(json.dumps(entries), encoding="utf-8")
 
 
-def main(wanted_file: str, report_file: str) -> None:
+def main(wanted_file: str, scope: str, report_file: str) -> None:
     wanted: Lines | None = json.loads(Path(wanted_file).read_text(encoding="utf-8"))
     selected: list[str] = []
 
     def generate_and_select(max_children: int) -> mutmut.MutantGenerationStats:
         stats = generate(max_children)
-        selected.extend(name for _, name, _ in mutants(wanted))
+        selected.extend(name for _, name, _, _ in mutants(wanted, scope))
         if not selected:
             raise SystemExit(0)
         return stats
@@ -65,7 +69,7 @@ def main(wanted_file: str, report_file: str) -> None:
     try:
         mutmut._run(selected, None)
     finally:
-        write_report(wanted, Path(report_file))
+        write_report(wanted, scope, Path(report_file))
 
 
 if __name__ == "__main__":

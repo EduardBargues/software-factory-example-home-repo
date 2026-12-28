@@ -13,6 +13,23 @@ def changed_lines(repo: Path, base: str) -> Lines:
     return _edited(repo, base) | _untracked(repo)
 
 
+def earlier_paths(repo: Path, base: str) -> dict[str, str]:
+    listed = git(
+        *("diff", "--name-status", "-z", "--find-renames", "--relative", "--no-ext-diff"),
+        *(base, "--", *CODE),
+        cwd=repo,
+    ).stdout
+    fields = iter(listed.split("\0")[:-1])
+    paths: dict[str, str] = {}
+    for status in fields:
+        earlier = next(fields)
+        if status.startswith("R"):
+            paths[next(fields)] = earlier
+        elif status != "A":
+            paths[earlier] = earlier
+    return paths
+
+
 def _edited(repo: Path, base: str) -> Lines:
     diff = git(
         *("-c", "core.quotePath=false", "diff", "--unified=0", "--find-renames", "--relative"),

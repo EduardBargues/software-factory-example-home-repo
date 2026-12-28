@@ -1,10 +1,12 @@
-from tests.mutation_run.dsl import given, then, when
+from tests.mutation_run.dsl import REFUND, STOCK, given, then, when
 from tests.workdir import Scenario
 
 ONE_SURVIVOR = """\
 Mutation score: 50% (1 of 2 mutants caught)
 
-src/shop/price.py:2 no test caught this
+src/shop/price.py: 50% (1 of 2), before the change 50% (1 of 2)
+
+src/shop/price.py:2 no test caught this (new)
 --- src/shop/price.py
 +++ src/shop/price.py
 @@ -1,2 +1,2 @@
@@ -15,7 +17,9 @@ src/shop/price.py:2 no test caught this
 NEVER_RUN = """\
 Mutation score: 0% (0 of 2 mutants caught)
 
-src/shop/price.py:2 no test runs this
+src/shop/price.py: 0% (0 of 2), before the change 0% (0 of 2)
+
+src/shop/price.py:2 no test runs this (new)
 --- src/shop/price.py
 +++ src/shop/price.py
 @@ -1,2 +1,2 @@
@@ -23,7 +27,7 @@ src/shop/price.py:2 no test runs this
 -    return price + 21
 +    return price - 21
 
-src/shop/price.py:2 no test runs this
+src/shop/price.py:2 no test runs this (new)
 --- src/shop/price.py
 +++ src/shop/price.py
 @@ -1,2 +1,2 @@
@@ -32,9 +36,21 @@ src/shop/price.py:2 no test runs this
 +    return price + 22
 """
 BOTH_LANGUAGES = """\
-Mutation score: 0% (0 of 3 mutants caught)
+Mutation score: 0% (0 of 4 mutants caught)
 
-sandcastle/price.ts:2 no test caught this
+sandcastle/price.ts: 0% (0 of 2), before the change 0% (0 of 2)
+src/shop/price.py: 0% (0 of 2), before the change 0% (0 of 2)
+
+sandcastle/price.ts:1 no test caught this (old)
+--- sandcastle/price.ts
++++ sandcastle/price.ts
+@@ -1,3 +1 @@
+-export function total(price: number): number {
+-  return price + 21;
+-}
++export function total(price: number): number {}
+
+sandcastle/price.ts:2 no test caught this (new)
 --- sandcastle/price.ts
 +++ sandcastle/price.ts
 @@ -1,3 +1,3 @@
@@ -43,7 +59,7 @@ sandcastle/price.ts:2 no test caught this
 +  return price - 21;
  }
 
-src/shop/price.py:2 no test caught this
+src/shop/price.py:2 no test caught this (new)
 --- src/shop/price.py
 +++ src/shop/price.py
 @@ -1,2 +1,2 @@
@@ -51,7 +67,7 @@ src/shop/price.py:2 no test caught this
 -    return price + 21
 +    return price - 21
 
-src/shop/price.py:2 no test caught this
+src/shop/price.py:2 no test caught this (new)
 --- src/shop/price.py
 +++ src/shop/price.py
 @@ -1,2 +1,2 @@
@@ -75,7 +91,7 @@ def test_when_no_test_runs_the_mutants(scenario: Scenario) -> None:
 
 def test_when_no_mutant_survives(scenario: Scenario) -> None:
     given.a_changed_line_every_test_checks(scenario)
-    when.the_command_runs(scenario)
+    when.the_command_runs(scenario, "--changed-lines")
     then.it_printed(scenario, "Mutation score: 100% (2 of 2 mutants caught)\n")
 
 
@@ -112,3 +128,32 @@ def test_when_the_engine_run_fails(scenario: Scenario) -> None:
     then.it_exited_with_an_error(
         scenario, saying=["Mutation run failed: StrykerJS failed\n", "Cannot find module"]
     )
+
+
+def test_the_whole_repo_report_marks_no_gap_as_new_or_old(scenario: Scenario) -> None:
+    given.an_unchanged_line_no_test_checks(scenario)
+    when.the_command_runs(scenario, "--all")
+    assert "src/shop/price.py:6 no test caught this\n" in scenario.outcome.output
+
+
+def test_the_report_says_which_file_the_branch_added(scenario: Scenario) -> None:
+    given.an_untracked_file_no_test_runs(scenario)
+    when.the_command_runs(scenario)
+    assert (
+        "\n\nsrc/shop/stock.py: 0% (0 of 2), no earlier score: the branch added it\n\n"
+        "src/shop/stock.py:2 no test runs this (new)\n"
+    ) in scenario.outcome.output
+    assert "No earlier score" not in scenario.outcome.output
+
+
+def test_the_report_shows_once_why_the_earlier_run_failed(scenario: Scenario) -> None:
+    scenario.write({str(STOCK): REFUND})
+    given.a_changed_line_every_test_checks(scenario)
+    STOCK.write_text(REFUND.replace("21", "22"), encoding="utf-8")
+    when.the_command_runs(scenario)
+    output = scenario.outcome.output
+    assert scenario.outcome.code == 0
+    assert "price.py: 100% (2 of 2), no earlier score: the earlier tests fail\n" in output
+    assert "stock.py: 0% (0 of 2), no earlier score: the earlier tests fail\n" in output
+    assert output.count("\n\nNo earlier score: the earlier tests fail\n") == 1
+    assert output.count("AssertionError: assert 105 == 121") == 1
