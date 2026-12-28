@@ -36,7 +36,9 @@ Each part below is a field of the explore report schema; use these names exactly
 - **`request`** — the ask in one or two sentences.
 - **`where`** — up to 10 entries, each a repo-relative `path` (optionally `:10-20`) and a `note` on what would change there.
 - **`blast_radius`** — `blast_radius.level` (`small`, `medium` or `large`): how far a change reaches. `blast_radius.note` says why.
-- **`door`** — `door.type`: `two-way` (cheap to revert) or `one-way` (hard to reverse: data, public interfaces, published artefacts). `door.note` says why.
+- **`door`** — `door.type`: `two-way` (cheap to revert) or `one-way` (creates or changes a **deep module**'s interface, breaks a consumer outside the repo, or is hard to reverse in another way: data, published artefacts). `door.note` says why; for `one-way`, it names every one-way door and says whether each is approved.
+
+  A one-way door is **approved** when the ticket's body holds an `## Approved design` section for it, saying who approved it and when, with the design under it. The design has to cover what the ticket now asks for. Any other wording, such as a proposed or settled design, leaves it unapproved. Each unapproved one-way door is an entry in `risks`: its name and what the owner has to decide.
 - **`size`** — state the behaviour as ONE user-facing verb. First propose the smallest sensible split; keep it one PR only if every piece would be too trivial to stand alone. `size.prs` is the number of PRs that split needs; `size.note` holds the verb, and the split when `size.prs` > 1. Too-big signals:
   - a sequence in the title or what-to-build: "and", "+", "→", "then", "/", verbs joined by commas;
   - it stands up a new long-lived mechanism (thread, daemon, scheduler, queue) AND uses it;
@@ -45,11 +47,11 @@ Each part below is a field of the explore report schema; use these names exactly
 
   When too big, put the proposed split, with its blocking edges, in `risks`.
 - **`readiness`** — `readiness.ready` is true only when the ticket meets the ticket-quality bar: a clear user-facing *what to build*, verifiable acceptance criteria, out-of-scope named, settled decisions where they matter, glossary terms, and no stale file paths. Otherwise list each missing piece in `readiness.gaps` (at least one, at most 5). A thin or ambiguous ticket is not ready: it needs a human to grill it into shape, not your guess.
-- **`risks`** — up to 5 things a human must settle before implement starts: an open question, a cost to accept. Empty when there are none. A note that needs no decision (a side effect to expect, something to check after the change) goes in `blast_radius.note` or `door.note`.
+- **`risks`** — up to 5 things a human must settle before implement starts: an open question, a cost to accept. Empty when there are none. A note that needs no decision (a side effect to expect, something to check after the change, an approved one-way door) goes in `blast_radius.note` or `door.note`.
 - **`duplicates`** — up to 5 tickets this one likely duplicates, from step 3, each a `ticket` reference (`#12`) and a `reason` naming the shared root cause; empty when none. You never close a ticket or mark it as a duplicate: a human does that after confirming.
 - **`verdict`** — `verdict.value` is one of:
-  - `easy-call`: well-scoped, ready, ONE small PR, low risk, two-way door. Requires `readiness.ready` true and `risks` empty.
-  - `needs-a-human`: judgment, ambiguity, security sensitivity, not ready, a decision left in `risks`, too big (the split is in `risks`), or a likely duplicate (any entry in `duplicates`).
+  - `easy-call`: well-scoped, ready, ONE small PR, low risk, and a two-way door or only approved one-way doors. An approved one-way door is settled: on its own it is no reason for `needs-a-human`. Requires `readiness.ready` true and `risks` empty.
+  - `needs-a-human`: judgment, ambiguity, security sensitivity, not ready, an unapproved one-way door or another decision left in `risks`, too big (the split is in `risks`), or a likely duplicate (any entry in `duplicates`).
   - `blocked`: missing information or a hard blocker, such as a prerequisite that hasn't landed.
 
   `verdict.reason` says why; for `blocked`, what is needed.
