@@ -7,6 +7,8 @@ const gap = z.object({
   reached: z.boolean(),
 });
 
+const reason = z.string().regex(/\S/);
+
 const grading = z.discriminatedUnion("result", [
   z.object({
     result: z.literal("graded"),
@@ -15,13 +17,18 @@ const grading = z.discriminatedUnion("result", [
     coverage: z.number().nullable(),
     gaps: z.array(gap),
   }),
-  z.object({ result: z.literal("nothing-to-grade"), commit: z.string(), reason: z.string() }),
-  z.object({ result: z.literal("skipped"), commit: z.string(), reason: z.string() }),
+  z.object({ result: z.literal("nothing-to-grade"), commit: z.string(), reason }),
+  z.object({ result: z.literal("skipped"), commit: z.string(), reason }),
 ]);
 
 export type Gap = z.infer<typeof gap>;
 
 export type Grading = z.infer<typeof grading>;
+
+export type Graded = Extract<Grading, { result: "graded" }>;
+
+export const scoreOf = ({ caught, gaps }: Graded): number =>
+  Math.floor((caught * 100) / (caught + gaps.length));
 
 export function gradingOf(commit: string, text: string | null): Grading {
   const skipped = (reason: string): Grading => ({ result: "skipped", commit, reason });

@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { homedir, tmpdir } from "node:os";
 import { firstLineOf, messageOf, preservedWorktreeOf } from "./errors.ts";
 import { gh } from "./gh.ts";
+import { readTestGrading } from "./interface.ts";
 import { localAgent, settingsOrExit } from "./local-agent.ts";
 import { recordRunOnExit, repoOf } from "./run-summary.ts";
 import {
@@ -251,10 +252,12 @@ if (refusal) {
   process.exit(1);
 }
 
+const grading = await readTestGrading({ repo: repoOf(prUrl), commit: headSha }, { github: fetch });
 const report = buildReviewReport(result.stdout ?? "", {
   repoRoot: REPO_ROOT,
   home: homedir(),
   fixesMade,
+  grading,
 });
 if (!report.ok) {
   console.error(

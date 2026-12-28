@@ -185,7 +185,7 @@ export function fakeGithub(
     },
     async fetch(input, init) {
       const { pathname, searchParams } = new URL(String(input));
-      const [, , kind, name = ""] = REPO_PATH.exec(pathname) ?? [];
+      const [, askedRepo, kind, name = ""] = REPO_PATH.exec(pathname) ?? [];
       const [, commentRepo, commentId] = COMMENT_PATH.exec(pathname) ?? [];
       const [, repo = commentRepo ?? "", number, rest = ""] = ISSUES_PATH.exec(pathname) ?? [];
       const [, label = ""] = LABEL_PATH.exec(rest) ?? [];
@@ -211,6 +211,9 @@ export function fakeGithub(
       const answered = cycle && cycleAnswer(cycle, { url: String(input), sent, accept });
       if (answered) return Object.defineProperty(answered, "url", { value: String(input) });
       if (kind && answerForRepo) {
+        if (repository.name !== undefined && askedRepo !== repository.name) {
+          return Response.json({ message: "Not Found" }, { status: 404 });
+        }
         const method = init?.method ?? "GET";
         const answer = () => answerForRepo(kind, name, { method, url: String(input), sent });
         const answerName = ANSWER_NAMES[kind];

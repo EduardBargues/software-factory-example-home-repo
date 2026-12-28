@@ -184,6 +184,8 @@ jobs:
         with:
           report: ${{ steps.review.outputs.response }}
           fixes-made: ${{ steps.tree.outputs.fixes-made }}
+          commit: ${{ env.HEAD_SHA }}
+          github-token: ${{ secrets.FACTORY_PAT }}
 
       - name: Push any fixes
         if: steps.tree.outputs.fixes-made == 'true'

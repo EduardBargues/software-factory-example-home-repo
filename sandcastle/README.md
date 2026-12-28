@@ -145,7 +145,9 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   re-checks stdout against it (shape, then the **consistency** rules: any `blocking` finding or
   unmet spec criterion ⇒ `changes-required`; a finding listed in both `fixed` and `left` fails), then
   checks the listed `fixed` against the fix commits it actually observed, then the leak pass — then
-  renders the PR comment from one fixed template (Fixed → Left for a human → Spec ✅/❌ → Verdict). Validation runs **before any write**: an invalid
+  renders the PR comment from one fixed template (Fixed → Left for a human → Spec ✅/❌ → Test grading → Verdict). The test grading is CI's, for the
+  commit under review: the runner reads it after the agent finishes, and a missing, unfinished or
+  unreadable one shows as skipped, with the reason. Validation runs **before any write**: an invalid
   report pushes nothing, posts nothing, and leaves the PR draft (fail closed). Explore and review
   share `report-core.ts` (JSON parsing, the text/path schema pieces, the leak pass, rendering helpers).
 - **Run summary** → `run-summary.ts`. Every explore, implement and review run, dry or `--post`,
