@@ -1,6 +1,15 @@
 import { z } from "zod";
-import { inline, leakErrors, parseJson, repoPath, text, zodErrors } from "./report-core.ts";
+import {
+  inline,
+  leakErrors,
+  parseJson,
+  plainLine,
+  repoPath,
+  text,
+  zodErrors,
+} from "./report-core.ts";
 import type { CheckerOptions } from "./report-core.ts";
+import type { TestGrading } from "./interface.ts";
 
 export const REVIEW_VERDICTS = ["good-as-is", "fixed", "changes-required"] as const;
 
@@ -68,7 +77,20 @@ const shape = z
   })
   .describe("The review report. The runner validates it and renders the PR comment from it.");
 
-export const reviewReportSchema = shape.superRefine((r, ctx) => {
+const grading = z.discriminatedUnion(
+  "result",
+  [
+    z.strictObject({ result: z.literal("graded"), score: z.number() }),
+    z.strictObject({ result: z.literal("nothing-to-grade") }),
+    z.strictObject({
+      result: z.literal("skipped"),
+      reason: z.string().regex(/\S/, "required non-empty string"),
+    }),
+  ],
+  { error: "required" },
+);
+
+export const reviewReportSchema = shape.extend({ grading }).superRefine((r, ctx) => {
   r.left.forEach((l, i) => {
     const j = r.fixed.findIndex((f) => f.path === l.path && f.note === l.note);
     if (j >= 0) {
@@ -81,24 +103,29 @@ export const reviewReportSchema = shape.superRefine((r, ctx) => {
   });
 });
 
+export type AgentReport = z.infer<typeof shape>;
+
 export type ReviewReport = z.infer<typeof reviewReportSchema>;
 
-export function reviewVerdictOf(r: ReviewReport): ReviewVerdict {
+export function reviewVerdictOf(r: AgentReport): ReviewVerdict {
   if (r.left.some((f) => f.kind === "blocking") || r.spec.criteria.some((k) => !k.met)) {
     return "changes-required";
   }
   return r.fixed.length > 0 ? "fixed" : "good-as-is";
 }
 
-export type ReviewOptions = CheckerOptions & { fixesMade?: boolean | undefined };
+export type ReviewOptions = CheckerOptions & {
+  fixesMade?: boolean | undefined;
+  grading?: TestGrading | undefined;
+};
 
 export type ReviewResult =
-  | { ok: true; body: string; verdict: ReviewVerdict }
+  | { ok: true; body: string; verdict: ReviewVerdict; grading: TestGrading }
   | { ok: false; errors: string[] };
 
 export const reviewJsonSchema = JSON.stringify(shape.toJSONSchema({ target: "draft-07" }));
 
-function observedFixesErrors(r: ReviewReport, fixesMade: boolean | undefined): string[] {
+function observedFixesErrors(r: AgentReport, fixesMade: boolean | undefined): string[] {
   const hasFixes = r.fixed.length > 0;
   if (typeof fixesMade !== "boolean" || fixesMade === hasFixes) return [];
   return [
@@ -109,6 +136,12 @@ function observedFixesErrors(r: ReviewReport, fixesMade: boolean | undefined): s
 }
 
 const where = (path: string | null): string => (path ? `\`${path}\` — ` : "");
+
+function gradingText(grading: TestGrading): string {
+  if (grading.result === "graded") return `graded, mutation score ${grading.score}%`;
+  if (grading.result === "nothing-to-grade") return "nothing to grade";
+  return `skipped, ${inline(plainLine(grading.reason))}`;
+}
 
 export function renderReviewReport(r: ReviewReport): string {
   return [
@@ -127,26 +160,35 @@ export function renderReviewReport(r: ReviewReport): string {
       .map((k) => `- ${k.met ? "✅" : "❌"} ${inline(k.criterion)} — ${inline(k.evidence)}`)
       .join("\n"),
     "",
+    `**Test grading:** ${gradingText(r.grading)}`,
+    "",
     `**Verdict: ${reviewVerdictOf(r)}** — ${inline(r.verdict.reason)}`,
   ].join("\n");
 }
 
+const withGrading = (report: unknown, ciGrading: TestGrading | undefined): unknown =>
+  report !== null && typeof report === "object" && !Array.isArray(report)
+    ? { ...report, grading: ciGrading }
+    : report;
+
 export function buildReviewReport(
   stdout: string,
-  { fixesMade, ...opts }: ReviewOptions = {},
+  { fixesMade, grading: ciGrading, ...opts }: ReviewOptions = {},
 ): ReviewResult {
   const parsed = parseJson(stdout);
   if (parsed.error) return { ok: false, errors: [parsed.error] };
-  const checked = reviewReportSchema.safeParse(parsed.data);
+  const checked = reviewReportSchema.safeParse(withGrading(parsed.data, ciGrading));
   if (!checked.success) return { ok: false, errors: zodErrors(checked.error) };
+  const { grading: checkedGrading, ...agentReport } = checked.data;
   const errors = [
     ...observedFixesErrors(checked.data, fixesMade),
-    ...leakErrors(checked.data, opts),
+    ...leakErrors(agentReport, opts),
   ];
   if (errors.length) return { ok: false, errors };
   return {
     ok: true,
     body: renderReviewReport(checked.data),
     verdict: reviewVerdictOf(checked.data),
+    grading: checkedGrading,
   };
 }

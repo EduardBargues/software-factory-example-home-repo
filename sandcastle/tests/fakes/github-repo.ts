@@ -26,6 +26,7 @@ type FakeWorkflowRun = {
   id: number;
   workflow: string;
   branch?: string;
+  commit?: string;
   createdAt: string;
   conclusion: Conclusion;
   jobs: FakeJob[];
@@ -101,6 +102,17 @@ export function repoAnswers(repo: FakeRepo): typeof answer {
         return Response.json({ total_count: runs.length, workflow_runs }, { headers });
       }
       case "GET actions/runs": {
+        if (!rest) {
+          const asked = query.get("head_sha");
+          const runs = repo.workflowRuns.filter(({ commit }) => asked === null || commit === asked);
+          const { shown, headers } = pageOf(runs, url);
+          const workflow_runs = shown.map(({ id, workflow, conclusion }) => ({
+            id,
+            path: `.github/workflows/${workflow}`,
+            status: conclusion === null ? "in_progress" : "completed",
+          }));
+          return Response.json({ total_count: runs.length, workflow_runs }, { headers });
+        }
         const run = repo.workflowRuns.find(({ id }) => `${id}/jobs` === rest);
         if (!run) return error(404, "Not Found");
         const latest = Math.max(...run.jobs.map(({ attempt }) => attempt));

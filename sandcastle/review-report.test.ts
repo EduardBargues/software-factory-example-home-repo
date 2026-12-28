@@ -1,11 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildReviewReport, renderReviewReport, reviewJsonSchema } from "./review-report.ts";
-import type { ReviewOptions, ReviewReport, ReviewResult } from "./review-report.ts";
+import type { AgentReport, ReviewOptions, ReviewResult } from "./review-report.ts";
 
-const OPTS = { repoRoot: "/Users/dev/code/child-repo", home: "/Users/dev" };
+const GRADED = { result: "graded", score: 85 } as const;
+const OPTS = { repoRoot: "/Users/dev/code/child-repo", home: "/Users/dev", grading: GRADED };
 
-const clean = (): ReviewReport => ({
+const clean = (): AgentReport => ({
   fixed: [],
   left: [
     {
@@ -70,7 +71,7 @@ test("renders what was fixed apart from what was left, each once", () => {
   });
   r.verdict = { reason: "one extraction" };
   assert.equal(
-    renderReviewReport(r),
+    renderReviewReport({ ...r, grading: GRADED }),
     [
       "## Fixed",
       "- `src/app/poll.py:20-24` — extracted the dedup into a helper",
@@ -83,6 +84,8 @@ test("renders what was fixed apart from what was left, each once", () => {
       "- ✅ A repo listed twice detects each escalation once — new duplicated-repo scenario",
       "- ✅ Distinct repos still detected in first-listed order — order-preserving dedup; existing scenario green",
       "",
+      "**Test grading:** graded, mutation score 85%",
+      "",
       "**Verdict: fixed** — one extraction",
     ].join("\n"),
   );
@@ -91,7 +94,7 @@ test("renders what was fixed apart from what was left, each once", () => {
 test("empty fixed and left lists render as Nothing", () => {
   const r = clean();
   r.left = [];
-  const out = renderReviewReport(r);
+  const out = renderReviewReport({ ...r, grading: GRADED });
   assert.match(out, /^## Fixed\nNothing\.\n\n## Left for a human\nNothing\.\n/);
 });
 
@@ -154,7 +157,7 @@ test("shape violations fail closed: no criterion, bad enum, unknown field, caps,
   );
 });
 
-const verdictOf = (r: ReviewReport, fixesMade: boolean): ReviewResult =>
+const verdictOf = (r: AgentReport, fixesMade: boolean): ReviewResult =>
   buildReviewReport(JSON.stringify(r), { ...OPTS, fixesMade });
 
 test("an unmet criterion makes the verdict changes-required, even with fixes", () => {
@@ -215,13 +218,52 @@ test("a finding may have a null path (a cross-cutting note)", () => {
     { kind: "judgment", path: null, note: "naming could follow the glossary more closely" },
   ];
   assert.deepEqual(errs(r), []);
-  assert.match(renderReviewReport(r), /- \*\*judgment\*\* naming could follow/);
+  assert.match(
+    renderReviewReport({ ...r, grading: GRADED }),
+    /- \*\*judgment\*\* naming could follow/,
+  );
 });
 
 test("rendering neutralises structure-breaking input: newlines collapsed, @mentions can't notify", () => {
   const r = clean();
   r.verdict.reason = "line one\n## Injected heading\nping @someone";
-  const out = renderReviewReport(r);
+  const out = renderReviewReport({ ...r, grading: GRADED });
   assert.ok(!out.includes("\n## Injected"));
   assert.ok(out.includes("@​someone"));
+});
+
+test("the comment shows each grading", () => {
+  const shown = (grading: ReviewOptions["grading"]): string =>
+    expectOk(buildReviewReport(JSON.stringify(clean()), { ...OPTS, fixesMade: false, grading }))
+      .body;
+  assert.match(shown(GRADED), /\n\*\*Test grading:\*\* graded, mutation score 85%\n/);
+  assert.match(shown({ result: "nothing-to-grade" }), /\n\*\*Test grading:\*\* nothing to grade\n/);
+  assert.match(
+    shown({ result: "skipped", reason: "it took <b>too</b>\nlong" }),
+    /\n\*\*Test grading:\*\* skipped, it took btoo\/b long\n/,
+  );
+});
+
+test("a report without the grading, or with a skip that has no reason, is refused", () => {
+  assert.deepEqual(errs(clean(), { grading: undefined }), ["grading: required"]);
+  assert.deepEqual(errs(clean(), { grading: { result: "skipped", reason: " " } }), [
+    "grading.reason: required non-empty string",
+  ]);
+});
+
+test("the grading is CI's, whatever the agent wrote", () => {
+  const claimed = { ...clean(), grading: { result: "graded", score: 100 } };
+  const grading = { result: "skipped", reason: "CI hasn't finished grading" } as const;
+  const r = expectOk(
+    buildReviewReport(JSON.stringify(claimed), { ...OPTS, fixesMade: false, grading }),
+  );
+  assert.deepEqual(r.grading, grading);
+  assert.match(r.body, /skipped, CI hasn't finished grading/);
+});
+
+test("the agent isn't asked for the grading, and a skipped one doesn't change the verdict", () => {
+  assert.equal(JSON.parse(reviewJsonSchema).properties.grading, undefined);
+  const grading = { result: "skipped", reason: "CI has no grading of this commit" } as const;
+  const r = buildReviewReport(JSON.stringify(clean()), { ...OPTS, fixesMade: false, grading });
+  assert.equal(expectOk(r).verdict, "good-as-is");
 });

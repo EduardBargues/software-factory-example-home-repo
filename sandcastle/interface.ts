@@ -38,6 +38,13 @@ export type {
   TestGapsCheck,
   TestGapsDependencies,
 } from "./use-cases/test-gaps/check.ts";
+export { readTestGrading } from "./use-cases/test-gaps/read.ts";
+export type {
+  GradedCommit,
+  ReadTestGrading,
+  TestGrading,
+  TestGradingDependencies,
+} from "./use-cases/test-gaps/read.ts";
 export { recordTicket } from "./use-cases/ticket-record/ticket-record.ts";
 export type {
   FinishedPr,
