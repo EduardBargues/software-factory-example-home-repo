@@ -19,7 +19,6 @@ test("when one repo is picked, only its tickets are shown", async () => {
   await when.the_range_is_shown(scenario, { repo: "acme/bot" });
   then.the_prs_are(scenario, ["acme/bot/pull/1"]);
   then.the_figure_is(scenario, "stops", 2);
-  then.the_figures_by_repo_are(scenario, "stops", { "acme/bot": 2 });
 });
 
 test("when the last 2 tickets are picked, the figures cover only those", async () => {

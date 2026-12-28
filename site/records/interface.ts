@@ -7,6 +7,20 @@ export type {
   LoadedRepo,
   NumberName,
   RecordsDependencies,
+  TaskName,
+  TaskNumberName,
+  TaskNumbers,
   Ticket,
+  TimePart,
+  TimeSpent,
 } from "./load.ts";
-export type { NumberView, Range, RangeView, ShowRange } from "./range.ts";
+export type {
+  Figure,
+  NumberView,
+  Range,
+  RangeView,
+  ShowRange,
+  TaskNumberView,
+  Totals,
+  Week,
+} from "./range.ts";
