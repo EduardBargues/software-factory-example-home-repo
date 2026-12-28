@@ -61,5 +61,5 @@ Done when every field above has a value, `fixed` matches your commits, and the e
 
 ## 6. Return it
 
-- **By hand**: print the report as markdown, one heading per field in the order above, ending with one line `VERDICT: <outcome> — <reason>`.
+- **By hand**: print the report as markdown, one heading per field in the order above, ending with one line `VERDICT: <outcome> — <reason>`. When you skipped the grading, add a line before it with why.
 - **In the factory**: return it in the form the factory asks for (its structured output). The runner adds CI's grading of the tests, validates it, pushes the fixes and posts the PR comment.

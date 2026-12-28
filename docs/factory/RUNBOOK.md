@@ -102,7 +102,7 @@ Two keyless or scoped token mechanisms, worth knowing when debugging a run. Sett
 - `src/bot/git.py:15`, `src/bot/git.py:20-31` equivalent values
 ```
 
-Use the full path. A line starts with its locations, and a push that moves a gap to another line means updating its location. When the comment says the grading was skipped, the PR can merge, but nothing checked its tests: read the reason, and rerun the `grade` job if the failure was temporary. When `gaps` fails without naming a gap, GitHub couldn't be read: rerun it.
+Use the full path. A line starts with its locations, and a push that moves a gap to another line means updating its location. When the comment says the grading was skipped, the PR can merge, but nothing checked its tests: read the reason, and rerun the `grade` job if the failure was temporary. The review comment shows the grading as it was when the review ended, so "CI hasn't finished grading" there is normal, and a later grading doesn't update it: read the `gaps` comment instead. When `gaps` fails without naming a gap, GitHub couldn't be read: rerun it.
 
 ## 5. Debugging
 
