@@ -1,10 +1,10 @@
 import {
   GithubError,
-  UNREADABLE,
   octokitThrowingGithubErrors,
   ownerAndName,
   readUntilAnswered,
   undefinedWhenNotFound,
+  unreadableAnswer,
 } from "./client.ts";
 
 export type PullRef = { repo: string; number: number };
@@ -32,7 +32,7 @@ async function textOf(answer: unknown): Promise<string> {
   try {
     return await new Response(answer as ReadableStream).text();
   } catch {
-    throw new GithubError(undefined, UNREADABLE, { outcome: "unknown", reason: UNREADABLE });
+    throw unreadableAnswer();
   }
 }
 
@@ -47,7 +47,7 @@ export async function readPullDiff(
         ...ownerAndName(repo),
         pull_number: number,
         mediaType: { format: "diff" },
-        request: { fetch, parseSuccessResponseBody: false },
+        request: { parseSuccessResponseBody: false },
       });
       return textOf(data);
     });

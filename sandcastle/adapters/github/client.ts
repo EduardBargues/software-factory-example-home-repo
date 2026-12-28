@@ -95,13 +95,16 @@ export const sendUntilReceived = <T>(request: () => Promise<T>): Promise<T> =>
 export const readUntilAnswered = <T>(request: () => Promise<T>): Promise<T> =>
   sendAgainAfter(["never-sent", "unknown"], request);
 
-export const UNREADABLE = "GitHub's answer is unreadable";
+const UNREADABLE = "GitHub's answer is unreadable";
+
+export const unreadableAnswer = (): GithubError =>
+  new GithubError(undefined, UNREADABLE, { outcome: "unknown", reason: UNREADABLE });
 
 export function octokitReading(fetch: typeof globalThis.fetch): Octokit {
   const octokit = octokitThrowingGithubErrors(fetch);
   octokit.hook.after("request", ({ data }) => {
     if (typeof data !== "string") return;
-    throw new GithubError(undefined, UNREADABLE, { outcome: "unknown", reason: UNREADABLE });
+    throw unreadableAnswer();
   });
   return octokit;
 }

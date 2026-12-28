@@ -77,7 +77,7 @@ export async function workflowRunsOn(
   { repo, branch }: { repo: string; branch: string },
   workflow: string,
   fetch: typeof globalThis.fetch,
-): Promise<WorkflowRun[]> {
+): Promise<WorkflowRun[] | undefined> {
   const octokit = octokitReading(fetch);
   const listed: unknown = await readUntilAnswered(() =>
     octokit.paginate(octokit.rest.actions.listWorkflowRuns, {
@@ -87,7 +87,7 @@ export async function workflowRunsOn(
       per_page: 100,
     }),
   ).catch(undefinedWhenNotFound);
-  return parsed(z.array(listedRun), listed ?? []).map(workflowRunFrom);
+  return listed === undefined ? undefined : parsed(z.array(listedRun), listed).map(workflowRunFrom);
 }
 
 export async function workflowRunsSince(

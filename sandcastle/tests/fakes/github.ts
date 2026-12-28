@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { cutOff, pageOf, timedOut } from "./answers.ts";
-import { answerOr, cycleAnswer } from "./github-cycle.ts";
+import { brokenAnswerOr, cycleAnswer } from "./github-cycle.ts";
 import type { FakeCycle } from "./github-cycle.ts";
 import { REPO_PATH, repoAnswers } from "./github-repo.ts";
 import type { FakeRepo } from "./github-repo.ts";
@@ -103,7 +103,7 @@ const fetchFailed = (cause: Error): TypeError => new TypeError("fetch failed", {
 const refusedAt = (address: string): Error =>
   systemError("ECONNREFUSED", "connect", `connect ECONNREFUSED ${address}`);
 
-const LISTS: Record<string, string> = {
+const ANSWER_NAMES: Record<string, string> = {
   "actions/artifacts": "the kept runs",
   "actions/workflows": "the review runs",
 };
@@ -201,9 +201,11 @@ export function fakeGithub(
       if (kind && answerForRepo) {
         const method = init?.method ?? "GET";
         const answer = () => answerForRepo(kind, name, { method, url: String(input), sent });
-        const list = LISTS[kind];
+        const answerName = ANSWER_NAMES[kind];
         const response =
-          cycle && list ? answerOr(cycle, list, { misshapen: {}, answer }) : answer();
+          cycle && answerName
+            ? brokenAnswerOr(cycle, answerName, { misshapen: {}, answer })
+            : answer();
         return Object.defineProperty(response, "url", { value: String(input) });
       }
       assert.ok(action, `GitHub's fake has no answer for ${init?.method} ${pathname}`);

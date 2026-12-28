@@ -35,6 +35,7 @@ type Files = Record<string, string>;
 export type FakeRepo = {
   pulls: FakePull[];
   artifacts: FakeArtifact[];
+  workflows: string[];
   workflowRuns: FakeWorkflowRun[];
   branches: Record<string, Files>;
   onceContentsAreRead?: () => void;
@@ -80,9 +81,11 @@ export function repoAnswers(repo: FakeRepo): typeof answer {
         return Response.json({ total_count: repo.artifacts.length, artifacts }, { headers });
       }
       case "GET actions/workflows": {
+        const workflow = rest.replace(/\/runs$/, "");
+        if (!repo.workflows.includes(workflow)) return error(404, "Not Found");
         const asked = query.get("branch");
         const runs = repo.workflowRuns
-          .filter(({ workflow }) => `${workflow}/runs` === rest)
+          .filter((run) => run.workflow === workflow)
           .filter(({ branch }) => asked === null || branch === asked)
           .toSorted((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
         const { shown, headers } = pageOf(runs, url);

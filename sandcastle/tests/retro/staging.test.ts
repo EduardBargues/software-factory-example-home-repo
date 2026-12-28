@@ -78,14 +78,23 @@ test("a merged PR's files hold the PR, its ticket and what the human did after r
         url: "https://github.com/acme/shop/pull/9",
         outcome: "merged",
       },
-      keptCloudRuns: ["explore-7-501", "implement-7-502", "review-9-503"].map((run) => {
-        const id = run.slice(-3);
-        return {
-          artifactName: `run-${run}-1`,
-          workflowRunUrl: `https://github.com/acme/shop/actions/runs/${id}`,
-          artifactUrl: `https://github.com/acme/shop/actions/runs/${id}/artifacts/${id}0`,
-        };
-      }),
+      keptCloudRuns: [
+        {
+          artifactName: "run-explore-7-501-1",
+          workflowRunUrl: "https://github.com/acme/shop/actions/runs/501",
+          artifactUrl: "https://github.com/acme/shop/actions/runs/501/artifacts/5010",
+        },
+        {
+          artifactName: "run-implement-7-502-1",
+          workflowRunUrl: "https://github.com/acme/shop/actions/runs/502",
+          artifactUrl: "https://github.com/acme/shop/actions/runs/502/artifacts/5020",
+        },
+        {
+          artifactName: "run-review-9-503-1",
+          workflowRunUrl: "https://github.com/acme/shop/actions/runs/503",
+          artifactUrl: "https://github.com/acme/shop/actions/runs/503/artifacts/5030",
+        },
+      ],
       localRunSummaryFiles: [],
       missingRuns: [],
       prDiff: "staged",
@@ -186,7 +195,8 @@ test("kept runs are listed in the order they ran, whatever their task", async (t
 test("a repo without a review workflow has no review running", async (t) => {
   const { staging } = await stage(t, (cycle) => {
     cycle.keptRuns = [keptRun("run-explore-7-501-1"), keptRun("run-implement-7-502-1")];
-    cycle.broken = { answer: "the review runs", how: "not-found" };
+    cycle.workflows = [];
+    cycle.reviewRuns = [];
   });
   assert.deepEqual(cycleIn(staging).missingRuns, [missing("review", "none-kept")]);
 });
@@ -241,7 +251,7 @@ test("a cycle with no kept run, in the cloud or locally, is refused", async (t) 
     cycle.localRuns = {};
   });
   const reason =
-    "PR #9's cycle has no kept run, in the cloud or locally: explore expired, implement none-kept, review still-running";
+    "PR #9's cycle has no kept run, in the cloud or locally: explore: a kept run expired, implement: no run was kept, review: still running";
   assert.deepEqual(staged, refused(reason));
 });
 
@@ -341,7 +351,7 @@ test("the PR's diff is staged", async (t) => {
 
 test("a diff GitHub refuses as too large is not staged, and its file says so", async (t) => {
   const { staging, files } = await stage(t, ({ pull }) => {
-    pull.diff = { tooLarge: "Sorry, the diff exceeded the maximum number of files (300)." };
+    pull.diff = { tooLargeMessage: "Sorry, the diff exceeded the maximum number of files (300)." };
   });
   assert.equal(cycleIn(staging).prDiff, "too-large");
   assert.equal(
@@ -352,7 +362,9 @@ test("a diff GitHub refuses as too large is not staged, and its file says so", a
 
 test("a kept run is staged whole when its first download fails half way", async (t) => {
   const { staging, files } = await stage(t, (cycle) => {
-    cycle.downloadFailures = [{ message: "HTTP 503: try again", writes: "run-summary.json" }];
+    cycle.downloadFailures = [
+      { message: "HTTP 503: try again", halfWrittenFile: "run-summary.json" },
+    ];
   });
   assert.equal(staging.kind, "staged");
   assert.equal(files?.["runs/run-explore-7-501-1/run-summary.json"], "{}");

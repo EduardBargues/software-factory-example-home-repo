@@ -5,7 +5,7 @@ import { delimiter, join } from "node:path";
 
 export type FakeGh = {
   keep: (run: { id: number; artifact: string; files: Record<string, string> }) => void;
-  failNext: (message: string, writes?: string) => void;
+  failNext: (message: string, halfWrittenFile?: string) => void;
 };
 
 const SCRIPT = `#!/bin/sh
@@ -47,11 +47,13 @@ export function fakeGh(t: TestContext, repo: string): FakeGh {
   process.env.PATH = `${bin}${delimiter}${path}`;
   let failures = 0;
   return {
-    failNext(message, writes) {
+    failNext(message, halfWrittenFile) {
       const folder = join(bin, "failures", String(++failures));
       mkdirSync(join(folder, "partial"), { recursive: true });
       writeFileSync(join(folder, "message"), message);
-      if (writes) writeFileSync(join(folder, "partial", writes), "half a file");
+      if (halfWrittenFile) {
+        writeFileSync(join(folder, "partial", halfWrittenFile), "half a file");
+      }
     },
     keep({ id, artifact, files }) {
       const folder = join(bin, "runs", repo, String(id), artifact);

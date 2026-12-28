@@ -64,9 +64,10 @@ const newStagedCycle = () => ({
     keptRun("run-implement-7-502-1"),
     keptRun("run-review-9-503-1"),
   ],
+  workflows: ["agent-review.yml"],
   reviewRuns: [reviewRun(503, "success")],
   localRuns: undefined as Files | undefined,
-  downloadFailures: [] as { message: string; writes?: string }[],
+  downloadFailures: [] as { message: string; halfWrittenFile?: string }[],
 });
 
 export type Cycle = ReturnType<typeof newStagedCycle>;
@@ -95,14 +96,21 @@ export async function stage(
 ): Promise<{ staging: RetroStaging; files: Files | undefined }> {
   const cycle = newStagedCycle();
   change(cycle);
-  const { keptRuns, reviewRuns, localRuns } = cycle;
-  const repository = { pulls: [], branches: {}, artifacts: keptRuns, workflowRuns: reviewRuns };
+  const { keptRuns, workflows, reviewRuns, localRuns } = cycle;
+  const repository = {
+    pulls: [],
+    branches: {},
+    artifacts: keptRuns,
+    workflows,
+    workflowRuns: reviewRuns,
+  };
   const github = fakeGithub(t, [], { cycle, repository });
   const gh = fakeGh(t, cycle.repo);
   for (const { runId: id, name: artifact, files, expired } of keptRuns) {
     if (files && !expired) gh.keep({ id, artifact, files });
   }
-  for (const { message, writes } of cycle.downloadFailures) gh.failNext(message, writes);
+  for (const { message, halfWrittenFile } of cycle.downloadFailures)
+    gh.failNext(message, halfWrittenFile);
   github.failures = failures;
   const root = mkdtempSync(join(tmpdir(), "retro-staging-"));
   t.after(() => rmSync(root, { recursive: true }));

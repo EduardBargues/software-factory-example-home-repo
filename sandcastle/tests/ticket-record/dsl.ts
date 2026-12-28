@@ -195,6 +195,12 @@ export const given = {
     const repo: FakeRepo = {
       pulls: [],
       artifacts: [],
+      workflows: [
+        "agent-explore.yml",
+        "agent-implement.yml",
+        "agent-review.yml",
+        "agent-retro.yml",
+      ],
       workflowRuns: [],
       branches: { main: { ...MAIN } },
     };

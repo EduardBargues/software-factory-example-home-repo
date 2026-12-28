@@ -60,6 +60,8 @@ const WHY_MISSING: Record<MissingRun["reason"], string> = {
   "still-running": "still running",
 };
 
+const describeMissing = ({ task, reason }: MissingRun): string => `${task}: ${WHY_MISSING[reason]}`;
+
 const TICKET_IN_BRANCH = /(?<![A-Za-z0-9])issue-(\d+)(?![A-Za-z0-9])/;
 
 class StagingStopped extends Error {
@@ -127,42 +129,47 @@ async function findRuns(
   { repo, branch, closedAt }: { repo: string; branch: string; closedAt: string },
   { github, localRunsFolder }: RetroStagingDependencies,
 ): Promise<CycleRuns> {
-  const branchReviewRuns = await reading(
-    "the review runs",
-    workflowRunsOn({ repo, branch }, REVIEW_WORKFLOW, github),
-  );
+  const branchReviewRuns =
+    (await reading("the review runs", workflowRunsOn({ repo, branch }, REVIEW_WORKFLOW, github))) ??
+    [];
   const reviewRuns = branchReviewRuns.filter(
     ({ createdAt }) => Date.parse(createdAt) <= Date.parse(closedAt),
   );
   const artifacts = await reading("the kept runs", artifactsOf(repo, github));
-  const localFiles = existsSync(localRunsFolder) ? readdirSync(localRunsFolder) : [];
-  const runs = runsOfCycle({ ticket, pr }, { artifacts, reviewRuns, localFiles });
+  const localRunsFolderFileNames = existsSync(localRunsFolder) ? readdirSync(localRunsFolder) : [];
+  const runs = runsOfCycle({ ticket, pr }, { artifacts, reviewRuns, localRunsFolderFileNames });
   if (runs.keptArtifacts.length + runs.localRunSummaryFiles.length > 0) return runs;
-  const missing = runs.missingRuns.map(({ task, reason }) => `${task} ${reason}`).join(", ");
+  const missing = runs.missingRuns.map(describeMissing).join(", ");
   return refuse(`PR #${pr}'s cycle has no kept run, in the cloud or locally: ${missing}`);
 }
 
 async function writeRuns(
   repo: string,
   { keptArtifacts, localRunSummaryFiles, missingRuns }: CycleRuns,
-  { from, to }: { from: string; to: string },
+  { localRunsFolder, unfinishedFolder }: { localRunsFolder: string; unfinishedFolder: string },
 ): Promise<void> {
-  const localFolder = join(to, "runs", "local");
+  const localFolder = join(unfinishedFolder, "runs", "local");
   mkdirSync(localFolder, { recursive: true });
   for (const artifact of keptArtifacts) {
-    const folder = join(to, "runs", artifact.name);
+    const folder = join(unfinishedFolder, "runs", artifact.name);
     await reading(artifact.name, downloadArtifact(repo, artifact, folder));
   }
   const local = localRunSummaryFiles.map((summary) => {
     const transcript = transcriptOf(summary);
-    return { summary, transcript: existsSync(join(from, transcript)) ? transcript : null };
+    return {
+      summary,
+      transcript: existsSync(join(localRunsFolder, transcript)) ? transcript : null,
+    };
   });
   const localFiles = local.flatMap(({ summary, transcript }) =>
     transcript ? [summary, transcript] : [summary],
   );
-  for (const file of localFiles) cpSync(join(from, file), join(localFolder, file));
-  const missing = missingRuns.map(({ task, reason }) => `${task}: ${WHY_MISSING[reason]}`);
-  writeFileSync(join(to, "runs.md"), renderRunsIndex({ kept: keptArtifacts, local, missing }));
+  for (const file of localFiles) cpSync(join(localRunsFolder, file), join(localFolder, file));
+  const missing = missingRuns.map(describeMissing);
+  writeFileSync(
+    join(unfinishedFolder, "runs.md"),
+    renderRunsIndex({ kept: keptArtifacts, local, missing }),
+  );
 }
 
 const keptCloudRun = (repo: string, { id, name, runId }: Artifact) => {
@@ -170,11 +177,28 @@ const keptCloudRun = (repo: string, { id, name, runId }: Artifact) => {
   return { artifactName: name, workflowRunUrl, artifactUrl: `${workflowRunUrl}/artifacts/${id}` };
 };
 
+async function writeStagedFiles(
+  repo: string,
+  { files, runs }: { files: Record<string, string>; runs: CycleRuns },
+  { stagedFilesFolder, localRunsFolder }: RetroStagingDependencies,
+): Promise<void> {
+  const unfinishedFolder = mkdtempSync(join(tmpdir(), "retro-cycle-"));
+  try {
+    for (const [name, text] of Object.entries(files)) {
+      writeFileSync(join(unfinishedFolder, name), text);
+    }
+    await writeRuns(repo, runs, { localRunsFolder, unfinishedFolder });
+    cpSync(unfinishedFolder, stagedFilesFolder, { recursive: true });
+  } finally {
+    rmSync(unfinishedFolder, { recursive: true });
+  }
+}
+
 async function stage(
   { repo: askedRepo, pr: number }: RetroStagingRequest,
   dependencies: RetroStagingDependencies,
 ): Promise<StagedRetroCycle> {
-  const { github, stagedFilesFolder, localRunsFolder } = dependencies;
+  const { github, stagedFilesFolder } = dependencies;
   rmSync(stagedFilesFolder, { recursive: true, force: true });
   const prName = `PR #${number}`;
   const pull =
@@ -230,14 +254,7 @@ async function stage(
       timeline: ticketTimeline,
     }),
   };
-  const unfinished = mkdtempSync(join(tmpdir(), "retro-cycle-"));
-  try {
-    for (const [name, text] of Object.entries(files)) writeFileSync(join(unfinished, name), text);
-    await writeRuns(repo, runs, { from: localRunsFolder, to: unfinished });
-    cpSync(unfinished, stagedFilesFolder, { recursive: true });
-  } finally {
-    rmSync(unfinished, { recursive: true });
-  }
+  await writeStagedFiles(repo, { files, runs }, dependencies);
 
   return {
     repo,

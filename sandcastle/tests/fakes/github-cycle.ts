@@ -14,7 +14,7 @@ type FakePull = FakeNumbered & {
   commits: { by: string; at: string; headline: string; helpedBy?: string }[];
   reviewComments: Fields[];
   timeline: Fields[];
-  diff: string | { tooLarge: string };
+  diff: string | { tooLargeMessage: string };
 };
 
 type FakeLink = FakeNumbered & { state: "OPEN" | "CLOSED" };
@@ -37,7 +37,7 @@ export type FakeCycle = {
   pull: FakePull;
   tickets: FakeTicket[];
   isHidden: boolean;
-  broken?: { answer: string; how: "timeout" | "cut-off" | "misshapen" | "not-found" };
+  broken?: { answer: string; how: "timeout" | "cut-off" | "misshapen" };
 };
 
 export const at = (time: string): string => `2026-12-23T${time}:00Z`;
@@ -195,14 +195,13 @@ function onlyAsked(data: object, query: string): unknown {
   return select(data, selectionIn(tokens.slice(1)));
 }
 
-export function answerOr(
+export function brokenAnswerOr(
   { broken }: FakeCycle,
   name: string,
   { misshapen, answer }: { misshapen: unknown; answer: () => Response },
 ): Response {
   if (broken?.answer !== name) return answer();
   if (broken.how === "timeout") return timedOut();
-  if (broken.how === "not-found") return Response.json({ message: "Not Found" }, { status: 404 });
   return broken.how === "cut-off" ? cutOff(200) : Response.json(misshapen);
 }
 
@@ -221,7 +220,7 @@ function queried(cycle: FakeCycle, { query, variables }: any): Response {
   const [field, type, found] = isPull
     ? (["pullRequest", "a PullRequest", pull && pullAnswer(cycle.repo, pull)] as const)
     : (["issue", "an Issue", ticket && ticketAnswer(ticket)] as const);
-  return answerOr(cycle, `${isPull ? "PR" : "ticket"} #${number}`, {
+  return brokenAnswerOr(cycle, `${isPull ? "PR" : "ticket"} #${number}`, {
     misshapen: { data: {} },
     answer() {
       if (cycle.isHidden) {
@@ -247,7 +246,7 @@ function listed(cycle: FakeCycle, { url }: Request): Response | undefined {
   const items = list === "timeline" ? target.timeline : cycle.pull.reviewComments;
   const what = list === "timeline" ? "timeline" : "review comments";
   const { shown, headers } = pageOf(items, url);
-  return answerOr(cycle, `the ${what} of ${isPull ? "PR" : "ticket"} #${number}`, {
+  return brokenAnswerOr(cycle, `the ${what} of ${isPull ? "PR" : "ticket"} #${number}`, {
     misshapen: [{}],
     answer: () => Response.json(shown, { headers }),
   });
@@ -258,7 +257,7 @@ function diffed(cycle: FakeCycle, { url, accept }: Request): Response | undefine
   if (repo !== cycle.repo || !DIFF_TYPE.test(accept ?? "")) return undefined;
   const { number, diff } = cycle.pull;
   if (Number(id) !== number) return Response.json({ message: "Not Found" }, { status: 404 });
-  return answerOr(cycle, `the diff of PR #${number}`, {
+  return brokenAnswerOr(cycle, `the diff of PR #${number}`, {
     misshapen: {},
     answer() {
       if (typeof diff === "string") {
@@ -266,7 +265,7 @@ function diffed(cycle: FakeCycle, { url, accept }: Request): Response | undefine
         return new Response(diff, { headers });
       }
       const errors = [{ resource: "PullRequest", field: "diff", code: "too_large" }];
-      return Response.json({ message: diff.tooLarge, errors }, { status: 406 });
+      return Response.json({ message: diff.tooLargeMessage, errors }, { status: 406 });
     },
   });
 }

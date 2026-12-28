@@ -10,7 +10,7 @@ export type MissingRun = {
 type RunsFound = {
   artifacts: Artifact[];
   reviewRuns: WorkflowRun[];
-  localFiles: string[];
+  localRunsFolderFileNames: string[];
 };
 
 export type CycleRuns = {
@@ -23,13 +23,15 @@ const RUN_AND_ATTEMPT = /^\d+-\d+$/;
 
 export function runsOfCycle(
   { ticket, pr }: { ticket: number; pr: number },
-  { artifacts, reviewRuns, localFiles }: RunsFound,
+  { artifacts, reviewRuns, localRunsFolderFileNames }: RunsFound,
 ): CycleRuns {
   const runs = cycleTargets(ticket, pr).map(({ task, prefix }) => {
     const ofTask = artifacts.filter(
       ({ name }) => name.startsWith(prefix) && RUN_AND_ATTEMPT.test(name.slice(prefix.length)),
     );
-    const local = localFiles.filter((name) => name.startsWith(prefix) && name.endsWith(".json"));
+    const local = localRunsFolderFileNames.filter(
+      (name) => name.startsWith(prefix) && name.endsWith(".json"),
+    );
     const isStillRunning =
       task === "review" &&
       reviewRuns.some(
