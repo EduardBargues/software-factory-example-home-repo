@@ -110,15 +110,15 @@ export type AgentReport = z.infer<typeof shape>;
 
 export type ReviewReport = z.infer<typeof reviewReportSchema>;
 
-const BLOCKING_KINDS: readonly AgentReport["left"][number]["kind"][] = [
+const CHANGES_REQUIRED_KINDS: readonly AgentReport["left"][number]["kind"][] = [
   "blocking",
   "security",
   "impact",
 ];
 
 export function reviewVerdictOf(r: AgentReport): ReviewVerdict {
-  const hasBlockingFinding = r.left.some((f) => BLOCKING_KINDS.includes(f.kind));
-  if (hasBlockingFinding || r.spec.criteria.some((k) => !k.met)) {
+  const requiresChanges = r.left.some((f) => CHANGES_REQUIRED_KINDS.includes(f.kind));
+  if (requiresChanges || r.spec.criteria.some((k) => !k.met)) {
     return "changes-required";
   }
   return r.fixed.length > 0 ? "fixed" : "good-as-is";
