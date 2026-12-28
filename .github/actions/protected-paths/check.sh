@@ -3,11 +3,19 @@
 set -euo pipefail
 
 base="${1:?usage: check.sh <base> [head] | check.sh --staged}"
-head="${2:-HEAD}"
 if [ "$base" = --staged ]; then
   changes=(git diff --cached --name-only --no-renames)
+  explain() {
+    echo "commit refused: it touches the factory's protected paths, which only a human may change:"
+    printf '%s\n' "$1" | sed 's/^/  - /'
+    echo "Leave each path as it is (git restore --staged --worktree --source=HEAD -- <path>),"
+    echo "commit the rest, and report that a human has to make this change."
+  }
 else
-  changes=(git log -m --format= --name-only --no-renames "$base..$head")
+  changes=(git log -m --format= --name-only --no-renames "$base..${2:-HEAD}")
+  explain() {
+    echo "the agent's commits touch the factory's protected paths: $(printf '%s' "$1" | tr '\n' ' ')"
+  }
 fi
 cd "$(git rev-parse --show-toplevel)"
 
@@ -26,15 +34,6 @@ touched="$("${changes[@]}" -- \
   "${below_root[@]/#/:(glob)*/**/}" | sort -u | sed '/^$/d')"
 if [ -n "$touched" ]; then
   printf '%s\n' "$touched"
-  if [ "$base" = --staged ]; then
-    {
-      echo "commit refused: it touches the factory's protected paths, which only a human may change:"
-      printf '%s\n' "$touched" | sed 's/^/  - /'
-      echo "Leave each path as it is (git restore --staged --worktree --source=HEAD -- <path>),"
-      echo "commit the rest, and report that a human has to make this change."
-    } >&2
-    exit 1
-  fi
-  echo "the agent's commits touch the factory's protected paths: $(printf '%s' "$touched" | tr '\n' ' ')" >&2
+  explain "$touched" >&2
   exit 1
 fi
