@@ -62,9 +62,11 @@ export function ticketOf(pr: Pr): number | null {
   return m?.[1] ? Number(m[1]) : null;
 }
 
+type StagedPr = Omit<Pr, "state" | "closingIssues">;
+
 const isReview = (c: Comment): boolean => c.body.startsWith(REVIEW_MARKER);
 
-export function afterReview(pr: Pr): {
+export function afterReview(pr: StagedPr): {
   reviewAt: string | null;
   report: string | null;
   commits: Commit[];
@@ -109,15 +111,15 @@ export type PrOutcome = "merged" | "closed" | "open";
 export const prOutcome = (pr: Pick<Pr, "mergedAt" | "closedAt">): PrOutcome =>
   pr.mergedAt ? "merged" : pr.closedAt ? "closed" : "open";
 
-const OUTCOME_LINE: Record<PrOutcome, (pr: Pr) => string> = {
+const OUTCOME_LINE: Record<PrOutcome, (pr: StagedPr) => string> = {
   merged: (pr) => `merged at ${pr.mergedAt}`,
   closed: (pr) => `closed without merging at ${pr.closedAt}`,
   open: () => "still open",
 };
 
-const outcomeOf = (pr: Pr): string => OUTCOME_LINE[prOutcome(pr)](pr);
+const outcomeOf = (pr: StagedPr): string => OUTCOME_LINE[prOutcome(pr)](pr);
 
-export function renderPr(pr: Pr): string {
+export function renderPr(pr: StagedPr): string {
   const after = afterReview(pr);
   return [
     `# PR #${pr.number}: ${pr.title}`,

@@ -35,9 +35,7 @@ const assertHolds = (text: string | undefined, ...expected: string[]): void => {
   for (const each of expected) assert.ok(text?.includes(each), `${each}\n\nis not in\n\n${text}`);
 };
 
-test("a merged PR's files hold the PR, its ticket and what the human did after review", {
-  expectFailure: /not implemented/,
-}, async (t) => {
+test("a merged PR's files hold the PR, its ticket and what the human did after review", async (t) => {
   const { staging, files } = await stage(t, ({ pull }) => {
     pull.commits = [
       { by: "software-factory", at: at("13:00"), headline: "Skip closed issues" },
@@ -97,9 +95,7 @@ test("a merged PR's files hold the PR, its ticket and what the human did after r
   );
 });
 
-test("a closed PR's file says it was not merged", {
-  expectFailure: /not implemented/,
-}, async (t) => {
+test("a closed PR's file says it was not merged", async (t) => {
   const { staging, files } = await stage(t, ({ pull }) => {
     pull.state = "CLOSED";
   });
@@ -108,9 +104,7 @@ test("a closed PR's file says it was not merged", {
   assertHolds(files?.["pr.md"], "**Outcome:** closed without merging at 2026-12-23T15:00:00Z");
 });
 
-test("a ticket's file holds its edits, labels, comments, links and parent", {
-  expectFailure: /not implemented/,
-}, async (t) => {
+test("a ticket's file holds its edits, labels, comments, links and parent", async (t) => {
   const { files } = await stage(t, ({ ticket }) => {
     const byAda = { actor: { login: "ada" } };
     Object.assign(ticket, {
@@ -148,9 +142,7 @@ test("a ticket's file holds its edits, labels, comments, links and parent", {
   );
 });
 
-test("a PR that was never reviewed shows nothing as done after review", {
-  expectFailure: /not implemented/,
-}, async (t) => {
+test("a PR that was never reviewed shows nothing as done after review", async (t) => {
   const { files } = await stage(t, ({ pull }) => {
     pull.timeline = [commented("ada", "14:40", "Merging")];
   });
@@ -161,9 +153,7 @@ test("a PR that was never reviewed shows nothing as done after review", {
   );
 });
 
-test("what a deleted account wrote is still staged", {
-  expectFailure: /not implemented/,
-}, async (t) => {
+test("what a deleted account wrote is still staged", async (t) => {
   const { files } = await stage(t, ({ pull, ticket }) => {
     ticket.edits = [{ by: null, at: at("09:00"), body: "Skip some." }];
     pull.reviewComments = [reviewComment(null, "14:20", { path: "poll.py", body: "Rename it" })];
@@ -172,9 +162,7 @@ test("what a deleted account wrote is still staged", {
   assertHolds(files?.["pr.md"], "- 2026-12-23T14:20:00Z ?: On poll.py: Rename it");
 });
 
-test("a timeline longer than one page is staged whole", {
-  expectFailure: /not implemented/,
-}, async (t) => {
+test("a timeline longer than one page is staged whole", async (t) => {
   const { files } = await stage(t, ({ ticket }) => {
     ticket.timeline = Array.from({ length: 101 }, (_, i) =>
       commented("ada", "10:00", `Comment ${i + 1}`),
@@ -183,14 +171,12 @@ test("a timeline longer than one page is staged whole", {
   assertHolds(files?.["ticket.md"], "> Comment 1\n", "> Comment 101\n");
 });
 
-test("staging leaves no file of an earlier cycle", {
-  expectFailure: /not implemented/,
-}, async (t) => {
+test("staging leaves no file of an earlier cycle", async (t) => {
   const { files } = await stage(t, undefined, { stageHolds: { "diff.patch": "an earlier diff" } });
   assert.deepEqual(Object.keys(files ?? {}).toSorted(), ["pr.md", "ticket.md"]);
 });
 
-test("the ticket the branch names is staged", { expectFailure: /not implemented/ }, async (t) => {
+test("the ticket the branch names is staged", async (t) => {
   const { staging } = await stage(t, ({ pull, tickets }) => {
     pull.branch = "issue-146-env-boundary-parser";
     tickets.push(newTicket(146, "Env vars are parsed at the boundary"));
@@ -201,18 +187,14 @@ test("the ticket the branch names is staged", { expectFailure: /not implemented/
   });
 });
 
-test("the ticket the branch names is staged when the PR closes others too", {
-  expectFailure: /not implemented/,
-}, async (t) => {
+test("the ticket the branch names is staged when the PR closes others too", async (t) => {
   const { staging } = await stage(t, ({ pull }) => {
     pull.closes = [SHOP_8, SHOP_7];
   });
   assert.deepEqual(ticketIn(staging), { number: 7, title: "Poll skips closed issues" });
 });
 
-test("the only ticket the PR closes is staged when its branch names none", {
-  expectFailure: /not implemented/,
-}, async (t) => {
+test("the only ticket the PR closes is staged when its branch names none", async (t) => {
   const { staging } = await stage(t, ({ pull }) => {
     pull.branch = "throwaway/verify-156";
     pull.closes = [SHOP_7];
@@ -220,9 +202,7 @@ test("the only ticket the PR closes is staged when its branch names none", {
   assert.deepEqual(ticketIn(staging), { number: 7, title: "Poll skips closed issues" });
 });
 
-test("a repo asked for by its old name is staged under its own", {
-  expectFailure: /not implemented/,
-}, async (t) => {
+test("a repo asked for by its old name is staged under its own", async (t) => {
   const change = (cycle: Cycle): void => {
     cycle.oldName = "Acme/store";
     cycle.pull.closes = [SHOP_7];
@@ -232,23 +212,19 @@ test("a repo asked for by its old name is staged under its own", {
   assert.equal(staging.origin.repo, "acme/shop");
 });
 
-test("a PR is staged when GitHub fails to run a query once", {
-  expectFailure: /not implemented/,
-}, async (t) => {
+test("a PR is staged when GitHub fails to run a query once", async (t) => {
   const { staging } = await stage(t, (cycle) => {
     cycle.failsNextQuery = true;
   });
   assert.equal(staging.kind, "staged");
 });
 
-test("a PR is staged when GitHub times out once", {
-  expectFailure: /not implemented/,
-}, async (t) => {
+test("a PR is staged when GitHub times out once", async (t) => {
   const { staging } = await stage(t, undefined, { failures: ["timeout"] });
   assert.equal(staging.kind, "staged");
 });
 
-test("an open PR is refused", { expectFailure: /not implemented/ }, async (t) => {
+test("an open PR is refused", async (t) => {
   const staged = await stage(t, ({ pull }) => {
     Object.assign(pull, { state: "OPEN", closedAt: null });
   });
@@ -256,9 +232,7 @@ test("an open PR is refused", { expectFailure: /not implemented/ }, async (t) =>
 });
 
 for (const branch of ["throwaway/verify-156", "reissue-7/issue-7th"]) {
-  test(`a PR that closes no ticket is refused when its branch is ${branch}`, {
-    expectFailure: /not implemented/,
-  }, async (t) => {
+  test(`a PR that closes no ticket is refused when its branch is ${branch}`, async (t) => {
     const staged = await stage(t, ({ pull }) => {
       pull.branch = branch;
     });
@@ -268,9 +242,7 @@ for (const branch of ["throwaway/verify-156", "reissue-7/issue-7th"]) {
   });
 }
 
-test("a PR that closes several tickets is refused, naming them, when its branch names none", {
-  expectFailure: /not implemented/,
-}, async (t) => {
+test("a PR that closes several tickets is refused, naming them, when its branch names none", async (t) => {
   const staged = await stage(t, ({ pull }) => {
     pull.branch = "thin-callers";
     pull.closes = [SHOP_7, SHOP_8];
@@ -279,9 +251,7 @@ test("a PR that closes several tickets is refused, naming them, when its branch 
   assert.deepEqual(staged, refused(reason));
 });
 
-test("a PR that closes only tickets its branch doesn't name is refused, naming them all", {
-  expectFailure: /not implemented/,
-}, async (t) => {
+test("a PR that closes only tickets its branch doesn't name is refused, naming them all", async (t) => {
   const staged = await stage(t, ({ pull }) => {
     pull.closes = [SHOP_8, HOME_7];
   });
@@ -289,9 +259,7 @@ test("a PR that closes only tickets its branch doesn't name is refused, naming t
   assert.deepEqual(staged, refused(reason));
 });
 
-test("a PR that closes only a ticket in another repo is refused", {
-  expectFailure: /not implemented/,
-}, async (t) => {
+test("a PR that closes only a ticket in another repo is refused", async (t) => {
   const staged = await stage(t, ({ pull }) => {
     pull.branch = "thin-callers";
     pull.closes = [HOME_7];
@@ -299,16 +267,12 @@ test("a PR that closes only a ticket in another repo is refused", {
   assert.deepEqual(staged, refused("PR #9 closes only a ticket in another repo: acme/home#7"));
 });
 
-test("a PR that doesn't exist is refused, saying so", {
-  expectFailure: /not implemented/,
-}, async (t) => {
+test("a PR that doesn't exist is refused, saying so", async (t) => {
   const staged = await stage(t, undefined, { pr: 404 });
   assert.deepEqual(staged, refused("acme/shop has no PR #404"));
 });
 
-test("a PR whose ticket doesn't exist is refused, saying so", {
-  expectFailure: /not implemented/,
-}, async (t) => {
+test("a PR whose ticket doesn't exist is refused, saying so", async (t) => {
   const staged = await stage(t, ({ pull }) => {
     pull.branch = "issue-404";
   });
@@ -316,18 +280,14 @@ test("a PR whose ticket doesn't exist is refused, saying so", {
 });
 
 for (const answer of EVERY_ANSWER) {
-  test(`staging stops when GitHub doesn't answer with ${answer}`, {
-    expectFailure: /not implemented/,
-  }, async (t) => {
+  test(`staging stops when GitHub doesn't answer with ${answer}`, async (t) => {
     const staged = await stage(t, (cycle) => {
       cycle.broken = { answer, how: "timeout" };
     });
     assert.deepEqual(staged, unreadable(`can't read ${answer}: 504 Gateway Timeout`));
   });
 
-  test(`staging stops when GitHub cuts off ${answer}`, {
-    expectFailure: /not implemented/,
-  }, async (t) => {
+  test(`staging stops when GitHub cuts off ${answer}`, async (t) => {
     const staged = await stage(t, (cycle) => {
       cycle.broken = { answer, how: "cut-off" };
     });
@@ -335,9 +295,7 @@ for (const answer of EVERY_ANSWER) {
   });
 }
 
-test("staging stops when GitHub's answer has an unexpected shape, saying where", {
-  expectFailure: /not implemented/,
-}, async (t) => {
+test("staging stops when GitHub's answer has an unexpected shape, saying where", async (t) => {
   const staged = await stage(t, (cycle) => {
     cycle.broken = { answer: "the timeline of ticket #7", how: "misshapen" };
   });
@@ -345,9 +303,7 @@ test("staging stops when GitHub's answer has an unexpected shape, saying where",
   assert.deepEqual(staged, unreadable(reason));
 });
 
-test("staging stops when the token can't see the repo, giving GitHub's reason", {
-  expectFailure: /not implemented/,
-}, async (t) => {
+test("staging stops when the token can't see the repo, giving GitHub's reason", async (t) => {
   const staged = await stage(t, (cycle) => {
     cycle.isHidden = true;
   });
