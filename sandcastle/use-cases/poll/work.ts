@@ -11,7 +11,7 @@ const OWNER_LABEL = "sf:local";
 const VERDICT_PREFIX = "verdict:";
 const IMPLEMENT_BRANCH_PREFIX = "sandcastle-implement/issue-";
 
-export const nameOf = ({ task, number }: Work): string => `${task} #${number}`;
+export const taskAndNumber = ({ task, number }: Work): string => `${task} #${number}`;
 
 async function workOn(repo: string, github: typeof fetch): Promise<Found[]> {
   const pulls = await openPullsOf(repo, github);
@@ -49,17 +49,17 @@ export async function pickWork(
   { github, printLine }: Pick<PollerDependencies, "github" | "printLine">,
 ): Promise<Work | undefined> {
   const found = await workOn(repo, github);
-  const waiting = found.filter((work) => !work.exclusion && !attempted.has(nameOf(work)));
+  const waiting = found.filter((work) => !work.exclusion && !attempted.has(taskAndNumber(work)));
   const count = (task: PolledTask) => waiting.filter((work) => work.task === task).length;
   printLine(
     `${count("review")} PRs to review · ${count("implement")} to implement · ${count("explore")} to explore`,
   );
   if (showPlan) {
     for (const work of found) {
-      if (work.exclusion) printLine(`  excluded ${nameOf(work)} — ${work.exclusion}`);
+      if (work.exclusion) printLine(`  excluded ${taskAndNumber(work)} — ${work.exclusion}`);
     }
     for (const [index, work] of waiting.entries()) {
-      printLine(`  ${index + 1}. ${nameOf(work)} "${work.title}"`);
+      printLine(`  ${index + 1}. ${taskAndNumber(work)} "${work.title}"`);
     }
   }
   for (const work of waiting) {
@@ -69,7 +69,7 @@ export async function pickWork(
     });
     if (blockers.length === 0) return work;
     printLine(
-      `skip ${nameOf(work)} "${work.title}" — blocked by ${blockers.length} open issue(s).`,
+      `skip ${taskAndNumber(work)} "${work.title}" — blocked by ${blockers.length} open issue(s).`,
     );
   }
   return undefined;

@@ -56,6 +56,7 @@ export type FakeGithub = {
   failures: (Failure | null)[];
   outage?: { status: number; message: string };
   refusedLabel?: string;
+  blockersAnswers: Map<number, () => Response>;
   replacesTokenOnFailure: boolean;
   replaceToken: () => void;
   keepTokenInGh: () => void;
@@ -171,6 +172,7 @@ export function fakeGithub(
     writes: [],
     sends: 0,
     failures: [],
+    blockersAnswers: new Map(),
     replacesTokenOnFailure: false,
     replaceToken() {
       process.env.GH_TOKEN = `fake-token-${++tokens}`;
@@ -266,7 +268,9 @@ export function fakeGithub(
           github.writes.push({ did: `rewrote ${repo}#${target.number}`, body: sent.body });
           return Response.json(answerFor(target));
         }
-        case "GET issue/dependencies/blocked_by":
+        case "GET issue/dependencies/blocked_by": {
+          const broken = github.blockersAnswers.get(target.number)?.();
+          if (broken) return Object.defineProperty(broken, "url", { value: String(input) });
           return Response.json(
             github.issues
               .filter((i) =>
@@ -274,6 +278,7 @@ export function fakeGithub(
               )
               .map(answerFor),
           );
+        }
         case "GET issue/comments": {
           const said = [
             ...target.peopleSay.map((body, index) => ({

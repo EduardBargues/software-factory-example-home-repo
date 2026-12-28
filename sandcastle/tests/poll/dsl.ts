@@ -1,14 +1,17 @@
 import type { TestContext } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { join } from "node:path";
 import { runPoller } from "../../interface.ts";
 import type { PollerDependencies, PollerEnd, TaskStart } from "../../interface.ts";
 import { fakeGithub, newIssue } from "../fakes/github.ts";
 import type { FakeIssue } from "../fakes/github.ts";
 
 export const REPO = "acme/shop";
+export const EXPLORE = ["sf:local", "agent:explore"];
+export const IMPLEMENT = ["sf:local", "agent:implement"];
 
 type PullChanges = {
   title?: string;
@@ -31,26 +34,16 @@ const newPull = ({ number, ...changes }: PullChanges & { number: number }) => ({
 });
 
 function newFolder(t: TestContext): string {
-  const folder = realpathSync(mkdtempSync(join(tmpdir(), "poll-")));
+  const folder = mkdtempSync(join(tmpdir(), "poll-"));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
   return folder;
 }
 
-function installGh(t: TestContext, answers: Record<string, string>): void {
-  const bin = newFolder(t);
-  const cases = Object.entries(answers).map(
-    ([folder, repo]) =>
-      `  "${folder}: repo view --json nameWithOwner --jq .nameWithOwner") echo ${repo} ;;`,
-  );
-  const script = [
-    "#!/bin/sh",
-    'case "$(pwd -P): $*" in',
-    ...cases,
-    '  *) echo "no git remotes found" >&2; exit 1 ;;',
-    "esac",
-  ];
-  writeFileSync(join(bin, "gh"), `${script.join("\n")}\n`, { mode: 0o755 });
-  process.env.PATH = `${bin}${delimiter}${process.env.PATH}`;
+export function aCheckoutOf(t: TestContext, origin?: string): string {
+  const folder = newFolder(t);
+  execFileSync("git", ["-C", folder, "init", "-q"]);
+  if (origin) execFileSync("git", ["-C", folder, "remote", "add", "origin", origin]);
+  return folder;
 }
 
 export function aPoller(t: TestContext) {
@@ -65,24 +58,19 @@ export function aPoller(t: TestContext) {
   const github = fakeGithub(t, ["GET issues", "GET issue/dependencies/blocked_by"], {
     repository,
   });
-  const checkoutFolder = newFolder(t);
-  installGh(t, { [checkoutFolder]: REPO });
+  const checkoutFolder = aCheckoutOf(t, `https://github.com/${REPO}.git`);
 
   const started: TaskStart[] = [];
   const waits: number[] = [];
   const printed: string[] = [];
   const failingTasks = new Map<number, string>();
   const onTask = new Map<number, () => void>();
-  let blockersAnswer: (() => Response) | undefined;
   let nextWait = Promise.withResolvers<void>();
   let wakeUp = (): void => assert.fail("the poller is not waiting");
   let ended: Promise<PollerEnd> | undefined;
 
   const dependencies: PollerDependencies = {
-    github: async (input, init) =>
-      blockersAnswer && String(input).includes("/dependencies/blocked_by")
-        ? Object.defineProperty(blockersAnswer(), "url", { value: String(input) })
-        : github.fetch(input, init),
+    github: github.fetch,
     checkoutFolder,
     claudeCredentials: { CLAUDE_CODE_OAUTH_TOKEN: "fake-token" },
     runTask: async (start) => {
@@ -128,9 +116,6 @@ export function aPoller(t: TestContext) {
     },
     duringTask: (number: number, change: () => void): void => {
       onTask.set(number, change);
-    },
-    blockersAnswerWith: (answer: () => Response): void => {
-      blockersAnswer = answer;
     },
     run: (...commandLine: string[]): Promise<PollerEnd> => runPoller(commandLine, dependencies),
     watch: (...commandLine: string[]): Promise<PollerEnd | "waiting"> => {

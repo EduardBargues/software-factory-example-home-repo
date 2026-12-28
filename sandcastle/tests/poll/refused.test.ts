@@ -1,9 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tmpdir } from "node:os";
-import { REPO, aPoller, assertStopped } from "./dsl.ts";
-
-const EXPLORE = ["sf:local", "agent:explore"];
+import { EXPLORE, aCheckoutOf, REPO, aPoller, assertStopped } from "./dsl.ts";
 
 test("--repo names the repo to watch", async (t) => {
   const poller = aPoller(t);
@@ -13,45 +11,70 @@ test("--repo names the repo to watch", async (t) => {
   assert.deepEqual(poller.started, [{ task: "explore", repo: REPO, number: 3 }]);
 });
 
-test("a checkout without a github repo is refused, asking for --repo", async (t) => {
-  const poller = aPoller(t);
-  poller.dependencies.checkoutFolder = tmpdir();
-  assertStopped(poller, await poller.watch(), "refused", "no git remotes found", "--repo");
-});
+for (const origin of [
+  "https://github.com/acme/shop",
+  "git@github.com:acme/shop.git",
+  "ssh://git@github.com/acme/shop.git",
+  "git@github-work:acme/shop.git",
+]) {
+  test(`without --repo it watches the checkout's own repo: ${origin}`, async (t) => {
+    const poller = aPoller(t);
+    poller.dependencies.checkoutFolder = aCheckoutOf(t, origin);
+    poller.ticket(3, EXPLORE);
+    assert.equal(await poller.watch(), "waiting");
+    assert.deepEqual(poller.started, [{ task: "explore", repo: REPO, number: 3 }]);
+  });
+}
+
+for (const origin of [undefined, "https://gitlab.com/acme/shop.git"]) {
+  test(`a checkout whose origin is ${origin} is refused, asking for --repo`, async (t) => {
+    const poller = aPoller(t);
+    poller.dependencies.checkoutFolder = aCheckoutOf(t, origin);
+    assertStopped(poller, await poller.watch(), "refused", "not a GitHub repo", "--repo");
+  });
+}
 
 test("a repo that does not exist is refused, naming it", async (t) => {
   const poller = aPoller(t);
   assertStopped(poller, await poller.watch("--repo", "acme/gone"), "refused", "acme/gone");
 });
 
-const BAD_ARGUMENTS: Record<string, string[]> = {
-  "--verbose": ["--verbose"],
-  "--repo without a value": ["--repo"],
-  "--repo shop": ["--repo", "shop"],
-  "two --repo": ["--repo", REPO, "--repo", "acme/docs"],
-  "--once twice": ["--once", "--once"],
-  "--interval without a value": ["--interval"],
-  "--interval 0": ["--interval", "0"],
-  "--interval 1.5": ["--interval", "1.5"],
-  "--interval soon": ["--interval", "soon"],
-  "--interval over a day": ["--interval", "86401"],
-};
+const REPO_RULE = "--repo must be owner/name";
+const INTERVAL_RULE = "--interval must be a whole number of seconds from 1 to 86400";
 
-for (const [name, commandLine] of Object.entries(BAD_ARGUMENTS)) {
-  test(`${name} is refused`, async (t) => {
+const BAD_ARGUMENTS: [commandLine: string[], reason: string][] = [
+  [["--verbose"], "unknown argument --verbose"],
+  [["--repo"], REPO_RULE],
+  [["--repo", "--verbose"], `${REPO_RULE}; unknown argument --verbose`],
+  [["--repo", "shop"], REPO_RULE],
+  [["--repo", "acme/.."], REPO_RULE],
+  [["--repo", REPO, "--repo", "acme/docs"], "--repo is given more than once"],
+  [["--once", "--once"], "--once is given more than once"],
+  [["--interval"], INTERVAL_RULE],
+  [["--interval", "0"], INTERVAL_RULE],
+  [["--interval", "1.5"], INTERVAL_RULE],
+  [["--interval", "soon"], INTERVAL_RULE],
+  [["--interval", "86401"], INTERVAL_RULE],
+];
+
+for (const [commandLine, reason] of BAD_ARGUMENTS) {
+  test(`${commandLine.join(" ")} is refused, saying why`, async (t) => {
     const poller = aPoller(t);
     poller.ticket(3, EXPLORE);
-    const end = await poller.watch(...commandLine);
-    assertStopped(poller, end, "refused", commandLine[0] ?? "");
+    assert.deepEqual(await poller.watch(...commandLine), { result: "refused", reason });
     assert.deepEqual(poller.started, []);
   });
 }
 
-test("every bad argument is named at once", async (t) => {
+test("an api key alone is enough", async (t) => {
   const poller = aPoller(t);
-  const end = await poller.watch("--verbose", "--repo", "shop", "--interval", "0");
-  assertStopped(poller, end, "refused", "--verbose", "--repo", "--interval");
+  poller.ticket(3, EXPLORE);
+  poller.dependencies.claudeCredentials = { ANTHROPIC_API_KEY: "fake-key" };
+  assert.deepEqual(await poller.run("--once"), { result: "finished" });
+  assert.equal(poller.started.length, 1);
 });
+
+const BOTH = "both CLAUDE_CODE_OAUTH_TOKEN and ANTHROPIC_API_KEY are set";
 
 test("no claude credential is refused, saying how to get one", async (t) => {
   const poller = aPoller(t);
@@ -69,6 +92,6 @@ test("two claude credentials are refused, naming both", async (t) => {
     ANTHROPIC_API_KEY: "fake-key",
   };
   const end = await poller.watch();
-  assertStopped(poller, end, "refused", "CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY");
+  assertStopped(poller, end, "refused", BOTH, "--setup");
   assert.deepEqual(poller.started, []);
 });

@@ -1,9 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { REPO, aPoller, assertPrinted, startsOf } from "./dsl.ts";
-
-const EXPLORE = ["sf:local", "agent:explore"];
-const IMPLEMENT = ["sf:local", "agent:implement"];
+import { EXPLORE, IMPLEMENT, REPO, aPoller, assertPrinted, startsOf } from "./dsl.ts";
 
 test("a draft PR waiting for review gets a review", async (t) => {
   const poller = aPoller(t);
@@ -87,15 +84,17 @@ test("a PR with a ticket's label is left alone", async (t) => {
   assert.deepEqual(poller.started, []);
 });
 
-test("a blocked ticket is skipped, saying so, and the next one starts", async (t) => {
-  const poller = aPoller(t);
-  poller.ticket(9, []);
-  poller.ticket(10, IMPLEMENT, { blockers: [{ repo: REPO, number: 9 }] });
-  poller.ticket(11, EXPLORE);
-  assert.equal(await poller.watch(), "waiting");
-  assert.deepEqual(startsOf(poller), ["explore 11"]);
-  assertPrinted(poller, "implement #10", '"Ticket 10"', "blocked by 1 open");
-});
+for (const labels of [IMPLEMENT, EXPLORE]) {
+  test(`a blocked ticket with ${labels[1]} is skipped, and the next one starts`, async (t) => {
+    const poller = aPoller(t);
+    poller.ticket(9, []);
+    poller.ticket(10, labels, { blockers: [{ repo: REPO, number: 9 }] });
+    poller.ticket(11, EXPLORE);
+    assert.equal(await poller.watch(), "waiting");
+    assert.deepEqual(startsOf(poller), ["explore 11"]);
+    assertPrinted(poller, " #10", '"Ticket 10"', "blocked by 1 open");
+  });
+}
 
 test("a ticket whose blockers are all closed starts", async (t) => {
   const poller = aPoller(t);

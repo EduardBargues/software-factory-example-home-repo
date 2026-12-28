@@ -59,6 +59,11 @@ async function listIssues(
   return listed.filter((issue) => !issue.pull_request);
 }
 
+function readOpenLabelled(repo: string, label: string, fetch: typeof globalThis.fetch) {
+  const octokit = octokitReading(fetch);
+  return readUntilAnswered(() => listIssues(octokit, repo, { state: "open", labels: label }));
+}
+
 const repoOf = (apiUrl: string): string => apiUrl.split("/").slice(-2).join("/");
 
 export async function createIssue(
@@ -86,11 +91,8 @@ export async function openIssuesLabelled(
   label: string,
   fetch: typeof globalThis.fetch,
 ): Promise<OpenIssuesRead> {
-  const octokit = octokitReading(fetch);
   try {
-    const listed = await readUntilAnswered(() =>
-      listIssues(octokit, repo, { state: "open", labels: label }),
-    );
+    const listed = await readOpenLabelled(repo, label, fetch);
     const issues = listed.map(({ id, number, html_url: url, title, body, labels }) => ({
       repo,
       id,
@@ -173,10 +175,7 @@ export async function openTicketsLabelled(
   label: string,
   fetch: typeof globalThis.fetch,
 ): Promise<LabelledTicket[]> {
-  const octokit = octokitReading(fetch);
-  const listed = await readUntilAnswered(() =>
-    listIssues(octokit, repo, { state: "open", labels: label }),
-  );
+  const listed = await readOpenLabelled(repo, label, fetch);
   return listed.map(({ number, title, labels }) => ({ number, title, labels: labels.map(nameOf) }));
 }
 

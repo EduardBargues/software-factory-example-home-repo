@@ -1,25 +1,42 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { aPoller, assertPrinted, startsOf } from "./dsl.ts";
-
-const EXPLORE = ["sf:local", "agent:explore"];
-const IMPLEMENT = ["sf:local", "agent:implement"];
+import { EXPLORE, IMPLEMENT, aPoller, assertPrinted, startsOf } from "./dsl.ts";
 
 test("with nothing to do it says so, waits a minute and looks again", async (t) => {
   const poller = aPoller(t);
   assert.equal(await poller.watch(), "waiting");
+  assert.equal(poller.printed.length, 2);
+  assertPrinted(poller, "watching acme/shop", "60s");
   assertPrinted(poller, "0 PRs to review · 0 to implement · 0 to explore");
   assert.deepEqual(poller.waits, [60]);
+  poller.pull(80);
+  poller.ticket(7, IMPLEMENT);
+  poller.ticket(8, IMPLEMENT);
   poller.ticket(3, EXPLORE);
+  poller.ticket(4, EXPLORE);
+  poller.ticket(5, EXPLORE);
   assert.equal(await poller.lookAgain(), "waiting");
-  assertPrinted(poller, "0 PRs to review · 0 to implement · 1 to explore");
-  assert.deepEqual(startsOf(poller), ["explore 3"]);
+  assertPrinted(poller, "1 PRs to review · 2 to implement · 3 to explore");
+  assert.equal(poller.started.length, 6);
+});
+
+test("it says which task it starts", async (t) => {
+  const poller = aPoller(t);
+  poller.pull(80);
+  poller.ticket(7, IMPLEMENT);
+  poller.ticket(3, EXPLORE);
+  assert.equal(await poller.watch(), "waiting");
+  assertPrinted(poller, 'review PR #80 "PR 80"');
+  assertPrinted(poller, 'implement issue #7 "Ticket 7"');
+  assertPrinted(poller, 'explore issue #3 "Ticket 3"');
 });
 
 test("it waits as long as --interval says", async (t) => {
-  const poller = aPoller(t);
-  assert.equal(await poller.watch("--interval", "5"), "waiting");
-  assert.deepEqual(poller.waits, [5]);
+  for (const seconds of [1, 90, 86_400]) {
+    const poller = aPoller(t);
+    assert.equal(await poller.watch("--interval", String(seconds)), "waiting");
+    assert.deepEqual(poller.waits, [seconds]);
+  }
 });
 
 test("when a task ends it looks for the next one without waiting", async (t) => {
@@ -45,13 +62,16 @@ test("a task that fails is not started again, and the next one is", async (t) =>
   assertPrinted(poller, "explore #3", "exited with code 1");
 });
 
-test("when github drops one request, it is sent again", async (t) => {
-  const poller = aPoller(t);
-  poller.ticket(3, EXPLORE);
-  poller.github.failures = ["timeout"];
-  assert.equal(await poller.watch(), "waiting");
-  assert.deepEqual(startsOf(poller), ["explore 3"]);
-});
+for (const [answered, asked] of ["the PRs", "the tickets", "the blockers"].entries()) {
+  test(`when github drops the request for ${asked}, it is sent again`, async (t) => {
+    const poller = aPoller(t);
+    poller.ticket(3, EXPLORE);
+    poller.github.failures = [...Array(answered).fill(null), "timeout"];
+    assert.equal(await poller.watch(), "waiting");
+    assert.deepEqual(startsOf(poller), ["explore 3"]);
+    assert.deepEqual(poller.waits, [60]);
+  });
+}
 
 test("while github is down it starts nothing, and tries again later", async (t) => {
   const poller = aPoller(t);
@@ -80,7 +100,7 @@ for (const [answer, [blockers, printed]] of Object.entries(UNREADABLE)) {
     const poller = aPoller(t);
     poller.ticket(10, IMPLEMENT);
     poller.ticket(11, EXPLORE);
-    poller.blockersAnswerWith(blockers);
+    poller.github.blockersAnswers.set(10, blockers);
     assert.equal(await poller.watch(), "waiting");
     assert.deepEqual(poller.started, []);
     assertPrinted(poller, "#10", printed);

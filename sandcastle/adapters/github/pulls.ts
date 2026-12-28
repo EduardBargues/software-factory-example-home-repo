@@ -55,7 +55,7 @@ export async function openPullsOf(
     number,
     title,
     branch: head.ref,
-    draft: draft ?? false,
+    draft: draft === true,
     labels: labels.map(nameOf),
   }));
 }

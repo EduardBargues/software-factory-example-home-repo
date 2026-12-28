@@ -1,8 +1,8 @@
+import { originRepoOf } from "../../adapters/git.ts";
 import { GithubError } from "../../adapters/github/client.ts";
-import { repoOfCheckout } from "../../adapters/github/checkout.ts";
 import { messageOf } from "../../errors.ts";
 import { commandOf } from "./command-line.ts";
-import { nameOf, pickWork } from "./work.ts";
+import { taskAndNumber, pickWork } from "./work.ts";
 import type { Work } from "./work.ts";
 
 export type PolledTask = "review" | "implement" | "explore";
@@ -35,7 +35,7 @@ function credentialProblem(credentials: PollerDependencies["claudeCredentials"])
   const names = Object.entries(credentials).flatMap(([name, value]) => (value ? [name] : []));
   if (names.length === 0) return HOW_TO_GET_A_CREDENTIAL;
   if (names.length === 1) return undefined;
-  return `both ${names.join(" and ")} are set, so it isn't clear which account pays. Unset one`;
+  return `both ${names.join(" and ")} are set, so it isn't clear which account pays. Run \`./.sandcastle/start.sh --setup\` to keep one`;
 }
 
 const refused = (reason: string): PollerEnd => ({ result: "refused", reason });
@@ -44,30 +44,29 @@ const NOT_FOUND = 404;
 
 export const runPoller: RunPoller = async (commandLine, dependencies) => {
   const { github, checkoutFolder, claudeCredentials, runTask, wait, printLine } = dependencies;
-  const { command, problems } = commandOf(commandLine);
-  if (problems.length) return refused(problems.join("; "));
+  const command = commandOf(commandLine);
+  if ("problems" in command) return refused(command.problems.join("; "));
   const credential = command.dryRun ? undefined : credentialProblem(claudeCredentials);
   if (credential) return refused(credential);
 
-  let repo: string;
-  try {
-    repo = command.repo ?? (await repoOfCheckout(checkoutFolder));
-  } catch (error) {
+  const repo = command.repo ?? (await originRepoOf(checkoutFolder));
+  if (!repo) {
     return refused(
-      `can't tell which repo to watch, name it with --repo owner/name: ${messageOf(error)}`,
+      `the origin of ${checkoutFolder} is not a GitHub repo, name the one to watch with --repo owner/name`,
     );
   }
 
   const attempted = new Set<string>();
 
   const runWork = async (work: Work): Promise<string | undefined> => {
-    attempted.add(nameOf(work));
-    printLine(`${nameOf(work)} "${work.title}" …`);
+    attempted.add(taskAndNumber(work));
+    const kind = work.task === "review" ? "PR" : "issue";
+    printLine(`${work.task} ${kind} #${work.number} "${work.title}" …`);
     try {
       await runTask({ task: work.task, repo, number: work.number });
       return undefined;
     } catch (error) {
-      return `${nameOf(work)} failed: ${messageOf(error)}`;
+      return `${taskAndNumber(work)} failed: ${messageOf(error)}`;
     }
   };
 
@@ -88,7 +87,7 @@ export const runPoller: RunPoller = async (commandLine, dependencies) => {
       }
       problem = `could not read ${repo}: ${messageOf(error)}`;
     }
-    if (work && command.dryRun) printLine(`WOULD RUN ${nameOf(work)}`);
+    if (work && command.dryRun) printLine(`WOULD RUN ${taskAndNumber(work)}`);
     else if (work) problem = await runWork(work);
 
     if (onlyOneLook) {
