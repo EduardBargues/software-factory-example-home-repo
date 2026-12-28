@@ -26,8 +26,10 @@ export type { RetroFilingRequest, RetroOrigin } from "./use-cases/retro/tickets.
 export { recordTicket } from "./use-cases/ticket-record/ticket-record.ts";
 export type {
   FinishedPr,
+  MeasuredScores,
   RecordTicket,
   TaskNumbers,
+  TestScores,
   TicketRecord,
   TicketRecordDependencies,
   TicketRecordFailure,

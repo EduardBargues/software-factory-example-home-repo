@@ -1,3 +1,5 @@
+import pytest
+
 from tests.mutation_run.dsl import given, then, when
 from tests.workdir import Scenario
 
@@ -148,4 +150,12 @@ def test_when_the_changed_line_is_inside_an_engine_condition(scenario: Scenario)
     given.a_changed_line_inside_an_engine_condition_no_test_checks(scenario)
     result = when.the_changes_are_graded(scenario)
     then.it_listed_the_changed_engine_condition_as_a_survivor(result)
+    then.the_working_tree_was_unchanged(scenario)
+
+
+@pytest.mark.xfail(strict=True, raises=NotImplementedError)
+def test_when_the_changes_since_a_commit_are_graded(scenario: Scenario) -> None:
+    given.a_merged_line_no_test_checks(scenario)
+    result = when.the_changes_since_a_commit_are_graded(scenario, "HEAD^")
+    then.it_listed_the_changed_line_as_a_survivor(result)
     then.the_working_tree_was_unchanged(scenario)

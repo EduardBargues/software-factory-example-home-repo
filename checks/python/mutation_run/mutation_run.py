@@ -39,7 +39,11 @@ class Failed:
     output: str
 
 
-def mutation_run(repo: Path, scope: Scope) -> Graded | NothingToGrade | Failed:
+def mutation_run(
+    repo: Path, scope: Scope, base: str | None = None
+) -> Graded | NothingToGrade | Failed:
+    if base is not None:
+        raise NotImplementedError
     settings = repo_settings(repo)
     engine = engine_code(repo)
     python_lines = engine_lines = None

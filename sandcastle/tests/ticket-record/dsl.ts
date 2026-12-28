@@ -1,7 +1,13 @@
 import type { TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { recordTicket } from "../../interface.ts";
-import type { TicketRecord, TicketRecordRefusal, TicketRecording } from "../../interface.ts";
+import type {
+  MeasuredScores,
+  TestScores,
+  TicketRecord,
+  TicketRecordRefusal,
+  TicketRecording,
+} from "../../interface.ts";
 import { fakeGh } from "../fakes/gh.ts";
 import type { FakeGh } from "../fakes/gh.ts";
 import { fakeGithub, newIssue } from "../fakes/github.ts";
@@ -48,6 +54,7 @@ type Scenario = {
   github: FakeGithub;
   gh: FakeGh;
   runs: number;
+  scores?: MeasuredScores;
   recording?: TicketRecording;
 };
 
@@ -169,6 +176,9 @@ const recordFor = (pr: number): Omit<TicketRecord, "tasks"> => ({
   agent_minutes: 1,
   cost_usd: 99,
   cost_complete: true,
+  coverage: null,
+  mutation_score: null,
+  changed_mutation_score: null,
 });
 
 const storedRecords = ({ repo }: Scenario): TicketRecord[] => {
@@ -308,6 +318,10 @@ export const given = {
     keepArtifact(scenario, name);
   },
 
+  the_tests_were_scored(scenario: Scenario, scores: MeasuredScores): void {
+    scenario.scores = scores;
+  },
+
   records_for({ repo }: Scenario, prs: number[]): void {
     const lines = prs.map((pr) => `${JSON.stringify(recordFor(pr))}\n`);
     repo.branches.metrics = { [RECORDS]: lines.join("") };
@@ -333,7 +347,7 @@ export const given = {
 export const when = {
   async the_ticket_is_recorded(scenario: Scenario, { pr }: { pr?: number } = {}): Promise<void> {
     scenario.recording = await recordTicket(
-      { repo: REPO, number: pr ?? scenario.pr },
+      { repo: REPO, number: pr ?? scenario.pr, scores: scenario.scores },
       { github: scenario.github.fetch },
     );
   },
@@ -370,6 +384,12 @@ export const outcome = {
 
   the_record_said({ recording }: Scenario, expected: Partial<TicketRecord>): void {
     assert.partialDeepStrictEqual(recording, { result: "recorded", record: expected });
+  },
+
+  the_recorded_scores_were({ recording }: Scenario, expected: TestScores): void {
+    assert.ok(recording?.result === "recorded", JSON.stringify(recording));
+    const { coverage, mutation_score, changed_mutation_score } = recording.record;
+    assert.deepEqual({ coverage, mutation_score, changed_mutation_score }, expected);
   },
 
   it_was_skipped({ recording }: Scenario): void {
