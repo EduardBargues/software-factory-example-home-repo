@@ -119,6 +119,13 @@ test("stdout that is not exactly JSON fails closed", () => {
   }
 });
 
+test("JSON that is not an object is refused as a whole", () => {
+  for (const raw of ["null", "[]", '"clean"', "7"]) {
+    const r = buildReviewReport(raw, OPTS);
+    assert.ok(!r.ok && r.errors.length === 1 && r.errors[0]?.startsWith("(report): "), raw);
+  }
+});
+
 test("shape violations fail closed: no criterion, bad enum, unknown field, caps, paths", () => {
   const r = {
     ...clean(),
