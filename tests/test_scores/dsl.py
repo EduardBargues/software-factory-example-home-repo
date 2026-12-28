@@ -1,7 +1,8 @@
+from dataclasses import dataclass
 from pathlib import Path
 
 from checks.python.test_scores.interface import main
-from tests.workdir import Outcome, Scenario
+from tests.workdir import Scenario
 
 PYPROJECT = Path("pyproject.toml")
 PRICE = Path("src/shop/price.py")
@@ -18,6 +19,13 @@ fail_under = 60
 IGNORES = ".coverage\n.pytest_cache/\n__pycache__/\n"
 TOTAL = "def total(price: int) -> int:\n    return price + 5\n"
 REFUND = "def refund(price: int) -> int:\n    return price - 21\n"
+
+
+@dataclass(frozen=True)
+class Printed:
+    code: int
+    scores: str
+    reasons: str
 
 
 class _Given:
@@ -68,23 +76,23 @@ class _Given:
 
 
 class _When:
-    def the_tests_are_scored(self, scenario: Scenario, *, since: str = "HEAD^") -> None:
-        scenario.run(main, [since])
+    def the_tests_are_scored(self, scenario: Scenario, *, since: str = "HEAD^") -> Printed:
+        code = main([since])
+        printed = scenario.capsys.readouterr()
+        return Printed(code, printed.out, printed.err)
 
 
 class _Then:
-    def the_scores_were(self, scenario: Scenario, scores: list[str]) -> None:
-        assert scenario.outcome == Outcome(0, "".join(f"{score}\n" for score in scores))
+    def the_scores_were(self, printed: Printed, scores: list[str]) -> None:
+        assert printed == Printed(0, "".join(f"{score}\n" for score in scores), "")
 
     def only_these_scores_were_given(
-        self, scenario: Scenario, scores: list[str], *, saying: list[str], code: int
+        self, printed: Printed, scores: list[str], *, saying: list[str], code: int
     ) -> None:
-        lines = scenario.outcome.output.splitlines()
-        assert lines[: len(scores)] == scores, scenario.outcome.output
-        assert not [line for line in lines[len(scores) :] if "=" in line.split(" ")[0]]
-        assert scenario.outcome.code == code
+        assert printed.scores.splitlines() == scores, printed
+        assert printed.code == code
         for text in saying:
-            assert text in scenario.outcome.output
+            assert text in printed.reasons
 
 
 given = _Given()

@@ -1,9 +1,7 @@
 import { test } from "node:test";
 import { given, when, outcome as then } from "./dsl.ts";
 
-const NOT_BUILT = { expectFailure: /not implemented/ };
-
-test("when a merged PR's tests were scored, its record holds the scores", NOT_BUILT, async (t) => {
+test("when a merged PR's tests were scored, its record holds the scores", async (t) => {
   const scenario = given.a_merged_pr(t);
   given.the_tests_were_scored(scenario, {
     coverage: "99.29",
@@ -18,7 +16,7 @@ test("when a merged PR's tests were scored, its record holds the scores", NOT_BU
   });
 });
 
-test("when one score is missing, only that one is blank", NOT_BUILT, async (t) => {
+test("when one score is missing, only that one is blank", async (t) => {
   const scenario = given.a_merged_pr(t);
   given.a_kept_run(scenario, "implement", { minutes: 4, dollars: 0.7 });
   given.the_tests_were_scored(scenario, { coverage: "99.29", mutation_score: "" });
@@ -41,7 +39,7 @@ test("when nothing was scored, the scores are blank", async (t) => {
   });
 });
 
-test("when a score is no percentage, it is blank", NOT_BUILT, async (t) => {
+test("when a score is no percentage, it is blank", async (t) => {
   const scenario = given.a_merged_pr(t);
   given.the_tests_were_scored(scenario, {
     coverage: "great",
@@ -56,7 +54,7 @@ test("when a score is no percentage, it is blank", NOT_BUILT, async (t) => {
   });
 });
 
-test("when a PR closed unmerged, its scores are blank", NOT_BUILT, async (t) => {
+test("when a PR closed unmerged, its scores are blank", async (t) => {
   const scenario = given.a_pr_closed_unmerged(t);
   given.the_tests_were_scored(scenario, {
     coverage: "99.29",
