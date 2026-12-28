@@ -23,7 +23,7 @@ const shape = z
           path: repoPath.describe("A repo-relative file, optionally with a line range."),
           note: text(
             300,
-            "What you changed and committed. For a security finding, start with Security: and say what an attacker needed and what they gained.",
+            "What you changed and committed. For a security finding, start with Security: and say what an attacker needed and what they gained. For an impact finding, start with Impact: and say what the change broke.",
           ),
         }),
       )
@@ -35,9 +35,9 @@ const shape = z
       .array(
         z.strictObject({
           kind: z
-            .enum(["blocking", "security", "judgment", "risk"])
+            .enum(["blocking", "security", "impact", "judgment", "risk"])
             .describe(
-              "blocking: a CODING_STANDARDS.md violation you did not fix (BLOCK). security: a security finding you did not fix (BLOCK); name what an attacker needs and what they gain. judgment: a human call you left unchanged (LEAVE), never a CODING_STANDARDS.md violation or a security finding. risk: a remaining risk no change on this branch can remove; never a security finding; a missing test is never a risk (write it).",
+              "blocking: a CODING_STANDARDS.md violation you did not fix (BLOCK). security: a security finding you did not fix (BLOCK); name what an attacker needs and what they gain. impact: something outside the diff that this change breaks and you did not fix (BLOCK); name what breaks and the evidence. judgment: a human call you left unchanged (LEAVE), never a CODING_STANDARDS.md violation, a security finding or an impact finding. risk: a remaining risk no change on this branch can remove, or a child-repo use the Impact report names without a breakage; never a security or impact finding; a missing test is never a risk (write it).",
             ),
           path: repoPath
             .nullable()
@@ -71,11 +71,11 @@ const shape = z
       .strictObject({
         reason: text(
           300,
-          "Why; for changes-required (a blocking or security finding, or an unmet criterion), name what must change.",
+          "Why; for changes-required (a blocking, security or impact finding, or an unmet criterion), name what must change.",
         ),
       })
       .describe(
-        "The review outcome. You write only its reason; the runner derives it from your findings: changes-required when there is a blocking or security finding or an unmet criterion, else fixed when fixed is non-empty, else good-as-is.",
+        "The review outcome. You write only its reason; the runner derives it from your findings: changes-required when there is a blocking, security or impact finding or an unmet criterion, else fixed when fixed is non-empty, else good-as-is.",
       ),
   })
   .describe("The review report. The runner validates it and renders the PR comment from it.");
@@ -110,9 +110,15 @@ export type AgentReport = z.infer<typeof shape>;
 
 export type ReviewReport = z.infer<typeof reviewReportSchema>;
 
+const CHANGES_REQUIRED_KINDS: readonly AgentReport["left"][number]["kind"][] = [
+  "blocking",
+  "security",
+  "impact",
+];
+
 export function reviewVerdictOf(r: AgentReport): ReviewVerdict {
-  const hasBlockingFinding = r.left.some((f) => f.kind === "blocking" || f.kind === "security");
-  if (hasBlockingFinding || r.spec.criteria.some((k) => !k.met)) {
+  const requiresChanges = r.left.some((f) => CHANGES_REQUIRED_KINDS.includes(f.kind));
+  if (requiresChanges || r.spec.criteria.some((k) => !k.met)) {
     return "changes-required";
   }
   return r.fixed.length > 0 ? "fixed" : "good-as-is";
