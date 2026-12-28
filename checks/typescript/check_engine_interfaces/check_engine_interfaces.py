@@ -13,7 +13,6 @@ from checks.typescript.engine_code import (
 )
 from checks.typescript.engine_files import (
     BASELINE,
-    DSL_FILE,
     ENGINE,
     FAKE_FILE,
     INTERFACE_FILE,
@@ -73,8 +72,7 @@ def interface_passed(name: str, imported: str, files: EngineCode) -> str | None:
 
 def import_error(name: str, imported: str, target: str, files: EngineCode) -> str | None:
     if FAKE_FILE.search(imported):
-        may_import = DSL_FILE.search(name) or FAKE_FILE.search(name)
-        return None if may_import else f"only a DSL may import a fake, not '{target}'"
+        return None if TEST_CODE.search(name) else f"only tests may import a fake, not '{target}'"
     if is_behind_the_interface(name):
         if rule := rule_inside(name, imported):
             return f"{rule}, so not '{target}'"

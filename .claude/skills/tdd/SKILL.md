@@ -15,7 +15,9 @@ Tests verify behavior through public interfaces, not implementation details. Cod
 
 A good test fails when the behaviour breaks. Coverage shows which code ran; the **mutation score** shows whether the tests would notice a bug.
 
-See [tests.md](tests.md) for examples and [mocking.md](mocking.md) for mocking guidelines.
+How a test is written is free: any name, any assertion style, helpers or none. Two rules hold: it drives the code through an **interface**, and it fakes only the technologies the code uses.
+
+See [tests.md](tests.md) for examples and [mocking.md](mocking.md) before writing a fake.
 
 ## Interfaces: where tests go
 
@@ -26,13 +28,13 @@ A test drives a module through its **interface**: everything a caller must know 
 - **The work creates or changes a module's interface, and no scenario list is agreed for it:** call the Skill tool with "codebase-design" and follow its DESIGN-AN-INTERFACE.md. It ends with the types and the scenarios.
 - **Only the module's shape is in question** (how deep it is, where the seam belongs, what the interface should expose): call the Skill tool with "codebase-design" and consult its vocabulary.
 
-**Scenarios marked as expected to fail** are the agreed list, waiting for code. Take one at a time: fill in its helpers, remove its marker, see it fail for the reason you expect, then write the code that passes it. When building shows a scenario is wrong or missing, change the list and say so in the PR.
+**Scenarios marked as expected to fail** are the agreed list, waiting for code. Take one at a time: remove its marker, see it fail for the reason you expect, then write the code that passes it. When building shows a scenario is wrong or missing, change the list and say so in the PR.
 
 ## Anti-patterns
 
 - **Implementation-coupled**: mocks internal collaborators, tests private methods, or verifies through a side channel (querying the database instead of using the interface). The tell: the test breaks when you refactor but behavior hasn't changed.
 - **Tautological**: the assertion recomputes the expected value the way the code does (`expect(add(a, b)).toBe(a + b)`, a snapshot derived by hand the same way, a constant asserted equal to itself), so it passes by construction and can never disagree with the code. Expected values must come from an independent source of truth: a known-good literal, a worked example, the spec.
-- **Mock drift**: a boundary mock returns, raises or writes something the real dependency never would, so the test passes against behaviour that doesn't exist. Take the mock's behaviour from an independent source of truth too: a recorded response, the dependency's docs or types, a contract test.
+- **Fake drift**: a fake returns, raises or writes something the real dependency never would, so the test passes against behaviour that doesn't exist. Take the fake's behaviour from an independent source of truth too: a recorded response, the dependency's docs or types, a contract test.
 - **Deaf fake**: a fake that gives the same answer whatever it is asked, so the code can ask for the wrong issue, repo or path and the test still passes. A fake answers from its inputs, and fails on a request it doesn't know.
 - **Horizontal slicing**: writing all tests first, then all implementation. Bulk tests verify _imagined_ behavior: you test the _shape_ of things rather than user-facing behavior, the tests go insensitive to real changes, and you commit to test structure before understanding the implementation. Work in **vertical slices** instead: one test → one implementation → repeat, each test a **tracer bullet** that responds to what the last cycle taught you.
 

@@ -27,7 +27,7 @@ def refused_import(
     interface: str = INTERFACE,
 ) -> str:
     return (
-        f"sandcastle/{path}:{line}: import only node:test, node:assert, a DSL in "
+        f"sandcastle/{path}:{line}: import only Node's own modules, a DSL in "
         f"sandcastle/{dsl_folder}/, a fake in sandcastle/tests/fakes/ and "
         f"sandcastle/{interface}, not '{imported}'"
     )
@@ -39,19 +39,19 @@ def test_when_an_engine_test_follows_the_conventions(scenario: Scenario) -> None
     then.it_passed(scenario)
 
 
-@pytest.mark.parametrize("library", ["node:assert", "node:assert/strict"])
-def test_plain_engine_test_passes(scenario: Scenario, library: str) -> None:
-    source = f"""\
-import {{ test }} from "node:test";
-import assert from "{library}";
-import {{ retro }} from "../../interface.ts";
-import {{ github }} from "../fakes/github.ts";
+def test_plain_engine_test_passes(scenario: Scenario) -> None:
+    source = """\
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { tmpdir } from "node:os";
+import { retro } from "../../interface.ts";
+import { github } from "../fakes/github.ts";
 
-test("posts a report", async (t) => {{
+test("posts a report", async (t) => {
   const post = t.mock.fn(github);
-  await retro(post);
+  await retro(post, tmpdir());
   assert.equal(post.mock.callCount(), 1);
-}});
+});
 """
     given.an_engine(scenario, files={PATH: source}, interfaces=[INTERFACE])
 
@@ -93,7 +93,7 @@ def test_import_inside_nested_template_braces_is_still_checked(scenario: Scenari
 @pytest.mark.parametrize(
     ("statement", "imported"),
     [
-        ('import { tmpdir } from "node:os";', "node:os"),
+        ('import { Octokit } from "@octokit/rest";', "@octokit/rest"),
         ('import { parse } from "../../parse.ts";', "../../parse.ts"),
         ('import type { Parsed } from "../../parse.ts";', "../../parse.ts"),
         (

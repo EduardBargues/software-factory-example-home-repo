@@ -10,7 +10,7 @@ sandcastle/
 ├ adapters/<technology>.ts         one per technology
 ├ common/                          only what every use case needs
 └ tests/
-  ├ <use case>/                    its DSL and its scenarios
+  ├ <use case>/                    its scenarios, and a DSL if they use one
   └ fakes/<technology>.ts          one fake per technology
 ```
 

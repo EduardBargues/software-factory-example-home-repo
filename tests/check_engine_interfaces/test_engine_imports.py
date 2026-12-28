@@ -65,6 +65,8 @@ def test_when_an_import_past_the_interface_is_written_another_way(
         ("tests/retro/dsl.ts", "../fakes/github.ts"),
         ("tests/retro/filing-dsl.ts", "../fakes/github.ts"),
         ("tests/fakes/claude.ts", "./github.ts"),
+        ("tests/retro/filing.test.ts", "../fakes/github.ts"),
+        ("poll.test.ts", "./tests/fakes/github.ts"),
         ("poll.ts", "node:fs"),
     ],
 )
@@ -129,15 +131,13 @@ def test_when_code_imports_past_the_interface_of_a_module_with_its_own(
     )
 
 
-@pytest.mark.parametrize(
-    "path", ["poll.ts", "use-cases/retro/file.ts", "tests/retro/filing.test.ts", "poll.test.ts"]
-)
-def test_when_anything_but_a_dsl_imports_a_fake(scenario: Scenario, path: str) -> None:
+@pytest.mark.parametrize("path", ["poll.ts", "use-cases/retro/file.ts"])
+def test_when_production_code_imports_a_fake(scenario: Scenario, path: str) -> None:
     target = "./" + "../" * path.count("/") + "tests/fakes/github.ts"
     text = f'import {{ run }} from "{target}";\nrun();\n'
     given.an_engine(scenario, files={path: text})
     when.the_check_runs(scenario)
-    then.it_reported_only(scenario, f"{path}:1: only a DSL may import a fake, not '{target}'")
+    then.it_reported_only(scenario, f"{path}:1: only tests may import a fake, not '{target}'")
 
 
 def test_when_the_check_cannot_read_a_line(scenario: Scenario) -> None:
@@ -168,4 +168,4 @@ def test_when_production_code_imports_any_file_among_the_fakes(
     target = f"./tests/fakes/{fake}"
     given.an_engine(scenario, files={"poll.ts": f'import run from "{target}";\nrun();\n'})
     when.the_check_runs(scenario)
-    then.it_reported_only(scenario, f"poll.ts:1: only a DSL may import a fake, not '{target}'")
+    then.it_reported_only(scenario, f"poll.ts:1: only tests may import a fake, not '{target}'")
