@@ -17,20 +17,20 @@ def main(argv: list[str] | None = None) -> int:
         description="Break the code on purpose and list the breaks the tests miss.",
     )
     scope = parser.add_mutually_exclusive_group()
-    scope.set_defaults(scope="files")
+    scope.set_defaults(scope="changes")
     scope.add_argument(
-        "--changed-lines",
+        "--touched-files",
         dest="scope",
         action="store_const",
-        const="changes",
-        help="grade only the lines you changed, not the whole of each file you touched",
+        const="files",
+        help="grade the whole of each file you touched, before and after the change",
     )
     scope.add_argument(
         "--all",
         dest="scope",
         action="store_const",
         const="all",
-        help="grade the whole repo, not only the files you touched",
+        help="grade the whole repo, not only the lines you changed",
     )
     result = mutation_run(Path.cwd(), parser.parse_args(argv).scope)
     print(_report(result))

@@ -39,7 +39,7 @@ Read the repo's `CLAUDE.md` and `GLOSSARY.md`, then make the **smallest** change
 - When the change touches Python or engine code and the full suite passes, grade its tests once: call the Skill tool with "tdd" if it isn't loaded, and follow its "Grading the tests". If you add tests or fix code, run the full suite again.
 - When two fixes that rest on the same assumption have failed the same check (a test, the typecheck, a brake), attack the premise. Write the premise down: the one sentence every failed fix assumed. Test it before the next fix: find an observation that would come out differently if the premise were false, and make it. Do not start the next fix before the premise is written down and tested.
 
-Done when every acceptance criterion is met by the change, every new test was seen failing first, the full suite passes, and every new surviving mutant is closed by a test or has a reason to stay (or the grading was skipped, with its reason).
+Done when every acceptance criterion is met by the change, every new test was seen failing first, the full suite passes, and every surviving mutant is closed by a test or has a reason to stay (or the grading was skipped, with its reason).
 
 ## 4. Commit through the brakes
 

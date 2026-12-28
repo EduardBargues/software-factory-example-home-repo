@@ -172,7 +172,7 @@ When the change touches Python or engine code, add the **mutation score** from t
   **Left:** `src/bot/poll.py:42` only rewords a log message
 ```
 
-Give one reason per new surviving mutant left; group survivors that share one. When the grading was skipped, write `**Mutation score:** skipped, <reason>`.
+Give one reason per surviving mutant left; group survivors that share one. When the grading was skipped, write `**Mutation score:** skipped, <reason>`.
 
 ### Merge Danger
 
