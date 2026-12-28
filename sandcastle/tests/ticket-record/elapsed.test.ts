@@ -89,3 +89,16 @@ test("when a run's artifact has expired, the time is blank", async (t) => {
   await when.the_ticket_is_recorded(scenario);
   then.the_time_was_spent(scenario, null);
 });
+
+test("when explore ran again after implement, the time follows the order of the runs", async (t) => {
+  const scenario = given.a_merged_pr(t, CYCLE);
+  given.a_kept_run(scenario, "explore", { minutes: 10, at: "2026-12-27T11:00:00Z" });
+  given.a_kept_run(scenario, "implement", { minutes: 10, at: "2026-12-27T08:30:00Z" });
+  await when.the_ticket_is_recorded(scenario);
+  then.the_time_was_spent(scenario, {
+    before_start: 30,
+    working: 20,
+    waiting_for_human: 50,
+    between_runs: 140,
+  });
+});

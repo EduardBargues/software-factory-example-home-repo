@@ -47,3 +47,10 @@ test("when one repo is picked, it is compared only with its own earlier tickets"
   await when.the_range_is_shown(scenario, { repo: "acme/shop", last: 1 });
   then.the_figures_before_are(scenario, { stops: exactly(3) });
 });
+
+test("when the earlier merged tickets have no cost, their cost is missing, not zero", async () => {
+  const scenario = given.no_child_repos();
+  given.a_repo_with_records(scenario, "acme/shop", [{ cost_usd: null }, { cost_usd: 2 }]);
+  await when.the_range_is_shown(scenario, { last: 1 });
+  then.the_figures_before_are(scenario, { cost_usd: exactly(null) });
+});
