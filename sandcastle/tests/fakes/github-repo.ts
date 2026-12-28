@@ -24,6 +24,7 @@ type FakeJob = {
 type FakeWorkflowRun = {
   id: number;
   workflow: string;
+  branch?: string;
   createdAt: string;
   conclusion: Conclusion;
   jobs: FakeJob[];
@@ -68,19 +69,21 @@ export function repoAnswers(repo: FakeRepo): typeof answer {
           head: { ref: pull.branch },
         });
       }
-      case "GET actions/artifacts":
-        return Response.json({
-          total_count: repo.artifacts.length,
-          artifacts: repo.artifacts.map(({ id, name, runId, expired }) => ({
-            id,
-            name,
-            expired,
-            workflow_run: { id: runId },
-          })),
-        });
+      case "GET actions/artifacts": {
+        const { shown, headers } = pageOf(repo.artifacts, url);
+        const artifacts = shown.map(({ id, name, runId, expired }) => ({
+          id,
+          name,
+          expired,
+          workflow_run: { id: runId },
+        }));
+        return Response.json({ total_count: repo.artifacts.length, artifacts }, { headers });
+      }
       case "GET actions/workflows": {
+        const asked = query.get("branch");
         const runs = repo.workflowRuns
           .filter(({ workflow }) => `${workflow}/runs` === rest)
+          .filter(({ branch }) => asked === null || branch === asked)
           .toSorted((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
         const { shown, headers } = pageOf(runs, url);
         const workflow_runs = shown.map(({ id, createdAt, conclusion, jobs }) => ({

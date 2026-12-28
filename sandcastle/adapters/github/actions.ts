@@ -1,9 +1,21 @@
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { gh, octokitThrowingGithubErrors, ownerAndName } from "./client.ts";
+import { z } from "zod";
+import { firstLineOf } from "../../errors.ts";
+import { isRetryable } from "../../gh.ts";
+import {
+  GithubError,
+  gh,
+  octokitReading,
+  octokitThrowingGithubErrors,
+  ownerAndName,
+  parsed,
+  readUntilAnswered,
+  undefinedWhenNotFound,
+} from "./client.ts";
 
-export type Artifact = { name: string; runId: number; expired: boolean };
+export type Artifact = { id: number; name: string; runId: number; expired: boolean };
 
 export type WorkflowRun = { id: number; attempts: number; conclusion: string | null };
 
@@ -15,18 +27,58 @@ export type Job = {
   steps: { name: string; conclusion: string | null }[];
 };
 
+const listedArtifacts = z.array(
+  z.object({
+    id: z.number(),
+    name: z.string(),
+    expired: z.boolean(),
+    workflow_run: z.object({ id: z.number().optional() }).nullish(),
+  }),
+);
+
 export async function artifactsOf(
   repo: string,
   fetch: typeof globalThis.fetch,
 ): Promise<Artifact[]> {
-  const octokit = octokitThrowingGithubErrors(fetch);
-  const artifacts = await octokit.paginate(octokit.rest.actions.listArtifactsForRepo, {
-    ...ownerAndName(repo),
-    per_page: 100,
-  });
-  return artifacts.flatMap(({ name, expired, workflow_run }) =>
-    workflow_run?.id ? [{ name, expired, runId: workflow_run.id }] : [],
+  const octokit = octokitReading(fetch);
+  const listed: unknown = await readUntilAnswered(() =>
+    octokit.paginate(octokit.rest.actions.listArtifactsForRepo, {
+      ...ownerAndName(repo),
+      per_page: 100,
+    }),
   );
+  return parsed(listedArtifacts, listed).flatMap(({ id, name, expired, workflow_run }) =>
+    workflow_run?.id ? [{ id, name, expired, runId: workflow_run.id }] : [],
+  );
+}
+
+const listedRuns = z.array(
+  z.object({
+    id: z.number(),
+    run_attempt: z.number().optional(),
+    conclusion: z.string().nullable(),
+  }),
+);
+
+export async function workflowRunsOn(
+  { repo, branch }: { repo: string; branch: string },
+  workflow: string,
+  fetch: typeof globalThis.fetch,
+): Promise<WorkflowRun[]> {
+  const octokit = octokitReading(fetch);
+  const listed: unknown = await readUntilAnswered(() =>
+    octokit.paginate(octokit.rest.actions.listWorkflowRuns, {
+      ...ownerAndName(repo),
+      workflow_id: workflow,
+      branch,
+      per_page: 100,
+    }),
+  ).catch(undefinedWhenNotFound);
+  return parsed(listedRuns, listed ?? []).map(({ id, run_attempt, conclusion }) => ({
+    id,
+    attempts: run_attempt ?? 1,
+    conclusion,
+  }));
 }
 
 export async function workflowRunsSince(
@@ -72,16 +124,38 @@ export async function jobsOf(
   }));
 }
 
-export async function readFromArtifact(
+const ghErrorOf = (error: unknown): GithubError => {
+  const said = error instanceof Error && "stderr" in error ? String(error.stderr).trim() : "";
+  const reason = firstLineOf(said || error);
+  const outcome = isRetryable(error) ? "unknown" : "rejected";
+  return new GithubError(undefined, reason, { outcome, reason });
+};
+
+export async function downloadArtifact(
   repo: string,
   { name, runId }: Artifact,
+  folder: string,
+): Promise<void> {
+  await readUntilAnswered(async () => {
+    await rm(folder, { recursive: true, force: true });
+    try {
+      await gh("gh", ["run", "download", String(runId), "-R", repo, "-n", name, "-D", folder]);
+    } catch (error) {
+      throw ghErrorOf(error);
+    }
+  });
+}
+
+export async function readFromArtifact(
+  repo: string,
+  artifact: Artifact,
   file: string,
 ): Promise<string> {
   const folder = await mkdtemp(join(tmpdir(), "artifact-"));
   try {
-    await gh("gh", ["run", "download", String(runId), "-R", repo, "-n", name, "-D", folder]);
+    await downloadArtifact(repo, artifact, folder);
     return await readFile(join(folder, file), "utf8");
   } finally {
-    await rm(folder, { recursive: true });
+    await rm(folder, { recursive: true, force: true });
   }
 }

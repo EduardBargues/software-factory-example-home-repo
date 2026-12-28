@@ -95,7 +95,7 @@ export const sendUntilReceived = <T>(request: () => Promise<T>): Promise<T> =>
 export const readUntilAnswered = <T>(request: () => Promise<T>): Promise<T> =>
   sendAgainAfter(["never-sent", "unknown"], request);
 
-const UNREADABLE = "GitHub's answer is unreadable";
+export const UNREADABLE = "GitHub's answer is unreadable";
 
 export function octokitReading(fetch: typeof globalThis.fetch): Octokit {
   const octokit = octokitThrowingGithubErrors(fetch);
