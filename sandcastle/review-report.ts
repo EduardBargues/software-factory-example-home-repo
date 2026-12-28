@@ -37,7 +37,7 @@ const shape = z
           kind: z
             .enum(["blocking", "security", "impact", "judgment", "risk"])
             .describe(
-              "blocking: a CODING_STANDARDS.md violation you did not fix (BLOCK). security: a security finding you did not fix (BLOCK); name what an attacker needs and what they gain. impact: something outside the diff that this change breaks and you did not fix (BLOCK); name what breaks and the evidence. judgment: a human call you left unchanged (LEAVE), never a CODING_STANDARDS.md violation, a security finding or an impact finding. risk: a remaining risk no change on this branch can remove; never a security or impact finding; a missing test is never a risk (write it).",
+              "blocking: a CODING_STANDARDS.md violation you did not fix (BLOCK). security: a security finding you did not fix (BLOCK); name what an attacker needs and what they gain. impact: something outside the diff that this change breaks and you did not fix (BLOCK); name what breaks and the evidence. judgment: a human call you left unchanged (LEAVE), never a CODING_STANDARDS.md violation, a security finding or an impact finding. risk: a remaining risk no change on this branch can remove, or a child-repo use the Impact report names without a breakage; never a security or impact finding; a missing test is never a risk (write it).",
             ),
           path: repoPath
             .nullable()
