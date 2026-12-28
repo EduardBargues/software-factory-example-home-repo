@@ -103,8 +103,8 @@ A PR moves **draft → in review → merged by the factory**, **ready for human 
 - **Fake** — the **adapter** tests use in place of an external dependency, never in place of our own code. It answers as the real one would and records what it was asked. _Avoid: mock, stub._
 - **Composition root** — a thin entry point (a script, a CLI, `__main__`) that only wires real dependencies into a **deep module**'s **interface**. Scenarios drive the interface, not the root, and coverage leaves roots out. _Avoid: main, wrapper._
 - **Mutation testing** — grading the tests by breaking the code on purpose, one small change at a time, and checking whether a test fails. Coverage shows which code the tests ran; mutation testing shows whether they would notice a **bug** in it.
-- **Mutant** — one deliberate breakage of the code. It is **caught** when a test fails, and a **surviving mutant** when none does, including when no test runs that code. A surviving mutant is either a gap in the tests or noise, such as a reworded log message. _Avoid: mutation (for the breakage)._
-- **Mutation score** — the share of **mutants** the tests caught. It is the factory's measure of how good tests are. Code left out of coverage, such as a **composition root**, doesn't count. _Avoid: kill rate._
+- **Mutant** — one deliberate breakage of the code. It is **caught** when a test fails, and a **surviving mutant** when none does, including when no test runs that code. A surviving mutant is either a gap in the tests or noise, such as a reworded log message. It is **new** when it breaks a line the branch changed, and **old** when it is elsewhere in a file the branch touched. _Avoid: mutation (for the breakage)._
+- **Mutation score** — the share of **mutants** the tests caught. It is the factory's measure of how good tests are. It covers the lines the branch changed; the whole of every touched file, before and after the change, or the whole repo on request. Code left out of coverage, such as a **composition root**, doesn't count. _Avoid: kill rate._
 
 ## Comments
 

@@ -1,10 +1,12 @@
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
 from checks.common.git_base import git
 
 Lines = dict[str, list[int]]
+Scope = Literal["files", "changes", "all"]
 
 SURVIVED = "survived"
 NO_TESTS = "no tests"
@@ -16,6 +18,11 @@ class Mutant:
     line: int
     status: str
     diff: str
+    new: bool
+
+    @property
+    def survived(self) -> bool:
+        return self.status in (SURVIVED, NO_TESTS)
 
 
 @dataclass(frozen=True)
