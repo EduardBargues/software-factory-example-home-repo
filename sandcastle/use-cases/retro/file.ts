@@ -1,12 +1,13 @@
+import { GithubError } from "../../adapters/github/client.ts";
 import {
-  GithubError,
   commentOn,
   createIssue,
   linkSubIssue,
   openIssuesLabelled,
   rewriteIssue,
-} from "../../adapters/github.ts";
-import type { CreatedIssue, Failure, OpenIssue } from "../../adapters/github.ts";
+} from "../../adapters/github/issues.ts";
+import type { Failure } from "../../adapters/github/client.ts";
+import type { CreatedIssue, OpenIssue } from "../../adapters/github/issues.ts";
 import {
   RETRO_LABEL,
   isRetroSubIssue,

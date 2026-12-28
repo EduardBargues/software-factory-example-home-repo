@@ -14,6 +14,7 @@ type FakePull = FakeNumbered & {
   commits: { by: string; at: string; headline: string; helpedBy?: string }[];
   reviewComments: Fields[];
   timeline: Fields[];
+  diff: string | { tooLargeMessage: string };
 };
 
 type FakeLink = FakeNumbered & { state: "OPEN" | "CLOSED" };
@@ -67,6 +68,7 @@ export const newCycle = (): FakeCycle & { ticket: FakeTicket } => {
     commits: [],
     reviewComments: [],
     timeline: [],
+    diff: "diff --git a/poll.py b/poll.py\n",
   };
   return { repo: "acme/shop", pull, ticket, tickets: [ticket], isHidden: false };
 };
@@ -90,7 +92,11 @@ export const reviewComment = (
   { path, body }: { path: string; body: string },
 ): Fields => ({ user: by && { login: by }, created_at: at(time), path, body });
 
-type Request = { url: string; sent: any };
+type Request = { url: string; sent: any; accept: string | null };
+
+const DIFF_TYPE = /^application\/vnd\.github(\.v3)?\.diff$/;
+
+const PULL_PATH = /^\/repos\/(.+)\/pulls\/(\d+)$/;
 
 const LIST_PATH = /^\/repos\/(.+)\/(issues|pulls)\/(\d+)\/(timeline|comments)$/;
 
@@ -189,7 +195,7 @@ function onlyAsked(data: object, query: string): unknown {
   return select(data, selectionIn(tokens.slice(1)));
 }
 
-function answerOr(
+export function brokenAnswerOr(
   { broken }: FakeCycle,
   name: string,
   { misshapen, answer }: { misshapen: unknown; answer: () => Response },
@@ -214,7 +220,7 @@ function queried(cycle: FakeCycle, { query, variables }: any): Response {
   const [field, type, found] = isPull
     ? (["pullRequest", "a PullRequest", pull && pullAnswer(cycle.repo, pull)] as const)
     : (["issue", "an Issue", ticket && ticketAnswer(ticket)] as const);
-  return answerOr(cycle, `${isPull ? "PR" : "ticket"} #${number}`, {
+  return brokenAnswerOr(cycle, `${isPull ? "PR" : "ticket"} #${number}`, {
     misshapen: { data: {} },
     answer() {
       if (cycle.isHidden) {
@@ -240,13 +246,31 @@ function listed(cycle: FakeCycle, { url }: Request): Response | undefined {
   const items = list === "timeline" ? target.timeline : cycle.pull.reviewComments;
   const what = list === "timeline" ? "timeline" : "review comments";
   const { shown, headers } = pageOf(items, url);
-  return answerOr(cycle, `the ${what} of ${isPull ? "PR" : "ticket"} #${number}`, {
+  return brokenAnswerOr(cycle, `the ${what} of ${isPull ? "PR" : "ticket"} #${number}`, {
     misshapen: [{}],
     answer: () => Response.json(shown, { headers }),
+  });
+}
+
+function diffed(cycle: FakeCycle, { url, accept }: Request): Response | undefined {
+  const [, repo, id] = PULL_PATH.exec(new URL(url).pathname) ?? [];
+  if (repo !== cycle.repo || !DIFF_TYPE.test(accept ?? "")) return undefined;
+  const { number, diff } = cycle.pull;
+  if (Number(id) !== number) return Response.json({ message: "Not Found" }, { status: 404 });
+  return brokenAnswerOr(cycle, `the diff of PR #${number}`, {
+    misshapen: {},
+    answer() {
+      if (typeof diff === "string") {
+        const headers = { "content-type": "application/vnd.github.diff; charset=utf-8" };
+        return new Response(diff, { headers });
+      }
+      const errors = [{ resource: "PullRequest", field: "diff", code: "too_large" }];
+      return Response.json({ message: diff.tooLargeMessage, errors }, { status: 406 });
+    },
   });
 }
 
 export const cycleAnswer = (cycle: FakeCycle, request: Request): Response | undefined =>
   new URL(request.url).pathname === "/graphql"
     ? queried(cycle, request.sent)
-    : listed(cycle, request);
+    : (diffed(cycle, request) ?? listed(cycle, request));

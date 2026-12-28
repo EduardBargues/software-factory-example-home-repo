@@ -239,7 +239,7 @@ them as it migrates:
 - **`common/` holds only what every use case needs**, configuration included.
 - **A use case never talks to a technology directly.** It calls an **adapter**, one per technology and shared by the
   use cases, which takes and returns typed values, makes no decisions and never calls another adapter.
-- **`adapters/github.ts` reads its token again for each request**: `GH_TOKEN` when set, otherwise `gh auth token`.
+- **`adapters/github/` reads its token again for each request**: `GH_TOKEN` when set, otherwise `gh auth token`.
 
 `check-engine-interfaces` enforces what a check can read in the imports and the interface files. It fails when:
 
@@ -255,7 +255,7 @@ them as it migrates:
 The files not migrated yet, at the root, are exempt: they may import each other, and any file may import them.
 Review enforces the other rules above.
 
-The layout the migrations move towards. Today `interface.ts`, `adapters/github.ts`, `tests/` and the migrated parts
+The layout the migrations move towards. Today `interface.ts`, `adapters/github/`, `tests/` and the migrated parts
 of explore and retro are in place. Each task still has its own `run-*.ts` and `*-cli.ts`, `claude-settings/` and
 `task-skills/` still have their own interface, DSL and tests, and the files not migrated yet sit at the root:
 
@@ -268,10 +268,11 @@ use-cases/
 └ retro/
   ├ retro.ts                the use case: chains the steps
   ├ stage.ts, file.ts       the steps, one file each
+  ├ runs.ts                 which runs belong to the cycle, and which are missing
   ├ tickets.ts              how the retro ticket and its sub-issues read
   └ report.ts               the step that checks the report, and rules that touch no technology
 adapters/
-└ github.ts                 one file per technology (GitHub through Octokit)
+└ github/                   one file or folder per technology (GitHub through Octokit)
 common/                     only what every use case needs
 tests/
 ├ retro/

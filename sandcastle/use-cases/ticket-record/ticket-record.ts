@@ -1,17 +1,15 @@
 import { z } from "zod";
 import {
-  GithubError,
   artifactsOf,
-  createBranchWithOnly,
   jobsOf,
-  readFileOn,
   readFromArtifact,
-  readIssue,
-  readPull,
-  replaceFileOn,
   workflowRunsSince,
-} from "../../adapters/github.ts";
-import type { Artifact, Job } from "../../adapters/github.ts";
+} from "../../adapters/github/actions.ts";
+import { GithubError } from "../../adapters/github/client.ts";
+import { createBranchWithOnly, readFileOn, replaceFileOn } from "../../adapters/github/files.ts";
+import { readIssue } from "../../adapters/github/issues.ts";
+import { readPull } from "../../adapters/github/pulls.ts";
+import type { Artifact, Job } from "../../adapters/github/actions.ts";
 
 export type FinishedPr = { repo: string; number: number; scores?: MeasuredScores };
 
