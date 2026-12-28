@@ -157,7 +157,7 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   figures summed from the session transcript (and cost when the transcript reports it). A run that
   exits non-zero, or dies before it ends, records `failure`. A retro whose filing stops part-way records
   `failure` too, but says it posted and links the retro ticket. The session transcript goes beside it as
-  `run-<task>-<n>-<started>.jsonl`, trimmed and redacted by `transcript.ts` like a cloud run's. A
+  `run-<task>-<n>-<started>.jsonl`, trimmed and redacted by `transcript.ts`. A
   transcript with a secret it cannot redact is not written, and the run says so. Cloud runs write the same schema
   (`runner: "cloud"`) through `keepRun` in `interface.ts` (`run-retention-cli.ts` calls it), used by the hub's
   `.github/actions/keep-run@v0`: it redacts secrets from the summary and the transcript `run-agent`
@@ -257,8 +257,8 @@ them as it migrates:
 The files not migrated yet, at the root, are exempt: they may import each other, and any file may import them.
 Review enforces the other rules above.
 
-The layout the migrations move towards. Today `interface.ts`, `adapters/github/`, `tests/` and the migrated parts
-of explore and retro are in place. Each task still has its own `run-*.ts` and `*-cli.ts`, `claude-settings/` and
+The layout the migrations move towards. Today `interface.ts`, `adapters/github/`, `tests/`, run retention and the
+migrated parts of explore and retro are in place. Each task still has its own `run-*.ts` and `*-cli.ts`, `claude-settings/` and
 `task-skills/` still have their own interface, DSL and tests, and the files not migrated yet sit at the root:
 
 ```

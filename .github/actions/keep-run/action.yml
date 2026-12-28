@@ -1,5 +1,5 @@
 name: keep-run
-description: Keep this job's agent run (keepRun in sandcastle/interface.ts). Writes its run summary, redacts secrets from it and from the transcript run-agent recorded, and uploads both as an artifact for the fixed retention period. Run it as the job's last step, with `if` set to `always()`. A run whose summary is invalid or whose transcript holds an unredactable secret uploads nothing and says so.
+description: Keep this job's agent run (keepRun in sandcastle/interface.ts). Writes its run summary, redacts secrets from it and from the transcript run-agent recorded, and uploads both as an artifact for the fixed retention period. Run it as the job's last step, with `if` set to `always()`. A run that is invalid, holds something unsafe that can't be redacted, or whose files can't be read or written, uploads nothing and says so.
 
 inputs:
   outcome:
