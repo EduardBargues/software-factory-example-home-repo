@@ -1,0 +1,54 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { COMMIT, anOpenPr, gap, gradedWith } from "./dsl.ts";
+
+const SKIPPED = { result: "passed", because: "skipped" };
+
+const SKIPPED_GRADINGS: [string, object | string | null, RegExp][] = [
+  [
+    "a skipped grading",
+    { result: "skipped", commit: COMMIT, reason: "the tests already fail" },
+    /\*\*Grading skipped:\*\* the tests already fail/,
+  ],
+  ["a grading that left no result", null, /\*\*Grading skipped:\*\* the grading left no result/],
+  ["a grading that isn't JSON", "{", /\*\*Grading skipped:\*\* the grading can't be read/],
+  [
+    "a grading that misses a field",
+    { result: "graded", commit: COMMIT },
+    /\*\*Grading skipped:\*\* the grading can't be read/,
+  ],
+  [
+    "a grading of another commit",
+    { ...gradedWith([gap("src/poll.py", 42)]), commit: "0000000" },
+    /\*\*Grading skipped:\*\* it graded another commit/,
+  ],
+];
+
+for (const [what, grading, saying] of SKIPPED_GRADINGS) {
+  test(`${what} doesn't block, and the comment says why`, async (t) => {
+    const pr = anOpenPr(t);
+    assert.deepEqual(await pr.check(grading), SKIPPED);
+    assert.match(pr.comments[0] ?? "", saying);
+  });
+}
+
+test("no gaps pass", async (t) => {
+  const pr = anOpenPr(t);
+  assert.deepEqual(await pr.check(gradedWith([])), { result: "passed", because: "no-gaps" });
+});
+
+test("a PR that doesn't exist is refused", async (t) => {
+  const pr = anOpenPr(t);
+  assert.deepEqual(await pr.check(gradedWith([]), 8), {
+    result: "refused",
+    reason: "pr-not-found",
+  });
+});
+
+test("the check fails when GitHub can't be read", async (t) => {
+  const pr = anOpenPr(t);
+  pr.github.outage = { status: 503, message: "Service Unavailable" };
+  const checked = await pr.check(gradedWith([]));
+  assert.equal(checked.result, "failed");
+  assert.match(checked.result === "failed" ? checked.error : "", /503 Service Unavailable/);
+});

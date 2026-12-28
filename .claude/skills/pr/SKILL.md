@@ -169,10 +169,12 @@ When the change touches Python or engine code, add the **mutation score** from t
 
 ```markdown
 - **Mutation score:** 80% (8 of 10 mutants caught); 1 more caught by a test added since
-  **Left:** `src/bot/poll.py:42` only rewords a log message
+  **Left:**
+  - `src/bot/poll.py:42` only rewords a log message
+  - `src/bot/git.py:15`, `src/bot/git.py:20-31` equivalent values
 ```
 
-Give one reason per surviving mutant left; group survivors that share one. When the grading was skipped, write `**Mutation score:** skipped, <reason>`.
+Give one reason per surviving mutant left; survivors that share one can share a line. CI reads these lines, and the PR can't merge while a survivor has none: start each with its locations, as full `path:line` or `path:from-to` in backticks, then the reason. Update them when a later commit moves the lines. When the grading was skipped, write `**Mutation score:** skipped, <reason>`.
 
 ### Merge Danger
 

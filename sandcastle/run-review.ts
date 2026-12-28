@@ -93,6 +93,7 @@ type PrMeta = {
   isDraft: boolean;
   url: string;
   baseRefName: string;
+  body: string;
   closingIssuesReferences?: { number: number }[];
 };
 
@@ -103,7 +104,7 @@ const prMeta: PrMeta = JSON.parse(
     pr,
     ...repoArgs,
     "--json",
-    "number,title,headRefName,headRefOid,isDraft,url,baseRefName,closingIssuesReferences",
+    "number,title,headRefName,headRefOid,isDraft,url,baseRefName,body,closingIssuesReferences",
   ]),
 );
 const { number, title, headRefName, isDraft, url: prUrl, baseRefName } = prMeta;
@@ -142,6 +143,7 @@ mkdirSync(join(REPO_ROOT, ".factory"), { recursive: true });
 const diff = git(["diff", `${baseSha}...${headSha}`]);
 writeFileSync(join(REPO_ROOT, ".factory", "diff.patch"), diff, "utf8");
 writeFileSync(join(REPO_ROOT, ".factory", "base.sha"), `${baseSha}\n`, "utf8");
+writeFileSync(join(REPO_ROOT, ".factory", "pr-body.md"), prMeta.body, "utf8");
 
 let spec;
 if (specNumbers.length === 0) {
@@ -209,7 +211,9 @@ try {
     sandbox: seatbelt({ env: authEnv, mounts }),
     cwd: REPO_ROOT,
     branchStrategy: { type: "branch", branch: headRefName },
-    copyToWorktree: [".factory/diff.patch", ".factory/spec.md", ".factory/base.sha"],
+    copyToWorktree: ["diff.patch", "spec.md", "base.sha", "pr-body.md"].map(
+      (name) => `.factory/${name}`,
+    ),
     hooks: { sandbox: { onSandboxReady: [{ command: SETUP_COMMAND, timeoutMs: 900_000 }] } },
     promptFile: PROMPT_FILE,
     maxIterations: 1,

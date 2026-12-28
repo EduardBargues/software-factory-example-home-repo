@@ -38,6 +38,7 @@ ticket published (drafted)
 | explore | `agent-explore.yml` (a thin caller of the hub's `agent-explore.yml`) | `explore` | `issues: labeled` | adds `agent:implement` on `easy-call`, unless the change touches a protected path |
 | implement | `agent-implement.yml` (a thin caller of the hub's `agent-implement.yml`) | `implement` | `issues: labeled` | opens a draft PR (`Closes #N`), adds `agent:review` |
 | review | `agent-review.yml` (a thin caller of the hub's `agent-review.yml`) | `review` | `pull_request: labeled` | marks the PR ready, or labels it `review:changes-required` and keeps it draft |
+| grade | `grade-tests.yml` (a thin caller of the hub's `grade-tests.yml`) | — (plain code) | every push to a PR, and every edit of its body | its required check `tests / gaps` fails while a **test gap** is unanswered |
 | merge | — | — | human | — |
 | retro | `agent-retro.yml` (a thin caller of the hub's `agent-retro.yml`) | `retro` | `pull_request: closed` on an `agent/implement/` branch, merged or not | files the retro ticket, with a sub-issue for each proposal worth building |
 | score | the `score` job in the hub's `agent-retro.yml` | — (plain code) | the PR merged | measures the merged code's coverage and **mutation scores** in a job that can only read the repo, for the `record` job |
@@ -59,11 +60,11 @@ A human always starts a ticket by applying `agent:explore` ([ADR-0020](../adr/00
 
 ## 2. Components
 
-- **Workflows**: the stages above, plus `ci.yml` (the `brakes` job) and `morning-rebase.yml`, in `.github/workflows/`.
+- **Workflows**: the stages above, plus `ci.yml` (the `brakes` job), `grade-tests.yml` (the `gaps` job) and `morning-rebase.yml`, in `.github/workflows/`.
 - **`run-agent`**: the single swappable agent harness, pulled from the hub at `@v0` (`EduardBargues/software-factory-example-home-repo/.github/actions/run-agent@v0`). Every task invokes Claude through it, so changing the CLI or auth is a one-file change in the hub. Each task's model, permission mode, tools and turn limit are in the hub's `sandcastle/claude-settings/settings.json`, which local runs read too. It runs the Claude Code CLI headless (`claude -p`).
 - **Shared skills**: loaded at run time by the hub's `load-shared-skills@v0` action (ADR-0002).
 - **Brakes**: the child's `pre-commit` hooks, which are its stack's linters, type checker, tests and security scanners plus the hub's **Shared checks**. The agents commit **through** the hook, and the PR's own `brakes` CI job re-runs them as the required status check.
-- **Branch protection on `main`**: PR-only, `enforce_admins`, required check `brakes`, `delete_branch_on_merge`.
+- **Branch protection on `main`**: PR-only, `enforce_admins`, required checks `brakes` and `tests / gaps`, `delete_branch_on_merge`.
 
 ---
 
@@ -91,7 +92,17 @@ Two keyless or scoped token mechanisms, worth knowing when debugging a run. Sett
 
 **Check a ticket record's scores:** check out the merge commit in the child repo, run `uv sync --locked`, then `uvx --python .venv/bin/python --from git+https://github.com/EduardBargues/software-factory-example-home-repo@v0 test-scores HEAD^`. It compares the commit with its parent, so squash or merge PRs: after a rebase merge of several commits, the changed-lines score covers only the last one. In a **PR stack** each PR's record covers only its own lines.
 
-**Assess a repo's tests:** in an implement or review run, or in the hub, `uv run mutation-run` gives the **mutation score** of the lines the branch changed, committed or not, and lists each surviving **mutant**. Add `--touched-files` for the whole of every file the branch touched, before and after the change, with each surviving mutant marked new (on a changed line) or old; when the earlier score can't be measured, it says why and still gives the current one. Add `--all` for the whole repo, which can take minutes (over 15 for the hub). In the hub it also covers the TypeScript engine, through StrykerJS, once `npm ci --prefix sandcastle` has run: about 10 seconds plus the mutants in the changed files, twice with `--touched-files`, or 5 minutes for the whole engine. Engine code that tests only run in a child process shows as "no test runs this", even when they check it. In your own checkout of a child repo, run `uvx --python .venv/bin/python --from git+https://github.com/EduardBargues/software-factory-example-home-repo@v0 mutation-run`. It works on a copy, so your files stay as they are, and it never blocks: it exits with 1 only when it cannot give a score ([ADR-0021](../adr/0021-mutation-score-measures-tests.md)).
+**Assess a repo's tests:** in an implement or review run, or in the hub, `uv run mutation-run` gives the **mutation score** of the lines the branch changed, committed or not, and lists each surviving **mutant**. Add `--touched-files` for the whole of every file the branch touched, before and after the change, with each surviving mutant marked new (on a changed line) or old; when the earlier score can't be measured, it says why and still gives the current one. Add `--all` for the whole repo, which can take minutes (over 15 for the hub). In the hub it also covers the TypeScript engine, through StrykerJS, once `npm ci --prefix sandcastle` has run: about 10 seconds plus the mutants in the changed files, twice with `--touched-files`, or 5 minutes for the whole engine. Engine code that tests only run in a child process shows as "no test runs this", even when they check it. In your own checkout of a child repo, run `uvx --python .venv/bin/python --from git+https://github.com/EduardBargues/software-factory-example-home-repo@v0 mutation-run`. It works on a copy, so your files stay as they are, and exits with 1 only when it cannot give a score ([ADR-0021](../adr/0021-mutation-score-measures-tests.md)).
+
+**Unblock a PR with a test gap:** on every push, the hub's `grade-tests.yml` grades the lines the PR changed, and its `gaps` job keeps one comment on the PR that lists each **test gap**. Its check, `tests / gaps`, fails while a gap is unanswered. Close the gap with a test, or give its reason in the PR body, which reruns the check without grading again:
+
+```markdown
+**Left:**
+- `src/bot/poll.py:42` only rewords a log message
+- `src/bot/git.py:15`, `src/bot/git.py:20-31` equivalent values
+```
+
+Use the full path. A line starts with its locations, and a push that moves a gap to another line means updating its location. When the comment says the grading was skipped, the PR can merge, but nothing checked its tests: read the reason, and rerun the `grade` job if it was a passing failure. When `gaps` fails without naming a gap, GitHub couldn't be read: rerun it.
 
 ## 5. Debugging
 

@@ -7,6 +7,7 @@ type FakePull = {
   state: "open" | "closed";
   closedAt: string | null;
   merged: boolean;
+  body?: string;
 };
 
 type FakeArtifact = { id: number; name: string; runId: number; expired: boolean };
@@ -64,6 +65,7 @@ export function repoAnswers(repo: FakeRepo): typeof answer {
         if (!pull) return error(404, "Not Found");
         return Response.json({
           number: pull.number,
+          body: pull.body ?? null,
           state: pull.state,
           closed_at: pull.closedAt,
           merged_at: pull.merged ? pull.closedAt : null,

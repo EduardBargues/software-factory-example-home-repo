@@ -31,8 +31,8 @@ gh repo create <owner>/<name> --public --source=. --remote=origin --push
 
 ## 1. Branch protection (match the other repos)
 
-Require the `brakes` status check (**strict**), PRs before merge, **enforce admins**,
-no force-push, no deletions. (A CI-free repo like this home repo omits the required check.)
+Require the `brakes` and `tests / gaps` status checks (**strict**), PRs before merge, **enforce admins**,
+no force-push, no deletions.
 
 ## 2. Factory labels — REQUIRED
 

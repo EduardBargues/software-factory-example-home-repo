@@ -30,6 +30,14 @@ export type {
   StagedRetroCycle,
 } from "./use-cases/retro/stage.ts";
 export type { RetroFilingRequest, RetroOrigin } from "./use-cases/retro/tickets.ts";
+export { checkTestGaps } from "./use-cases/test-gaps/check.ts";
+export type {
+  CheckTestGaps,
+  GapLocation,
+  GradedPr,
+  TestGapsCheck,
+  TestGapsDependencies,
+} from "./use-cases/test-gaps/check.ts";
 export { recordTicket } from "./use-cases/ticket-record/ticket-record.ts";
 export type {
   FinishedPr,
