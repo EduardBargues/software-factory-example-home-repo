@@ -117,7 +117,7 @@ const ANSWER_NAMES: Record<string, string> = {
   "actions/workflows": "the review runs",
 };
 
-const answerTo = (failure: Failure): Response => {
+const answerTo = (failure: Failure, method: string | undefined): Response => {
   switch (failure) {
     case "unreachable":
       throw fetchFailed(
@@ -136,7 +136,7 @@ const answerTo = (failure: Failure): Response => {
     case "route-lost":
       throw fetchFailed(systemError("EHOSTUNREACH", "read", "read EHOSTUNREACH"));
     case "answer-cut-off":
-      return cutOff(201);
+      return cutOff(method === "POST" ? 201 : 200);
     case "timeout":
       return timedOut();
     case "timeout-page":
@@ -201,7 +201,7 @@ export function fakeGithub(
       const failure = github.failures.shift();
       if (failure) {
         if (github.replacesTokenOnFailure) github.replaceToken();
-        return answerTo(failure);
+        return answerTo(failure, init?.method);
       }
       if (new Headers(init?.headers).get("authorization") !== `token fake-token-${tokens}`) {
         return Response.json({ message: "Bad credentials" }, { status: 401 });
