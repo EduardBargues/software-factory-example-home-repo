@@ -1,10 +1,9 @@
-import type { Gap, Grading } from "./grading.ts";
+import { scoreOf } from "./grading.ts";
+import type { Gap, Graded, Grading } from "./grading.ts";
 
 export const MARKER = "<!-- test-gaps -->";
 
 export type JudgedGap = Gap & { reason: string | undefined };
-
-type Graded = Extract<Grading, { result: "graded" }>;
 
 const MAX_LENGTH = 60_000;
 const HOW_TO_ANSWER =
@@ -55,10 +54,10 @@ function diffOf({ diff }: Gap): string {
   return `\n\n${lines.map((line) => `  ${line}`).join("\n")}`;
 }
 
-function scoresOf({ caught, coverage, gaps }: Graded): string {
+function scoresOf(grading: Graded): string {
+  const { caught, coverage, gaps } = grading;
   const total = caught + gaps.length;
-  const percentage = Math.floor((caught * 100) / total);
-  const score = `Score of changed lines: ${percentage}% (${caught} of ${total} mutants caught)`;
+  const score = `Score of changed lines: ${scoreOf(grading)}% (${caught} of ${total} mutants caught)`;
   return coverage === null
     ? score
     : `${score}\nCoverage of changed lines: ${Math.floor(coverage)}%`;

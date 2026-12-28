@@ -90,6 +90,32 @@ export async function workflowRunsOn(
   return listed === undefined ? undefined : parsed(z.array(listedRun), listed).map(workflowRunFrom);
 }
 
+export type CommitRun = { id: number; workflow: string; finished: boolean };
+
+const listedCommitRuns = z.array(
+  z.object({ id: z.number(), path: z.string(), status: z.string().nullable() }),
+);
+
+export async function runsOfCommit(
+  repo: string,
+  commit: string,
+  fetch: typeof globalThis.fetch,
+): Promise<CommitRun[]> {
+  const octokit = octokitReading(fetch);
+  const listed: unknown = await readUntilAnswered(() =>
+    octokit.paginate(octokit.rest.actions.listWorkflowRunsForRepo, {
+      ...ownerAndName(repo),
+      head_sha: commit,
+      per_page: 100,
+    }),
+  );
+  return parsed(listedCommitRuns, listed).map(({ id, path, status }) => ({
+    id,
+    workflow: path,
+    finished: status === "completed",
+  }));
+}
+
 export async function workflowRunsSince(
   repo: string,
   workflow: string,
