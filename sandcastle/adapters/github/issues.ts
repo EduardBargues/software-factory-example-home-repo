@@ -1,4 +1,5 @@
 import type { Octokit } from "@octokit/rest";
+import { z } from "zod";
 import {
   octokitReading,
   octokitThrough,
@@ -6,6 +7,7 @@ import {
   failureOf,
   sendUntilReceived,
   readUntilAnswered,
+  parsed,
   undefinedWhenNotFound,
   ownerAndName,
   at,
@@ -144,18 +146,38 @@ export async function readIssue(
   };
 }
 
+const BLOCKERS = z.array(
+  z.object({ state: z.string(), repository_url: z.string(), number: z.number() }),
+);
+
 export async function openBlockersOf(
   issue: IssueRef,
   fetch: typeof globalThis.fetch,
 ): Promise<IssueRef[]> {
-  const octokit = octokitThrowingGithubErrors(fetch);
-  const blockers = await octokit.paginate(octokit.rest.issues.listDependenciesBlockedBy, {
-    ...at(issue),
-    per_page: 100,
-  });
-  return blockers
+  const octokit = octokitReading(fetch);
+  const answer = await readUntilAnswered(() =>
+    octokit.paginate(octokit.rest.issues.listDependenciesBlockedBy, {
+      ...at(issue),
+      per_page: 100,
+    }),
+  );
+  return parsed(BLOCKERS, answer)
     .filter((blocker) => blocker.state === "open")
     .map((blocker) => ({ repo: repoOf(blocker.repository_url), number: blocker.number }));
+}
+
+export type LabelledTicket = { number: number; title: string; labels: string[] };
+
+export async function openTicketsLabelled(
+  repo: string,
+  label: string,
+  fetch: typeof globalThis.fetch,
+): Promise<LabelledTicket[]> {
+  const octokit = octokitReading(fetch);
+  const listed = await readUntilAnswered(() =>
+    listIssues(octokit, repo, { state: "open", labels: label }),
+  );
+  return listed.map(({ number, title, labels }) => ({ number, title, labels: labels.map(nameOf) }));
 }
 
 export async function issuesOf(

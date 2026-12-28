@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tmpdir } from "node:os";
-import { NOT_BUILT, REPO, aPoller, assertStopped } from "./dsl.ts";
+import { REPO, aPoller, assertStopped } from "./dsl.ts";
 
 const EXPLORE = ["sf:local", "agent:explore"];
 
-test("--repo names the repo to watch", NOT_BUILT, async (t) => {
+test("--repo names the repo to watch", async (t) => {
   const poller = aPoller(t);
   poller.dependencies.checkoutFolder = tmpdir();
   poller.ticket(3, EXPLORE);
@@ -13,13 +13,13 @@ test("--repo names the repo to watch", NOT_BUILT, async (t) => {
   assert.deepEqual(poller.started, [{ task: "explore", repo: REPO, number: 3 }]);
 });
 
-test("a checkout without a github repo is refused, asking for --repo", NOT_BUILT, async (t) => {
+test("a checkout without a github repo is refused, asking for --repo", async (t) => {
   const poller = aPoller(t);
   poller.dependencies.checkoutFolder = tmpdir();
   assertStopped(poller, await poller.watch(), "refused", "no git remotes found", "--repo");
 });
 
-test("a repo that does not exist is refused, naming it", NOT_BUILT, async (t) => {
+test("a repo that does not exist is refused, naming it", async (t) => {
   const poller = aPoller(t);
   assertStopped(poller, await poller.watch("--repo", "acme/gone"), "refused", "acme/gone");
 });
@@ -29,6 +29,7 @@ const BAD_ARGUMENTS: Record<string, string[]> = {
   "--repo without a value": ["--repo"],
   "--repo shop": ["--repo", "shop"],
   "two --repo": ["--repo", REPO, "--repo", "acme/docs"],
+  "--once twice": ["--once", "--once"],
   "--interval without a value": ["--interval"],
   "--interval 0": ["--interval", "0"],
   "--interval 1.5": ["--interval", "1.5"],
@@ -37,7 +38,7 @@ const BAD_ARGUMENTS: Record<string, string[]> = {
 };
 
 for (const [name, commandLine] of Object.entries(BAD_ARGUMENTS)) {
-  test(`${name} is refused`, NOT_BUILT, async (t) => {
+  test(`${name} is refused`, async (t) => {
     const poller = aPoller(t);
     poller.ticket(3, EXPLORE);
     const end = await poller.watch(...commandLine);
@@ -46,13 +47,13 @@ for (const [name, commandLine] of Object.entries(BAD_ARGUMENTS)) {
   });
 }
 
-test("every bad argument is named at once", NOT_BUILT, async (t) => {
+test("every bad argument is named at once", async (t) => {
   const poller = aPoller(t);
   const end = await poller.watch("--verbose", "--repo", "shop", "--interval", "0");
   assertStopped(poller, end, "refused", "--verbose", "--repo", "--interval");
 });
 
-test("no claude credential is refused, saying how to get one", NOT_BUILT, async (t) => {
+test("no claude credential is refused, saying how to get one", async (t) => {
   const poller = aPoller(t);
   poller.ticket(3, EXPLORE);
   poller.dependencies.claudeCredentials = { ANTHROPIC_API_KEY: "" };
@@ -60,7 +61,7 @@ test("no claude credential is refused, saying how to get one", NOT_BUILT, async 
   assert.deepEqual(poller.started, []);
 });
 
-test("two claude credentials are refused, naming both", NOT_BUILT, async (t) => {
+test("two claude credentials are refused, naming both", async (t) => {
   const poller = aPoller(t);
   poller.ticket(3, EXPLORE);
   poller.dependencies.claudeCredentials = {

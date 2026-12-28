@@ -8,8 +8,6 @@ import type { PollerDependencies, PollerEnd, TaskStart } from "../../interface.t
 import { fakeGithub, newIssue } from "../fakes/github.ts";
 import type { FakeIssue } from "../fakes/github.ts";
 
-export const NOT_BUILT = { expectFailure: /not implemented/ };
-
 export const REPO = "acme/shop";
 
 type PullChanges = {
