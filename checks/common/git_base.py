@@ -1,10 +1,15 @@
 import os
 import subprocess
+from collections.abc import Mapping
 from pathlib import Path
 
 
-def git(*args: str, cwd: Path | None = None) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(["git", *args], capture_output=True, text=True, check=False, cwd=cwd)
+def git(
+    *args: str, cwd: Path | None = None, env: Mapping[str, str] | None = None
+) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["git", *args], capture_output=True, text=True, check=False, cwd=cwd, env=env
+    )
 
 
 def default_branch(cwd: Path | None = None) -> str | None:

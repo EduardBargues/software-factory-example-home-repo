@@ -269,6 +269,27 @@ def test_an_engine_mutant_that_overlaps_a_changed_line_is_new(scenario: Scenario
     assert survivors(graded(scenario)) == {(ENGINE_PRICE, 1, True), (ENGINE_PRICE, 2, True)}
 
 
+@pytest.mark.parametrize("staged", [True, False])
+def test_a_file_that_only_moved_is_compared_with_its_old_path(
+    scenario: Scenario, *, staged: bool
+) -> None:
+    given.a_shop_on_a_branch(scenario, price=BOTH, test="assert total(100) == 105")
+    PRICE.rename(STOCK)
+    test = Path("tests/test_price.py")
+    test.write_text(
+        test.read_text(encoding="utf-8").replace("shop.price", "shop.stock"), encoding="utf-8"
+    )
+    if staged:
+        scenario.git("add", "-A")
+    status = scenario.git("status", "--porcelain")
+
+    result = graded(scenario)
+
+    assert scenario.git("status", "--porcelain") == status
+    assert survivors(result) == {(STOCK, 6, False)}
+    assert result.files == (FileScore(STOCK, now=Score(2, 4), before=Score(2, 4)),)
+
+
 def test_earlier_tests_that_start_python_get_the_earlier_code(scenario: Scenario) -> None:
     started = (
         "import subprocess, sys\n    "
