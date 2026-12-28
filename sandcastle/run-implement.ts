@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { firstLineOf, messageOf, preservedWorktreeOf } from "./errors.ts";
 import { gh } from "./gh.ts";
 import { localAgent, settingsOrExit } from "./local-agent.ts";
+import { remoteOf } from "./push-remote.ts";
 import { recordRunOnExit, repoOf } from "./run-summary.ts";
 import {
   HUB_HOOKS_REF,
@@ -242,7 +243,7 @@ const DEV_GH_CREDENTIAL_ARGS = [
   "-c",
   "credential.helper=!gh auth git-credential",
 ];
-const pushTarget = repo ? `https://github.com/${repo}.git` : "origin";
+const pushTarget = remoteOf(REPO_ROOT, repo);
 
 console.error(`[implement] pushing ${BRANCH} to ${pushTarget} (dev gh auth)…`);
 git([
