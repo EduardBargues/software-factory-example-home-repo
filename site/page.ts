@@ -67,6 +67,12 @@ function cardOf(number: NumberView, { tickets }: RangeView): HTMLElement {
   );
 }
 
+function linkTo(number: number, url: string): HTMLElement {
+  const link = html("a", "", `#${number}`);
+  link.href = url;
+  return link;
+}
+
 function tableOf({ tickets, numbers }: RangeView): HTMLElement {
   const names = numbers.map(({ name }) => name);
   const header = html(
@@ -76,14 +82,12 @@ function tableOf({ tickets, numbers }: RangeView): HTMLElement {
     ...names.map((name) => html("th", "", LABELS[name].column)),
   );
   const rows = tickets.toReversed().map((ticket) => {
-    const pr = html("a", "", `#${ticket.pr}`);
-    pr.href = ticket.prUrl;
     return html(
       "tr",
       "",
       html("td", "text", nameOf(ticket.repo)),
-      html("td", "text", `#${ticket.ticket}`),
-      html("td", "text", pr),
+      html("td", "text", linkTo(ticket.ticket, ticket.ticketUrl)),
+      html("td", "text", linkTo(ticket.pr, ticket.prUrl)),
       html("td", "text", dateOf(ticket.finishedAt)),
       html("td", "text", ticket.outcome),
       ...names.map((name) => {
