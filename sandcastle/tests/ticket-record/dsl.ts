@@ -382,6 +382,13 @@ export const outcome = {
     assert.deepEqual(Object.fromEntries(failed), expected);
   },
 
+  the_tasks_stopped({ recording }: Scenario, expected: Record<Task, number>): void {
+    assert.ok(recording?.result === "recorded", JSON.stringify(recording));
+    const { tasks } = recording.record;
+    const stopped = Object.entries(tasks).map(([task, { stops }]) => [task, stops]);
+    assert.deepEqual(Object.fromEntries(stopped), expected);
+  },
+
   the_record_said({ recording }: Scenario, expected: Partial<TicketRecord>): void {
     assert.partialDeepStrictEqual(recording, { result: "recorded", record: expected });
   },

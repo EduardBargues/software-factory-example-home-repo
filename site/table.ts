@@ -64,7 +64,7 @@ const COLUMNS: Column[] = [
     cellOf: ({ ticket }) => dateOf(ticket.finishedAt),
   },
   choice("Outcome", ({ ticket }) => [ticket.outcome]),
-  number("Stops", ({ ticket }) => ticket.numbers.stops),
+  number("Stops", ({ ticket, task }) => ticket.tasks[task].numbers.stops),
   choice("Task", ({ task }) => [task]),
   number("Agent minutes", ({ ticket, task }) => ticket.tasks[task].numbers.agent_minutes),
   number(

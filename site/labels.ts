@@ -63,6 +63,12 @@ export const LABELS: Record<NumberName, Label> = {
 export const TASKS: TaskName[] = ["explore", "implement", "review", "retro"];
 
 export const TASK_LABELS: Record<TaskNumberName, Label> = {
+  stops: {
+    question: "Which task stops for the human?",
+    unit: "stops per ticket",
+    isPercentage: false,
+    format: decimal,
+  },
   runs: {
     question: "How many runs does each task need?",
     unit: "runs per ticket",

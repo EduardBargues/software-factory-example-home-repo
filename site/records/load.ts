@@ -13,7 +13,7 @@ export type NumberName =
 
 export type TaskName = "explore" | "implement" | "review" | "retro";
 
-export type TaskNumberName = "runs" | "failed_runs" | "agent_minutes" | "cost_usd";
+export type TaskNumberName = "stops" | "runs" | "failed_runs" | "agent_minutes" | "cost_usd";
 
 export type TaskNumbers = { models: string[]; numbers: Record<TaskNumberName, number | null> };
 
@@ -55,6 +55,7 @@ export const NUMBER_NAMES: NumberName[] = [
 export const TASK_NAMES: TaskName[] = ["explore", "implement", "review", "retro"];
 
 export const TASK_NUMBER_NAMES: TaskNumberName[] = [
+  "stops",
   "runs",
   "failed_runs",
   "agent_minutes",

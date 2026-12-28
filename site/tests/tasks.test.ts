@@ -6,11 +6,18 @@ const IDLE = { explore: 0, implement: 0, review: 0, retro: 0 };
 test("when a range is shown, each number has a figure per task", async () => {
   const scenario = given.no_child_repos();
   given.a_repo_where_a_task_ran(scenario, "acme/shop", "review", [
-    { task: { runs: 1, failed_runs: 0, agent_minutes: 4, cost_usd: 1 } },
-    { task: { runs: 2, failed_runs: 1, agent_minutes: 8, cost_usd: 2 } },
+    { task: { stops: 1, runs: 1, failed_runs: 0, agent_minutes: 4, cost_usd: 1 } },
+    { task: { stops: 0, runs: 2, failed_runs: 1, agent_minutes: 8, cost_usd: 2 } },
   ]);
   await when.the_range_is_shown(scenario);
-  then.the_task_numbers_are(scenario, ["runs", "failed_runs", "agent_minutes", "cost_usd"]);
+  then.the_task_numbers_are(scenario, [
+    "stops",
+    "runs",
+    "failed_runs",
+    "agent_minutes",
+    "cost_usd",
+  ]);
+  then.the_figures_by_task_are(scenario, "stops", { ...IDLE, review: 0.5 });
   then.the_figures_by_task_are(scenario, "runs", { ...IDLE, review: 1.5 });
   then.the_figures_by_task_are(scenario, "failed_runs", { ...IDLE, review: 0.5 });
   then.the_figures_by_task_are(scenario, "agent_minutes", { ...IDLE, review: 6 });
@@ -69,6 +76,18 @@ test("when a record lacks a number for a task, it is missing, not zero", async (
   await when.the_range_is_shown(scenario);
   then.the_tickets_show_for(scenario, "review", "failed_runs", [null, 2]);
   then.the_figures_by_task_are(scenario, "failed_runs", { ...IDLE, review: 2 });
+});
+
+test("when an older record has only the ticket's stops, they aren't given to any task", async () => {
+  const scenario = given.no_child_repos();
+  given.a_repo_where_a_task_ran(scenario, "acme/shop", "explore", [
+    { task: { stops: undefined }, ticket: { stops: 1 } },
+    { task: { stops: 3 }, ticket: { stops: 3 } },
+  ]);
+  await when.the_range_is_shown(scenario);
+  then.the_tickets_show(scenario, "stops", [1, 3]);
+  then.the_tickets_show_for(scenario, "explore", "stops", [null, 3]);
+  then.the_figures_by_task_are(scenario, "stops", { ...IDLE, explore: 3 });
 });
 
 for (const [problem, tasks] of [

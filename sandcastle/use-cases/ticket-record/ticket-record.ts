@@ -24,6 +24,7 @@ export type TestScores = {
 };
 
 export type TaskNumbers = {
+  stops: number;
   runs: number;
   models: string[];
   failed_runs: number;
@@ -123,7 +124,10 @@ const dollarsOf = (runs: KeptRun[]): number =>
 const tokensOf = (runs: KeptRun[], kind: keyof TaskNumbers["tokens"]): number =>
   sum(runs.map(({ tokens }) => tokens?.[kind] ?? 0));
 
+const isStop = ({ detail }: KeptRun): boolean => STOPPING_VERDICTS.includes(detail);
+
 const numbersOf = (runs: KeptRun[], failedRuns: number): TaskNumbers => ({
+  stops: runs.filter(isStop).length,
   runs: runs.length,
   models: [...new Set(runs.map(({ model }) => model))].toSorted(),
   failed_runs: failedRuns,
@@ -136,8 +140,6 @@ const numbersOf = (runs: KeptRun[], failedRuns: number): TaskNumbers => ({
     cache_creation: tokensOf(runs, "cache_creation"),
   },
 });
-
-const isStop = ({ detail }: KeptRun): boolean => STOPPING_VERDICTS.includes(detail);
 
 const agentStarted = ({ steps }: Job, task: Task): boolean =>
   steps.some(({ name, conclusion }) => name.toLowerCase() === task && conclusion !== "skipped");
@@ -279,7 +281,7 @@ const run: RecordTicket = async (pr, { github }) => {
     pr: pr.number,
     outcome: pull.merged ? "merged" : "closed",
     finished_at: finishedAt,
-    stops: runs.filter(isStop).length,
+    stops: sum(Object.values(tasks).map(({ stops }) => stops)),
     failed_runs: sum(Object.values(tasks).map(({ failed_runs }) => failed_runs)),
     agent_minutes: minutesOf(runs),
     cost_usd: dollarsOf(runs),

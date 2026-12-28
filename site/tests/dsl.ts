@@ -49,7 +49,7 @@ const TASKS: TaskName[] = ["explore", "implement", "review", "retro"];
 const tasksWith = (task: TaskName, fields: StoredRecord): StoredRecord =>
   Object.fromEntries(
     TASKS.map((name) => {
-      const idle = { runs: 0, models: [], failed_runs: 0, agent_minutes: 0, cost_usd: 0 };
+      const idle = { stops: 0, runs: 0, models: [], failed_runs: 0, agent_minutes: 0, cost_usd: 0 };
       return [name, name === task ? { ...idle, ...fields } : idle];
     }),
   );

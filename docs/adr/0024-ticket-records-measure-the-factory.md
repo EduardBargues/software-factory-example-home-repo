@@ -2,7 +2,7 @@
 
 To see whether work on the factory pays off, every ticket whose PR merged or closed leaves one **ticket record**. Plain code writes it after the ticket's retro and the scoring of its tests end, even when they failed, so the cost is complete and no agent scores itself. Records are lines of one JSON file on a `metrics` branch of the **child repo**, and a page on GitHub Pages, whose code lives in the **home repo**, loads the records of every child repo and shows any range of tickets, of one repo or of all. The numbers are trends, never targets or gates.
 
-Agent minutes and dollars are also kept per **task** (explore, implement, review, retro), with its runs, models and tokens: once the run artifacts expire, a total can't be split again.
+Agent minutes and dollars are also kept per **task** (explore, implement, review, retro), with its stops, runs, models and tokens: once the run artifacts expire, a total can't be split again.
 
 Failed runs are counted from GitHub Actions as well as from kept runs, because a **runner** that dies keeps nothing. A run counts when its job failed, or was cancelled after its agent started, which is how GitHub reports a timeout. The job's name says which ticket or PR it ran for, as in `explore #12`.
 
