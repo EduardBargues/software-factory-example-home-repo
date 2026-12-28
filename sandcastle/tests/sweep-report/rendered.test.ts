@@ -1,17 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { sweepJsonSchema } from "../../interface.ts";
-import {
-  AFTER,
-  NOT_BUILT,
-  SWEPT,
-  aSweptBranch,
-  bodyOf,
-  excuse,
-  rationale,
-  report,
-  tautology,
-} from "./dsl.ts";
+import { AFTER, SWEPT, aSweptBranch, bodyOf, excuse, rationale, report, tautology } from "./dsl.ts";
 
 const BODY = `## Summary
 
@@ -64,11 +54,11 @@ so the first try often fails.
 
 \`scripts/deploy.sh\`: 4 lines shed (4 deleted, 0 added). ADR lines added: 0.`;
 
-test("a report that matches its branch becomes the PR body", NOT_BUILT, async (t) => {
+test("a report that matches its branch becomes the PR body", async (t) => {
   assert.deepEqual(await aSweptBranch(t).render(report()), { result: "rendered", prBody: BODY });
 });
 
-test("a sweep without Rationale or Excuses leaves out their sections", NOT_BUILT, async (t) => {
+test("a sweep without Rationale or Excuses leaves out their sections", async (t) => {
   const comments = [{ ...tautology, location: `${SWEPT}:1-4` }];
   const body = bodyOf(await aSweptBranch(t).render(report({ comments })));
   assert.deepEqual(body.match(/^## .+$/gm), [
@@ -80,7 +70,7 @@ test("a sweep without Rationale or Excuses leaves out their sections", NOT_BUILT
   ]);
 });
 
-test("Excuses of the same issue share one line", NOT_BUILT, async (t) => {
+test("Excuses of the same issue share one line", async (t) => {
   const comments = [{ ...excuse, location: `${SWEPT}:2` }, rationale, excuse];
   const body = bodyOf(await aSweptBranch(t).render(report({ comments })));
   assert.deepEqual(body.match(/^- #150 .+$/gm), [
@@ -88,7 +78,7 @@ test("Excuses of the same issue share one line", NOT_BUILT, async (t) => {
   ]);
 });
 
-test("a quoted comment shows as code, whatever it holds", NOT_BUILT, async (t) => {
+test("a quoted comment shows as code, whatever it holds", async (t) => {
   const quote = "Cached in ~/.factory/<ref>/\n```";
   const comments = [
     { ...tautology, comment: "use `a | b` here" },
@@ -101,17 +91,16 @@ test("a quoted comment shows as code, whatever it holds", NOT_BUILT, async (t) =
   assert.ok(body.includes(`\n\`\`\`\`text\n${quote}\n\`\`\`\`\n`), body);
 });
 
-test("a Rationale moved to an ADR names it and counts its lines", NOT_BUILT, async (t) => {
+test("a Rationale moved to an ADR names it and counts its lines", async (t) => {
   const ref = "docs/adr/0002-retry-deploys.md";
   const branch = aSweptBranch(t, { after: { [SWEPT]: AFTER, [ref]: "# Retry deploys\n\nWhy.\n" } });
   const comments = [tautology, { ...rationale, destination: { kind: "adr", ref } }, excuse];
-  const lines_shed = { deleted: 4, added: 0, adr_added: 3 };
-  const body = bodyOf(await branch.render(report({ comments, lines_shed })));
+  const body = bodyOf(await branch.render(report({ comments })));
   assert.ok(body.includes(`| \`${SWEPT}:3-4\` | \`${ref}\` |`), body);
   assert.ok(body.endsWith("ADR lines added: 3."), body);
 });
 
-test("a swept file may have any name", NOT_BUILT, async (t) => {
+test("a swept file may have any name", async (t) => {
   const sweptFile = "app/[id]/my page.sh";
   const comments = [{ ...tautology, location: `${sweptFile}:1-4` }];
   const after = { [sweptFile]: AFTER, "app/i/my page.sh": "echo hi\n" };

@@ -4,9 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { renderSweepPrBody } from "../../interface.ts";
-import { HOME, NOT_BUILT, SWEPT, aSweptBranch, report } from "./dsl.ts";
+import { HOME, SWEPT, aSweptBranch, report } from "./dsl.ts";
 
-test("a base commit the branch doesn't come from is refused", NOT_BUILT, async (t) => {
+test("a base commit the branch doesn't come from is refused", async (t) => {
   const branch = aSweptBranch(t);
   for (const baseCommit of ["", "0".repeat(40), "--output=x", branch.commitOutsideTheBranch()]) {
     assert.deepEqual(await branch.render(report(), { baseCommit }), {
@@ -16,7 +16,7 @@ test("a base commit the branch doesn't come from is refused", NOT_BUILT, async (
   }
 });
 
-test("a base without a readable comment baseline is refused", NOT_BUILT, async (t) => {
+test("a base without a readable comment baseline is refused", async (t) => {
   for (const baseline of [null, "{", "[]", JSON.stringify({ files: { [SWEPT]: "4" } })]) {
     assert.deepEqual(await aSweptBranch(t, { baseline }).render(report()), {
       result: "refused",
@@ -25,7 +25,7 @@ test("a base without a readable comment baseline is refused", NOT_BUILT, async (
   }
 });
 
-test("a file the base's baseline doesn't list is refused", NOT_BUILT, async (t) => {
+test("a file the base's baseline doesn't list is refused", async (t) => {
   const branch = aSweptBranch(t);
   for (const sweptFile of ["", "missing.sh", `./${SWEPT}`, join(branch.checkoutFolder, SWEPT)]) {
     assert.deepEqual(await branch.render(report(), { sweptFile }), {
@@ -35,15 +35,14 @@ test("a file the base's baseline doesn't list is refused", NOT_BUILT, async (t) 
   }
 });
 
-test("a branch that left the swept file as it was is refused", NOT_BUILT, async (t) => {
-  const lines_shed = { deleted: 0, added: 0, adr_added: 0 };
-  assert.deepEqual(await aSweptBranch(t, { after: {} }).render(report({ lines_shed })), {
+test("a branch that left the swept file as it was is refused", async (t) => {
+  assert.deepEqual(await aSweptBranch(t, { after: {} }).render(report()), {
     result: "refused",
     reason: "file-unchanged",
   });
 });
 
-test("git's error is given when git can't read the checkout", NOT_BUILT, async (t) => {
+test("git's error is given when git can't read the checkout", async (t) => {
   const checkoutFolder = mkdtempSync(join(tmpdir(), "not-a-repo-"));
   t.after(() => rmSync(checkoutFolder, { recursive: true }));
   const rendering = await renderSweepPrBody(

@@ -5,6 +5,7 @@
     "claude-settings-cli.ts",
     "retro-report-cli.ts",
     "run-retro.ts",
+    "sweep-report-cli.ts",
     "task-skills-cli.ts",
     "ticket-record-cli.ts"
   ]

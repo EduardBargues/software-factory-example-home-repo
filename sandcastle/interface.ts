@@ -39,7 +39,7 @@ export type {
   SweepRendering,
   SweepRequest,
 } from "./use-cases/sweep-report/render.ts";
-export { sweepJsonSchema } from "./sweep-report.ts";
+export { sweepJsonSchema } from "./use-cases/sweep-report/report.ts";
 export { checkTestGaps } from "./use-cases/test-gaps/check.ts";
 export type {
   CheckTestGaps,

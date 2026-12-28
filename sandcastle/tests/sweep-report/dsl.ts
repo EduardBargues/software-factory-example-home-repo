@@ -10,7 +10,6 @@ for (const name of Object.keys(process.env)) {
   if (name.startsWith("GIT_")) delete process.env[name];
 }
 
-export const NOT_BUILT = { expectFailure: /not implemented/ };
 export const SWEPT = "scripts/deploy.sh";
 export const HOME = homedir();
 
@@ -57,7 +56,6 @@ export const report = (changes: object = {}): object => ({
   },
   merge_danger: { door: "two-way", blast_radius: "none", note: "Only comments are removed." },
   comments: [tautology, rationale, excuse],
-  lines_shed: { deleted: 4, added: 0, adr_added: 0 },
   ...changes,
 });
 
