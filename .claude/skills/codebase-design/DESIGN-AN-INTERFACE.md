@@ -66,8 +66,7 @@ Done when every scenario maps to one result, and every result has a scenario.
 On a new branch, commit:
 
 - the interface file with its types, and its operations declared but not implemented;
-- every scenario, written out in given/when/then and marked as expected to fail;
-- the helpers those scenarios name: `when` calls the real operation, `given` and `then` are declared but not implemented.
+- one plain test per row of the scenario table, named after it and marked as expected to fail. It calls the real operation and checks the row's feedback.
 
 In the engine, declare each missing piece on one line, so the coverage baseline holds:
 
@@ -80,13 +79,15 @@ export const checkReport: (output: string) => CheckedReport = notImplemented;
 The marker keeps the commit hook green now, and turns the test red once the code works, until someone removes it:
 
 ```ts
-test("when a report has no proposals, it is valid", { expectFailure: /not implemented/ }, (t) => {
+test("a report with no proposals is valid", { expectFailure: /not implemented/ }, (t) => {
 ```
 
 ```python
 @pytest.mark.xfail(strict=True, raises=NotImplementedError)
-def test_when_a_report_has_no_proposals(scenario: Scenario) -> None:
+def test_report_with_no_proposals_is_valid() -> None:
 ```
+
+Put the "when / feedback" table in the PR body: it is what the owner approves, together with the types, so they don't have to read test code.
 
 `main` only gets working code, so the PR waits while any marker is left. How the code gets there depends on size:
 

@@ -1,59 +1,45 @@
-# When to Mock
+# What to Fake
 
-Mock at **system boundaries** only:
+Fake the **technologies** the code uses, at the point where our code meets them:
 
-- External APIs (payment, email, etc.)
-- Databases (sometimes - prefer test DB)
-- Time/randomness
-- File system (sometimes)
+- external APIs: their HTTP answers
+- command-line tools and SDKs
+- time and randomness
+- a database or the file system only when the real one is impractical: prefer a test database and a temporary folder
 
-Don't mock:
+Everything we wrote runs for real, **adapters** included. A faked adapter hides its own bugs. Adapters get no tests of their own either: the tests that go through the interface run them.
 
-- Your own classes/modules
-- Internal collaborators
-- Anything you control
+## A good fake
 
-## Designing for Mockability
-
-At system boundaries, design interfaces that are easy to mock:
-
-**1. Use dependency injection**
-
-Pass external dependencies in rather than creating them internally:
+- **It answers from what it is asked.** Asked for issue 7, it returns issue 7.
+- **It fails on a request it doesn't know**, so a wrong repo, path or flag breaks the test.
+- **It behaves like the real thing.** Take its answers and errors from a recorded response, or from the dependency's docs or types.
+- **It keeps what it was sent**, so a test can check what went outside.
 
 ```typescript
-// Easy to mock
-function processPayment(order, paymentClient) {
-  return paymentClient.charge(order.total);
-}
+// GOOD: the wrong issue number fails the test
+const fakeGithub = (issues: Record<number, Issue>) => ({
+  sent: [] as string[],
+  fetch(url: string) {
+    this.sent.push(url);
+    const issue = issues[Number(url.split("/").at(-1))];
+    if (!issue) throw new Error(`unexpected request: ${url}`);
+    return Response.json(issue);
+  },
+});
 
-// Hard to mock
-function processPayment(order) {
-  const client = new StripeClient(process.env.STRIPE_KEY);
-  return client.charge(order.total);
-}
+// BAD: a deaf fake, any request gets the same answer
+const deafGithub = { fetch: () => Response.json({ number: 7 }) };
 ```
 
-**2. Prefer SDK-style interfaces over generic fetchers**
+## Making code easy to fake
 
-Create specific functions for each external operation instead of one generic function with conditional logic:
+Pass the technology in instead of creating it inside:
 
 ```typescript
-// GOOD: Each function is independently mockable
-const api = {
-  getUser: (id) => fetch(`/users/${id}`),
-  getOrders: (userId) => fetch(`/users/${userId}/orders`),
-  createOrder: (data) => fetch('/orders', { method: 'POST', body: data }),
-};
+// Easy to fake
+const processPayment = (order: Order, stripe: Stripe) => stripe.charge(order.total);
 
-// BAD: Mocking requires conditional logic inside the mock
-const api = {
-  fetch: (endpoint, options) => fetch(endpoint, options),
-};
+// Hard to fake
+const processPayment = (order: Order) => new StripeClient(process.env.STRIPE_KEY).charge(order.total);
 ```
-
-The SDK approach means:
-- Each mock returns one specific shape
-- No conditional logic in test setup
-- Easier to see which endpoints a test exercises
-- Type safety per endpoint

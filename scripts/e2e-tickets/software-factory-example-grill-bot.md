@@ -9,7 +9,7 @@ A poll pass should treat the repo list as a set: each repo is polled once, keepi
 
 - [ ] Polling a list that names the same repo twice detects each of its escalations exactly once.
 - [ ] Escalations across several distinct repos are still all detected, in the order the repos are first listed.
-- [ ] Covered as domain scenarios of the poll, written like the existing poll scenarios and in the existing given/when/then vocabulary — no test of an internal helper in isolation.
+- [ ] Covered by scenarios of the poll, through its interface — no test of an internal helper in isolation.
 - [ ] The existing test suite, lint and strict type checking stay green.
 
 ## Out of scope

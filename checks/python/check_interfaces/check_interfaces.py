@@ -16,7 +16,6 @@ from checks.python.deep_modules import (
 
 FAKES = f"{TESTS}.fakes"
 COMPOSITION_ROOT = "__main__.py"
-DSL_FILE = re.compile(r"(^|_)dsl\.py$")
 TEST_CODE = re.compile(r"(^|/)tests/|(^|/)(test_[^/]*|conftest|([^/]*_)?dsl)\.py$")
 
 
@@ -48,8 +47,8 @@ def is_composition_root(path: Path, tree: ast.Module) -> bool:
 def import_error(name: str, shown: str, path: Path, *, is_root: bool) -> str | None:
     package = package_of(path)
     if is_inside(name, FAKES):
-        may_import = DSL_FILE.search(path.name) or is_inside(".".join(package), FAKES)
-        return None if may_import else f"only a DSL may import a fake, not {shown}"
+        is_test = TEST_CODE.search(path.as_posix())
+        return None if is_test else f"only tests may import a fake, not {shown}"
     parts = name.split(".")
     root = package_root(parts[0])
     if root is None or package[:1] == (TESTS,):

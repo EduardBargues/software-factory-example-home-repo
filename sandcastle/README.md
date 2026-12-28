@@ -249,7 +249,7 @@ them as it migrates:
   case. Importing the engine's own `interface.ts` from any of them counts, because it leads to every use case;
 - code outside `claude-settings/` or `task-skills/`, or a test or DSL inside one, imports past that folder's own
   `interface.ts`;
-- anything but a DSL or another fake imports from `tests/fakes/`;
+- anything but test code imports from `tests/fakes/`;
 - an `interface.ts` holds anything but imports and re-exports (types included), or has no code behind it.
 
 The files not migrated yet, at the root, are exempt: they may import each other, and any file may import them.
@@ -275,38 +275,26 @@ adapters/
 common/                     only what every use case needs
 tests/
 ├ retro/
-│ ├ dsl.ts                  given / when / outcome (or several: <part>-dsl.ts)
+│ ├ dsl.ts                  optional helpers, in older tests (or several: <part>-dsl.ts)
 │ └ <scenarios>.test.ts     one or more files, named for what they cover
 └ fakes/
-  └ github.ts               one fake per technology, imported only by DSLs
+  └ github.ts               one fake per technology, imported only by tests
 ```
 
-A DSL exports `given`, `when` and `outcome`, never `then`: oxlint rejects a module that exports
-`then` (`unicorn/no-thenable`), because `await import()` would treat it as a promise. Tests rename it:
+Every engine test is a **scenario**: it drives the engine through its interface and checks what went outside or what
+was stored. Beyond that, write it however you like: any name, plain `node:assert`, helpers or none. Fake only the
+technologies the engine uses (GitHub's API, `gh`, the `claude` CLI, `git`, the SDK), never our own code. A fake
+answers from what it is asked, and fails on a request it doesn't know. Nothing behind the interface has tests of its
+own, adapters included: the scenarios cover it. A composition root has none either.
 
-```ts
-import { given, when, outcome as then } from "./dsl.ts";
-```
+`check-engine-test-conventions` checks every engine test file:
 
-Every engine test is a **scenario** that drives the engine through its interface: **given** preconditions
-inside the system, **when** an external action through the interface, **then**
-assertions. **when → then** may repeat to assert an intermediate state. The DSL fakes only
-external dependencies (GitHub's API, `gh`, the `claude` CLI, `git`, the SDK), never our own code, and a scenario
-records two things:
+- it lives in its use case's folder, `tests/<use case>/`, and is named `*.test.ts`, so Node runs it;
+- it imports only Node's own modules, the fakes, its use case's DSL and the engine's `interface.ts`, which must exist.
 
-- **World**: everything that went outside (calls to `gh`, messages, stdout, exit code).
-- **State**: what the system stored (files and data).
-
-Each `then` helper reads only one of them; review enforces that split. Nothing behind the
-interface has tests of its own, adapters included: the scenarios cover it. A composition root has none either.
-
-`check-engine-test-conventions` enforces the mechanical rules on every engine test file:
-
-- it lives in its use case's folder, `tests/<use case>/`, and is named `*.test.ts`;
-- each test name is a literal starting with `when `;
-- each test uses `given.`, `when.` and `then.`, with no `assert` and no mock assertion
-  (`.mock.calls`, `.mock.callCount()`) in its body;
-- it imports only `node:test`, its use case's DSL and the engine's `interface.ts`, which must exist.
+Older tests are written in given/when/then, with helpers in a `dsl.ts` (or `<part>-dsl.ts`). They stay as they are. A
+DSL exports `outcome`, never `then`: oxlint rejects a module that exports `then` (`unicorn/no-thenable`), because
+`await import()` would treat it as a promise.
 
 Until they migrate, `claude-settings/` and `task-skills/` keep their tests in their own `tests/` folder, which
 import their own DSL and `interface.ts` instead. The check names those two; no other folder may do the same.

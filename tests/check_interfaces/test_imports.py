@@ -136,25 +136,23 @@ def test_when_a_package_has_no_interface_file(scenario: Scenario) -> None:
         ("tests/orders/dsl.py", "from tests.fakes.github import FakeGithub"),
         ("tests/orders/filing_dsl.py", "from ..fakes import github"),
         ("tests/fakes/github.py", "from tests.fakes.answers import ANSWERS"),
+        ("tests/orders/test_filing.py", "from tests.fakes.github import FakeGithub"),
+        ("tests/conftest.py", "from tests.fakes.github import FakeGithub"),
     ],
 )
-def test_when_a_dsl_or_another_fake_imports_a_fake(
-    scenario: Scenario, path: str, statement: str
-) -> None:
+def test_when_test_code_imports_a_fake(scenario: Scenario, path: str, statement: str) -> None:
     given.a_repo(scenario, files={path: f"{statement}\n"})
     when.the_check_runs(scenario)
     then.it_passed(scenario)
 
 
-@pytest.mark.parametrize(
-    "path", ["pkg/orders.py", "tests/orders/test_filing.py", "tests/conftest.py"]
-)
-def test_when_anything_else_imports_a_fake(scenario: Scenario, path: str) -> None:
+@pytest.mark.parametrize("path", ["pkg/orders.py", "scripts/post.py"])
+def test_when_production_code_imports_a_fake(scenario: Scenario, path: str) -> None:
     given.a_repo(scenario, files={path: "from tests.fakes.github import FakeGithub\n"})
     when.the_check_runs(scenario)
     then.it_reported_only(
         scenario,
-        f"{path}:1: only a DSL may import a fake, not 'FakeGithub' from 'tests.fakes.github'",
+        f"{path}:1: only tests may import a fake, not 'FakeGithub' from 'tests.fakes.github'",
     )
 
 

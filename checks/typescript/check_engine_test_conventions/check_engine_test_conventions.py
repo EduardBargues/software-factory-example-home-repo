@@ -28,9 +28,7 @@ NODE_TEST_FILE = re.compile(
 TESTS_FOLDER = "tests"
 FAKES_FOLDER = "fakes"
 UNMIGRATED_MODULES = ("claude-settings", "task-skills")
-TEST_RUNNER = "node:test"
-ASSERTIONS = "node:assert"
-LIBRARIES = (TEST_RUNNER, ASSERTIONS, f"{ASSERTIONS}/strict")
+NODE_MODULE = "node:"
 
 
 class InvalidRatchetListError(Exception):
@@ -56,7 +54,7 @@ def home_of(name: str) -> TestHome | None:
 
 def is_allowed(target: str, name: str, home: TestHome) -> bool:
     if not target.startswith("."):
-        return target in LIBRARIES
+        return target.startswith(NODE_MODULE)
     imported = imported_file(name, target)
     is_dsl = posixpath.dirname(imported) == home.dsl_folder and DSL_FILE.search(imported)
     is_fake = FAKE_FILE.search(imported)
@@ -67,7 +65,7 @@ def check_imports(code: list[Token], name: str, home: TestHome) -> list[str]:
     path = f"{ENGINE}/{name}"
     interface = f"{ENGINE}/{home.interface}"
     errors = [
-        f"{path}:{line}: import only {TEST_RUNNER}, {ASSERTIONS}, a DSL in "
+        f"{path}:{line}: import only Node's own modules, a DSL in "
         f"{ENGINE}/{home.dsl_folder}/, a fake in {ENGINE}/{TESTS_FOLDER}/{FAKES_FOLDER}/ and "
         f"{interface}, not '{target}'"
         for line, target in imports(code)

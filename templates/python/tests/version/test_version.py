@@ -1,7 +1,5 @@
-from tests.version.dsl import Scenario, given, then, when
+from __PKG__.version.interface import current_version
 
 
-def test_when_reading_the_package_version(scenario: Scenario) -> None:
-    given.the_package(scenario)
-    when.its_version_is_read(scenario)
-    then.the_version_is(scenario, "0.0.0")
+def test_version_is_the_packages_own() -> None:
+    assert current_version() == "0.0.0"
