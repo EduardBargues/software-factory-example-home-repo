@@ -1,6 +1,9 @@
 import type { Artifact, WorkflowRun } from "../../adapters/github/actions.ts";
-import { cycleTargets } from "../../retro-cycle.ts";
-import type { CycleTask } from "../../retro-cycle.ts";
+import { TARGET_KIND, TASKS } from "../../run-summary.ts";
+
+type CycleTask = Exclude<(typeof TASKS)[number], "retro">;
+
+const CYCLE_TASKS: readonly CycleTask[] = TASKS.filter((t): t is CycleTask => t !== "retro");
 
 export type MissingRun = {
   task: CycleTask;
@@ -18,6 +21,13 @@ export type CycleRuns = {
   localRunSummaryFiles: string[];
   missingRuns: MissingRun[];
 };
+
+function cycleTargets(ticket: number, pr: number): { task: CycleTask; prefix: string }[] {
+  return CYCLE_TASKS.map((task) => {
+    const target = TARGET_KIND[task] === "pr" ? pr : ticket;
+    return { task, prefix: `run-${task}-${target}-` };
+  });
+}
 
 const RUN_AND_ATTEMPT = /^\d+-\d+$/;
 

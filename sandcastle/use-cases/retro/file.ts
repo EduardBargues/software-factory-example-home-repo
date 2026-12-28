@@ -71,10 +71,10 @@ const failureIn = async (change: Promise<void>): Promise<Failure | undefined> =>
 };
 
 export async function fileRetroReport(
-  { origin, summary, ranked }: RetroFilingRequest,
+  { cycle, summary, ranked }: RetroFilingRequest,
   { github }: RetroFilingDependencies,
 ): Promise<RetroFilingResult> {
-  const filing = { origin, summary, ranked };
+  const filing = { cycle, summary, ranked };
   const open: OpenIssue[] = [];
   for (const repo of new Set(ranked.map((proposal) => proposal.repo))) {
     const read = await openIssuesLabelled(repo, RETRO_LABEL, github);
@@ -117,7 +117,7 @@ export async function fileRetroReport(
     if (seen) {
       const comment = `a comment on ${seen.url}`;
       const uncommented = await failureIn(
-        commentOn(seen, renderRecurrence(proposal, origin, ticket), github),
+        commentOn(seen, renderRecurrence(proposal, cycle, ticket), github),
       );
       if (uncommented) {
         const maybePosted = uncommented.outcome === "unknown" ? comment : null;
@@ -132,7 +132,7 @@ export async function fileRetroReport(
       listed.push({ proposal });
       continue;
     }
-    const wanted = renderSubIssue(proposal, origin);
+    const wanted = renderSubIssue(proposal, cycle);
     const sub = await createIssue(wanted, github);
     if (sub.kind !== "created") {
       const maybePosted = sub.kind === "maybe-created" ? wanted.title : null;

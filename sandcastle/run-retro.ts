@@ -8,10 +8,15 @@ import { homedir } from "node:os";
 import { gh } from "./gh.ts";
 import { localAgent, settingsOrExit } from "./local-agent.ts";
 import { plainLine } from "./report-core.ts";
-import { stageRetro, viewPr } from "./retro-stage.ts";
-import { renderRetroReport } from "./retro-report.ts";
-import { checkRetroReport, fileRetroReport, retroJsonSchema } from "./interface.ts";
-import { recordRunOnExit, repoOf } from "./run-summary.ts";
+import {
+  checkRetroReport,
+  fileRetroReport,
+  renderRetroReport,
+  retroJsonSchema,
+  stageRetro,
+} from "./interface.ts";
+import { describeMissing } from "./retro-report.ts";
+import { recordRunOnExit } from "./run-summary.ts";
 import { hubSkills } from "./sandbox-provisioning.ts";
 
 const SETTINGS = settingsOrExit("retro");
@@ -54,9 +59,9 @@ function parseArgs(argv: string[]): { repo: string | null; pr: string; post: boo
 
 const { pr: prArg, repo: repoArg, post } = parseArgs(process.argv.slice(2));
 
-const rawPr = viewPr(gh, prArg, repoArg);
-const repo = repoOf(rawPr.url);
-const prNumber = rawPr.number;
+const repo =
+  repoArg ?? gh(["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"]).trim();
+const prNumber = Number(prArg);
 
 const runRecord = recordRunOnExit({
   task: "retro",
@@ -67,7 +72,16 @@ const runRecord = recordRunOnExit({
   dir: LOGS_DIR,
 });
 
-const origin = stageRetro(gh, rawPr, { stageDir: join(REPO_ROOT, STAGE), logsDir: LOGS_DIR });
+const staging = await stageRetro(
+  { repo, pr: prNumber, willPost: post },
+  { github: fetch, stagedFilesFolder: join(REPO_ROOT, STAGE), localRunsFolder: LOGS_DIR },
+);
+if (staging.kind !== "staged") {
+  console.error(`[retro] stopped before the agent ran: ${staging.reason}`);
+  runRecord.fail(plainLine(staging.reason));
+  process.exit(1);
+}
+const { cycle } = staging;
 
 const authEnv: Record<string, string> = {};
 for (const k of ["CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"]) {
@@ -99,7 +113,7 @@ const result = await run({
 
 runRecord.session(result);
 const report = checkRetroReport(
-  { output: result.stdout ?? "", repo },
+  { output: result.stdout ?? "", repo: cycle.repo },
   { checkout: REPO_ROOT, home: homedir() },
 );
 if (report.kind === "invalid") {
@@ -112,7 +126,7 @@ if (report.kind === "invalid") {
 console.log(`\n===== RETRO REPORT (PR #${prNumber}) =====\n`);
 console.log(renderRetroReport(report.summary, report.proposals));
 console.log(
-  `\n## Missing runs\n${origin.missing.length ? origin.missing.map((m) => `- ${m}`).join("\n") : "None."}`,
+  `\n## Missing runs\n${cycle.missingRuns.length ? cycle.missingRuns.map((run) => `- ${describeMissing(run)}`).join("\n") : "None."}`,
 );
 console.log("\n==========================================\n");
 
@@ -123,7 +137,7 @@ if (!post) {
 }
 
 const { runEnd, ...filing } = await fileRetroReport(
-  { origin, summary: report.summary, ranked: report.proposals },
+  { cycle, summary: report.summary, ranked: report.proposals },
   { github: fetch },
 );
 if (filing.kind !== "filed") {

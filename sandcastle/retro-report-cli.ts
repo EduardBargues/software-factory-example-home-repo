@@ -1,14 +1,12 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { gh } from "./gh.ts";
 import { plainLine } from "./report-core.ts";
-import { stageRetro, viewPr } from "./retro-stage.ts";
-import { checkRetroReport, fileRetroReport, retroJsonSchema } from "./interface.ts";
-import type { CheckedRetroReport, RetroOrigin } from "./interface.ts";
+import { checkRetroReport, fileRetroReport, retroJsonSchema, stageRetro } from "./interface.ts";
+import type { CheckedRetroReport, StagedRetroCycle } from "./interface.ts";
 
 const USAGE =
-  "usage: retro-report-cli.ts schema | stage <pr> <repo> <origin-file> | post <report-file> <origin-file>";
+  "usage: retro-report-cli.ts schema | stage <pr> <repo> <cycle-file> | post <report-file> <cycle-file>";
 
 const writeOutputs = (outputs: Record<string, string | boolean>): void => {
   for (const [name, value] of Object.entries(outputs)) process.stdout.write(`${name}=${value}\n`);
@@ -40,18 +38,26 @@ function validated(
 if (command === "schema") {
   process.stdout.write(`${retroJsonSchema}\n`);
 } else if (command === "stage" && args.length === 3) {
-  const [pr, repo, originFile] = args as [string, string, string];
-  const origin = stageRetro(gh, viewPr(gh, pr, repo), {
-    stageDir: join(".factory", "retro"),
-    logsDir: join(".sandcastle", "logs"),
-  });
-  writeFileSync(originFile, `${JSON.stringify(origin)}\n`, "utf8");
+  const [pr, repo, cycleFile] = args as [string, string, string];
+  const staging = await stageRetro(
+    { repo, pr: Number(pr), willPost: true },
+    {
+      github: fetch,
+      stagedFilesFolder: join(".factory", "retro"),
+      localRunsFolder: join(".sandcastle", "logs"),
+    },
+  );
+  if (staging.kind !== "staged") {
+    console.error(`the retro stopped before its agent ran: ${staging.reason}`);
+    process.exit(1);
+  }
+  writeFileSync(cycleFile, `${JSON.stringify(staging.cycle)}\n`, "utf8");
 } else if (command === "post" && args.length === 2) {
-  const [reportFile, originFile] = args as [string, string];
-  const origin = JSON.parse(readFileSync(originFile, "utf8")) as RetroOrigin;
-  const result = validated(reportFile, origin.repo);
+  const [reportFile, cycleFile] = args as [string, string];
+  const cycle = JSON.parse(readFileSync(cycleFile, "utf8")) as StagedRetroCycle;
+  const result = validated(reportFile, cycle.repo);
   const { runEnd, ...filing } = await fileRetroReport(
-    { origin, summary: result.summary, ranked: result.proposals },
+    { cycle, summary: result.summary, ranked: result.proposals },
     { github: fetch },
   );
   console.error(runEnd.detail);

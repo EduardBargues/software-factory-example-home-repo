@@ -16,8 +16,8 @@ import type { RetroStaging } from "../../interface.ts";
 import { fakeGh } from "../fakes/gh.ts";
 import { newCycle } from "../fakes/github-cycle.ts";
 import type { FakeRepo } from "../fakes/github-repo.ts";
-import { fakeGithub } from "../fakes/github.ts";
-import type { FakeGithub } from "../fakes/github.ts";
+import { fakeGithub, newIssue } from "../fakes/github.ts";
+import type { FakeGithub, FakeIssue } from "../fakes/github.ts";
 
 export { at, commented, committed, newTicket, reviewComment } from "../fakes/github-cycle.ts";
 
@@ -30,6 +30,7 @@ type KeptRun = FakeRepo["artifacts"][number] & { files?: Files };
 type Asked = {
   repo?: string;
   pr?: number;
+  willPost?: boolean;
   failures?: FakeGithub["failures"];
   stageHolds?: Files;
 };
@@ -66,11 +67,22 @@ const newStagedCycle = () => ({
   ],
   workflows: ["agent-review.yml"],
   reviewRuns: [reviewRun(503, "success")],
+  issues: [] as FakeIssue[],
   localRuns: undefined as Files | undefined,
   downloadFailures: [] as { message: string; halfWrittenFile?: string }[],
 });
 
 export type Cycle = ReturnType<typeof newStagedCycle>;
+
+export const retroTicketOf = (pr: number, over: Partial<FakeIssue> = {}): FakeIssue =>
+  newIssue({
+    repo: "acme/shop",
+    number: 100,
+    title: 'Retro: #7 "Poll skips closed issues"',
+    labels: ["retro", "impact:medium"],
+    body: `## Origin\n\n- PR: https://github.com/acme/shop/pull/${pr} (merged)\n- Kept runs:\n  - none`,
+    ...over,
+  });
 
 export const missing = (task: Task, reason: string): object => ({ task, reason });
 
@@ -92,7 +104,7 @@ const filesIn = (folder: string): Files | undefined =>
 export async function stage(
   t: TestContext,
   change: (cycle: Cycle) => void = () => {},
-  { repo = "acme/shop", pr = 9, failures = [], stageHolds }: Asked = {},
+  { repo = "acme/shop", pr = 9, willPost = false, failures = [], stageHolds }: Asked = {},
 ): Promise<{ staging: RetroStaging; files: Files | undefined }> {
   const cycle = newStagedCycle();
   change(cycle);
@@ -104,7 +116,8 @@ export async function stage(
     workflows,
     workflowRuns: reviewRuns,
   };
-  const github = fakeGithub(t, [], { cycle, repository });
+  const github = fakeGithub(t, ["GET issues"], { cycle, repository });
+  github.issues = cycle.issues;
   const gh = fakeGh(t, cycle.repo);
   for (const { runId: id, name: artifact, files, expired } of keptRuns) {
     if (files && !expired) gh.keep({ id, artifact, files });
@@ -122,7 +135,7 @@ export async function stage(
   mkdirSync(scratch);
   process.env.TMPDIR = scratch;
   const staging = await stageRetro(
-    { repo, pr },
+    { repo, pr, willPost },
     { github: github.fetch, stagedFilesFolder, localRunsFolder },
   );
   assert.deepEqual(readdirSync(scratch), []);

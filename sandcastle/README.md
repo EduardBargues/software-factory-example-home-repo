@@ -271,6 +271,7 @@ use-cases/
   ├ retro.ts                the use case: chains the steps
   ├ stage.ts, file.ts       the steps, one file each
   ├ runs.ts                 which runs belong to the cycle, and which are missing
+  ├ cycle-files.ts          how the staged PR, ticket and list of runs read
   ├ tickets.ts              how the retro ticket and its sub-issues read
   └ report.ts               the step that checks the report, and rules that touch no technology
 adapters/
@@ -380,9 +381,10 @@ the run before Claude starts.
   pushes fixes **only if the agent made any** (the `HEAD != HEAD_SHA` guard). It stops at a **ready
   PR** — never auto-merge.
 - **retro** ← `.github/workflows/agent-retro.yml`: runs the hub's `retro` task skill over a closed
-  factory PR's cycle. Both stage the same inputs in `.factory/retro/` through `retro-stage.ts`
-  (`retro-report-cli.ts stage` in the cloud) and file through `fileRetroReport` in `interface.ts`. Locally it is a dry run
-  unless `--post`; the cloud always files. The cloud has no `.sandcastle/logs/`, so the cycle's local
+  factory PR's cycle. Both stage the same inputs in `.factory/retro/` through `stageRetro`
+  (`retro-report-cli.ts stage` in the cloud) and file through `fileRetroReport`, both in `interface.ts`. Locally it is
+  a dry run unless `--post`; the cloud always files. A run that files stops before the agent when an open retro ticket
+  already names the PR: close that ticket to file another. The cloud has no `.sandcastle/logs/`, so the cycle's local
   runs show as missing there.
 
 Isolation (all four): a fresh named-branch git worktree (under the target repo's

@@ -1,5 +1,5 @@
 import { codeList, inline } from "./report-core.ts";
-import type { RetroProposal } from "./interface.ts";
+import type { RetroProposal, StagedRetroCycle } from "./interface.ts";
 
 export const IMPACT_LEVELS = ["low", "medium", "high"] as const;
 export const EFFORT_SIZES = ["S", "M", "L"] as const;
@@ -27,6 +27,17 @@ export function goalSize(proposals: readonly RetroProposal[]): GoalSize | null {
   const aspects = FACTORY_ASPECTS.filter((a) => proposals.some((p) => p.aspects.includes(a)));
   return { impact, effort, aspects };
 }
+
+type MissingRun = StagedRetroCycle["missingRuns"][number];
+
+const WHY_MISSING: Record<MissingRun["reason"], string> = {
+  "none-kept": "no run was kept",
+  expired: "a kept run expired",
+  "still-running": "still running",
+};
+
+export const describeMissing = ({ task, reason }: MissingRun): string =>
+  `${task}: ${WHY_MISSING[reason]}`;
 
 const renderProposal = (p: RetroProposal): string =>
   `### ${inline(p.title)}\n${renderProposalBody(p)}`;

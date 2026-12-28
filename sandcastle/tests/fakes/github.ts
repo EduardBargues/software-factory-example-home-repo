@@ -20,7 +20,7 @@ type Failure =
   | "timeout-page"
   | "refused";
 
-type FakeIssue = {
+export type FakeIssue = {
   repo: string;
   number: number;
   title: string;
@@ -232,7 +232,10 @@ export function fakeGithub(
           .filter((i) => i.repo === repo && i.state === state)
           .filter((i) => labels.every((name) => i.labels.includes(name)));
         const { shown, headers } = pageOf(matching, String(input));
-        return Response.json(shown.map(answerFor), { headers });
+        const answer = () => Response.json(shown.map(answerFor), { headers });
+        return cycle
+          ? brokenAnswerOr(cycle, "the open retro issues", { misshapen: [{}], answer })
+          : answer();
       }
       if (action === "POST issues") {
         const { title, body, labels } = sent;

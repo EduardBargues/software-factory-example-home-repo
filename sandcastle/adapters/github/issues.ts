@@ -1,5 +1,6 @@
 import type { Octokit } from "@octokit/rest";
 import {
+  octokitReading,
   octokitThrough,
   octokitThrowingGithubErrors,
   failureOf,
@@ -21,7 +22,7 @@ export type IssueCreation =
   | { kind: "not-created"; reason: string }
   | { kind: "maybe-created"; reason: string };
 
-export type OpenIssue = CreatedIssue & { title: string; labels: string[] };
+export type OpenIssue = CreatedIssue & { title: string; body: string; labels: string[] };
 
 export type OpenIssuesRead =
   | { kind: "read"; issues: OpenIssue[] }
@@ -83,17 +84,18 @@ export async function openIssuesLabelled(
   label: string,
   fetch: typeof globalThis.fetch,
 ): Promise<OpenIssuesRead> {
-  const octokit = octokitThrough(fetch);
+  const octokit = octokitReading(fetch);
   try {
     const listed = await readUntilAnswered(() =>
       listIssues(octokit, repo, { state: "open", labels: label }),
     );
-    const issues = listed.map(({ id, number, html_url: url, title, labels }) => ({
+    const issues = listed.map(({ id, number, html_url: url, title, body, labels }) => ({
       repo,
       id,
       number,
       url,
       title,
+      body: body ?? "",
       labels: labels.map(nameOf),
     }));
     return { kind: "read", issues };
