@@ -24,7 +24,7 @@ const originRef = ({ repo, ticket, pr }: StagedRetroCycle): string =>
 const prLine = (url: string): string => `- PR: ${url} (`;
 
 export const isRetroTicketOf = (prUrl: string, { body }: { body: string }): boolean =>
-  body.includes(prLine(prUrl));
+  body.split("\n").some((line) => line.startsWith(prLine(prUrl)));
 
 const IMPACT_PREFIX = "impact:";
 

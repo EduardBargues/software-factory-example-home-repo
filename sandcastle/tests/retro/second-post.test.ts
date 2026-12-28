@@ -19,6 +19,9 @@ for (const [name, issue] of Object.entries({
   "another retro only cites the PR": retroTicketOf(8, {
     body: "- **Evidence:**\n  - https://github.com/acme/shop/pull/9 (merged): it redid the fix",
   }),
+  "another retro's evidence cites the PR as the retro ticket does": retroTicketOf(8, {
+    body: "- **Evidence:**\n  - PR: https://github.com/acme/shop/pull/9 (merged): it redid the fix",
+  }),
 })) {
   test(`a post goes ahead when ${name}`, async (t) => {
     const change = (cycle: Cycle): void => {
