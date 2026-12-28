@@ -157,3 +157,9 @@ def test_the_report_shows_once_why_the_earlier_run_failed(scenario: Scenario) ->
     assert "stock.py: 0% (0 of 2), no earlier score: the earlier tests fail\n" in output
     assert output.count("\n\nNo earlier score: the earlier tests fail\n") == 1
     assert output.count("AssertionError: assert 105 == 121") == 1
+
+
+def test_the_changed_lines_alone_leave_out_old_gaps(scenario: Scenario) -> None:
+    given.a_changed_line_beside_an_unchanged_one_no_test_checks(scenario)
+    when.the_command_runs(scenario, "--changed-lines")
+    then.it_printed(scenario, "Mutation score: 100% (2 of 2 mutants caught)\n")

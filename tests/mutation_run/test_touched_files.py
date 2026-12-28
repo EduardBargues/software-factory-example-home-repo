@@ -35,7 +35,10 @@ UNBREAKABLE = NoEarlierScore("nothing in it could be broken", "")
 
 def graded(scenario: Scenario) -> Graded:
     before = working_tree()
-    result = mutation_run(Path.cwd(), "files")
+    repo = Path.cwd()
+    scenario.monkeypatch.chdir(scenario.tmp_path)
+    result = mutation_run(repo, "files")
+    scenario.monkeypatch.chdir(repo)
     assert isinstance(result, Graded), result
     assert working_tree() == before
     return result
@@ -171,6 +174,19 @@ def test_an_earlier_engine_run_that_fails_leaves_the_python_scores(scenario: Sce
     assert isinstance(engine.before, NoEarlierScore)
     assert engine.before.reason == "the earlier tests fail"
     assert python == FileScore(PRICE, now=Score(0, 2), before=Score(0, 2))
+
+
+def test_an_earlier_run_mutmut_cannot_finish_says_the_tool_failed(scenario: Scenario) -> None:
+    given.mutmut_fails(scenario)
+    scenario.write({"pyproject.toml": PYPROJECT})
+    python_test(scenario, "total(100)")
+
+    [file] = graded(scenario).files
+
+    assert file.now == Score(0, 2)
+    assert isinstance(file.before, NoEarlierScore)
+    assert file.before.reason == "mutmut failed on the earlier code"
+    assert "none match any mutant key" in file.before.output
 
 
 def test_earlier_settings_that_cannot_be_read_leave_the_current_score(scenario: Scenario) -> None:
