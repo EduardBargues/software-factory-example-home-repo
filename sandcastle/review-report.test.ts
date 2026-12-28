@@ -191,6 +191,7 @@ test("a security problem left unfixed makes the verdict changes-required, shown 
       path: "src/a.py:7",
       note: "a ticket title reaches the shell; its author can run commands",
     },
+    { kind: "risk", path: null, note: "the old title format stays in past logs" },
   ];
   const out = expectOk(verdictOf(r, true));
   assert.equal(out.verdict, "changes-required");
