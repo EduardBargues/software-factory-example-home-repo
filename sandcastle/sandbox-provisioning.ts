@@ -15,7 +15,7 @@ export const SETUP_COMMAND = [
   'mkdir -p "$HOOKS_DIR"',
   `printf '%s\\n' '#!/usr/bin/env bash' 'export PIP_CONFIG_FILE="$(git rev-parse --show-toplevel)/.config/pip/pip.conf"' 'exec uv run pre-commit run' > "$HOOKS_DIR/pre-commit"`,
   'chmod +x "$HOOKS_DIR/pre-commit"',
-  '"$FACTORY_HUB_DIR/scripts/refuse-protected-commits.sh" "$HOOKS_DIR/pre-commit"',
+  '"$FACTORY_HUB_DIR/scripts/install-protected-paths-hook.sh" "$HOOKS_DIR/pre-commit"',
   'git config --global core.hooksPath "$HOOKS_DIR"',
 ].join(" && ");
 

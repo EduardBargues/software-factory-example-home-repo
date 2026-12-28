@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-hook="${1:?usage: refuse-protected-commits.sh <pre-commit hook>}"
+hook="${1:?usage: install-protected-paths-hook.sh <pre-commit hook>}"
 hub="$(cd "$(dirname "$0")/.." && pwd)"
 
 brakes="$(tail -n +2 "$hook")"

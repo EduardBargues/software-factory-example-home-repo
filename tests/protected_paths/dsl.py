@@ -6,7 +6,7 @@ from pathlib import Path
 
 HUB = Path(__file__).resolve().parents[2]
 SCRIPT = HUB / ".github" / "actions" / "protected-paths" / "check.sh"
-INSTALLER = HUB / "scripts" / "refuse-protected-commits.sh"
+INSTALLER = HUB / "scripts" / "install-protected-paths-hook.sh"
 BRAKES = "#!/usr/bin/env bash\ntouch brakes-ran\n"
 
 
