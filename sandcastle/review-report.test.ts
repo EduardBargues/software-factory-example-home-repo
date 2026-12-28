@@ -211,6 +211,35 @@ test("a cross-cutting security finding makes the verdict changes-required, witho
   assert.equal(expectOk(verdictOf(r, false)).verdict, "changes-required");
 });
 
+test("a breakage outside the diff left unfixed makes the verdict changes-required, shown as its own kind", () => {
+  const r = clean();
+  r.fixed = [{ path: "src/a.py", note: "renamed helper" }];
+  r.left = [
+    {
+      kind: "impact",
+      path: "src/b.py:12",
+      note: "still calls the old helper name; running it raises AttributeError",
+    },
+    { kind: "risk", path: null, note: "child repos use the renamed helper at v0" },
+  ];
+  const out = expectOk(verdictOf(r, true));
+  assert.equal(out.verdict, "changes-required");
+  assert.match(
+    out.body,
+    /\n- \*\*impact\*\* `src\/b\.py:12` — still calls the old helper name; running it raises AttributeError\n/,
+  );
+});
+
+test("a cross-cutting breakage makes the verdict changes-required, without fixes and after other findings", () => {
+  const r = clean();
+  r.left.push({
+    kind: "impact",
+    path: null,
+    note: "child repos pass the workflow input this change removes",
+  });
+  assert.equal(expectOk(verdictOf(r, false)).verdict, "changes-required");
+});
+
 test("with nothing blocking or unmet, fixes make the verdict fixed", () => {
   const r = clean();
   r.fixed = [{ path: "src/a.py", note: "renamed helper" }];
