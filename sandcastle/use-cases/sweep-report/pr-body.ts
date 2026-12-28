@@ -2,36 +2,36 @@ import type { SweepReport, SweptComment } from "./report.ts";
 
 export type LinesShed = { deleted: number; added: number; adrAdded: number };
 
-const inline = (s: string): string =>
-  s
-    .replace(/\s+/g, " ")
-    .trim()
-    .replace(/@(?=[A-Za-z0-9-])/g, "@\u200b");
+type Rationale = Extract<SweptComment, { category: "Rationale" }>;
+type Excuse = Extract<SweptComment, { category: "Excuse" }>;
 
-function fence(s: string, lang: string): string {
-  const longest = Math.max(0, ...[...s.matchAll(/`+/g)].map((m) => m[0].length));
-  const f = "`".repeat(Math.max(3, longest + 1));
-  return `${f}${lang}\n${s.replace(/\n+$/, "")}\n${f}`;
+const onOneLine = (text: string): string => text.replace(/\s+/g, " ").trim();
+
+const inline = (text: string): string => onOneLine(text).replace(/@(?=[A-Za-z0-9-])/g, "@\u200b");
+
+const cell = (text: string): string => inline(text).replace(/\|/g, "\\|");
+
+const longestBacktickRun = (text: string): number =>
+  Math.max(0, ...[...text.matchAll(/`+/g)].map(([run]) => run.length));
+
+function fence(text: string, language: string): string {
+  const marks = "`".repeat(Math.max(3, longestBacktickRun(text) + 1));
+  return `${marks}${language}\n${text.replace(/\n+$/, "")}\n${marks}`;
 }
 
-function code(s: string): string {
-  const one = s.replace(/\s+/g, " ").trim().replace(/\|/g, "\\|");
-  const longest = Math.max(0, ...[...one.matchAll(/`+/g)].map((m) => m[0].length));
-  const f = "`".repeat(longest + 1);
-  return longest ? `${f} ${one} ${f}` : `${f}${one}${f}`;
+function code(text: string): string {
+  const line = onOneLine(text).replace(/\|/g, "\\|");
+  const backticks = longestBacktickRun(line);
+  const marks = "`".repeat(backticks + 1);
+  return backticks > 0 ? `${marks} ${line} ${marks}` : `${marks}${line}${marks}`;
 }
 
-const cell = (s: string): string => inline(s).replace(/\|/g, "\\|");
-
-type RationaleEntry = Extract<SweptComment, { category: "Rationale" }>;
-type ExcuseEntry = Extract<SweptComment, { category: "Excuse" }>;
-
-function destinationCell(d: RationaleEntry["destination"]): string {
-  switch (d.kind) {
+function destinationCell(destination: Rationale["destination"]): string {
+  switch (destination.kind) {
     case "adr":
-      return `\`${d.ref}\``;
+      return code(destination.ref);
     case "code":
-      return cell(d.ref);
+      return cell(destination.ref);
     case "pr":
       return "this PR";
     case "deleted":
@@ -39,71 +39,76 @@ function destinationCell(d: RationaleEntry["destination"]): string {
   }
 }
 
-function rationaleSection(rs: RationaleEntry[]): string[] {
-  if (!rs.length) return [];
-  const quotes = rs.flatMap((r) =>
-    r.destination.kind === "pr"
-      ? ["", `${code(r.location)}:`, "", fence(r.destination.quote, "text")]
-      : [],
-  );
+function rationaleSection(rationales: Rationale[]): string[] {
+  if (rationales.length === 0) return [];
   return [
     "",
     "## Rationale moved",
     "",
     "| Old location | Destination |",
     "|---|---|",
-    ...rs.map((r) => `| ${code(r.location)} | ${destinationCell(r.destination)} |`),
-    ...quotes,
+    ...rationales.map(
+      ({ location, destination }) => `| ${code(location)} | ${destinationCell(destination)} |`,
+    ),
+    ...rationales.flatMap(({ location, destination }) =>
+      destination.kind === "pr"
+        ? ["", `${code(location)}:`, "", fence(destination.quote, "text")]
+        : [],
+    ),
   ];
 }
 
-function excuseSection(es: ExcuseEntry[]): string[] {
-  if (!es.length) return [];
-  const byIssue = new Map<number, ExcuseEntry[]>();
-  for (const e of es) byIssue.set(e.issue.number, [...(byIssue.get(e.issue.number) ?? []), e]);
+function excuseSection(excuses: Excuse[]): string[] {
+  if (excuses.length === 0) return [];
+  const byIssue = Map.groupBy(excuses, ({ issue }) => issue.number);
   return [
     "",
     "## Excuses",
     "",
-    ...[...byIssue.entries()].map(([n, group]) => {
-      const first = group[0]!.issue;
-      const where = group.map((e) => code(e.location)).join(", ");
-      return `- #${n} "${inline(first.title)}": ${first.action}, with locations ${where}`;
+    ...[...byIssue.values()].flatMap((group) => {
+      const locations = group.map(({ location }) => code(location)).join(", ");
+      return group
+        .slice(0, 1)
+        .map(
+          ({ issue: { number, title, action } }) =>
+            `- #${number} "${inline(title)}": ${action}, with locations ${locations}`,
+        );
     }),
   ];
 }
 
-export function prBodyOf(r: SweepReport, sweptFile: string, linesShed: LinesShed): string {
+export function prBodyOf(report: SweepReport, sweptFile: string, linesShed: LinesShed): string {
+  const { summary, sketch, evidence, merge_danger: danger, comments } = report;
   const { deleted, added, adrAdded } = linesShed;
-  const rationales = r.comments.filter((c): c is RationaleEntry => c.category === "Rationale");
-  const excuses = r.comments.filter((c): c is ExcuseEntry => c.category === "Excuse");
   return [
     "## Summary",
     "",
-    inline(r.summary),
+    inline(summary),
     "",
-    fence(r.sketch, "diff"),
+    fence(sketch, "diff"),
     "",
     "## Evidence",
     "",
-    `- **Before:** ${inline(r.evidence.before)}`,
-    `  **After:** ${inline(r.evidence.after)}`,
+    `- **Before:** ${inline(evidence.before)}`,
+    `  **After:** ${inline(evidence.after)}`,
     "",
     "## Merge Danger",
     "",
-    `**Door:** ${r.merge_danger.door}`,
+    `**Door:** ${danger.door}`,
     "",
-    `**Blast Radius:** ${inline(r.merge_danger.blast_radius)}`,
+    `**Blast Radius:** ${inline(danger.blast_radius)}`,
     "",
-    inline(r.merge_danger.note),
+    inline(danger.note),
     "",
     "## Classification",
     "",
     "| Old location | Comment | Category |",
     "|---|---|---|",
-    ...r.comments.map((c) => `| ${code(c.location)} | ${code(c.comment)} | ${c.category} |`),
-    ...rationaleSection(rationales),
-    ...excuseSection(excuses),
+    ...comments.map(
+      ({ location, comment, category }) => `| ${code(location)} | ${code(comment)} | ${category} |`,
+    ),
+    ...rationaleSection(comments.filter((swept) => swept.category === "Rationale")),
+    ...excuseSection(comments.filter((swept) => swept.category === "Excuse")),
     "",
     "## Lines shed",
     "",
