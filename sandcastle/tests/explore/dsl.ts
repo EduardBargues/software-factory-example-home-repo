@@ -145,6 +145,10 @@ export const given = {
     scenario.world.agent.answer = reporting({ readiness: NOT_READY });
   },
 
+  the_agent_will_call_it_easy_with_a_one_way_door(scenario: Scenario, note: string): void {
+    scenario.world.agent.answer = reporting({ door: { type: "one-way", note } });
+  },
+
   the_agent_will_call_it_easy_with_a_risk(scenario: Scenario, risk: string): void {
     scenario.world.agent.answer = reporting({ risks: [risk] });
   },

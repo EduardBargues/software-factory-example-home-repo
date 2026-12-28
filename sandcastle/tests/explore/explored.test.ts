@@ -24,6 +24,25 @@ test("when the ticket is clear", async (t) => {
   );
 });
 
+test("when the ticket is clear and its one-way door is approved", async (t) => {
+  const scenario = given.an_open_ticket_will_be_explored(t);
+  given.the_agent_will_call_it_easy_with_a_one_way_door(scenario, "rename approved in the ticket");
+  await when.the_ticket_is_explored(scenario);
+  then.it_was_explored_with_the_whole_report(scenario, "easy-call");
+  then.the_ticket_got_one_comment_with(
+    scenario,
+    "**one-way** — rename approved in the ticket",
+    "implement starts on its own",
+  );
+  then.the_ticket_carries_only(
+    scenario,
+    "agent:explore",
+    "agent:implement",
+    "sf:github",
+    "verdict:easy-call",
+  );
+});
+
 test("when the ticket is clear but touches a protected path", async (t) => {
   const scenario = given.an_open_ticket_will_be_explored(t);
   given.the_agent_will_call_it_easy_touching(
