@@ -34,7 +34,7 @@ const shape = z
           kind: z
             .enum(["blocking", "security", "judgment", "risk"])
             .describe(
-              "blocking: a CODING_STANDARDS.md violation you did not fix (BLOCK). security: a security problem you did not fix (BLOCK); name what an attacker needs and what they gain. judgment: a human call you left unchanged (LEAVE), never a CODING_STANDARDS.md violation or a security problem. risk: a remaining risk no change on this branch can remove; never a security finding; a missing test is never a risk (write it).",
+              "blocking: a CODING_STANDARDS.md violation you did not fix (BLOCK). security: a security finding you did not fix (BLOCK); name what an attacker needs and what they gain. judgment: a human call you left unchanged (LEAVE), never a CODING_STANDARDS.md violation or a security finding. risk: a remaining risk no change on this branch can remove; never a security finding; a missing test is never a risk (write it).",
             ),
           path: repoPath
             .nullable()
@@ -108,8 +108,8 @@ export type AgentReport = z.infer<typeof shape>;
 export type ReviewReport = z.infer<typeof reviewReportSchema>;
 
 export function reviewVerdictOf(r: AgentReport): ReviewVerdict {
-  const stopsMerge = r.left.some((f) => f.kind === "blocking" || f.kind === "security");
-  if (stopsMerge || r.spec.criteria.some((k) => !k.met)) {
+  const hasBlockingFinding = r.left.some((f) => f.kind === "blocking" || f.kind === "security");
+  if (hasBlockingFinding || r.spec.criteria.some((k) => !k.met)) {
     return "changes-required";
   }
   return r.fixed.length > 0 ? "fixed" : "good-as-is";
