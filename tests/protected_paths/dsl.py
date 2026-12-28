@@ -6,8 +6,8 @@ from pathlib import Path
 
 HUB = Path(__file__).resolve().parents[2]
 SCRIPT = HUB / ".github" / "actions" / "protected-paths" / "check.sh"
-INSTALLER = HUB / "scripts" / "install-protected-paths-hook.sh"
-BRAKES = "#!/usr/bin/env bash\ntouch brakes-ran\n"
+INSTALL_ACTION = HUB / ".github" / "actions" / "install-protected-paths-hook"
+BRAKES = "#!/usr/bin/env bash\nexec touch brakes-ran\n"
 
 
 @dataclass
@@ -68,7 +68,16 @@ class _Given:
 
     def a_factory_run_has_the_brakes(self, repo: Repo) -> None:
         self.a_person_has_the_brakes(repo)
-        subprocess.run(["bash", str(INSTALLER), ".git/hooks/pre-commit"], cwd=repo.root, check=True)
+        action = (INSTALL_ACTION / "action.yml").read_text(encoding="utf-8")
+        hub_dir = action.split("HUB_DIR: ")[1].splitlines()[0]
+        command = action.split("run: '")[1].split("'")[0]
+        env = {
+            "PATH": os.environ["PATH"],
+            "HOME": str(repo.root),
+            "GIT_CONFIG_NOSYSTEM": "1",
+            "HUB_DIR": hub_dir.replace("${{ github.action_path }}", str(INSTALL_ACTION)),
+        }
+        subprocess.run(["bash", "-c", command], cwd=repo.root, env=env, check=True)
 
     def the_agent_will_commit(self, repo: Repo, files: dict[str, str | None]) -> None:
         repo.commit(files)
@@ -97,6 +106,14 @@ class _When:
         repo.git("mv", old, new)
         self._commit(repo)
 
+    def a_commit_leaves_unstaged(
+        self, repo: Repo, files: Mapping[str, str | None], unstaged: Mapping[str, str]
+    ) -> None:
+        repo.stage(files)
+        for name, text in unstaged.items():
+            (repo.root / name).write_text(text, encoding="utf-8")
+        self._commit(repo)
+
     def _commit(self, repo: Repo, *flags: str) -> None:
         done = repo.try_git("commit", "--quiet", "-m", "change", *flags)
         repo.code, repo.output, repo.error = done.returncode, done.stdout, done.stderr
@@ -114,9 +131,16 @@ class _When:
 
 
 class _Then:
+    def the_agent_starts_with_the_rule(self, workflow: str) -> None:
+        text = (HUB / ".github" / "workflows" / workflow).read_text(encoding="utf-8")
+        steps = ["pre-commit install", "install-protected-paths-hook@v0", "run-agent@v0"]
+        places = [text.index(step) for step in steps]
+        assert places == sorted(places)
+
     def the_commit_was_refused_naming(self, repo: Repo, *paths: str) -> None:
         assert repo.code != 0
         assert repo.git("rev-parse", "HEAD") == repo.base
+        assert not (repo.root / "brakes-ran").exists()
         named = [line[4:] for line in repo.error.splitlines() if line.startswith("  - ")]
         assert named == sorted(paths)
         assert "Leave each path as it is" in repo.error

@@ -40,6 +40,13 @@ def test_when_the_agent_renames_a_protected_path_it_is_refused(factory_repo: Rep
     then.the_commit_was_refused_naming(factory_repo, "CODING_STANDARDS.md")
 
 
+def test_when_the_agent_renames_a_protected_path_to_another_both_are_named(
+    factory_repo: Repo,
+) -> None:
+    when.a_rename_is_committed(factory_repo, "CODING_STANDARDS.md", "mypy.ini")
+    then.the_commit_was_refused_naming(factory_repo, "CODING_STANDARDS.md", "mypy.ini")
+
+
 def test_when_the_agent_commits_several_protected_paths_each_is_named(factory_repo: Repo) -> None:
     when.a_commit_is_made(
         factory_repo,
@@ -53,6 +60,20 @@ def test_when_the_agent_commits_several_protected_paths_each_is_named(factory_re
 def test_when_the_agent_commits_only_app_code_the_brakes_run(factory_repo: Repo) -> None:
     when.a_commit_is_made(factory_repo, {"src/app.py": "x = 2\n"})
     then.the_commit_was_made_through_the_brakes(factory_repo)
+
+
+def test_when_a_changed_protected_path_is_not_in_the_commit_the_brakes_run(
+    factory_repo: Repo,
+) -> None:
+    when.a_commit_leaves_unstaged(
+        factory_repo, {"src/app.py": "x = 2\n"}, {"CODING_STANDARDS.md": "# draft\n"}
+    )
+    then.the_commit_was_made_through_the_brakes(factory_repo)
+
+
+@pytest.mark.parametrize("workflow", ["agent-implement.yml", "agent-review.yml"])
+def test_when_a_cloud_run_starts_its_agent_the_hook_has_the_rule(workflow: str) -> None:
+    then.the_agent_starts_with_the_rule(workflow)
 
 
 def test_when_a_person_commits_a_protected_path_the_brakes_run(tmp_path: Path) -> None:

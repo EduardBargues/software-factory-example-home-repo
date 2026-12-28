@@ -245,7 +245,14 @@ test("after the sandbox setup, a commit to a protected path is refused and any o
     const home = join(dir, "home");
     const repo = join(dir, "repo");
     for (const d of [bin, home, repo]) mkdirSync(d);
-    writeFileSync(join(bin, "uv"), `#!/bin/sh\necho "uv $*"\n`, { mode: 0o755 });
+    const uv = `#!/bin/sh
+case "$*" in
+  "sync --locked" | "run pre-commit install-hooks") ;;
+  "run pre-commit run") echo "the brakes ran" ;;
+  *) echo "unexpected: uv $*" >&2; exit 1 ;;
+esac
+`;
+    writeFileSync(join(bin, "uv"), uv, { mode: 0o755 });
     git(repo, "init", "-q");
     git(repo, "commit", "-q", "--allow-empty", "-m", "first");
     const env = {
@@ -270,6 +277,6 @@ test("after the sandbox setup, a commit to a protected path is refused and any o
     assert.equal(refused.status, 1);
     assert.match(refused.stderr, /^ {2}- CODING_STANDARDS\.md$/m);
     assert.equal(passed.status, 0);
-    assert.match(passed.stdout + passed.stderr, /uv run pre-commit run/);
+    assert.match(passed.stdout + passed.stderr, /the brakes ran/);
   });
 });
