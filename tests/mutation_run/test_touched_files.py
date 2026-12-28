@@ -376,3 +376,26 @@ def test_earlier_tests_that_start_python_get_the_earlier_code(scenario: Scenario
     python_test(scenario, f"{started}assert out.stdout == '121\\n'")
 
     assert graded(scenario).files == (FileScore(PRICE, now=Score(0, 2), before=Score(0, 2)),)
+
+
+def test_a_file_that_was_not_graded_before_leaves_the_other_scores(scenario: Scenario) -> None:
+    scenario.write({"scripts/stock.py": REFUND})
+    given.a_shop_on_a_branch(scenario, test="total(100)")
+    Path("scripts/stock.py").rename(STOCK)
+    PRICE.write_text(TAXED, encoding="utf-8")
+
+    assert graded(scenario).files == (
+        FileScore(PRICE, now=Score(0, 2), before=Score(0, 2)),
+        FileScore(STOCK, now=Score(0, 2), before=NoEarlierScore("it wasn't graded before", "")),
+    )
+
+
+def test_the_tests_still_find_code_on_the_python_path(scenario: Scenario) -> None:
+    library = scenario.tmp_path / "library"
+    library.mkdir()
+    (library / "rates.py").write_text("VAT = 21\n", encoding="utf-8")
+    scenario.monkeypatch.setenv("PYTHONPATH", str(library))
+    given.a_shop_on_a_branch(scenario, test="import rates\n    total(rates.VAT)")
+    PRICE.write_text(TAXED, encoding="utf-8")
+
+    assert graded(scenario).files == (FileScore(PRICE, now=Score(0, 2), before=Score(0, 2)),)

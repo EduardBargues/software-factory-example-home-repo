@@ -163,3 +163,9 @@ def test_the_command_grades_only_the_changed_lines_by_default(scenario: Scenario
     given.a_changed_line_beside_an_unchanged_one_no_test_checks(scenario)
     when.the_command_runs(scenario)
     then.it_printed(scenario, "Mutation score: 100% (2 of 2 mutants caught)\n")
+
+
+def test_the_report_marks_an_old_gap(scenario: Scenario) -> None:
+    given.an_engine_change_that_only_deletes_code(scenario)
+    when.the_command_runs(scenario, "--touched-files")
+    assert "sandcastle/price.ts:2 no test caught this (old)\n" in scenario.outcome.output
