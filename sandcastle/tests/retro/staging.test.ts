@@ -426,7 +426,7 @@ test("a ticket's file holds its edits, labels, comments, links and parent", asyn
     files?.["ticket.md"],
     "**State:** CLOSED · **Labels:** retro, effort:S",
     "## Body\n\nSkip them.",
-    "- Parent: #5 Spec: polling",
+    "- Parent: #5 Spec: polling\n",
     "- Sub-issue: #11 Skip drafts (OPEN)",
     "- Blocked by: #6 Poll each repo once (CLOSED)",
     "- Blocking: #12 Poll faster (OPEN)",

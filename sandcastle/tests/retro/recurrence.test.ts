@@ -2,6 +2,7 @@ import { test } from "node:test";
 import { given, when, outcome as then } from "./dsl.ts";
 
 const HOME_REPO = "EduardBargues/software-factory-example-home-repo";
+const RETRO_QUOTED = "Shorten titles like Retro: #7";
 
 test("when a proposal matches an open retro sub-issue, its evidence is commented there and the retro ticket marks it as seen before", async (t) => {
   const scenario = given.a_report_to_file(t, "One catch, again.");
@@ -31,8 +32,8 @@ test("when a proposal matches an open retro sub-issue, its evidence is commented
 
 test("when a proposal that isn't worth building was seen before, its evidence is still commented", async (t) => {
   const scenario = given.a_report_to_file(t, "One small catch, again.");
-  given.an_open_sub_issue(scenario, { repo: "acme/shop", number: 50, title: "Rename one helper" });
-  given.a_priced_proposal(scenario, "Rename one helper", {
+  given.an_open_sub_issue(scenario, { repo: "acme/shop", number: 50, title: RETRO_QUOTED });
+  given.a_priced_proposal(scenario, RETRO_QUOTED, {
     impact: "low",
     effort: "S",
     worth: false,
@@ -48,7 +49,7 @@ test("when a proposal that isn't worth building was seen before, its evidence is
     "### Worth building",
     "None worth building.",
     "### Not worth building",
-    '1. acme/shop#50 "Rename one helper" — impact low · effort S · seen before',
+    `1. acme/shop#50 "${RETRO_QUOTED}" — impact low · effort S · seen before`,
   ]);
 });
 
