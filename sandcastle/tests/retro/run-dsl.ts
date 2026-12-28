@@ -45,7 +45,10 @@ type Setup = {
   request?: Exclude<RetroRequest, { kind: "refused" }>;
   shell?: Record<string, string>;
   settingsFile?: string;
+  isGithubTokenInFile?: boolean;
+  isSettingsFileUnreadable?: boolean;
   isClone?: boolean;
+  repoLookupFails?: string;
   change?: (cycle: Cycle) => void;
   githubFails?: (github: FakeGithub) => void;
   agentAnswers?: (session: string, say: (line: string) => void) => RetroAgentAnswer;
@@ -55,7 +58,6 @@ type Asked = Omit<RetroAgentRequest, "onOutputLine">;
 
 type Ran = {
   run: RetroRun;
-  root: string;
   github: FakeGithub;
   requests: number;
   asked: Asked[];
@@ -80,7 +82,10 @@ export async function retro(
     request = DRY_RUN,
     shell = TOKEN_IN_SHELL,
     settingsFile,
+    isGithubTokenInFile = false,
+    isSettingsFileUnreadable = false,
     isClone = false,
+    repoLookupFails,
     change = () => {},
     githubFails = () => {},
     agentAnswers = (sessionFile) => ({ output: reporting("One catch.", LINT), sessionFile }),
@@ -96,11 +101,17 @@ export async function retro(
     "POST issue/sub_issues",
   ]);
   if (isClone) gh.cloneInto(root);
+  if (repoLookupFails) gh.failNext(repoLookupFails);
   for (const name of LOCAL_SETTINGS) delete process.env[name];
   Object.assign(process.env, shell);
   mkdirSync(join(root, ".sandcastle"), { recursive: true });
   const settings = join(root, ".sandcastle", ".env");
   if (settingsFile !== undefined) writeFileSync(settings, settingsFile);
+  if (isGithubTokenInFile) {
+    writeFileSync(settings, `GH_TOKEN=${process.env.GH_TOKEN}\n`);
+    delete process.env.GH_TOKEN;
+  }
+  if (isSettingsFileUnreadable) mkdirSync(settings);
   const session = join(root, "session.jsonl");
   writeFileSync(session, SESSION);
 
@@ -131,7 +142,7 @@ export async function retro(
   const files = existsSync(localRunsFolder) ? readdirSync(localRunsFolder) : [];
   const read = (extension: string): string | undefined => {
     const found = files.filter(
-      (name) => name.startsWith("run-retro-9-") && name.endsWith(extension),
+      (name) => name.startsWith(`run-retro-${request.pr}-`) && name.endsWith(extension),
     );
     assert.ok(found.length <= 1, found.join());
     return found[0] && readFileSync(join(localRunsFolder, found[0]), "utf8");
@@ -139,7 +150,6 @@ export async function retro(
   const summary = read(".json");
   return {
     run,
-    root,
     github,
     requests,
     asked,

@@ -28,9 +28,9 @@ const CONNECTING: readonly unknown[] = ["getaddrinfo", "connect"];
 
 export const gh = promisify(execFile);
 
-export function ghErrorOf(error: unknown, prefix = ""): GithubError {
+export function ghErrorOf(error: unknown, withoutPrefix = ""): GithubError {
   const said = error instanceof Error && "stderr" in error ? String(error.stderr).trim() : "";
-  const reason = firstLineOf(said || error).replace(prefix, "");
+  const reason = firstLineOf(said || error).replace(withoutPrefix, "");
   const outcome = isRetryable(error) ? "unknown" : "rejected";
   return new GithubError(undefined, reason, { outcome, reason });
 }

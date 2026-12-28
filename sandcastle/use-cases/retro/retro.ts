@@ -8,7 +8,7 @@ import { describeMissing, renderRetroReport } from "../../retro-report.ts";
 import { recordRun } from "../../run-summary.ts";
 import type { RunRecorder } from "../../run-summary.ts";
 import { fileRetroReport } from "./file.ts";
-import type { FiledRetroIssue } from "./file.ts";
+import type { RetroFilingResult } from "./file.ts";
 import { readLocalSetup } from "./local-setup.ts";
 import type { RetroCredential } from "./local-setup.ts";
 import { checkRetroReport, retroJsonSchema } from "./report.ts";
@@ -38,12 +38,7 @@ export type RetroRunDependencies = RetroStagingDependencies & {
 
 export type RetroRun =
   | { kind: "printed" }
-  | {
-      kind: "filed";
-      ticket: FiledRetroIssue;
-      subIssues: FiledRetroIssue[];
-      recurred: FiledRetroIssue[];
-    }
+  | Omit<Extract<RetroFilingResult, { kind: "filed" }>, "runEnd">
   | { kind: "refused"; reason: string }
   | { kind: "failed"; reason: string };
 
@@ -56,18 +51,22 @@ type ReadyRun = {
 
 type AgentAnswer = ({ kind: "answered" } & RetroAgentAnswer) | { kind: "failed"; reason: string };
 
-const claudeError = z.union([
+const claudeResult = z.union([
   z
     .object({ type: z.literal("result"), errors: z.array(z.string()).min(1) })
-    .transform(({ errors }) => errors.join("; ")),
+    .transform(({ errors }) => ({ kind: "failed" as const, reason: errors.join("; ") })),
   z
-    .object({ type: z.literal("result"), is_error: z.literal(true), result: z.string() })
-    .transform(({ result }) => result),
+    .object({ type: z.literal("result"), is_error: z.boolean(), result: z.string() })
+    .transform(({ is_error, result }) =>
+      is_error
+        ? { kind: "failed" as const, reason: result }
+        : { kind: "answered" as const, output: result, sessionFile: null },
+    ),
 ]);
 
-function errorIn(line: string): string | undefined {
+function resultIn(line: string): AgentAnswer | undefined {
   try {
-    return claudeError.safeParse(JSON.parse(line)).data;
+    return claudeResult.safeParse(JSON.parse(line)).data;
   } catch {
     return undefined;
   }
@@ -77,14 +76,15 @@ async function ask(
   claude: RetroRunDependencies["claude"],
   request: Omit<RetroAgentRequest, "onOutputLine">,
 ): Promise<AgentAnswer> {
-  let reported: string | undefined;
+  let result: AgentAnswer | undefined;
   const onOutputLine = (line: string): void => {
-    reported = errorIn(line) ?? reported;
+    result = resultIn(line) ?? result;
   };
   try {
     return { kind: "answered", ...(await claude({ ...request, onOutputLine })) };
   } catch (error) {
-    const reason = plainLine(reported ?? messageOf(error));
+    if (result?.kind === "answered") return result;
+    const reason = plainLine(result?.reason ?? messageOf(error));
     return { kind: "failed", reason: `the agent failed: ${reason}` };
   }
 }
@@ -182,13 +182,13 @@ export async function runRetro(
     if (file) console.error(`[retro] run summary: ${file}`);
   };
   process.once("exit", write);
-  let exitCode = 1;
+  let threw = true;
   try {
     const run = await retroOver({ request, repo, settings, credential }, record, dependencies);
-    exitCode = 0;
+    threw = false;
     return run;
   } finally {
     process.off("exit", write);
-    write(exitCode);
+    write(threw ? 1 : 0);
   }
 }

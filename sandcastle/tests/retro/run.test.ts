@@ -153,6 +153,26 @@ test("a request without a repo is about the checkout's own", async (t) => {
   assert.equal(summary?.repo, "acme/shop");
 });
 
+test("the checkout's repo is read again after a network failure", async (t) => {
+  const { run } = await retro(t, {
+    request: { ...DRY_RUN, repo: null },
+    isClone: true,
+    repoLookupFails: "error connecting to api.github.com",
+  });
+  assert.deepEqual(run, { kind: "printed" });
+});
+
+test("a run is named after its own PR", async (t) => {
+  const { asked, summary } = await retro(t, {
+    request: { ...DRY_RUN, pr: 12 },
+    change: (cycle) => {
+      cycle.pull.number = 12;
+    },
+  });
+  assert.equal(asked[0]?.branch, "sandcastle-retro/pr-12");
+  assert.deepEqual(summary?.target, { kind: "pr", number: 12 });
+});
+
 test("a request without a repo fails when the checkout has none", async (t) => {
   const { run, requests, summary } = await retro(t, { request: { ...DRY_RUN, repo: null } });
   assert.deepEqual(run, {
@@ -199,6 +219,33 @@ test("empty settings leave the defaults", async (t) => {
   });
 });
 
+test("an empty setting in the shell leaves the file's", async (t) => {
+  const { asked } = await retro(t, {
+    shell: { CLAUDE_CODE_OAUTH_TOKEN: "", SANDCASTLE_RETRO_MODEL: "" },
+    settingsFile: "CLAUDE_CODE_OAUTH_TOKEN=file-token\nSANDCASTLE_RETRO_MODEL=opus\n",
+  });
+  assert.partialDeepStrictEqual(asked[0], {
+    credential: { kind: "subscription-token", token: "file-token" },
+    model: "opus",
+  });
+});
+
+test("a GitHub token in the settings file is the one GitHub gets", async (t) => {
+  const { run } = await retro(t, { isGithubTokenInFile: true });
+  assert.deepEqual(run, { kind: "printed" });
+});
+
+test("a settings file that can't be read is refused", async (t) => {
+  const { run, requests } = await retro(t, { isSettingsFileUnreadable: true });
+  assert.equal(run.kind, "refused");
+  assert.equal(requests, 0);
+});
+
+test("a refused setup never asks gh for the checkout's repo", async (t) => {
+  const { run } = await retro(t, { request: { ...DRY_RUN, repo: null }, shell: {} });
+  assert.equal(run.kind, "refused");
+});
+
 for (const limit of ["0", "-1", "2.5", "lots"]) {
   test(`a turn limit of ${limit} is refused before GitHub is contacted`, async (t) => {
     const { run, requests, asked, summary } = await retro(t, {
@@ -227,7 +274,12 @@ test("no credential is refused before GitHub is contacted, saying how to get one
     shell: { CLAUDE_CODE_OAUTH_TOKEN: "", ANTHROPIC_API_KEY: " " },
   });
   assert.ok(run.kind === "refused", JSON.stringify(run));
-  for (const text of ["claude setup-token", "CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"]) {
+  for (const text of [
+    "claude setup-token",
+    ".sandcastle/.env",
+    "CLAUDE_CODE_OAUTH_TOKEN",
+    "ANTHROPIC_API_KEY",
+  ]) {
     assert.ok(run.reason.includes(text), run.reason);
   }
   assert.deepEqual([requests, asked], [0, []]);
@@ -260,7 +312,8 @@ test("a cycle that can't be read fails the retro before its agent", async (t) =>
 
 const EXITED = "claude-code exited with code 1:\nclaude: unrecognized model";
 const SAID_BEFORE = '{"type":"assistant","message":{"id":"m1","content":[]}}';
-const IDLE = "Agent idle for 600 seconds — no output received.";
+const IDLE =
+  "Agent idle for 600 seconds — no output received. Increase the idleTimeoutSeconds option to allow longer silences.";
 
 for (const [how, lines, error, reason] of [
   ["crashes", [], EXITED, "claude-code exited with code 1: claude: unrecognized model"],
@@ -273,6 +326,12 @@ for (const [how, lines, error, reason] of [
     EXITED,
     "Failed to authenticate. API Error: 401 Invalid bearer token",
   ],
+  [
+    "reports several errors",
+    ['{"type":"result","subtype":"error_during_execution","errors":["overloaded","gave up"]}'],
+    EXITED,
+    "overloaded; gave up",
+  ],
   ["is silent for 10 minutes", [SAID_BEFORE, "not JSON"], IDLE, IDLE],
   [
     "reaches the turn limit",
@@ -282,12 +341,6 @@ for (const [how, lines, error, reason] of [
     ],
     EXITED,
     "Reached maximum number of turns (80)",
-  ],
-  [
-    "answers, then dies",
-    ['{"type":"result","subtype":"success","is_error":false,"result":"{}"}'],
-    "Session capture failed: disk full",
-    "Session capture failed: disk full",
   ],
 ] as const) {
   test(`nothing is filed when the agent ${how}, and the run summary says why`, async (t) => {
@@ -313,14 +366,18 @@ test("nothing is filed when the report is invalid, and the run summary says why"
   const { run, printed, github, summary, transcript } = await retro(t, {
     request: POST,
     agentAnswers: (sessionFile) => ({
-      output: reporting("Fixed <b>it</b>", { ...LINT, change: "Edit /srv/dev/notes." }),
+      output: reporting("Fixed <b>it</b>", {
+        ...LINT,
+        change: "Edit /srv/dev/notes.",
+        problem: `It is in:${sessionFile}`,
+      }),
       sessionFile,
     }),
   });
   assert.deepEqual(run, {
     kind: "failed",
     reason:
-      "invalid report: summary: HTML/tags are not allowed; proposals[0].change: contains a local/absolute path",
+      "invalid report: summary: HTML/tags are not allowed; proposals[0].problem: contains a local/absolute path; proposals[0].change: contains a local/absolute path",
   });
   assert.deepEqual([printed, github.writes], [[], []]);
   assert.deepEqual(withoutTimes(summary), {
@@ -352,6 +409,20 @@ for (const [how, sessionFile] of [
   });
 }
 
+test("a finished report is kept when the sandbox then fails to save the session", async (t) => {
+  const { run, printed, summary, transcript } = await retro(t, {
+    agentAnswers: (_session, say) => {
+      const result = reporting("Nothing.");
+      say(JSON.stringify({ type: "result", subtype: "success", is_error: false, result }));
+      throw new Error("Session capture failed: no space left on device");
+    },
+  });
+  assert.deepEqual(run, { kind: "printed" });
+  assert.equal(printed.length, 1);
+  assert.partialDeepStrictEqual(summary, { outcome: "report", detail: "0 proposals" });
+  assert.equal(transcript, undefined);
+});
+
 test("a filing that stops part-way fails the run, and its summary says it posted", async (t) => {
   const { run, summary } = await retro(t, {
     request: POST,
@@ -378,7 +449,7 @@ test("a filing that never starts fails the run, and its summary says nothing was
   assert.partialDeepStrictEqual(summary, { outcome: "failure", detail: reason, posted: false });
 });
 
-test("a run killed half-way still leaves a failed run summary", (t) => {
+test("a run whose process exits half-way still leaves a failed run summary", (t) => {
   const folder = mkdtempSync(join(tmpdir(), "retro-killed-"));
   t.after(() => rmSync(folder, { recursive: true }));
   const script = join(folder, "killed.ts");

@@ -17,6 +17,7 @@ for (const [args, reason] of [
   [[], "no PR number given"],
   [["--post"], "no PR number given"],
   [["9", "10"], "several PRs given: 9 and 10"],
+  [["9", "9"], "several PRs given: 9 and 9"],
   [["9", "--post", "--dry-run"], "--post and --dry-run can't be used together"],
   [["9", "--dry-run", "--post"], "--post and --dry-run can't be used together"],
   [["09"], "09 is not a PR number"],
@@ -30,6 +31,10 @@ for (const [args, reason] of [
   [
     ["9", "--repo", "acme/shop", "--repo", "acme/docs"],
     "several repos given: acme/shop and acme/docs",
+  ],
+  [
+    ["9", "--repo", "acme/shop", "--repo", "acme/shop"],
+    "several repos given: acme/shop and acme/shop",
   ],
   [["9", "--psot"], "unknown argument: --psot"],
   [["-9"], "unknown argument: -9"],

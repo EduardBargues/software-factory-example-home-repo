@@ -11,7 +11,14 @@ export type FakeGh = {
 
 const SCRIPT = `#!/bin/sh
 if [ "$*" = "repo view --json nameWithOwner --jq .nameWithOwner" ]; then
-  checkout="$(dirname "$0")/checkout"
+  here="$(dirname "$0")"
+  checkout="$here/checkout"
+  for failure in "$here"/failures/*; do
+    [ -d "$failure" ] || break
+    cat "$failure/message" >&2
+    rm -r "$failure"
+    exit 1
+  done
   if [ "$(pwd -P)" != "$(cat "$checkout/folder" 2>/dev/null)" ]; then
     echo "failed to run git: fatal: not a git repository (or any of the parent directories): .git" >&2
     exit 1

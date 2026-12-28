@@ -114,7 +114,8 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   **renders the comment itself** from one fixed template (Request → Where → Blast radius → Door →
   Size → Readiness → Risks → one `VERDICT:` line). An **invalid report
   posts nothing and applies no label** (fail closed); the errors are logged — retry with `explore <n> --post` or by restarting the loop.
-- Every runner (and the `poll` loop) calls `gh` through `gh.ts`: a bounded retry (2s/5s/10s) on transient network
+- Every runner but retro (and the `poll` loop) calls `gh` through `gh.ts`; retro reaches GitHub through
+  `adapters/github/`. Both make a bounded retry (2s/5s/10s) on transient network
   failures. Creates (`issue comment`, `pr comment`, `pr create`) retry **only** when the request
   never reached GitHub (DNS/connect/TLS handshake), so a retry can never post twice.
 - **`implement`** → `run-implement.ts`. Builds a ticket in **write mode** and opens a **draft PR**,
@@ -348,7 +349,7 @@ reviewed, tagged ref.
 Each runner mirrors its child-repo cloud workflow, changing only *where* it runs. Both read the task's
 model, permission mode, allowed and denied tools and turn limit from
 [`claude-settings/settings.json`](claude-settings/settings.json): the local runners through
-`local-agent.ts`, the cloud's `run-agent` through `claude-settings-cli.ts`. Where the two runs differ
+`local-agent.ts` (retro through `use-cases/retro/local-setup.ts`), the cloud's `run-agent` through `claude-settings-cli.ts`. Where the two runs differ
 on purpose, a task's `model` names one for `local` and one for `cloud`. Missing or invalid settings stop
 the run before Claude starts.
 

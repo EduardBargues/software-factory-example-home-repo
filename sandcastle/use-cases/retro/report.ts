@@ -29,7 +29,7 @@ const RETRO_LAYERS = [
   "tooling",
 ] as const;
 
-const REPO_RE = new RegExp(`^${OWNER_REPO}$`);
+export const REPO_RE = new RegExp(`^${OWNER_REPO}$`);
 
 const proposalShape = z.strictObject({
   title: text(120, "The proposal as a ticket title."),

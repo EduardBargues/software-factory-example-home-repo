@@ -27,20 +27,24 @@ function loadSettingsFile(file: string): void {
   }
 }
 
-const settingsThatAreSet = (): Record<string, string> =>
-  Object.fromEntries(
-    Object.entries(process.env).flatMap(([name, value]) => {
-      const text = value?.trim();
-      return text ? [[name, text]] : [];
-    }),
-  );
+const SETTINGS = [
+  "CLAUDE_CODE_OAUTH_TOKEN",
+  "ANTHROPIC_API_KEY",
+  "SANDCASTLE_RETRO_MODEL",
+  "SANDCASTLE_RETRO_MAX_TURNS",
+];
+
+function dropEmptySettings(): void {
+  for (const name of SETTINGS) if (!process.env[name]?.trim()) delete process.env[name];
+}
 
 export function readLocalSetup(settingsFile: string): LocalSetup {
   try {
+    dropEmptySettings();
     loadSettingsFile(settingsFile);
-    const env = settingsThatAreSet();
-    const settings = localSettings("retro", env);
-    const { CLAUDE_CODE_OAUTH_TOKEN: token, ANTHROPIC_API_KEY: key } = env;
+    dropEmptySettings();
+    const settings = localSettings("retro", process.env);
+    const { CLAUDE_CODE_OAUTH_TOKEN: token, ANTHROPIC_API_KEY: key } = process.env;
     if (token && key) {
       const reason = "both CLAUDE_CODE_OAUTH_TOKEN and ANTHROPIC_API_KEY are set: keep only one";
       return { kind: "refused", reason };
