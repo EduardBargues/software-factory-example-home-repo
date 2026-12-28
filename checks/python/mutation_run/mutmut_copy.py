@@ -1,6 +1,7 @@
 import json
 import subprocess
 from importlib.util import find_spec
+from os import environ, pathsep
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -38,6 +39,7 @@ def break_a_python_copy(
                 *(str(DRIVER), str(wanted), scope, str(report)),
             ],
             cwd=copy,
+            env={**environ, "PYTHONPATH": _own_code(copy, settings)},
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             encoding="utf-8",
@@ -60,6 +62,11 @@ def _configure_mutmut(copy: Path, settings: RepoSettings, lines: Lines | None) -
     with (copy / "pyproject.toml").open("a", encoding="utf-8") as pyproject:
         pyproject.write("\n[tool.mutmut]\n")
         pyproject.writelines(f"{key} = {json.dumps(value)}\n" for key, value in options.items())
+
+
+def _own_code(copy: Path, settings: RepoSettings) -> str:
+    roots = [str((copy / package).parent) for package in settings.packages]
+    return pathsep.join(filter(None, [*dict.fromkeys(roots), environ.get("PYTHONPATH")]))
 
 
 def _own_packages() -> str:

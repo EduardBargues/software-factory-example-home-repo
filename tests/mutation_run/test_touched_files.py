@@ -267,3 +267,17 @@ def test_an_engine_mutant_that_overlaps_a_changed_line_is_new(scenario: Scenario
     given.a_changed_engine_line_no_test_checks(scenario)
 
     assert survivors(graded(scenario)) == {(ENGINE_PRICE, 1, True), (ENGINE_PRICE, 2, True)}
+
+
+def test_earlier_tests_that_start_python_get_the_earlier_code(scenario: Scenario) -> None:
+    started = (
+        "import subprocess, sys\n    "
+        "code = 'from shop.price import total; print(total(100))'\n    "
+        "out = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True)\n    "
+        "total(100)\n    "
+    )
+    given.a_shop_on_a_branch(scenario, test=f"{started}assert out.stdout == '105\\n'")
+    PRICE.write_text(TAXED, encoding="utf-8")
+    python_test(scenario, f"{started}assert out.stdout == '121\\n'")
+
+    assert graded(scenario).files == (FileScore(PRICE, now=Score(0, 2), before=Score(0, 2)),)
