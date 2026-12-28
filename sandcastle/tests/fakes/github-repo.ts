@@ -35,6 +35,7 @@ type FakeWorkflowRun = {
 type Files = Record<string, string>;
 
 export type FakeRepo = {
+  name?: string;
   pulls: FakePull[];
   artifacts: FakeArtifact[];
   workflows: string[];

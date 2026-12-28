@@ -22,6 +22,7 @@ type CiRun = {
 
 function ciOf(t: TestContext) {
   const repository: FakeRepo = {
+    name: REPO,
     pulls: [],
     artifacts: [],
     workflows: [],
@@ -137,6 +138,13 @@ test("a commit graded more than once gives the latest grading", async (t) => {
   ci.ran({ grading: gradedWith([]), expired: true });
   ci.ran({ unfinished: true });
   assert.deepEqual(await ci.read(), { result: "graded", score: 75 });
+});
+
+test("a grading behind a hundred other runs of the commit is found", async (t) => {
+  const ci = ciOf(t);
+  for (let each = 0; each < 100; each++) ci.ran({ workflow: "ci.yml" });
+  ci.ran({ grading: gradedWith([]) });
+  assert.deepEqual(await ci.read(), { result: "graded", score: 100 });
 });
 
 test("the grading is skipped when GitHub can't be read", async (t) => {
