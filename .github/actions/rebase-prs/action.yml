@@ -1,12 +1,12 @@
 name: rebase-prs
-description: Rebase the open PRs onto their base. A PR stack moves as a whole, from the bottom up; on a conflict none of its PRs changes and one comment names the PR that conflicts. Needs a checkout with full history.
+description: Rebase the open PRs onto their base. A PR that conflicts is left as it is, with a comment. Needs a checkout with full history.
 
 inputs:
   token:
     description: A token that can push to the PRs' branches and comment on them.
     required: true
   labelled-pr:
-    description: Rebase only this PR, or its whole PR stack when it belongs to one. Empty rebases every open PR.
+    description: Rebase only this PR. Empty rebases every open PR.
     default: ""
 
 runs:

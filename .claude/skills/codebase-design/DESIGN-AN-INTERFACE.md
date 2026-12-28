@@ -1,8 +1,8 @@
 # Design an Interface
 
-A session that ends in a draft PR: types, and scenarios marked as expected to fail. Uses the vocabulary and testing rules in [SKILL.md](SKILL.md).
+A session that ends in an approved design: the interface's types, and a table of its scenarios. Uses the vocabulary and testing rules in [SKILL.md](SKILL.md).
 
-Design what the **consumer** (the code that calls the module) sees: what it asks for, what it passes and what feedback it gets. The scenarios you agree here are the tests.
+Design what the **consumer** (the code that calls the module) sees: what it asks for, what it passes and what feedback it gets. The scenarios you agree here become the tests.
 
 The interface hides the technical details: authentication, retries, timeouts, the order of the calls. A consumer learns **that** something failed and what to do about it; **how** the module copes stays inside.
 
@@ -57,47 +57,17 @@ Derive the output type from the scenarios:
 
 *Explore ends as `explored` (carry on), `refused` (someone must fix something first) or `failed` (running it again may help).*
 
-With a person, show the final types and the scenario table, and continue once they confirm both.
-
 Done when every scenario maps to one result, and every result has a scenario.
 
-## 6. Open a draft PR
+## 6. Get it approved
 
-On a new branch, commit:
+Creating or changing a **deep module**'s interface is a **one-way door**, because later code builds on it: a human approves it before it is built. They approve the types and the "when / feedback" table, and nothing else. They don't review the tests, the code or the PR.
 
-- the interface file with its types, and its operations declared but not implemented;
-- one plain test per row of the scenario table, named after it and marked as expected to fail. It calls the real operation and checks the row's feedback.
+- **With a person**: call the Skill tool with "show-me", show both, and ask for a yes, a no or feedback. After feedback, show what changed and ask again.
+- **Alone**: when the ticket records the design as approved, build that one. Otherwise the design is not approved: say so in the PR body, which then waits for a human.
 
-In the engine, declare each missing piece on one line, so the coverage baseline holds:
+Record an approved design in the ticket, types and table included, so that a later run builds the same thing. When it is more than one ticket's worth of work, split it: each ticket carries its own types and rows.
 
-```ts
-const notImplemented = (): never => fail("not implemented");
+Any other interface is a two-way door, unless it breaks a consumer outside the repo. It needs no approval: list your choices under `## Interface choices` in the PR body.
 
-export const checkReport: (output: string) => CheckedReport = notImplemented;
-```
-
-The marker keeps the commit hook green now, and turns the test red once the code works, until someone removes it:
-
-```ts
-test("a report with no proposals is valid", { expectFailure: /not implemented/ }, (t) => {
-```
-
-```python
-@pytest.mark.xfail(strict=True, raises=NotImplementedError)
-def test_report_with_no_proposals_is_valid() -> None:
-```
-
-Put the "when / feedback" table in the PR body: it is what the owner approves, together with the types, so they don't have to read test code.
-
-`main` only gets working code, so the PR waits while any marker is left. How the code gets there depends on size:
-
-- **One PR's worth of work**: the PR stays a **draft**, and the implementation continues on this branch with the `tdd` skill. An implement run that designed the interface alone does this in the same run.
-- **One ticket's worth, as a PR stack** (the "pr" skill decides): this PR holds only the interface and its scenarios. It is ready for review with its markers on, and merges together with the PR above, which implements it and removes them.
-- **More than one ticket**: the draft is only the agreed design. Split the work into tickets, each carrying its own types and scenarios, and each merged as its own small, working PR. Close the draft once every scenario has moved to a ticket.
-
-Under the PR's Merge Danger, the door follows from the interface:
-
-- **A deep module's interface, created or changed**: a **one-way door**, because later code builds on it. The PR adds or edits the scenarios that back it.
-- **Any other interface**: a two-way door, unless it breaks a consumer outside the repo. List it under `## Interface choices`.
-
-Done when the PR is open and the ticket links to it.
+Done when the design is approved and recorded in the ticket, or marked as not approved. The implementation follows with the `tdd` skill, one test per row.

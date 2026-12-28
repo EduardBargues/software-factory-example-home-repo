@@ -28,7 +28,7 @@ A test drives a module through its **interface**: everything a caller must know 
 - **The work creates or changes a module's interface, and no scenario list is agreed for it:** call the Skill tool with "codebase-design" and follow its DESIGN-AN-INTERFACE.md. It ends with the types and the scenarios.
 - **Only the module's shape is in question** (how deep it is, where the seam belongs, what the interface should expose): call the Skill tool with "codebase-design" and consult its vocabulary.
 
-**Scenarios marked as expected to fail** are the agreed list, waiting for code. Take one at a time: remove its marker, see it fail for the reason you expect, then write the code that passes it. When building shows a scenario is wrong or missing, change the list and say so in the PR.
+**An approved "when / feedback" table** is the list of tests to write, one per row. Take one row at a time: write its test, see it fail for the reason you expect, then write the code that passes it. When building shows a row is wrong or missing, the approval no longer covers it: ask again. In an older design the rows are tests already marked as expected to fail; remove one marker at a time.
 
 ## Anti-patterns
 
