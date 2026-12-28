@@ -1,0 +1,68 @@
+from collections.abc import Mapping
+from pathlib import Path
+
+import pytest
+
+from tests.protected_paths.dsl import Repo, given, then, when
+
+FILES: Mapping[str, str | None] = {
+    ".github/workflows/ci.yml": "x\n",
+    "CODING_STANDARDS.md": "# rules\n",
+    "src/app.py": "x = 1\n",
+}
+
+
+@pytest.fixture
+def factory_repo(tmp_path: Path) -> Repo:
+    repo = given.a_repo(tmp_path, FILES)
+    given.a_factory_run_has_the_brakes(repo)
+    return repo
+
+
+@pytest.mark.parametrize(
+    ("path", "text"),
+    [
+        ("src/ruff.toml", "[lint]\n"),
+        ("CODING_STANDARDS.md", "# weaker rules\n"),
+        ("CODING_STANDARDS.md", None),
+    ],
+    ids=["add", "change", "delete"],
+)
+def test_when_the_agent_commits_a_protected_path_it_is_refused(
+    factory_repo: Repo, path: str, text: str | None
+) -> None:
+    when.a_commit_is_made(factory_repo, {path: text})
+    then.the_commit_was_refused_naming(factory_repo, path)
+
+
+def test_when_the_agent_renames_a_protected_path_it_is_refused(factory_repo: Repo) -> None:
+    when.a_rename_is_committed(factory_repo, "CODING_STANDARDS.md", "rules.md")
+    then.the_commit_was_refused_naming(factory_repo, "CODING_STANDARDS.md")
+
+
+def test_when_the_agent_commits_several_protected_paths_each_is_named(factory_repo: Repo) -> None:
+    when.a_commit_is_made(
+        factory_repo,
+        {"CODING_STANDARDS.md": "x\n", ".github/workflows/ci.yml": "y\n", "src/app.py": "x = 2\n"},
+    )
+    then.the_commit_was_refused_naming(
+        factory_repo, ".github/workflows/ci.yml", "CODING_STANDARDS.md"
+    )
+
+
+def test_when_the_agent_commits_only_app_code_the_brakes_run(factory_repo: Repo) -> None:
+    when.a_commit_is_made(factory_repo, {"src/app.py": "x = 2\n"})
+    then.the_commit_was_made_through_the_brakes(factory_repo)
+
+
+def test_when_a_person_commits_a_protected_path_the_brakes_run(tmp_path: Path) -> None:
+    repo = given.a_repo(tmp_path, FILES)
+    given.a_person_has_the_brakes(repo)
+    when.a_commit_is_made(repo, {"CODING_STANDARDS.md": "# new rules\n"})
+    then.the_commit_was_made_through_the_brakes(repo)
+
+
+def test_when_the_agent_skips_the_hook_the_check_before_the_push_fails(factory_repo: Repo) -> None:
+    when.a_commit_is_made(factory_repo, {"CODING_STANDARDS.md": "x\n"}, skipping_the_hook=True)
+    when.the_check_runs(factory_repo)
+    then.it_failed_naming(factory_repo, "CODING_STANDARDS.md")

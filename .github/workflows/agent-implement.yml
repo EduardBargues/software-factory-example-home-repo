@@ -124,6 +124,8 @@ jobs:
           done
           pre-commit install --install-hooks
 
+      - uses: EduardBargues/software-factory-example-home-repo/.github/actions/refuse-protected-commits@v0
+
       - uses: EduardBargues/software-factory-example-home-repo/.github/actions/install-mutation-run@v0
 
       - name: Stage the ticket as data
