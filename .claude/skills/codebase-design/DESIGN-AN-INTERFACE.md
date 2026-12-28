@@ -63,7 +63,7 @@ Done when every scenario maps to one result, and every result has a scenario.
 
 Creating or changing a **deep module**'s interface is a **one-way door**, because later code builds on it: a human approves it before it is built. They approve the types and the "when / feedback" table, and nothing else. They don't review the tests, the code or the PR.
 
-- **With a person**: call the Skill tool with "show-me" and follow its "Approving a one-way door", which shows where the interface sits in the whole system before the types and the table. Ask for a yes, a no or feedback. After feedback, show what changed and ask again.
+- **With a person**: call the Skill tool with "show-me" and follow its "Approving a one-way door", which shows why the change is worth making and where the interface sits before the types and the table. Ask for a yes, a no or feedback. After feedback, show what changed and ask again.
 - **Alone**: when the ticket records the design as approved, build that one. Otherwise the design is not approved: say so in the PR body, which then waits for a human.
 
 Record an approved design in the ticket, with its types, its table and both diagrams as Mermaid blocks, which GitHub draws, so that a later run builds the same thing. When it is more than one ticket's worth of work, split it: each ticket carries its own types and rows.
