@@ -6,7 +6,7 @@ import { checkRetroReport, fileRetroReport, retroJsonSchema, stageRetro } from "
 import type { CheckedRetroReport, StagedRetroCycle } from "./interface.ts";
 
 const USAGE =
-  "usage: retro-report-cli.ts schema | stage <pr> <repo> <origin-file> | post <report-file> <origin-file>";
+  "usage: retro-report-cli.ts schema | stage <pr> <repo> <cycle-file> | post <report-file> <cycle-file>";
 
 const writeOutputs = (outputs: Record<string, string | boolean>): void => {
   for (const [name, value] of Object.entries(outputs)) process.stdout.write(`${name}=${value}\n`);
@@ -38,7 +38,7 @@ function validated(
 if (command === "schema") {
   process.stdout.write(`${retroJsonSchema}\n`);
 } else if (command === "stage" && args.length === 3) {
-  const [pr, repo, originFile] = args as [string, string, string];
+  const [pr, repo, cycleFile] = args as [string, string, string];
   const staging = await stageRetro(
     { repo, pr: Number(pr), willPost: true },
     {
@@ -51,10 +51,10 @@ if (command === "schema") {
     console.error(`the retro stopped before its agent ran: ${staging.reason}`);
     process.exit(1);
   }
-  writeFileSync(originFile, `${JSON.stringify(staging.cycle)}\n`, "utf8");
+  writeFileSync(cycleFile, `${JSON.stringify(staging.cycle)}\n`, "utf8");
 } else if (command === "post" && args.length === 2) {
-  const [reportFile, originFile] = args as [string, string];
-  const cycle = JSON.parse(readFileSync(originFile, "utf8")) as StagedRetroCycle;
+  const [reportFile, cycleFile] = args as [string, string];
+  const cycle = JSON.parse(readFileSync(cycleFile, "utf8")) as StagedRetroCycle;
   const result = validated(reportFile, cycle.repo);
   const { runEnd, ...filing } = await fileRetroReport(
     { cycle, summary: result.summary, ranked: result.proposals },
