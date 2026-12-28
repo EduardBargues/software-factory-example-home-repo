@@ -21,10 +21,10 @@ The two architecture sections are a starting point. This repo decides how its co
 - **Parsing is its own operation, and it can refuse.** An input that makes no sense is refused there, never passed on.
 - **Dependency types are exported, and name only what the operation uses.**
 - **Scenarios come from the interface**: a value that makes no sense is a typing problem, not one more scenario.
-- **A composition root** (a script, a CLI, `__main__`) **enters a deep module through its interface file**, and only wires real dependencies into it.
+- **A composition root** (a script, a CLI, `__main__`) **enters a deep module through its interface file**, and only wires real dependencies into it. A `__main__.py` makes no decision: no `if` beyond the `__name__` guard, loop, `try`, `match`, comprehension, `and` or `or`. Coverage leaves it out, so logic there would never be tested; move it behind an interface.
 - **Shared code belongs to no deep module.** Code several of them use has no interface file and no tests of its own, and any of them may import it; their scenarios cover it.
 
-*(Enforced by the hub's `check-interfaces` Shared check: production code enters a deep module only through its `interface.py`, and so do `__main__.py` and any script with an `if __name__` guard inside its folder; when deep modules nest, the outermost `interface.py` counts; that file holds only imports, re-exports and `__all__`; and there is code behind it. `check-test-conventions` covers what tests import. Review covers the rest.)*
+*(Enforced by the hub's `check-interfaces` Shared check: production code enters a deep module only through its `interface.py`, and so do `__main__.py` and any script with an `if __name__` guard inside its folder; when deep modules nest, the outermost `interface.py` counts; that file holds only imports, re-exports and `__all__`; there is code behind it; and a `__main__.py` makes no decision. `check-test-conventions` covers what tests import. Review covers the rest.)*
 
 A structural violation of either architecture section is a **blocking** review finding, not a deferrable nicety.
 

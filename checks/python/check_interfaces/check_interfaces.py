@@ -16,6 +16,21 @@ from checks.python.deep_modules import (
 
 FAKES = f"{TESTS}.fakes"
 COMPOSITION_ROOT = "__main__.py"
+DECISIONS = (
+    ast.If,
+    ast.IfExp,
+    ast.For,
+    ast.AsyncFor,
+    ast.While,
+    ast.Try,
+    ast.TryStar,
+    ast.Match,
+    ast.ListComp,
+    ast.SetComp,
+    ast.DictComp,
+    ast.GeneratorExp,
+    ast.BoolOp,
+)
 TEST_CODE = re.compile(r"(^|/)tests/|(^|/)(test_[^/]*|conftest|([^/]*_)?dsl)\.py$")
 
 
@@ -111,10 +126,24 @@ def check_shape(interface: Path, files: dict[Path, ast.Module]) -> Iterator[str]
         )
 
 
+def check_entry_point(path: Path, tree: ast.Module) -> Iterator[str]:
+    guards = set(filter(is_main_guard, tree.body))
+    lines = {
+        node.lineno for node in ast.walk(tree) if isinstance(node, DECISIONS) and node not in guards
+    }
+    for line in sorted(lines):
+        yield (
+            f"{path}:{line}: an entry point only wires dependencies together; "
+            "move this decision behind an interface file"
+        )
+
+
 def main() -> int:
     files = python_files()
     errors = [error for path, tree in files.items() for error in check_imports(path, tree)]
-    for path in files:
+    for path, tree in files.items():
+        if path.name == COMPOSITION_ROOT:
+            errors.extend(check_entry_point(path, tree))
         if path.name == INTERFACE_FILE and path.parts[0] != TESTS:
             errors.extend(check_shape(path, files))
     for error in errors:
