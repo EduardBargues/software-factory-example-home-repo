@@ -269,6 +269,8 @@ cloud.ts                    runs one step, for GitHub Actions: cloud.ts retro st
 use-cases/
 └ retro/
   ├ retro.ts                the use case: chains the steps
+  ├ request.ts              reads a developer's arguments
+  ├ local-setup.ts          a local run's settings and Claude credential
   ├ stage.ts, file.ts       the steps, one file each
   ├ runs.ts                 which runs belong to the cycle, and which are missing
   ├ cycle-files.ts          how the staged PR, ticket and list of runs read
@@ -382,8 +384,11 @@ the run before Claude starts.
   PR** — never auto-merge.
 - **retro** ← `.github/workflows/agent-retro.yml`: runs the hub's `retro` task skill over a closed
   factory PR's cycle. Both stage the same inputs in `.factory/retro/` through `stageRetro`
-  (`retro-report-cli.ts stage` in the cloud) and file through `fileRetroReport`, both in `interface.ts`. Locally it is
-  a dry run unless `--post`; the cloud always files. A run that files stops before the agent when an open retro ticket
+  (`retro-report-cli.ts stage` in the cloud) and file through `fileRetroReport`, both in `interface.ts`. Locally
+  `runRetro` chains the whole retro and `run-retro.ts` only wires it to the real GitHub, sandbox and terminal. It is
+  a dry run unless `--post`; the cloud always files. Bad arguments or settings, no Claude credential or two of them
+  are refused before GitHub is contacted, with exit code 2. A crash, 10 silent minutes and the turn limit all end as
+  one failure that files nothing, isn't retried and is explained in the run summary. A run that files stops before the agent when an open retro ticket
   already names the PR: close that ticket to file another. The cloud has no `.sandcastle/logs/`, so the cycle's local
   runs show as missing there.
 

@@ -58,7 +58,7 @@ export const reviewRun = (
   jobs: [{ name: "review", attempt, conclusion, startedAt: "2026-12-23T14:00:00Z", steps: [] }],
 });
 
-const newStagedCycle = () => ({
+export const newStagedCycle = () => ({
   ...newCycle(),
   keptRuns: [
     keptRun("run-explore-7-501-1"),
@@ -91,7 +91,7 @@ const write = (folder: string, files: Files): void => {
   for (const [name, text] of Object.entries(files)) writeFileSync(join(folder, name), text);
 };
 
-const filesIn = (folder: string): Files | undefined =>
+export const filesIn = (folder: string): Files | undefined =>
   existsSync(folder)
     ? Object.fromEntries(
         readdirSync(folder, { recursive: true, withFileTypes: true })
@@ -101,13 +101,11 @@ const filesIn = (folder: string): Files | undefined =>
       )
     : undefined;
 
-export async function stage(
+export function prepare(
   t: TestContext,
-  change: (cycle: Cycle) => void = () => {},
-  { repo = "acme/shop", pr = 9, willPost = false, failures = [], stageHolds }: Asked = {},
-): Promise<{ staging: RetroStaging; files: Files | undefined }> {
-  const cycle = newStagedCycle();
-  change(cycle);
+  cycle: Cycle,
+  answers: Parameters<typeof fakeGithub>[1] = ["GET issues"],
+) {
   const { keptRuns, workflows, reviewRuns, localRuns } = cycle;
   const repository = {
     pulls: [],
@@ -116,7 +114,7 @@ export async function stage(
     workflows,
     workflowRuns: reviewRuns,
   };
-  const github = fakeGithub(t, ["GET issues"], { cycle, repository });
+  const github = fakeGithub(t, answers, { cycle, repository });
   github.issues = cycle.issues;
   const gh = fakeGh(t, cycle.repo);
   for (const { runId: id, name: artifact, files, expired } of keptRuns) {
@@ -124,13 +122,24 @@ export async function stage(
   }
   for (const { message, halfWrittenFile } of cycle.downloadFailures)
     gh.failNext(message, halfWrittenFile);
-  github.failures = failures;
   const root = mkdtempSync(join(tmpdir(), "retro-staging-"));
   t.after(() => rmSync(root, { recursive: true }));
   const stagedFilesFolder = join(root, ".factory", "retro");
   const localRunsFolder = join(root, ".sandcastle", "logs");
-  if (stageHolds) write(stagedFilesFolder, stageHolds);
   if (localRuns) write(localRunsFolder, localRuns);
+  return { github, gh, root, stagedFilesFolder, localRunsFolder };
+}
+
+export async function stage(
+  t: TestContext,
+  change: (cycle: Cycle) => void = () => {},
+  { repo = "acme/shop", pr = 9, willPost = false, failures = [], stageHolds }: Asked = {},
+): Promise<{ staging: RetroStaging; files: Files | undefined }> {
+  const cycle = newStagedCycle();
+  change(cycle);
+  const { github, root, stagedFilesFolder, localRunsFolder } = prepare(t, cycle);
+  github.failures = failures;
+  if (stageHolds) write(stagedFilesFolder, stageHolds);
   const scratch = join(root, "tmp");
   mkdirSync(scratch);
   process.env.TMPDIR = scratch;

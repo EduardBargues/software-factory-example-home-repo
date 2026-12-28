@@ -1,0 +1,151 @@
+import type { TestContext } from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { runRetro } from "../../interface.ts";
+import type {
+  RetroAgentAnswer,
+  RetroAgentRequest,
+  RetroProposal,
+  RetroRequest,
+  RetroRun,
+} from "../../interface.ts";
+import type { FakeGithub } from "../fakes/github.ts";
+import { filesIn, newStagedCycle, prepare } from "./staging-dsl.ts";
+import type { Cycle } from "./staging-dsl.ts";
+
+export { retroTicketOf } from "./staging-dsl.ts";
+
+export const DRY_RUN = { kind: "dry-run", pr: 9, repo: "acme/shop" } as const;
+export const POST = { ...DRY_RUN, kind: "post" } as const;
+
+export const LINT: RetroProposal = {
+  title: "Lint bans bare except",
+  layer: "automated-check",
+  repo: "acme/shop",
+  problem: "Review fixed a bare except.",
+  evidence: [{ cites: "review run 1", happened: "fixed a bare except" }],
+  change: "Enable ruff rule E722.",
+  paths: ["pyproject.toml"],
+  impact: { level: "medium", reason: "one redone turn" },
+  effort: { size: "S", reason: "one line" },
+  aspects: ["quality"],
+  worth_a_ticket: true,
+};
+
+export const reporting = (summary: string, ...proposals: RetroProposal[]): string =>
+  JSON.stringify({ summary, proposals });
+
+export const SESSION = `${JSON.stringify({
+  type: "assistant",
+  message: { id: "m1", usage: { input_tokens: 5, output_tokens: 7 } },
+})}\n`;
+
+type Setup = {
+  request?: Exclude<RetroRequest, { kind: "refused" }>;
+  shell?: Record<string, string>;
+  settingsFile?: string;
+  isClone?: boolean;
+  change?: (cycle: Cycle) => void;
+  githubFails?: (github: FakeGithub) => void;
+  agentAnswers?: (session: string, say: (line: string) => void) => RetroAgentAnswer;
+};
+
+type Asked = Omit<RetroAgentRequest, "onOutputLine">;
+
+type Ran = {
+  run: RetroRun;
+  root: string;
+  github: FakeGithub;
+  requests: number;
+  asked: Asked[];
+  staged: Record<string, string> | undefined;
+  printed: string[];
+  summary: Record<string, unknown> | undefined;
+  transcript: string | undefined;
+};
+
+const LOCAL_SETTINGS = [
+  "CLAUDE_CODE_OAUTH_TOKEN",
+  "ANTHROPIC_API_KEY",
+  "SANDCASTLE_RETRO_MODEL",
+  "SANDCASTLE_RETRO_MAX_TURNS",
+];
+
+export const TOKEN_IN_SHELL = { CLAUDE_CODE_OAUTH_TOKEN: "shell-token" };
+
+export async function retro(
+  t: TestContext,
+  {
+    request = DRY_RUN,
+    shell = TOKEN_IN_SHELL,
+    settingsFile,
+    isClone = false,
+    change = () => {},
+    githubFails = () => {},
+    agentAnswers = (sessionFile) => ({ output: reporting("One catch.", LINT), sessionFile }),
+  }: Setup = {},
+): Promise<Ran> {
+  const cycle = newStagedCycle();
+  change(cycle);
+  const { github, gh, root, stagedFilesFolder, localRunsFolder } = prepare(t, cycle, [
+    "GET issues",
+    "POST issues",
+    "PATCH issue",
+    "POST issue/comments",
+    "POST issue/sub_issues",
+  ]);
+  if (isClone) gh.cloneInto(root);
+  for (const name of LOCAL_SETTINGS) delete process.env[name];
+  Object.assign(process.env, shell);
+  mkdirSync(join(root, ".sandcastle"), { recursive: true });
+  const settings = join(root, ".sandcastle", ".env");
+  if (settingsFile !== undefined) writeFileSync(settings, settingsFile);
+  const session = join(root, "session.jsonl");
+  writeFileSync(session, SESSION);
+
+  const asked: Asked[] = [];
+  const printed: string[] = [];
+  let staged: Ran["staged"];
+  let requests = 0;
+  t.mock.method(console, "error", () => {});
+  const run = await runRetro(request, {
+    async github(input, init) {
+      requests++;
+      return github.fetch(input, init);
+    },
+    async claude({ onOutputLine, ...agentRequest }) {
+      asked.push(agentRequest);
+      staged = filesIn(stagedFilesFolder);
+      const answer = agentAnswers(session, onOutputLine);
+      githubFails(github);
+      return answer;
+    },
+    print: (text) => printed.push(text),
+    checkout: root,
+    home: "/srv/dev",
+    settingsFile: settings,
+    stagedFilesFolder,
+    localRunsFolder,
+  });
+  const files = existsSync(localRunsFolder) ? readdirSync(localRunsFolder) : [];
+  const read = (extension: string): string | undefined => {
+    const found = files.filter(
+      (name) => name.startsWith("run-retro-9-") && name.endsWith(extension),
+    );
+    assert.ok(found.length <= 1, found.join());
+    return found[0] && readFileSync(join(localRunsFolder, found[0]), "utf8");
+  };
+  const summary = read(".json");
+  return {
+    run,
+    root,
+    github,
+    requests,
+    asked,
+    staged,
+    printed,
+    summary: summary === undefined ? undefined : JSON.parse(summary),
+    transcript: read(".jsonl"),
+  };
+}

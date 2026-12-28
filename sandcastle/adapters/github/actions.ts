@@ -2,11 +2,9 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
-import { firstLineOf } from "../../errors.ts";
-import { isRetryable } from "../../gh.ts";
 import {
-  GithubError,
   gh,
+  ghErrorOf,
   octokitReading,
   octokitThrowingGithubErrors,
   ownerAndName,
@@ -155,13 +153,6 @@ export async function jobsOf(
   }));
 }
 
-const downloadErrorOf = (error: unknown, name: string): GithubError => {
-  const said = error instanceof Error && "stderr" in error ? String(error.stderr).trim() : "";
-  const reason = firstLineOf(said || error).replace(`error downloading ${name}: `, "");
-  const outcome = isRetryable(error) ? "unknown" : "rejected";
-  return new GithubError(undefined, reason, { outcome, reason });
-};
-
 export async function downloadArtifact(
   repo: string,
   { name, runId }: Artifact,
@@ -172,7 +163,7 @@ export async function downloadArtifact(
     try {
       await gh("gh", ["run", "download", String(runId), "-R", repo, "-n", name, "-D", folder]);
     } catch (error) {
-      throw downloadErrorOf(error, name);
+      throw ghErrorOf(error, `error downloading ${name}: `);
     }
   });
 }

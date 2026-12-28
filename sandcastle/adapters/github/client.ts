@@ -3,7 +3,7 @@ import { promisify } from "node:util";
 import { Octokit } from "@octokit/rest";
 import { z } from "zod";
 import { firstLineOf } from "../../errors.ts";
-import { DEFAULT_DELAYS_MS } from "../../gh.ts";
+import { DEFAULT_DELAYS_MS, isRetryable } from "../../gh.ts";
 
 export type IssueRef = { repo: string; number: number };
 
@@ -27,6 +27,13 @@ export class GithubError extends Error {
 const CONNECTING: readonly unknown[] = ["getaddrinfo", "connect"];
 
 export const gh = promisify(execFile);
+
+export function ghErrorOf(error: unknown, prefix = ""): GithubError {
+  const said = error instanceof Error && "stderr" in error ? String(error.stderr).trim() : "";
+  const reason = firstLineOf(said || error).replace(prefix, "");
+  const outcome = isRetryable(error) ? "unknown" : "rejected";
+  return new GithubError(undefined, reason, { outcome, reason });
+}
 
 const currentToken = async (): Promise<string> =>
   process.env.GH_TOKEN || (await gh("gh", ["auth", "token"])).stdout.trim();
