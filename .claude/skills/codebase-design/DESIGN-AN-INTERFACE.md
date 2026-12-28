@@ -61,12 +61,12 @@ Done when every scenario maps to one result, and every result has a scenario.
 
 ## 6. Name and explain every field
 
-The human has only the names and one table to judge the types by, so both have to say what each field is **for**.
+The human judges the types by their names and the field table, so both have to say what each field is **for**.
 
 **Names**: say what the value is, without its type or its parent. A longer name is fine, as long as it isn't a sentence.
 
 - Good: `localRunsFolder`, `missingRuns`
-- Bad: `logsDir` (which logs?), `missing` (missing what?)
+- Bad: `logsDir` (which logs?), `missing` (missing what?), `runsArray` (repeats its type), `run.runStatus` (repeats its parent)
 
 **The field table**: one row per field of the inputs, the dependencies and the outputs, nested fields included. The example is a situation in which the field matters, not only a sample value:
 
@@ -77,7 +77,7 @@ The human has only the names and one table to judge the types by, so both have t
 
 The table lives in what the human is shown and in the ticket. The code gets the names only, with no comments (ADR-0011).
 
-Done when every field in the types has a row, and each name still makes sense without reading its row.
+Done when every field in the types has a row, and no name leaves the reader asking "which?" or "of what?".
 
 ## 7. Get it approved
 
