@@ -38,7 +38,7 @@ jobs:
 
       - name: Grade the tests of the changed lines
         id: grade
-        uses: EduardBargues/software-factory-example-home-repo/.github/actions/grade-tests@v0
+        uses: EduardBargues/software-factory-example-home-repo/.github/actions/grade-tests@try-test-gaps
         with:
           base: ${{ github.event.pull_request.base.ref }}
           reuse: ${{ github.event.action == 'edited' }}
@@ -54,7 +54,7 @@ jobs:
       pull-requests: write
     steps:
       - name: Check the gaps against the PR body
-        uses: EduardBargues/software-factory-example-home-repo/.github/actions/check-test-gaps@v0
+        uses: EduardBargues/software-factory-example-home-repo/.github/actions/check-test-gaps@try-test-gaps
         with:
           pr: ${{ github.event.pull_request.number }}
           commit: ${{ github.event.pull_request.head.sha }}

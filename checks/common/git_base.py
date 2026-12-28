@@ -44,3 +44,7 @@ def merge_base() -> str:
 def text_at(ref: str, path: Path) -> str | None:
     shown = git("show", f"{ref}:./{path.as_posix()}")
     return shown.stdout if shown.returncode == 0 else None
+
+
+def short(commit: str) -> str:
+    return commit[:7]
