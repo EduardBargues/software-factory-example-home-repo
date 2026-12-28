@@ -193,7 +193,8 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   `easy-call` ticket that touches no protected path) and implement→review (the implement runner stamps `agent:review` on its draft
   PR). The human gates are **entry** (you apply `sf:local` + `agent:explore`) and **merge**. `--once` = one tick (at most one unit), failing when
   that unit fails; `--dry-run` queries and prints the ordered plan plus the unit it **would** run, then ends, never
-  starting a runner (read-only — safe against a live repo). Without `--repo` it watches the checkout's own repo. A bad
+  starting a runner (read-only — safe against a live repo). Without `--repo` it watches the repo of the
+  checkout's `origin`. A bad
   argument, an unknown repo, or not exactly one Claude credential is **refused**. Exit codes: 0 finished, 1 failed, 2 refused.
 
 ## End-to-end QA
@@ -234,6 +235,7 @@ them as it migrates:
 - **The interface offers one operation per use case**, for local runs, and one per **step** the cloud calls. Each is
   something a caller would name (stage, post), never a helper exposed for a test.
 - **Operations take typed requests**, never raw arguments (`argv`, unparsed text, loose strings).
+  One exception: `runPoller` takes the command line and refuses a bad one itself (#310 "Poll is tested through its interface").
 - **Parsing is its own operation, and it can refuse.** An input that makes no sense is refused there,
   never passed on.
 - **Dependency types are exported, and name only what the operation uses.**
@@ -261,7 +263,7 @@ The files not migrated yet, at the root, are exempt: they may import each other,
 Review enforces the other rules above.
 
 The layout the migrations move towards. Today `interface.ts`, `adapters/github/`, `tests/` and the migrated parts
-of explore and retro are in place. Each task still has its own `run-*.ts` and `*-cli.ts`, `claude-settings/` and
+of explore, retro and poll are in place. Each task still has its own `run-*.ts` and `*-cli.ts`, `claude-settings/` and
 `task-skills/` still have their own interface, DSL and tests, and the files not migrated yet sit at the root:
 
 ```
