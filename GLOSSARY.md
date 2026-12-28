@@ -50,12 +50,11 @@ Canonical, repo-independent vocabulary for the factory. Shared across every repo
 
 ## PR lifecycle
 
-A PR moves **draft → in review → merged by the factory**, **ready for human review** or **changes required → merged or closed**. The factory merges a two-way-door PR whose review verdict is `good-as-is` or `fixed` (ADR-0017); every other merge and every close stays a human decision.
+A PR moves **draft → in review → merged by the factory**, **ready for human review** or **changes required → merged or closed**. The factory merges a PR whose review verdict is `good-as-is` or `fixed`, unless it holds a one-way door no human approved (ADR-0017, ADR-0025); every other merge and every close stays a human decision.
 
 - **Draft PR** — a PR not yet offered for human review. Implement opens every PR as one.
 - **In review** — a PR whose review run is in progress.
-- **Ready for human review** — a one-way-door PR whose review verdict is `good-as-is` or `fixed`; it waits for human review. Review fixes don't make a separate state. _Avoid: reviewed, PR ready._
-- **PR stack** — the PRs of one **ticket**, each based on the one below it, with exactly one **one-way door**, placed as low as its dependencies allow. A human reviews only that one (ADR-0022). _Avoid: stack alone (that is a toolchain family), PR chain._
+- **Ready for human review** — a PR whose review verdict is `good-as-is` or `fixed`, but which holds a one-way door no human approved; it waits for them. Review fixes don't make a separate state. _Avoid: reviewed, PR ready._
 - **Changes required** — a PR whose review verdict is `changes-required`. It stays a draft PR, labelled `review:changes-required`, until a human acts on it. _Avoid: blocked (that is an explore verdict)._
 
 ## Quality & control
@@ -72,14 +71,14 @@ A PR moves **draft → in review → merged by the factory**, **ready for human 
 - **No-op** — a standard line you can delete with no change to agent output. Cut it.
 - **Sediment** — stale, duplicate, or contradictory standards. Prune them.
 - **Trust ladder** — removing human gates one at a time as `/retro` shows the agent reliably handles a hand-off.
-- **Two-way door / one-way door** — a reversible vs hard-to-reverse change; drives blast-radius and auto-merge eligibility. Creating or changing a **deep module**'s **interface** is a one-way door.
+- **Two-way door / one-way door** — a reversible vs hard-to-reverse change; drives blast-radius and auto-merge eligibility. Creating or changing a **deep module**'s **interface** is a one-way door. A human approves a one-way door before it is built, from its types and scenarios, not from the PR (ADR-0025).
 
 ## Feedback loop
 
 - **Retro (`/retro`)** — the task that audits an interactive session or a ticket's **cycle** (explore → implement → review, ending when the PR is merged or closed, or earlier when explore's verdict is not `easy-call`) and ends in a **retro report**: every finding as a proposal naming the cheapest layer where a change would have caught it, ranked by impact over effort (ADR-0016).
 - **Factory aspect (`factory-aspect:*`)** — a quality of the factory that a **goal** improves: `autonomy` (needs the human less), `quality` (more correct changes), `reliability` (fewer failed, timed-out or stuck runs), `speed` (shorter cycles), `cost` (fewer tokens or dollars), `security` (resists leaks, injection and excess permissions), `legibility` (easier for the human to understand). A factory goal carries every aspect it improves; on its milestones and tickets they are optional, and product goals carry none. _Avoid: category, area, theme._
 - **Ticket record** — the numbers kept for one finished **ticket**: **stops**, coverage, **mutation score**, failed runs, agent minutes and dollars. Written once its PR is merged or closed and its retro has ended, and read as a trend, never a target. _Avoid: scorecard, cycle metrics, roll-up._
-- **Stop** — a point where a **ticket** waits for a human because a **run** could not carry on: a `needs-a-human` **verdict** or a `changes-required` **review verdict**. Reviewing a **one-way door** and merging are not stops. _Avoid: override, intervention._
+- **Stop** — a point where a **ticket** waits for a human because a **run** could not carry on: a `needs-a-human` **verdict** or a `changes-required` **review verdict**. Merging is not a stop. _Avoid: override, intervention._
 - **Out-of-scope record** — the durable note, one per rejected idea, of what was rejected and why, with every ticket or retro proposal that asked for it. Explore and `/retro` read them so a rejected idea is not raised again. Not for things already built. _Avoid: wontfix list, rejection log._
 - **Lint baseline** — the committed per-file count of a lint rule's known violations. Counts may only go down, and any new violation fails. The lint rule ratchet works it down to zero. _Avoid: allowlist, ignore file._
 - **Ratchet list** — the committed list of files that don't follow a new rule yet. The rule's check skips them, and entries may only be removed. _Avoid: allowlist, ignore file._

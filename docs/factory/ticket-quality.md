@@ -43,17 +43,16 @@ repeat the why, and its labels are optional.
 
 The parent is settled when the ticket is filed. Explore doesn't judge it.
 
-## Size — one behaviour, one module, one PR or PR stack
+## Size — one behaviour, one module, one PR
 
 - **behaviour** — one thing the system does, stateable as a **single user-facing verb**. If you can
   only describe it as a chain ("poll *and* resolve *and* open *and* register"), each link is a
   candidate behaviour.
 - **module** — one place the change lives. Touching several layers (adapter + domain + entry point)
   for *separate* reasons is a split signal.
-- **PR** — implementable and reviewable in a single pass; a handful of files, not a sprawl. A ticket
-  with a one-way door that touches 6 or more files is one **PR stack** instead, so the human reads only
-  the one-way door ([ADR-0022](../adr/0022-one-way-doors-arrive-in-a-pr-stack.md)). Factory runs still
-  open one PR.
+- **PR** — implementable and reviewable in a single pass; a handful of files, not a sprawl. One
+  ticket is one PR. When it holds a one-way door, the ticket also records the design a human approved
+  ([ADR-0025](../adr/0025-one-way-doors-are-approved-before-they-are-built.md)).
 
 ### Too-big signals
 
