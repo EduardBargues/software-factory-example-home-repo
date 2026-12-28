@@ -42,7 +42,7 @@ jobs:
         run: npm ci --prefix sandcastle
 
       - name: Run all brakes
-        run: uv run pre-commit run --all-files --show-diff-on-failure
+        run: uv run pre-commit run --all-files --hook-stage manual --show-diff-on-failure
 
   release:
     needs: brakes

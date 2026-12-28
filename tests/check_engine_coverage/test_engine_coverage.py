@@ -80,7 +80,7 @@ def test_when_engine_coverage_rises(scenario: Scenario) -> None:
     )
     given.a_test_run_covering(scenario, covered={"a.ts": (9, 10)})
     when.the_check_runs(scenario)
-    then.it_failed(scenario, saying=["80.00% -> 90.00%", "Stage it and commit again"])
+    then.it_failed(scenario, saying=["80.00% -> 90.00%", "Commit it."])
     then.the_baseline_was(scenario, percent=90.0, composition_roots=["retro-cli.ts"])
     given.a_test_run_covering(scenario, covered={"a.ts": (9, 10)})
     when.the_check_runs(scenario)
