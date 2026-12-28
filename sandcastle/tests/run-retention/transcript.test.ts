@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { NOT_BUILT, finishedExploreRun, toolResult } from "./dsl.ts";
+import { finishedExploreRun, toolResult } from "./dsl.ts";
 
 const answer = (id: string, output: number): string =>
   JSON.stringify({
@@ -11,7 +11,7 @@ const answer = (id: string, output: number): string =>
 const result = (usage: Record<string, unknown>, dollars: number): string =>
   JSON.stringify({ type: "result", total_cost_usd: dollars, usage });
 
-test("the tokens and cost claude reports at the end are in the summary", NOT_BUILT, (t) => {
+test("the tokens and cost claude reports at the end are in the summary", (t) => {
   const run = finishedExploreRun(t);
   run.recordTranscript(answer("m1", 4), result({ input_tokens: 3, output_tokens: 40 }, 0.01));
   assert.equal(run.keep().result, "kept");
@@ -24,7 +24,7 @@ test("the tokens and cost claude reports at the end are in the summary", NOT_BUI
   assert.equal(run.keptSummary().cost_usd, 0.01);
 });
 
-test("without a final report, each message's tokens count once", NOT_BUILT, (t) => {
+test("without a final report, each message's tokens count once", (t) => {
   const run = finishedExploreRun(t);
   run.recordTranscript(answer("m1", 4), answer("m1", 9), answer("m2", 1));
   assert.equal(run.keep().result, "kept");
@@ -37,22 +37,27 @@ test("without a final report, each message's tokens count once", NOT_BUILT, (t) 
   assert.equal(run.keptSummary().cost_usd, undefined);
 });
 
-test("invalid token or cost figures are left out, and the run is kept", NOT_BUILT, (t) => {
-  const run = finishedExploreRun(t);
-  run.recordTranscript(result({ input_tokens: -3, output_tokens: 40 }, -1));
-  assert.equal(run.keep().result, "kept");
-  assert.equal(run.keptSummary().tokens, undefined);
-  assert.equal(run.keptSummary().cost_usd, undefined);
-});
+for (const [figure, transcript] of [
+  ["token count", result({ input_tokens: -3, output_tokens: 40 }, 0.01)],
+  ["cost", result({ input_tokens: 3, output_tokens: 40 }, -1)],
+] as const) {
+  test(`an invalid ${figure} leaves out tokens and cost, and the run is kept`, (t) => {
+    const run = finishedExploreRun(t);
+    run.recordTranscript(transcript);
+    assert.equal(run.keep().result, "kept");
+    assert.equal(run.keptSummary().tokens, undefined);
+    assert.equal(run.keptSummary().cost_usd, undefined);
+  });
+}
 
-test("an empty transcript is kept empty", NOT_BUILT, (t) => {
+test("an empty transcript is kept empty", (t) => {
   const run = finishedExploreRun(t);
   run.recordTranscript();
   assert.equal(run.keep().result, "kept");
   assert.equal(run.keptTranscript(), "");
 });
 
-test("the second copy of a tool result and thinking signatures are dropped", NOT_BUILT, (t) => {
+test("the second copy of a tool result and thinking signatures are dropped", (t) => {
   const run = finishedExploreRun(t);
   const kept = toolResult("file body");
   const thinking = { type: "thinking", thinking: "", signature: "EqQBCkYIBxgCKkB" };
@@ -70,7 +75,7 @@ test("the second copy of a tool result and thinking signatures are dropped", NOT
   ]);
 });
 
-test("a transcript line cut off mid-way is kept as it is", NOT_BUILT, (t) => {
+test("a transcript line cut off mid-way is kept as it is", (t) => {
   const run = finishedExploreRun(t);
   run.recordTranscript(toolResult("a file"), '{"type":"assis');
   assert.equal(run.keep().result, "kept");

@@ -40,8 +40,8 @@ export type {
   RunRetentionDependencies,
   RunRetentionFailure,
   RunRetentionRefusal,
-  SecretKind,
 } from "./use-cases/run-retention/keep.ts";
+export type { SecretKind } from "./use-cases/run-retention/redaction.ts";
 export { checkTestGaps } from "./use-cases/test-gaps/check.ts";
 export type {
   CheckTestGaps,

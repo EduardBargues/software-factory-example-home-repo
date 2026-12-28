@@ -1,13 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import {
-  GITHUB_TOKEN,
-  NOT_BUILT,
-  assertRefused,
-  finishedExploreRun,
-  keyMarker,
-  toolResult,
-} from "./dsl.ts";
+import { GITHUB_TOKEN, assertRefused, finishedExploreRun, keyMarker, toolResult } from "./dsl.ts";
 
 const SECRETS = {
   anthropic: "sk-ant-oat01-FAKEFAKEFAKEFAKE_fake-0000",
@@ -19,7 +12,7 @@ const SECRETS = {
 };
 
 for (const [kind, secret] of Object.entries(SECRETS)) {
-  test(`a secret in the transcript is redacted and counted: ${kind}`, NOT_BUILT, (t) => {
+  test(`a secret in the transcript is redacted and counted: ${kind}`, (t) => {
     const run = finishedExploreRun(t);
     run.recordTranscript(toolResult(`first\n${secret}\nlast`));
     const retention = run.keep();
@@ -29,7 +22,7 @@ for (const [kind, secret] of Object.entries(SECRETS)) {
   });
 }
 
-test("a secret in the outcome detail is redacted and counted", NOT_BUILT, (t) => {
+test("a secret in the outcome detail is redacted and counted", (t) => {
   const run = finishedExploreRun(t);
   const retention = run.keep({ outcomeDetail: `push refused for ${GITHUB_TOKEN}` });
   assert.ok(retention.result === "kept", JSON.stringify(retention));
@@ -37,19 +30,19 @@ test("a secret in the outcome detail is redacted and counted", NOT_BUILT, (t) =>
   assert.equal(run.keptSummary().detail, "push refused for <redacted:github>");
 });
 
-test("a private key with no end in the transcript means nothing is kept", NOT_BUILT, (t) => {
+test("a private key with no end in the transcript means nothing is kept", (t) => {
   const run = finishedExploreRun(t);
   run.recordTranscript(toolResult(`${keyMarker("BEGIN")}\nMIIfake`));
   assertRefused(run, run.keep(), "unredactable-transcript", "a private key with no end marker");
 });
 
-test("a private key with no beginning in the transcript means nothing is kept", NOT_BUILT, (t) => {
+test("a private key with no beginning in the transcript means nothing is kept", (t) => {
   const run = finishedExploreRun(t);
   run.recordTranscript(toolResult(`MIIfake\n${keyMarker("END")}`));
   assertRefused(run, run.keep(), "unredactable-transcript", "a private key with no start marker");
 });
 
-test("a private key split over two transcript lines means nothing is kept", NOT_BUILT, (t) => {
+test("a private key split over two transcript lines means nothing is kept", (t) => {
   const run = finishedExploreRun(t);
   run.recordTranscript(
     toolResult(`${keyMarker("BEGIN")}\nMIIfake`),
@@ -64,19 +57,19 @@ test("a private key split over two transcript lines means nothing is kept", NOT_
   );
 });
 
-test("part of a private key in the outcome detail means nothing is kept", NOT_BUILT, (t) => {
+test("part of a private key in the outcome detail means nothing is kept", (t) => {
   const run = finishedExploreRun(t);
   const retention = run.keep({ outcomeDetail: `${keyMarker("BEGIN")} MIIfake` });
   assertRefused(run, retention, "unsafe-outcome-detail", "a private key with no end marker");
 });
 
-test("HTML in the outcome detail means nothing is kept", NOT_BUILT, (t) => {
+test("HTML in the outcome detail means nothing is kept", (t) => {
   const run = finishedExploreRun(t);
   const retention = run.keep({ outcomeDetail: "<b>easy-call</b>" });
   assertRefused(run, retention, "unsafe-outcome-detail", "HTML");
 });
 
-test("a local path in the outcome detail means nothing is kept", NOT_BUILT, (t) => {
+test("a local path in the outcome detail means nothing is kept", (t) => {
   const run = finishedExploreRun(t);
   const retention = run.keep({ outcomeDetail: "see /home/runner/work/x.py" });
   assertRefused(run, retention, "unsafe-outcome-detail", "path");

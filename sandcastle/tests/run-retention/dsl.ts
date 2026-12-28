@@ -6,8 +6,6 @@ import { join } from "node:path";
 import { keepRun } from "../../interface.ts";
 import type { CloudRunEnd, RunRetention, RunRetentionRefusal } from "../../interface.ts";
 
-export const NOT_BUILT = { expectFailure: /not implemented/ };
-
 export const GITHUB_TOKEN = `ghp_${"F".repeat(36)}`;
 
 export const keyMarker = (edge: "BEGIN" | "END"): string =>

@@ -1,3 +1,10 @@
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { z } from "zod";
+import { addCounts, redact } from "./redaction.ts";
+import type { SecretKind } from "./redaction.ts";
+import { cleanTranscript, usageIn } from "./transcript.ts";
+
 export type RunOutcome =
   | "verdict"
   | "committed"
@@ -23,8 +30,6 @@ export type RunRetentionDependencies = {
   now: () => Date;
 };
 
-export type SecretKind = "anthropic" | "github" | "slack" | "aws" | "jwt" | "private-key";
-
 export type RunRetentionRefusal =
   | { reason: "invalid-run-end"; problems: readonly string[] }
   | { reason: "invalid-agent-record"; problems: readonly string[] }
@@ -47,6 +52,177 @@ export type RunRetention =
 
 export type KeepRun = (end: CloudRunEnd, dependencies: RunRetentionDependencies) => RunRetention;
 
-export const keepRun: KeepRun = () => {
-  throw new Error("not implemented");
+const RETENTION_DAYS = 30;
+const DETAIL_LIMIT = 300;
+
+const TASKS = {
+  explore: { target: "issue", outcomes: ["verdict"] },
+  implement: { target: "issue", outcomes: ["committed", "pr-opened"] },
+  review: { target: "pr", outcomes: ["review-ready", "review-blocked"] },
+  retro: { target: "pr", outcomes: ["report"] },
+} as const satisfies Record<
+  string,
+  { target: CloudRunEnd["target"]["kind"]; outcomes: readonly RunOutcome[] }
+>;
+
+const OUTCOMES: readonly RunOutcome[] = [
+  ...Object.values(TASKS).flatMap(({ outcomes }) => outcomes),
+  "failure",
+];
+
+const HTML = /<\/?[A-Za-z!][^>]*>/;
+const LOCAL_PATH =
+  /(?:^|[\s`'"(])(?:\/Users\/|\/home\/|\/private\/|\/var\/folders\/|~\/)|\.sandcastle\/worktrees/;
+
+const positive = z.int().min(1);
+
+const runEnd = z.object({
+  repo: z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/, "must be owner/name"),
+  target: z.object({ kind: z.enum(["issue", "pr"]), number: positive }),
+  workflowRun: z.object({ id: positive, attempt: positive }),
+  jobStatus: z.enum(["success", "failure", "cancelled"]),
+  reportedOutcome: z.enum(OUTCOMES).optional(),
+  outcomeDetail: z.string(),
+  postedToGithub: z.boolean(),
+});
+
+const agentRecord = z.object({
+  task: z.enum(Object.keys(TASKS) as (keyof typeof TASKS)[]),
+  model: z.string().regex(/^[A-Za-z0-9][\w.:@[\]-]*$/, "must be a model id"),
+  started_at: z.iso.datetime(),
+  duration_ms: z.int().min(0).optional(),
+  exit_code: z.int().optional(),
+});
+
+type AgentRecord = z.infer<typeof agentRecord>;
+
+class NotKept extends Error {
+  readonly retention: RunRetention;
+
+  constructor(retention: RunRetention) {
+    super(retention.result);
+    this.retention = retention;
+  }
+}
+
+function refuseIfAny(reason: RunRetentionRefusal["reason"], problems: readonly string[]): void {
+  if (problems.length) throw new NotKept({ result: "refused", refusal: { reason, problems } });
+}
+
+const fail = (failure: RunRetentionFailure): never => {
+  throw new NotKept({ result: "failed", failure });
+};
+
+const messageOf = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
+
+const problemsIn = (error: z.ZodError | undefined): string[] =>
+  error?.issues.map(({ path, message }) => `${path.join(".") || "record"}: ${message}`) ?? [];
+
+function readRecorded(folder: string, fileName: string): string {
+  try {
+    return readFileSync(join(folder, fileName), "utf8");
+  } catch (error) {
+    return fail({ reason: "unreadable-recorded-run", fileName, error: messageOf(error) });
+  }
+}
+
+function parsedAgentRecord(text: string): AgentRecord {
+  let record: unknown;
+  try {
+    record = JSON.parse(text);
+  } catch {
+    refuseIfAny("invalid-agent-record", ["the agent's record is not valid JSON"]);
+  }
+  const { data, error } = agentRecord.safeParse(record);
+  refuseIfAny("invalid-agent-record", problemsIn(error));
+  return data as AgentRecord;
+}
+
+function mismatchesWith(task: AgentRecord["task"], end: CloudRunEnd): string[] {
+  const { target, outcomes } = TASKS[task];
+  const allowed: readonly RunOutcome[] = [...outcomes, "failure"];
+  const problems: string[] = [];
+  if (end.target.kind !== target) problems.push(`target.kind: ${task} runs on a ${target}`);
+  if (end.reportedOutcome && !allowed.includes(end.reportedOutcome)) {
+    problems.push(`reportedOutcome: ${task} ends in ${allowed.join(" or ")}`);
+  }
+  return problems;
+}
+
+function outcomeOf(agent: AgentRecord, end: CloudRunEnd): { outcome: RunOutcome; detail: string } {
+  const failure = (detail: string) => ({ outcome: "failure" as const, detail });
+  const { reportedOutcome: outcome, outcomeDetail: detail, jobStatus } = end;
+  if (agent.exit_code === undefined) {
+    return failure("the agent did not finish (timed out or cancelled)");
+  }
+  if (agent.exit_code !== 0) return failure(`the agent exited with code ${agent.exit_code}`);
+  if (!outcome) return failure("the job reported no outcome");
+  if (outcome === "failure") return failure(detail || "the job failed");
+  if (jobStatus !== "success") {
+    return failure(`the job ended ${jobStatus} after the agent ran (${outcome}: ${detail})`);
+  }
+  return { outcome, detail };
+}
+
+function writeBothOrNeither(folder: string, summary: unknown, transcript: string): void {
+  const files = {
+    [join(folder, "run-summary.json")]: `${JSON.stringify(summary, null, 2)}\n`,
+    [join(folder, "transcript.jsonl")]: transcript,
+  };
+  try {
+    for (const [file, text] of Object.entries(files)) writeFileSync(file, text);
+  } catch (error) {
+    for (const file of Object.keys(files)) rmSync(file, { recursive: true, force: true });
+    fail({ reason: "unwritable-artifact", error: messageOf(error) });
+  }
+}
+
+const run: KeepRun = (end, { recordedRunFolder, artifactFolder, now }) => {
+  refuseIfAny("invalid-run-end", problemsIn(runEnd.safeParse(end).error));
+  const agent = parsedAgentRecord(readRecorded(recordedRunFolder, "agent.json"));
+  refuseIfAny("invalid-run-end", mismatchesWith(agent.task, end));
+  const recorded = readRecorded(recordedRunFolder, "transcript.jsonl");
+
+  const givenDetail = redact(end.outcomeDetail);
+  refuseIfAny("unsafe-outcome-detail", [
+    ...givenDetail.leftovers,
+    ...(HTML.test(end.outcomeDetail) ? ["HTML is not allowed"] : []),
+    ...(LOCAL_PATH.test(end.outcomeDetail) ? ["it holds a local path"] : []),
+  ]);
+  const transcript = cleanTranscript(recorded);
+  refuseIfAny("unredactable-transcript", transcript.leftovers);
+
+  const { outcome, detail } = outcomeOf(agent, { ...end, outcomeDetail: givenDetail.text });
+  const summary = {
+    schema_version: 1,
+    task: agent.task,
+    runner: "cloud",
+    repo: end.repo,
+    target: end.target,
+    model: agent.model,
+    started_at: agent.started_at,
+    duration_ms: agent.duration_ms ?? Math.max(0, now().getTime() - Date.parse(agent.started_at)),
+    outcome,
+    detail: detail.slice(0, DETAIL_LIMIT),
+    posted: end.postedToGithub,
+    ...usageIn(recorded),
+  };
+  writeBothOrNeither(artifactFolder, summary, transcript.text);
+  const { id, attempt } = end.workflowRun;
+  return {
+    result: "kept",
+    artifactName: `run-${agent.task}-${end.target.number}-${id}-${attempt}`,
+    retentionDays: RETENTION_DAYS,
+    redactedSecrets: addCounts(givenDetail.secrets, transcript.secrets),
+  };
+};
+
+export const keepRun: KeepRun = (end, dependencies) => {
+  try {
+    return run(end, dependencies);
+  } catch (error) {
+    if (error instanceof NotKept) return error.retention;
+    throw error;
+  }
 };

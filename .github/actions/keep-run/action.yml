@@ -1,5 +1,5 @@
 name: keep-run
-description: Keep this job's agent run (sandcastle/run-retention.ts). Writes its run summary, redacts secrets from it and from the transcript run-agent recorded, and uploads both as an artifact for the fixed retention period. Run it as the job's last step, with `if` set to `always()`. A run whose summary is invalid or whose transcript holds an unredactable secret uploads nothing and says so.
+description: Keep this job's agent run (keepRun in sandcastle/interface.ts). Writes its run summary, redacts secrets from it and from the transcript run-agent recorded, and uploads both as an artifact for the fixed retention period. Run it as the job's last step, with `if` set to `always()`. A run whose summary is invalid or whose transcript holds an unredactable secret uploads nothing and says so.
 
 inputs:
   outcome:
@@ -57,17 +57,15 @@ runs:
         out="$RUNNER_TEMP/factory-run-artifact"
         rm -rf "$out"; mkdir -p "$out"
         err="$(mktemp)"
-        if ! name="$(node "$ENGINE_DIR/run-retention-cli.ts" keep "$RUNNER_TEMP/factory-run" "$out" 2>"$err")"; then
+        if ! kept="$(node "$ENGINE_DIR/run-retention-cli.ts" "$RUNNER_TEMP/factory-run" "$out" 2>"$err")"; then
           rm -rf "$out"
           echo "::error title=Run not kept::$(tr '\n' ' ' < "$err")"
           echo "This run's transcript and summary were not uploaded: $(cat "$err")" >> "$GITHUB_STEP_SUMMARY"
           exit 0
         fi
         cat "$err"
-        days="$(node "$ENGINE_DIR/run-retention-cli.ts" retention)"
         echo "dir=$out" >> "$GITHUB_OUTPUT"
-        echo "name=$name-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
-        echo "days=$days" >> "$GITHUB_OUTPUT"
+        echo "$kept" >> "$GITHUB_OUTPUT"
 
     - name: Upload the run
       if: steps.keep.outputs.dir != ''

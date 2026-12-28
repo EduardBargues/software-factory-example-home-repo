@@ -159,9 +159,9 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   `failure` too, but says it posted and links the retro ticket. The session transcript goes beside it as
   `run-<task>-<n>-<started>.jsonl`, trimmed and redacted by `transcript.ts` like a cloud run's. A
   transcript with a secret it cannot redact is not written, and the run says so. Cloud runs write the same schema
-  (`runner: "cloud"`) through `run-retention.ts` (+ `run-retention-cli.ts`), used by the hub's
+  (`runner: "cloud"`) through `keepRun` in `interface.ts` (`run-retention-cli.ts` calls it), used by the hub's
   `.github/actions/keep-run@v0`: it redacts secrets from the summary and the transcript `run-agent`
-  recorded, and uploads both as an artifact for `RETENTION_DAYS` (ADR-0015).
+  recorded, and uploads both as an artifact for 30 days (ADR-0015).
 - **Sweep report** → `sweep-report.ts` (+ `sweep-report-cli.ts`) — not a local runner: the cloud
   **Lint rule ratchet** uses it through the hub's `.github/actions/sweep-report@v0`. The same
   pattern: one Zod schema → the JSON Schema `run-agent` passes to `--json-schema` → re-check +
