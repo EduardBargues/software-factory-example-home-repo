@@ -1,6 +1,6 @@
 # software-factory-example-home-repo
 
-The **home repo** for this software-factory setup: the hub holding shared skills, shared factory vocabulary, versioned agent config, and navigation pointers to the child repos. Run *interactive, cross-repo* agent sessions from here. Its own pre-commit hooks and CI run the **automated checks** on hub code, but the autonomous factory (the explore→implement→review pipeline) lives in each child repo.
+The **home repo** for this software-factory setup: the hub holding shared skills, shared factory vocabulary, versioned agent config, and navigation pointers to the child repos. Run *interactive, cross-repo* agent sessions from here. Its own pre-commit hooks run the fast **automated checks** on hub code and its CI runs all of them, but the autonomous factory (the explore→implement→review pipeline) lives in each child repo.
 
 Read these before proposing changes, and use their terms exactly:
 
@@ -30,6 +30,7 @@ The local factory **engine** lives in [`sandcastle/`](sandcastle/) — hub-owned
 
 - Look up every fact yourself (filesystem, `git`, `gh`). Bring decisions, not raw dumps.
 - Use subagents for exploration (reading another repo, mapping unfamiliar code) and for automated review; keep the main context for decisions and edits.
+- A hub commit runs only the fast **brakes**, not the test suites. Before you finish, run every brake and the test suites once, as CI does: `uv run pre-commit run --all-files --hook-stage manual`. It needs `npm ci` in `sandcastle/`. For the Python suite alone: `uv run pytest -n auto`.
 - File issues in **each repo's own** GitHub Issues, not here.
 - A merged PR is done. Don't check what automation does next (closing the issue, moving `v0`, CI on `main`) unless asked.
 - Every ticket has a parent **goal** or **milestone**. When work is too small to deserve a goal, **fix now**: include it in the current work, or hand it off to a new session.

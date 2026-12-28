@@ -43,7 +43,7 @@ Done when every acceptance criterion is met by the change, every new test was se
 
 ## 4. Commit through the brakes
 
-The repo's pre-commit hook runs the brakes on every `git commit`. Stage your files (`git add <paths>`) and `git commit`; the hook is the source of truth for what passes.
+The repo's pre-commit hook runs brakes on every `git commit`. Some repos leave the test suites out of it, so a green commit doesn't replace the full suite run in step 3. Stage your files (`git add <paths>`) and `git commit`; the hook is the source of truth for the brakes it runs.
 
 - When the hook blocks the commit, read its output and fix the real problem. When a brake auto-fixed files (a formatter, `ruff --fix`), `git add` them and commit again.
 - Every commit goes through the hook: keep `--no-verify` and `core.hooksPath` untouched, and leave the brakes and their config as they are.
