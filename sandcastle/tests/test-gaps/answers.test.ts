@@ -43,6 +43,24 @@ test("reasons without bullets count, also after a line that mentions a # sign", 
   assert.deepEqual(await pr.check(gradedWith(gaps)), PASSED);
 });
 
+const REASONS: Record<string, string> = {
+  "in a numbered list": "\n  1. `src/poll.py:42` rewords a log",
+  "in a ticked list": "\n  + [x] `src/poll.py:42` rewords a log",
+  "wrapped onto the next line": "\n  - `src/poll.py:42`:\n    rewords a log",
+  "after locations wrapped over two lines":
+    "\n  - `src/poll.py:42`,\n    `src/poll.py:50` reword a log",
+  "after locations split by semicolons and slashes":
+    "`src/poll.py:41`; `src/poll.py:42` / `src/poll.py:50` reword a log",
+  "after prose that names the comment tag": "see `<!--`\n  - `src/poll.py:42` rewords a log",
+};
+
+for (const [where, reason] of Object.entries(REASONS)) {
+  test(`a reason ${where} counts`, async (t) => {
+    const pr = anOpenPr(t, LEFT + reason);
+    assert.deepEqual(await pr.check(gradedWith([gap("src/poll.py", 42)])), PASSED);
+  });
+}
+
 test("several locations and a range share one reason", async (t) => {
   const pr = anOpenPr(
     t,
@@ -68,6 +86,13 @@ test("two unanswered gaps on a line are named once", async (t) => {
 const NOT_REASONS: Record<string, string> = {
   "a location with no text": `${LEFT}\`src/poll.py:42\``,
   "a location followed only by punctuation": `${LEFT}\`src/poll.py:42\`: ...`,
+  "a location followed only by another location": `${LEFT}\`src/poll.py:42\` (\`src/git.py\`)`,
+  "a location in the bullet after Left's": `${LEFT}none\n- **Manual test:** ran it\n  - \`src/poll.py:42\` retries`,
+  "a location below the next bullet after Left's": `${LEFT}none\n- Not tried: Slack\n  - \`src/poll.py:42\` retries`,
+  "a location under another bold label": `**Left:** none\n\n**Screenshots**\n\n\`src/poll.py:42\` retries`,
+  "a location under an indented heading": `**Left:** none\n\n  ## Danger\n\n\`src/poll.py:42\` retries`,
+  "a location after prose that mentions Left":
+    "Write it under `**Left:**` here\n\n`src/poll.py:42` retries",
   "the file name without its path": `${LEFT}\`poll.py:42\` rewords a log`,
   "a line the gap moved away from": `${LEFT}\`src/poll.py:41\` rewords a log`,
   "a location before any heading": "`src/poll.py:42` retries once more",

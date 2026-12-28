@@ -8,6 +8,9 @@ inputs:
   commit:
     description: The PR's head commit.
     required: true
+  grading:
+    description: The name of the artifact with the grading, from this run. Empty when the grading left none, which counts as skipped.
+    required: true
   github-token:
     description: A token that can write the PR's comments.
     required: true
@@ -22,13 +25,11 @@ runs:
         package-manager-cache: false
 
     - name: Get the grading
-      id: grading
-      continue-on-error: true
+      if: inputs.grading != ''
       uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
-        pattern: test-grading-${{ inputs.commit }}-*
+        name: ${{ inputs.grading }}
         path: ${{ runner.temp }}/test-grading
-        merge-multiple: true
 
     - name: Check the gaps against the PR body
       shell: bash
@@ -42,8 +43,12 @@ runs:
         set -euo pipefail
         npm ci --prefix "$ENGINE_DIR" --omit=dev --ignore-scripts --no-audit --no-fund
         if [ -f "$GRADING" ]; then
-          jq -r '"Gaps in the tests:", ((.gaps // [])[] | "- `\(.file):\(.line)`"), ""' "$GRADING" \
-            >> "$GITHUB_STEP_SUMMARY" || true
+          jq -r '
+            "**Grading: \(.result)**\(if .reason then ", \(.reason)" else "" end)", "",
+            if .result == "graded" then
+              "\(.caught) mutants caught, \(.gaps | length) left. Coverage of changed lines: \(.coverage // "not measured")", "",
+              (.gaps[] | "`\(.file):\(.line)`\n\n````diff\n\(.diff)\n````\n")
+            else empty end' "$GRADING" >> "$GITHUB_STEP_SUMMARY" || true
         fi
         node "$ENGINE_DIR/check-test-gaps-cli.ts" "$PR" "$GITHUB_REPOSITORY" "$COMMIT" "$GRADING" |
           tee -a "$GITHUB_STEP_SUMMARY"

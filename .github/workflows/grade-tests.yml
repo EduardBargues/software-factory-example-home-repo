@@ -13,6 +13,8 @@ jobs:
     permissions:
       actions: read
       contents: read
+    outputs:
+      grading: ${{ steps.grade.outputs.grading }}
     env:
       PIP_CONFIG_FILE: ${{ github.workspace }}/.config/pip/pip.conf
     steps:
@@ -35,6 +37,7 @@ jobs:
           package-manager-cache: false
 
       - name: Grade the tests of the changed lines
+        id: grade
         uses: EduardBargues/software-factory-example-home-repo/.github/actions/grade-tests@v0
         with:
           base: ${{ github.event.pull_request.base.ref }}
@@ -55,4 +58,5 @@ jobs:
         with:
           pr: ${{ github.event.pull_request.number }}
           commit: ${{ github.event.pull_request.head.sha }}
+          grading: ${{ needs.grade.outputs.grading }}
           github-token: ${{ github.token }}

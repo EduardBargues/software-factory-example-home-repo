@@ -89,6 +89,13 @@ test("a comment too long for GitHub leaves the diffs out", async (t) => {
   assert.match(comment, /`src\/poll\.py:2` needs a test or a reason\n\nScore/);
 });
 
+test("a comment with too many gaps for GitHub is cut short", async (t) => {
+  const pr = anOpenPr(t);
+  await pr.check(gradedWith(Array.from({ length: 2000 }, (_, line) => gap("src/poll.py", line))));
+  assert.ok((pr.comments[0] ?? "").length <= 65_536);
+  assert.match(pr.comments[0] ?? "", /2000 gaps left, 2000 unanswered/);
+});
+
 test("the result stands when the comment can't be posted", async (t) => {
   const pr = anOpenPr(t);
   const answer = pr.github.fetch;

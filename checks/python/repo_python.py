@@ -8,7 +8,9 @@ def python_of(repo: Path) -> Path:
     return own if own.exists() else Path(sys.executable)
 
 
-def run_module(repo: Path, module: str, *args: str) -> subprocess.CompletedProcess[str]:
+def run_module(
+    repo: Path, module: str, *args: str, seconds: int | None = None
+) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [str(python_of(repo)), "-m", module, *args],
         cwd=repo,
@@ -16,4 +18,5 @@ def run_module(repo: Path, module: str, *args: str) -> subprocess.CompletedProce
         stderr=subprocess.STDOUT,
         encoding="utf-8",
         check=False,
+        timeout=seconds,
     )

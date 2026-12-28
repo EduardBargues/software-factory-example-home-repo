@@ -19,7 +19,8 @@ export const ungradedComment = ({ commit, result, reason }: Exclude<Grading, Gra
 
 export function gradedComment(grading: Graded, gaps: JudgedGap[]): string {
   const whole = commentWith(grading, gaps, diffOf);
-  return whole.length > MAX_LENGTH ? commentWith(grading, gaps, () => "") : whole;
+  if (whole.length <= MAX_LENGTH) return whole;
+  return commentWith(grading, gaps, () => "").slice(0, MAX_LENGTH);
 }
 
 function commentWith(grading: Graded, gaps: JudgedGap[], shown: (gap: Gap) => string): string {

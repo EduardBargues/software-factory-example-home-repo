@@ -41,9 +41,9 @@ def grade_tests(repo: Path, base: str | None = None) -> Grading | None:
     if commit is None:
         return None
     compared_with = base or known_merge_base(repo)
+    coverage = changed_coverage(repo, compared_with) if compared_with else None
     match mutation_run(repo, "changes", compared_with):
         case Graded(caught, survivors):
-            coverage = changed_coverage(repo, compared_with) if compared_with else None
             return GradedTests(commit, caught, survivors, coverage)
         case NothingToGrade(reason):
             return NothingGraded(commit, reason)

@@ -1,32 +1,56 @@
 export type Reason = { file: string; from: number; to: number; text: string };
 
-const HIDDEN = /<!--[\s\S]*?(?:-->|(?![\s\S]))/g;
+const HIDDEN = /(?<!`)<!--[\s\S]*?(?:-->|(?![\s\S]))/g;
 const CODE_BLOCK = /^[ \t]*(`{3,}|~{3,})[\s\S]*?(?:^[ \t]*\1.*$|(?![\s\S]))/gm;
-const LEFT = /\*\*Left:\*\*/;
-const HEADING = /^#{1,6}\s/;
+const BULLET = /^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/;
+const LEFT = /^\*\*Left:\*\*/;
+const NEW_SECTION = /^(?:#{1,6}\s|\*\*[^*]+\*\*)/;
 const LOCATION = /`([^`]+):(\d+)(?:-(\d+))?`/;
+const SEPARATOR = /(?:\s*[,;/&]\s*|\s+)(?:and\s+)?/;
 const LOCATIONS = new RegExp(
-  `^\\s*(?:[-*]\\s+)?(${LOCATION.source}(?:(?:\\s*,\\s*|\\s+)(?:and\\s+)?${LOCATION.source})*)(.*)$`,
+  `^(${LOCATION.source}(?:${SEPARATOR.source}${LOCATION.source})*)(.*)$`,
 );
+const MORE_TO_COME = /(?:[,;/&]|\band)$/;
+const CODE_SPAN = /`[^`]*`/g;
 const A_WORD = /\p{L}/u;
 
-export function reasonsIn(body: string): Reason[] {
-  const reasons: Reason[] = [];
-  let underLeft = false;
+const indentOf = (line: string): number => line.length - line.trimStart().length;
+
+export const reasonsIn = (body: string): Reason[] => entriesUnderLeft(body).flatMap(reasonsOf);
+
+function entriesUnderLeft(body: string): string[] {
+  const entries: string[] = [];
+  let left: number | undefined;
+  let entry = "";
+  const endEntry = () => {
+    entries.push(entry);
+    entry = "";
+  };
   for (const line of body.replace(HIDDEN, "").replace(CODE_BLOCK, "").split(/\r?\n/)) {
-    if (HEADING.test(line)) underLeft = false;
-    const [, besideLeft] = line.split(LEFT);
-    if (besideLeft !== undefined) underLeft = true;
-    if (underLeft) reasons.push(...reasonsOn(besideLeft ?? line));
+    const text = line.replace(BULLET, "").trim();
+    const named = LOCATIONS.test(text);
+    if (LEFT.test(text)) {
+      endEntry();
+      left = indentOf(line);
+      entry = text.replace(LEFT, "").trim();
+    } else if (NEW_SECTION.test(text) || (text && !named && indentOf(line) < (left ?? 0))) {
+      endEntry();
+      left = undefined;
+    } else if (left !== undefined) {
+      const startsEntry = BULLET.test(line) || (named && !MORE_TO_COME.test(entry));
+      if (!text || startsEntry) endEntry();
+      entry = `${entry} ${text}`.trim();
+    }
   }
-  return reasons;
+  endEntry();
+  return entries;
 }
 
-function reasonsOn(line: string): Reason[] {
-  const found = LOCATIONS.exec(line);
+function reasonsOf(entry: string): Reason[] {
+  const found = LOCATIONS.exec(entry);
   const locations = found?.[1] ?? "";
-  const text = (found?.at(-1) ?? "").replace(/^[\s:,–—-]+/, "").trim();
-  if (!A_WORD.test(text)) return [];
+  const text = (found?.at(-1) ?? "").replace(/^[\s:,–—-]+/, "");
+  if (!A_WORD.test(text.replace(CODE_SPAN, ""))) return [];
   return [...locations.matchAll(new RegExp(LOCATION, "g"))].map(([, file = "", from, to]) => ({
     file,
     from: Number(from),
