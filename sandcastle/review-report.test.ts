@@ -36,7 +36,7 @@ function expectOk(r: ReviewResult): Extract<ReviewResult, { ok: true }> {
   return r;
 }
 
-const errs = (r: unknown, extra: ReviewOptions = {}): string[] => {
+const errs = (r: unknown, extra: Partial<ReviewOptions> = {}): string[] => {
   const out = buildReviewReport(JSON.stringify(r), { ...OPTS, fixesMade: false, ...extra });
   return out.ok ? [] : out.errors;
 };
@@ -266,6 +266,15 @@ test("the grading is CI's, whatever the agent wrote", () => {
   );
   assert.deepEqual(r.grading, grading);
   assert.match(r.body, /skipped, CI hasn't finished grading/);
+});
+
+test("a skip reason that names a local path is posted without it", () => {
+  const grading = { result: "skipped", reason: "no room in /Users/dev/tmp/x" } as const;
+  const r = expectOk(
+    buildReviewReport(JSON.stringify(clean()), { ...OPTS, fixesMade: false, grading }),
+  );
+  assert.ok(!r.body.includes("/Users/dev"), r.body);
+  assert.match(r.body, /\*\*Test grading:\*\* skipped, its reason names a local path\n/);
 });
 
 test("the agent isn't asked for the grading, and a skipped one doesn't change the verdict", () => {

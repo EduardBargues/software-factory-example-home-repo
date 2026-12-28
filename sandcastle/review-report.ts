@@ -77,7 +77,7 @@ const shape = z
   })
   .describe("The review report. The runner validates it and renders the PR comment from it.");
 
-const grading = z.discriminatedUnion(
+const testGrading = z.discriminatedUnion(
   "result",
   [
     z.strictObject({ result: z.literal("graded"), score: z.number() }),
@@ -90,7 +90,7 @@ const grading = z.discriminatedUnion(
   { error: "required" },
 );
 
-export const reviewReportSchema = shape.extend({ grading }).superRefine((r, ctx) => {
+export const reviewReportSchema = shape.extend({ grading: testGrading }).superRefine((r, ctx) => {
   r.left.forEach((l, i) => {
     const j = r.fixed.findIndex((f) => f.path === l.path && f.note === l.note);
     if (j >= 0) {
@@ -116,7 +116,7 @@ export function reviewVerdictOf(r: AgentReport): ReviewVerdict {
 
 export type ReviewOptions = CheckerOptions & {
   fixesMade?: boolean | undefined;
-  grading?: TestGrading | undefined;
+  grading: TestGrading | undefined;
 };
 
 export type ReviewResult =
@@ -137,13 +137,14 @@ function observedFixesErrors(r: AgentReport, fixesMade: boolean | undefined): st
 
 const where = (path: string | null): string => (path ? `\`${path}\` — ` : "");
 
-function gradingText(grading: TestGrading): string {
+function gradingText(grading: TestGrading, opts: CheckerOptions): string {
   if (grading.result === "graded") return `graded, mutation score ${grading.score}%`;
   if (grading.result === "nothing-to-grade") return "nothing to grade";
-  return `skipped, ${inline(plainLine(grading.reason))}`;
+  const reason = inline(plainLine(grading.reason));
+  return `skipped, ${leakErrors(reason, opts).length > 0 ? "its reason names a local path" : reason}`;
 }
 
-export function renderReviewReport(r: ReviewReport): string {
+export function renderReviewReport(r: ReviewReport, opts: CheckerOptions = {}): string {
   return [
     "## Fixed",
     r.fixed.length
@@ -160,7 +161,7 @@ export function renderReviewReport(r: ReviewReport): string {
       .map((k) => `- ${k.met ? "✅" : "❌"} ${inline(k.criterion)} — ${inline(k.evidence)}`)
       .join("\n"),
     "",
-    `**Test grading:** ${gradingText(r.grading)}`,
+    `**Test grading:** ${gradingText(r.grading, opts)}`,
     "",
     `**Verdict: ${reviewVerdictOf(r)}** — ${inline(r.verdict.reason)}`,
   ].join("\n");
@@ -173,7 +174,7 @@ const withGrading = (report: unknown, ciGrading: TestGrading | undefined): unkno
 
 export function buildReviewReport(
   stdout: string,
-  { fixesMade, grading: ciGrading, ...opts }: ReviewOptions = {},
+  { fixesMade, grading: ciGrading, ...opts }: ReviewOptions,
 ): ReviewResult {
   const parsed = parseJson(stdout);
   if (parsed.error) return { ok: false, errors: [parsed.error] };
@@ -187,7 +188,7 @@ export function buildReviewReport(
   if (errors.length) return { ok: false, errors };
   return {
     ok: true,
-    body: renderReviewReport(checked.data),
+    body: renderReviewReport(checked.data, opts),
     verdict: reviewVerdictOf(checked.data),
     grading: checkedGrading,
   };
