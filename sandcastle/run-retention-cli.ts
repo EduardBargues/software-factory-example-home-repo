@@ -32,14 +32,9 @@ const retention = keepRun(
   { recordedRunFolder, artifactFolder, now: () => new Date() },
 );
 
-if (retention.result === "refused") {
-  const { reason, problems } = retention.refusal;
-  console.error(`nothing kept (${reason}): ${problems.join("; ")}`);
-  process.exit(1);
-}
-if (retention.result === "failed") {
-  const { reason, error } = retention.failure;
-  console.error(`nothing kept (${reason}): ${error}`);
+if (retention.result !== "kept") {
+  const { reason, ...why } = retention.result === "refused" ? retention.refusal : retention.failure;
+  console.error(`nothing kept (${reason}): ${Object.values(why).flat().join("; ")}`);
   process.exit(1);
 }
 const counts = Object.entries(retention.redactedSecrets).map(([kind, count]) => `${count} ${kind}`);

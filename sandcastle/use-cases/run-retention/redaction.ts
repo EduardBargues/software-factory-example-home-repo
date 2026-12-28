@@ -2,7 +2,9 @@ export type SecretKind = "anthropic" | "github" | "slack" | "aws" | "jwt" | "pri
 
 export type SecretCounts = Partial<Record<SecretKind, number>>;
 
-type Redacted = { text: string; secrets: SecretCounts; leftovers: string[] };
+export type Redacted = { text: string; secrets: SecretCounts; leftovers: string[] };
+
+export const REDACTION_MARKERS = /<redacted:[a-z-]+>/g;
 
 const KEY_START = "-----BEGIN [A-Z ]*PRIVATE KEY-----";
 const KEY_END = "-----END [A-Z ]*PRIVATE KEY-----";

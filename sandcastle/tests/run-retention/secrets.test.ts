@@ -2,17 +2,23 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { GITHUB_TOKEN, assertRefused, finishedExploreRun, keyMarker, toolResult } from "./dsl.ts";
 
-const SECRETS = {
-  anthropic: "sk-ant-oat01-FAKEFAKEFAKEFAKE_fake-0000",
-  github: GITHUB_TOKEN,
-  slack: "xoxb-0000000000-FAKEfakeFAKE",
-  aws: `AKIA${"F".repeat(16)}`,
-  jwt: ["eyJFAKEFAKE", "eyJFAKEFAKE", "FAKEFAKE"].join("."),
-  "private-key": `${keyMarker("BEGIN")}\nMIIfake\n${keyMarker("END")}`,
-};
+const openSsh = (marker: string): string => marker.replace("RSA", "OPENSSH");
 
-for (const [kind, secret] of Object.entries(SECRETS)) {
-  test(`a secret in the transcript is redacted and counted: ${kind}`, (t) => {
+const SECRETS = [
+  ["anthropic", "sk-ant-oat01-FAKEFAKEFAKEFAKE_fake-0000"],
+  ["github", GITHUB_TOKEN],
+  ["github", `github_pat_${"F".repeat(22)}`],
+  ["slack", "xoxb-0000000000-FAKEfakeFAKE"],
+  ["slack", "xapp-0000000000-FAKEfakeFAKE"],
+  ["aws", `AKIA${"F".repeat(16)}`],
+  ["aws", `ASIA${"F".repeat(16)}`],
+  ["jwt", ["eyJFAKEFAKE", "eyJFAKEFAKE", "FAKEFAKE"].join(".")],
+  ["private-key", `${keyMarker("BEGIN")}\nMIIfake\n${keyMarker("END")}`],
+  ["private-key", `${openSsh(keyMarker("BEGIN"))}\nMIIfake\n${openSsh(keyMarker("END"))}`],
+] as const;
+
+for (const [kind, secret] of SECRETS) {
+  test(`a secret in the transcript is redacted and counted: ${kind} ${secret.slice(0, 15)}`, (t) => {
     const run = finishedExploreRun(t);
     run.recordTranscript(toolResult(`first\n${secret}\nlast`));
     const retention = run.keep();
@@ -69,11 +75,20 @@ test("HTML in the outcome detail means nothing is kept", (t) => {
   assertRefused(run, retention, "unsafe-outcome-detail", "HTML");
 });
 
-test("a local path in the outcome detail means nothing is kept", (t) => {
-  const run = finishedExploreRun(t);
-  const retention = run.keep({ outcomeDetail: "see /home/runner/work/x.py" });
-  assertRefused(run, retention, "unsafe-outcome-detail", "path");
-});
+for (const path of [
+  "/home/runner/x.py",
+  "/Users/ada/x.py",
+  "/private/tmp/x",
+  "/var/folders/x",
+  "~/x.py",
+  "shop/.sandcastle/worktrees/x",
+]) {
+  test(`a local path in the outcome detail means nothing is kept: ${path}`, (t) => {
+    const run = finishedExploreRun(t);
+    const retention = run.keep({ outcomeDetail: `see ${path}` });
+    assertRefused(run, retention, "unsafe-outcome-detail", "path");
+  });
+}
 
 test("a private key split over two texts of one transcript line means nothing is kept", (t) => {
   const run = finishedExploreRun(t);
@@ -95,4 +110,13 @@ test("thousands of key beginnings in one line are refused without a stall", (t) 
   const started = performance.now();
   assertRefused(run, run.keep(), "unredactable-transcript", "a private key with no end marker");
   assert.ok(performance.now() - started < 5000);
+});
+
+test("secrets in the outcome detail and all over the transcript are counted together", (t) => {
+  const run = finishedExploreRun(t);
+  run.recordTranscript(toolResult(`${GITHUB_TOKEN} ${GITHUB_TOKEN}`), toolResult(GITHUB_TOKEN));
+  const retention = run.keep({ outcomeDetail: GITHUB_TOKEN });
+  assert.ok(retention.result === "kept", JSON.stringify(retention));
+  assert.deepEqual(retention.redactedSecrets, { github: 4 });
+  assert.ok(!run.keptTranscript().includes(GITHUB_TOKEN));
 });

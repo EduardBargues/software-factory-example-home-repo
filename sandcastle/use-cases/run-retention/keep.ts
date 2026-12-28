@@ -1,7 +1,7 @@
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
-import { addCounts, redact } from "./redaction.ts";
+import { REDACTION_MARKERS, addCounts, redact } from "./redaction.ts";
 import type { SecretKind } from "./redaction.ts";
 import { cleanTranscript, usageIn } from "./transcript.ts";
 
@@ -74,9 +74,14 @@ const HTML = /<\/?[A-Za-z!][^>]*>/;
 const LOCAL_PATH =
   /(?:^|[\s`'"(])(?:\/Users\/|\/home\/|\/private\/|\/var\/folders\/|~\/)|\.sandcastle\/worktrees/;
 
+const leaksIn = (text: string): string[] => [
+  ...(HTML.test(text) ? ["HTML is not allowed"] : []),
+  ...(LOCAL_PATH.test(text) ? ["it holds a local path"] : []),
+];
+
 const positive = z.int().min(1);
 
-const runEnd = z.object({
+const validEnd = z.object({
   repo: z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/, "must be owner/name"),
   target: z.object({ kind: z.enum(["issue", "pr"]), number: positive }),
   workflowRun: z.object({ id: positive, attempt: positive }),
@@ -86,15 +91,20 @@ const runEnd = z.object({
   postedToGithub: z.boolean(),
 });
 
-const agentRecord = z.object({
+const validAgentRecord = z.object({
   task: z.enum(Object.keys(TASKS) as (keyof typeof TASKS)[]),
-  model: z.string().regex(/^[A-Za-z0-9][\w.:@[\]-]*$/, "must be a model id"),
+  model: z
+    .string()
+    .refine(
+      (model) => model && !leaksIn(model).length,
+      "must be a model id, without HTML or paths",
+    ),
   started_at: z.iso.datetime(),
   duration_ms: z.int().min(0).optional(),
   exit_code: z.int().optional(),
 });
 
-type AgentRecord = z.infer<typeof agentRecord>;
+type AgentRecord = z.infer<typeof validAgentRecord>;
 
 class NotKept extends Error {
   readonly retention: RunRetention;
@@ -134,7 +144,7 @@ function parsedAgentRecord(text: string): AgentRecord {
   } catch {
     refuseIfAny("invalid-agent-record", ["the agent's record is not valid JSON"]);
   }
-  const { data, error } = agentRecord.safeParse(record);
+  const { data, error } = validAgentRecord.safeParse(record);
   refuseIfAny("invalid-agent-record", problemsIn(error));
   return data as AgentRecord;
 }
@@ -178,22 +188,22 @@ function writeBothOrNeither(folder: string, summary: unknown, transcript: string
   }
 }
 
-const run: KeepRun = (end, { recordedRunFolder, artifactFolder, now }) => {
-  refuseIfAny("invalid-run-end", problemsIn(runEnd.safeParse(end).error));
+const keepOrThrow: KeepRun = (end, { recordedRunFolder, artifactFolder, now }) => {
+  refuseIfAny("invalid-run-end", problemsIn(validEnd.safeParse(end).error));
   const agent = parsedAgentRecord(readRecorded(recordedRunFolder, "agent.json"));
   refuseIfAny("invalid-run-end", mismatchesWith(agent.task, end));
   const recorded = readRecorded(recordedRunFolder, "transcript.jsonl");
 
-  const givenDetail = redact(end.outcomeDetail);
+  const { outcome, detail: fullDetail } = outcomeOf(agent, end);
+  const redactedDetail = redact(fullDetail);
+  const detail = redactedDetail.text.slice(0, DETAIL_LIMIT);
   refuseIfAny("unsafe-outcome-detail", [
-    ...givenDetail.leftovers,
-    ...(HTML.test(end.outcomeDetail) ? ["HTML is not allowed"] : []),
-    ...(LOCAL_PATH.test(end.outcomeDetail) ? ["it holds a local path"] : []),
+    ...redactedDetail.leftovers,
+    ...leaksIn(detail.replaceAll(REDACTION_MARKERS, "")),
   ]);
   const transcript = cleanTranscript(recorded);
   refuseIfAny("unredactable-transcript", transcript.leftovers);
 
-  const { outcome, detail } = outcomeOf(agent, { ...end, outcomeDetail: givenDetail.text });
   const summary = {
     schema_version: 1,
     task: agent.task,
@@ -204,7 +214,7 @@ const run: KeepRun = (end, { recordedRunFolder, artifactFolder, now }) => {
     started_at: agent.started_at,
     duration_ms: agent.duration_ms ?? Math.max(0, now().getTime() - Date.parse(agent.started_at)),
     outcome,
-    detail: detail.slice(0, DETAIL_LIMIT),
+    detail,
     posted: end.postedToGithub,
     ...usageIn(recorded),
   };
@@ -214,13 +224,13 @@ const run: KeepRun = (end, { recordedRunFolder, artifactFolder, now }) => {
     result: "kept",
     artifactName: `run-${agent.task}-${end.target.number}-${id}-${attempt}`,
     retentionDays: RETENTION_DAYS,
-    redactedSecrets: addCounts(givenDetail.secrets, transcript.secrets),
+    redactedSecrets: addCounts(redactedDetail.secrets, transcript.secrets),
   };
 };
 
 export const keepRun: KeepRun = (end, dependencies) => {
   try {
-    return run(end, dependencies);
+    return keepOrThrow(end, dependencies);
   } catch (error) {
     if (error instanceof NotKept) return error.retention;
     throw error;

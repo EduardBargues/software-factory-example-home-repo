@@ -13,13 +13,19 @@ const result = (usage: Record<string, unknown>, dollars: number): string =>
 
 test("the tokens and cost claude reports at the end are in the summary", (t) => {
   const run = finishedExploreRun(t);
-  run.recordTranscript(answer("m1", 4), result({ input_tokens: 3, output_tokens: 40 }, 0.01));
+  const final = {
+    input_tokens: 3,
+    output_tokens: 40,
+    cache_read_input_tokens: 5,
+    cache_creation_input_tokens: 7,
+  };
+  run.recordTranscript(answer("m1", 4), result({ input_tokens: 1 }, 0.5), result(final, 0.01));
   assert.equal(run.keep().result, "kept");
   assert.deepEqual(run.keptSummary().tokens, {
     input: 3,
     output: 40,
-    cache_read: 0,
-    cache_creation: 0,
+    cache_read: 5,
+    cache_creation: 7,
   });
   assert.equal(run.keptSummary().cost_usd, 0.01);
 });
@@ -38,10 +44,14 @@ test("without a final report, each message's tokens count once", (t) => {
 });
 
 for (const [figure, transcript] of [
-  ["token count", result({ input_tokens: -3, output_tokens: 40 }, 0.01)],
-  ["cost", result({ input_tokens: 3, output_tokens: 40 }, -1)],
+  ["negative token count", result({ input_tokens: -3 }, 0.01)],
+  ["fractional token count", result({ cache_read_input_tokens: 1.5 }, 0.01)],
+  ["token count sent as text", result({ output_tokens: "40" }, 0.01)],
+  ["token count in one message", [answer("m1", 4), answer("m2", -1)].join("\n")],
+  ["negative cost", result({ input_tokens: 3 }, -1)],
+  ["endless cost", result({ input_tokens: 3 }, 1).replace(":1,", ":1e999,")],
 ] as const) {
-  test(`an invalid ${figure} leaves out tokens and cost, and the run is kept`, (t) => {
+  test(`an invalid figure (${figure}) leaves out tokens and cost, and the run is kept`, (t) => {
     const run = finishedExploreRun(t);
     run.recordTranscript(transcript);
     assert.equal(run.keep().result, "kept");
@@ -63,7 +73,11 @@ test("the second copy of a tool result and thinking signatures are dropped", (t)
   const thinking = { type: "thinking", thinking: "", signature: "EqQBCkYIBxgCKkB" };
   const text = { type: "text", text: "Done" };
   run.recordTranscript(
-    JSON.stringify({ ...JSON.parse(kept), tool_use_result: { content: "file body" } }),
+    JSON.stringify({
+      ...JSON.parse(kept),
+      tool_use_result: { content: "file body" },
+      toolUseResult: {},
+    }),
     JSON.stringify({ type: "assistant", message: { content: [thinking, text] } }),
   );
   assert.equal(run.keep().result, "kept");

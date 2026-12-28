@@ -1,13 +1,11 @@
 import { addCounts, redact } from "./redaction.ts";
-import type { SecretCounts } from "./redaction.ts";
+import type { Redacted } from "./redaction.ts";
 
 type Tokens = { input: number; output: number; cache_read: number; cache_creation: number };
 
 export type Usage = { tokens?: Tokens; cost_usd?: number };
 
 type Fields = Record<string, unknown>;
-
-export type CleanTranscript = { text: string; secrets: SecretCounts; leftovers: string[] };
 
 const isObject = (value: unknown): value is Fields =>
   value !== null && typeof value === "object" && !Array.isArray(value);
@@ -24,7 +22,7 @@ function entryIn(line: string): Fields | undefined {
 function trimmed(line: string): string {
   const entry = entryIn(line);
   if (!entry) return line;
-  const { tool_use_result: _secondCopy, ...rest } = entry;
+  const { tool_use_result: _streamCopy, toolUseResult: _sessionCopy, ...rest } = entry;
   const { message } = rest;
   if (!isObject(message) || !Array.isArray(message.content)) return JSON.stringify(rest);
   const content = message.content.map((block: unknown) => {
@@ -35,7 +33,7 @@ function trimmed(line: string): string {
   return JSON.stringify({ ...rest, message: { ...message, content } });
 }
 
-export function cleanTranscript(transcript: string): CleanTranscript {
+export function cleanTranscript(transcript: string): Redacted {
   const lines = transcript.split("\n").map((line) => redact(trimmed(line)));
   return {
     text: lines.map(({ text }) => text).join("\n"),
@@ -55,9 +53,9 @@ function tokensOf(usages: readonly Fields[]): Tokens {
   };
 }
 
-const isTokenCount = (value: unknown): boolean => Number.isInteger(value) && Number(value) >= 0;
+const isTokenCount = (value: unknown): boolean => Number.isSafeInteger(value) && Number(value) >= 0;
 
-const isCost = (value: unknown): value is number => typeof value === "number" && value >= 0;
+const isCost = (value: unknown): value is number => Number.isFinite(value) && Number(value) >= 0;
 
 const hasValidCounts = (usage: Fields): boolean =>
   [

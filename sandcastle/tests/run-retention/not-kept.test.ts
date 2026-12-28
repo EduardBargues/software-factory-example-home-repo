@@ -45,8 +45,23 @@ test("an agent record that is not JSON is refused", (t) => {
 
 test("an agent record with invalid fields is refused, naming each one", (t) => {
   const run = finishedExploreRun(t);
-  run.recordAgent({ task: "deploy", model: "" });
-  assertRefused(run, run.keep(), "invalid-agent-record", "task", "model");
+  run.recordAgent({
+    task: "deploy",
+    model: "",
+    started_at: "yesterday",
+    duration_ms: -1,
+    exit_code: "0",
+  });
+  assertRefused(
+    run,
+    run.keep(),
+    "invalid-agent-record",
+    "task",
+    "model",
+    "started_at",
+    "duration_ms",
+    "exit_code",
+  );
 });
 
 for (const fileName of ["agent.json", "transcript.jsonl"]) {
@@ -70,4 +85,22 @@ test("a run that can only be written in part is not kept", (t) => {
   assert.equal(retention.failure.reason, "unwritable-artifact");
   assert.match(retention.failure.error, /EISDIR/);
   assert.ok(!readdirSync(run.artifactFolder).includes("run-summary.json"));
+});
+
+test("a model that holds HTML or a local path is refused", (t) => {
+  for (const model of ["<b>claude</b>", "/home/runner/claude"]) {
+    const run = finishedExploreRun(t);
+    run.recordAgent({ model });
+    assertRefused(run, run.keep(), "invalid-agent-record", "model");
+  }
+});
+
+test("a recorded transcript that is there but can't be read is not kept", (t) => {
+  const run = finishedExploreRun(t);
+  rmSync(join(run.recordedRunFolder, "transcript.jsonl"));
+  mkdirSync(join(run.recordedRunFolder, "transcript.jsonl"));
+  const retention = run.keep();
+  assert.ok(retention.result === "failed", JSON.stringify(retention));
+  assert.equal(retention.failure.reason, "unreadable-recorded-run");
+  assert.deepEqual(readdirSync(run.artifactFolder), []);
 });
