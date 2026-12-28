@@ -1,8 +1,14 @@
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { renderSweepPrBody, sweepJsonSchema } from "./interface.ts";
+import type { SweepRendering } from "./interface.ts";
 
 const USAGE = "usage: sweep-report-cli.ts schema | render <swept-path> <base-sha> <report-file>";
+
+function problemsOf(rendering: Exclude<SweepRendering, { result: "rendered" }>): readonly string[] {
+  if (rendering.result === "invalid") return rendering.reportErrors;
+  return [rendering.result === "refused" ? rendering.reason : rendering.gitError];
+}
 
 const [command, ...args] = process.argv.slice(2);
 
@@ -17,9 +23,8 @@ if (command === "schema") {
   if (rendering.result === "rendered") {
     process.stdout.write(`${rendering.prBody}\n`);
   } else {
-    const { result, ...why } = rendering;
-    console.error(`no PR body for the sweep of ${sweptFile}: ${result}`);
-    for (const line of Object.values(why).flat()) console.error(`  - ${line}`);
+    console.error(`no PR body for the sweep of ${sweptFile}: ${rendering.result}`);
+    for (const problem of problemsOf(rendering)) console.error(`  - ${problem}`);
     process.exitCode = 1;
   }
 } else {
