@@ -127,6 +127,8 @@ Parked with the Terraform child ([ADR-0013](../adr/0013-terraform-child-parked.m
 Add a one-line pointer to the new repo in this home repo's [`CLAUDE.md`](../../CLAUDE.md),
 and add it to [`GLOSSARY-MAP.md`](../../GLOSSARY-MAP.md) if it has its own vocabulary.
 
+Add it to [`site/child-repos.ts`](../../site/child-repos.ts), so the ticket records page shows it. The page only reads public repos.
+
 ## 7. Smoke test
 
 Open one trivial issue ("add a line to the README") and confirm it auto-chains

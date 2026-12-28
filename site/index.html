@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'"
+    >
+    <title>Ticket records</title>
+    <link rel="stylesheet" href="style.css">
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <header>
+      <h1>Ticket records</h1>
+      <form id="range">
+        <label>Repo <select id="repo"></select></label>
+        <label>Last <input id="last" type="number" min="1" step="1" value="30" required> tickets</label>
+        <button id="all" type="button">All tickets</button>
+      </form>
+    </header>
+    <main>
+      <ul id="notices"></ul>
+      <p id="summary" role="status">Loading the ticket records…</p>
+      <div id="numbers"></div>
+      <div id="tickets"></div>
+    </main>
+    <noscript>This page needs JavaScript to load the ticket records.</noscript>
+  </body>
+</html>

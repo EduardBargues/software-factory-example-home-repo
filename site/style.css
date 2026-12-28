@@ -1,0 +1,215 @@
+:root {
+  color-scheme: light dark;
+  --ink: light-dark(#1c2127, #e8eaed);
+  --muted: light-dark(#5b6470, #a0a8b3);
+  --line: light-dark(#d9dde2, #363c44);
+  --page: light-dark(#f6f7f9, #14171a);
+  --card: light-dark(#ffffff, #1d2125);
+  --series-0: light-dark(#1f6fc9, #5fa5f0);
+  --series-1: light-dark(#c2570c, #f08c46);
+  --series-2: light-dark(#0f8062, #3fbf98);
+  --series-3: light-dark(#8a4bb8, #bf8ae6);
+  --series-4: light-dark(#a67600, #dcb13c);
+  --series-5: light-dark(#c23a6b, #f07fa5);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0 auto;
+  max-width: 76rem;
+  padding: 1.5rem 1rem 3rem;
+  background: var(--page);
+  color: var(--ink);
+  font: 1rem/1.45 system-ui, sans-serif;
+}
+
+header,
+form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+}
+
+header {
+  justify-content: space-between;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+h2 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+select,
+input,
+button {
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--card);
+  color: inherit;
+  font: inherit;
+}
+
+input {
+  width: 5rem;
+}
+
+select {
+  max-width: 100%;
+}
+
+a {
+  color: var(--series-0);
+}
+
+#notices {
+  padding: 0;
+  list-style: none;
+}
+
+#notices li {
+  margin-bottom: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+#summary,
+.unit,
+.legend {
+  color: var(--muted);
+}
+
+#numbers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(21rem, 100%), 1fr));
+  gap: 1rem;
+}
+
+.number {
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+}
+
+.figure {
+  margin: 0.25rem 0 0;
+  font-size: 1.75rem;
+  font-weight: 600;
+}
+
+.unit {
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.legend {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+}
+
+.legend .swatch {
+  display: inline-block;
+  width: 0.65rem;
+  height: 0.65rem;
+  margin-right: 0.4rem;
+  border-radius: 50%;
+  background: var(--series);
+}
+
+svg {
+  display: block;
+  width: 100%;
+  margin-top: 0.75rem;
+}
+
+svg text {
+  fill: var(--muted);
+  font-size: 11px;
+}
+
+svg .grid {
+  stroke: var(--line);
+}
+
+svg polyline {
+  fill: none;
+  stroke: var(--series);
+  stroke-width: 2;
+}
+
+svg circle {
+  fill: var(--series);
+  stroke: var(--series);
+  stroke-width: 1.5;
+}
+
+svg circle.closed {
+  fill: var(--card);
+}
+
+.series-0 {
+  --series: var(--series-0);
+}
+
+.series-1 {
+  --series: var(--series-1);
+}
+
+.series-2 {
+  --series: var(--series-2);
+}
+
+.series-3 {
+  --series: var(--series-3);
+}
+
+.series-4 {
+  --series: var(--series-4);
+}
+
+.series-5 {
+  --series: var(--series-5);
+}
+
+#tickets {
+  margin-top: 1.5rem;
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+th,
+td {
+  padding: 0.45rem 0.75rem;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  white-space: nowrap;
+}
+
+th {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+th.text,
+td.text {
+  text-align: left;
+}
