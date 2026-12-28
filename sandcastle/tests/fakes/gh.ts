@@ -18,7 +18,7 @@ kept="$here/runs/$5/$3/$7"
 for failure in "$here"/failures/*; do
   [ -d "$failure" ] || break
   mkdir -p "$9" && cp "$failure"/partial/* "$9" 2>/dev/null
-  cat "$failure/message" >&2
+  echo "error downloading $7: $(cat "$failure/message")" >&2
   rm -r "$failure"
   exit 1
 done
@@ -29,7 +29,7 @@ fi
 mkdir -p "$9"
 for file in "$kept"/*; do
   if [ -e "$9/$(basename "$file")" ]; then
-    echo "error extracting zip archive: openat $(basename "$file"): file exists" >&2
+    echo "error downloading $7: error extracting zip archive: openat $(basename "$file"): file exists" >&2
     exit 1
   fi
   cp "$file" "$9"
@@ -50,7 +50,7 @@ export function fakeGh(t: TestContext, repo: string): FakeGh {
     failNext(message, writes) {
       const folder = join(bin, "failures", String(++failures));
       mkdirSync(join(folder, "partial"), { recursive: true });
-      writeFileSync(join(folder, "message"), `${message}\n`);
+      writeFileSync(join(folder, "message"), message);
       if (writes) writeFileSync(join(folder, "partial", writes), "half a file");
     },
     keep({ id, artifact, files }) {

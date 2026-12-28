@@ -335,6 +335,19 @@ test("a kept run is staged whole when its first download fails half way", async 
   assert.equal(files?.["runs/run-explore-7-501-1/run-summary.json"], "{}");
 });
 
+for (const message of [
+  "HTTP 500: Internal Server Error",
+  "error connecting to api.github.com",
+  'Get "https://api.github.com/repos/acme/shop/actions/artifacts/5010/zip": EOF',
+]) {
+  test(`a kept run is staged when its first download fails with ${message}`, async (t) => {
+    const { staging } = await stage(t, (cycle) => {
+      cycle.downloadFailures = [{ message }];
+    });
+    assert.equal(staging.kind, "staged");
+  });
+}
+
 test("staging stops when a kept run can't be downloaded, naming it", async (t) => {
   const staged = await stage(t, (cycle) => {
     cycle.downloadFailures = [{ message: "HTTP 403: Forbidden" }];

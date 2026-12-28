@@ -1,9 +1,9 @@
 import { execFileSync } from "node:child_process";
 
 const NOT_SENT_RE =
-  /TLS handshake timeout|dial tcp|no such host|connection refused|network is unreachable|could not resolve host/i;
+  /TLS handshake timeout|error connecting to|dial tcp|no such host|connection refused|network is unreachable|could not resolve host/i;
 const MAYBE_SENT_RE =
-  /HTTP 50[234]|i\/o timeout|connection reset|unexpected EOF|timeout awaiting response headers|context deadline exceeded/i;
+  /HTTP 5\d\d|\bEOF\b|i\/o timeout|connection reset|timeout awaiting response headers|context deadline exceeded/i;
 
 export const DEFAULT_DELAYS_MS = [2000, 5000, 10000];
 
