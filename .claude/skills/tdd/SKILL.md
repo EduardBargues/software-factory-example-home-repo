@@ -25,7 +25,7 @@ A test drives a module through its **interface**: everything a caller must know 
 
 **Test only through agreed interfaces.** Before writing any test, write down the interfaces under test and confirm them with the user. In an unattended run (the factory), take them from the ticket and the repo's existing tests instead: writing them down is the agreement. You can't test everything, so agreeing them up front is how testing effort lands on the critical paths and complex logic instead of every edge case.
 
-- **The work creates or changes a module's interface, and no scenario list is agreed for it:** call the Skill tool with "codebase-design" and follow its DESIGN-AN-INTERFACE.md. It ends with the types and the scenarios.
+- **The work creates or changes a module's interface, and no scenario list is agreed for it:** call the Skill tool with "codebase-design" and follow its DESIGN-AN-INTERFACE.md. It ends with an approved design.
 - **Only the module's shape is in question** (how deep it is, where the seam belongs, what the interface should expose): call the Skill tool with "codebase-design" and consult its vocabulary.
 
 **An approved "when / feedback" table** is the list of tests to write, one per row. Take one row at a time: write its test, see it fail for the reason you expect, then write the code that passes it. When building shows a row is wrong or missing, the approval no longer covers it: ask again. In an older design the rows are tests already marked as expected to fail; remove one marker at a time.

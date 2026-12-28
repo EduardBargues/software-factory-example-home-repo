@@ -71,7 +71,7 @@ A PR moves **draft → in review → merged by the factory**, **ready for human 
 - **No-op** — a standard line you can delete with no change to agent output. Cut it.
 - **Sediment** — stale, duplicate, or contradictory standards. Prune them.
 - **Trust ladder** — removing human gates one at a time as `/retro` shows the agent reliably handles a hand-off.
-- **Two-way door / one-way door** — a reversible vs hard-to-reverse change; drives blast-radius and auto-merge eligibility. Creating or changing a **deep module**'s **interface** is a one-way door. A human approves a one-way door before it is built, from its types and scenarios, not from the PR (ADR-0025).
+- **Two-way door / one-way door** — a reversible vs hard-to-reverse change; drives blast-radius and auto-merge eligibility. Creating or changing a **deep module**'s **interface** is a one-way door. A human approves a one-way door before it is built, from its design, not from the PR (ADR-0025).
 
 ## Feedback loop
 

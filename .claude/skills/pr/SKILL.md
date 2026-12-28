@@ -180,7 +180,7 @@ Give one reason per surviving mutant left; survivors that share one can share a 
 
 Describe whether it's a one-way or two-way door. You can walk back through two-way doors, but not one-way doors. A PR that is cheap to roll back is lower risk. A change is a one-way door when it does any of these:
 
-- creates or changes a **deep module**'s **interface**, because later code builds on it; its Summary shows the types and the "when / feedback" table
+- creates or changes a **deep module**'s **interface**, because later code builds on it; its Summary shows the types, the field table (the `codebase-design` skill's DESIGN-AN-INTERFACE.md, "Name and explain every field") and the "when / feedback" table
 - breaks a consumer outside the repo
 - is hard to reverse in another way, such as data or destructive actions
 

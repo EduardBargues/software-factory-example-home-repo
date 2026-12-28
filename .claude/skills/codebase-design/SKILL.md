@@ -7,7 +7,7 @@ description: Design deep modules, from shared vocabulary to an agreed interface.
 
 Design **deep modules**: a lot of behaviour behind a small interface, placed at a clean seam, testable through that interface. Use this language and these principles wherever code is being designed or restructured. The aim is leverage for callers, locality for maintainers, and testability for everyone.
 
-**When a module's interface is being created or changed**, follow [DESIGN-AN-INTERFACE.md](DESIGN-AN-INTERFACE.md): inputs, dependencies, scenarios and output, ending in a human's approval. Otherwise this page is a reference to consult.
+**When a module's interface is being created or changed**, follow [DESIGN-AN-INTERFACE.md](DESIGN-AN-INTERFACE.md): inputs, dependencies, scenarios, output and field names, ending in a human's approval. Otherwise this page is a reference to consult.
 
 ## Glossary
 
@@ -113,6 +113,6 @@ Good interfaces make testing natural:
 
 ## Going deeper
 
-- **Agreeing an interface before building it**, see [DESIGN-AN-INTERFACE.md](DESIGN-AN-INTERFACE.md): what it does, inputs, dependencies, scenarios, output, approval.
+- **Agreeing an interface before building it**, see [DESIGN-AN-INTERFACE.md](DESIGN-AN-INTERFACE.md): what it does, inputs, dependencies, scenarios, output, field names, approval.
 - **Deepening a cluster given its dependencies**, see [DEEPENING.md](DEEPENING.md): dependency categories, seam discipline, and replacing old tests.
 - **Exploring alternative interfaces**, see [DESIGN-IT-TWICE.md](DESIGN-IT-TWICE.md): spin up parallel sub-agents to design the interface several radically different ways, then compare on depth, locality, and seam placement.
