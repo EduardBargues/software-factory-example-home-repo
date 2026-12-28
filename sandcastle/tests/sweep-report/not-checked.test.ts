@@ -17,7 +17,13 @@ test("a base commit the branch doesn't come from is refused", async (t) => {
 });
 
 test("a base without a readable comment baseline is refused", async (t) => {
-  for (const baseline of [null, "{", "[]", JSON.stringify({ files: { [SWEPT]: "4" } })]) {
+  for (const baseline of [
+    null,
+    "{",
+    "[]",
+    JSON.stringify({ files: { [SWEPT]: "4" } }),
+    JSON.stringify({ files: { [SWEPT]: -4 } }),
+  ]) {
     assert.deepEqual(await aSweptBranch(t, { baseline }).render(report()), {
       result: "refused",
       reason: "baseline-unreadable",
@@ -33,6 +39,14 @@ test("a file the base's baseline doesn't list is refused", async (t) => {
       reason: "file-not-in-baseline",
     });
   }
+});
+
+test("a file the base's baseline allows no comments is refused", async (t) => {
+  const baseline = JSON.stringify({ files: { [SWEPT]: 0 } });
+  assert.deepEqual(await aSweptBranch(t, { baseline }).render(report()), {
+    result: "refused",
+    reason: "file-not-in-baseline",
+  });
 });
 
 test("a branch that left the swept file as it was is refused", async (t) => {

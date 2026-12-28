@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { TestContext } from "node:test";
 import { renderSweepPrBody } from "../../interface.ts";
@@ -11,7 +11,7 @@ for (const name of Object.keys(process.env)) {
 }
 
 export const SWEPT = "scripts/deploy.sh";
-export const HOME = homedir();
+export const HOME = "/root";
 
 const BEFORE = `#!/usr/bin/env bash
 # Deploys the app.
@@ -74,7 +74,7 @@ export type SweptBranch = {
   commitOutsideTheBranch: () => string;
   render: (
     report: object | string,
-    asked?: { baseCommit?: string; sweptFile?: string },
+    asked?: { baseCommit?: string; sweptFile?: string; homeFolder?: string },
   ) => Promise<SweepRendering>;
 };
 
@@ -101,7 +101,8 @@ export function aSweptBranch(t: TestContext, sweep: Sweep = {}): SweptBranch {
   git("config", "commit.gpgsign", "false");
   const allowed: Files = baseline === null ? {} : { ".comment-baseline.json": baseline };
   const baseCommit = commit({ [sweptFile]: BEFORE, ...allowed, ...before });
-  commit(after);
+  const lowered: Files = baseline === null ? {} : { ".comment-baseline.json": '{"files": {}}' };
+  commit({ ...lowered, ...after });
   return {
     checkoutFolder,
     baseCommit,
@@ -118,7 +119,7 @@ export function aSweptBranch(t: TestContext, sweep: Sweep = {}): SweptBranch {
           sweptFile: asked.sweptFile ?? sweptFile,
           baseCommit: asked.baseCommit ?? baseCommit,
         },
-        { checkoutFolder, homeFolder: HOME },
+        { checkoutFolder, homeFolder: asked.homeFolder ?? HOME },
       ),
   };
 }

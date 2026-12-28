@@ -60,8 +60,7 @@ async function render(
   if ("errors" in checked) return { result: "invalid", reportErrors: checked.errors };
   const missingAdrs: string[] = [];
   for (const { field, adr } of adrsNamedIn(checked.report)) {
-    const isInFolder = adr.startsWith(`${ADR_FOLDER}/`) && adr.endsWith(".md");
-    if (isInFolder && (await fileAt(checkoutFolder, "HEAD", adr)) !== null) continue;
+    if ((await fileAt(checkoutFolder, "HEAD", adr)) !== null) continue;
     missingAdrs.push(`${field}: the branch has no ADR ${adr}`);
   }
   if (missingAdrs.length > 0) return { result: "invalid", reportErrors: missingAdrs };

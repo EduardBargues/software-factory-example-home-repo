@@ -7,24 +7,34 @@ export class GitError extends Error {}
 
 const run = promisify(execFile);
 
-const NOT_FOUND = 1;
+const NO = 1;
+const HUNK = /^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@/;
 const MAX_OUTPUT_BYTES = 16 * 1024 * 1024;
 
-async function git(checkoutFolder: string, args: string[]): Promise<string | null> {
+async function git(checkoutFolder: string, args: string[]): Promise<string> {
   try {
     const options = { cwd: checkoutFolder, maxBuffer: MAX_OUTPUT_BYTES };
     return (await run("git", args, options)).stdout;
   } catch (error) {
     if (!(error instanceof Error)) throw error;
-    if ("code" in error && error.code === NOT_FOUND) return null;
     const stderr = "stderr" in error ? String(error.stderr).trim() : "";
     throw new GitError(stderr || error.message, { cause: error });
   }
 }
 
+async function gitOrNo(checkoutFolder: string, args: string[]): Promise<string | null> {
+  try {
+    return await git(checkoutFolder, args);
+  } catch (error) {
+    const cause = error instanceof GitError ? error.cause : undefined;
+    if (cause instanceof Error && "code" in cause && cause.code === NO) return null;
+    throw error;
+  }
+}
+
 const objectAt = async (checkoutFolder: string, revision: string): Promise<string | null> => {
   const args = ["rev-parse", "--verify", "--quiet", "--end-of-options", revision];
-  return (await git(checkoutFolder, args))?.trim() ?? null;
+  return (await gitOrNo(checkoutFolder, args))?.trim() ?? null;
 };
 
 export async function ancestorOfHead(
@@ -33,7 +43,7 @@ export async function ancestorOfHead(
 ): Promise<string | null> {
   const found = await objectAt(checkoutFolder, `${commit}^{commit}`);
   if (found === null) return null;
-  const isAncestor = await git(checkoutFolder, ["merge-base", "--is-ancestor", found, "HEAD"]);
+  const isAncestor = await gitOrNo(checkoutFolder, ["merge-base", "--is-ancestor", found, "HEAD"]);
   return isAncestor === null ? null : found;
 }
 
@@ -51,13 +61,15 @@ export async function linesChangedSince(
   commit: string,
   path: string,
 ): Promise<ChangedLines> {
-  const settings = ["--numstat", "--text", "--no-ext-diff", "--no-textconv", "--no-renames"];
+  const settings = ["--unified=0", "--inter-hunk-context=0", "--text", "--no-color"];
+  const plain = [...settings, "--no-ext-diff", "--no-textconv"];
   const pathspec = `:(top,literal)${path}`;
-  const numstat = await git(checkoutFolder, ["diff", ...settings, commit, "HEAD", "--", pathspec]);
-  const files = (numstat ?? "").split("\n").filter(Boolean);
-  return files.reduce(
-    (total, file) => {
-      const [added, deleted] = file.split("\t");
+  const patch = await git(checkoutFolder, ["diff", ...plain, commit, "HEAD", "--", pathspec]);
+  return patch.split("\n").reduce(
+    (total, line) => {
+      const hunk = HUNK.exec(line);
+      if (!hunk) return total;
+      const [, deleted = "1", added = "1"] = hunk;
       return { deleted: total.deleted + Number(deleted), added: total.added + Number(added) };
     },
     { deleted: 0, added: 0 },

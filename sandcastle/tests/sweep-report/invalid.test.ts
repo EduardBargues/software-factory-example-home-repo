@@ -10,7 +10,11 @@ async function errorsOf(t: TestContext, written: object | string): Promise<reado
 }
 
 test("an answer that isn't only the report is invalid", async (t) => {
-  for (const answer of ["", `I committed the sweep.\n${JSON.stringify(report())}`]) {
+  for (const answer of [
+    "",
+    `I committed the sweep.\n${JSON.stringify(report())}`,
+    `\`\`\`json\n${JSON.stringify(report())}\n\`\`\``,
+  ]) {
     const errors = await errorsOf(t, answer);
     assert.equal(errors.length, 1);
     assert.match(errors[0] ?? "", /^the agent output is not valid JSON/);
@@ -35,27 +39,55 @@ test("every missing or malformed field is named", async (t) => {
   );
 });
 
+test("a value outside what the schema allows is named", async (t) => {
+  const merge_danger = { door: "maybe", blast_radius: "none", note: "x".repeat(301) };
+  const comments = [
+    { ...tautology, location: SWEPT },
+    { ...rationale, comment: " " },
+    { ...excuse, issue: { ...excuse.issue, number: 0 } },
+  ];
+  const lines_shed = { deleted: 4, added: 0, adr_added: 0 };
+  const errors = await errorsOf(t, report({ merge_danger, comments, lines_shed }));
+  assert.deepEqual(
+    errors.map((error) => error.split(": ")[0]),
+    [
+      "merge_danger.door",
+      "merge_danger.note",
+      "comments[0].location",
+      "comments[1].comment",
+      "comments[2].issue.number",
+      "(report)",
+    ],
+  );
+});
+
 test("a comment outside the swept file is invalid", async (t) => {
-  const comments = [{ ...tautology, location: "other.sh:2" }, rationale, excuse];
+  const comments = [{ ...tautology, location: `old/${SWEPT}:2` }, rationale, excuse];
   assert.deepEqual(await errorsOf(t, report({ comments })), [
-    `comments[0].location: other.sh:2 is not in the swept file ${SWEPT}`,
+    `comments[0].location: old/${SWEPT}:2 is not in the swept file ${SWEPT}`,
   ]);
 });
 
 test("a backwards or overlapping line range is invalid", async (t) => {
-  const backwards = [{ ...tautology, location: `${SWEPT}:2-1` }, rationale, excuse];
-  assert.deepEqual(await errorsOf(t, report({ comments: backwards })), [
-    "comments[0].location: a line range must start at 1 or later and not end before it starts",
-  ]);
-  const overlapping = [{ ...tautology, location: `${SWEPT}:2-3` }, rationale, excuse];
+  for (const lines of ["2-1", "0"]) {
+    const comments = [{ ...tautology, location: `${SWEPT}:${lines}` }, rationale, excuse];
+    assert.deepEqual(await errorsOf(t, report({ comments })), [
+      "comments[0].location: a line range must start at 1 or later and not end before it starts",
+    ]);
+  }
+  const overlapping = [excuse, rationale, { ...tautology, location: `${SWEPT}:2-3` }];
   assert.deepEqual(await errorsOf(t, report({ comments: overlapping })), [
-    "comments[1].location: overlaps comments[0]: every inventory line belongs to exactly one comment",
+    "comments[1].location: overlaps comments[2]: every inventory line belongs to exactly one comment",
   ]);
 });
 
-test("a report that leaves out a comment is invalid", async (t) => {
+test("a report that covers too few or too many lines is invalid", async (t) => {
   assert.deepEqual(await errorsOf(t, report({ comments: [tautology, rationale] })), [
     `comments: cover 3 lines, but the base baseline lists 4 comment lines in ${SWEPT}`,
+  ]);
+  const comments = [tautology, rationale, { ...excuse, location: `${SWEPT}:6-7` }];
+  assert.deepEqual(await errorsOf(t, report({ comments })), [
+    `comments: cover 5 lines, but the base baseline lists 4 comment lines in ${SWEPT}`,
   ]);
 });
 
@@ -67,6 +99,22 @@ test("a local path or HTML in the agent's own words is invalid", async (t) => {
     "evidence.after: contains a local/absolute path",
     "merge_danger.note: HTML/tags are not allowed",
   ]);
+});
+
+test("every kind of local path is caught, in every field", async (t) => {
+  const branch = aSweptBranch(t);
+  const paths = ["/Users/ada/x", "/home/ada/x", "/private/x", "/var/folders/x"];
+  const more = [".sandcastle/worktrees/x", `at:${branch.checkoutFolder}/x`, `at:${HOME}/x`];
+  for (const title of [...paths, ...more]) {
+    const comments = [tautology, rationale, { ...excuse, issue: { ...excuse.issue, title } }];
+    assert.deepEqual(await branch.render(report({ summary: title, comments })), {
+      result: "invalid",
+      reportErrors: [
+        "summary: contains a local/absolute path",
+        "comments[2].issue.title: contains a local/absolute path",
+      ],
+    });
+  }
 });
 
 test("one issue described in two ways is invalid", async (t) => {
@@ -81,10 +129,20 @@ test("one issue described in two ways is invalid", async (t) => {
 });
 
 test("a Rationale moved to an ADR the branch doesn't have is invalid", async (t) => {
-  for (const ref of ["docs/adr/0002-missing.md", SWEPT]) {
-    const comments = [tautology, { ...rationale, destination: { kind: "adr", ref } }, excuse];
-    assert.deepEqual(await errorsOf(t, report({ comments })), [
-      `comments[1].destination.ref: the branch has no ADR ${ref}`,
-    ]);
+  const movedTo = (ref: string) => ({ ...rationale, destination: { kind: "adr", ref } });
+  const [first, second] = ["docs/adr/0002-missing.md", "docs/adr/0003-missing.md"];
+  const missing = [movedTo(first), { ...movedTo(second), location: `${SWEPT}:2` }, excuse];
+  assert.deepEqual(await errorsOf(t, report({ comments: missing })), [
+    `comments[0].destination.ref: the branch has no ADR ${first}`,
+    `comments[1].destination.ref: the branch has no ADR ${second}`,
+  ]);
+  for (const ref of ["docs/guide.md", "docs/adr/notes.txt", "docs/adr/../guide.md"]) {
+    const branch = aSweptBranch(t, { before: { "docs/guide.md": "x", "docs/adr/notes.txt": "x" } });
+    assert.deepEqual(await branch.render(report({ comments: [tautology, movedTo(ref), excuse] })), {
+      result: "invalid",
+      reportErrors: [
+        "comments[1].destination.ref: must be an ADR file like docs/adr/0001-one-decision.md",
+      ],
+    });
   }
 });

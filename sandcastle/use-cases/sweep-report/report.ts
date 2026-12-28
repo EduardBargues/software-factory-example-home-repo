@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 const LOCATION = /^(.+):(\d+)(?:-(\d+))?$/;
-const REPO_PATH = /^(?!\/)(?!~)(?!.*(?:^|\/)\.\.(?:\/|$))[A-Za-z0-9_.\-/]+(?::\d+(?:-\d+)?)?$/;
+const ADR_FILE = /^docs\/adr\/(?!.*\.\.\/)[A-Za-z0-9_.\-/]+\.md$/;
 const LOCAL_PATH =
   /(?:^|[\s`'"(])(?:\/Users\/|\/home\/|\/private\/|\/var\/folders\/|~\/)|\.sandcastle\/worktrees/;
 const HTML = /<\/?[A-Za-z!][^>]*>/;
@@ -11,9 +11,9 @@ const LINE = "One plain line: no markdown headings, no HTML, no absolute or ~ pa
 const text = (max: number, description: string) =>
   z.string().max(max).regex(/\S/, "required non-empty string").describe(`${description} ${LINE}`);
 
-const repoPath = z
+const adrFile = z
   .string()
-  .regex(REPO_PATH, "must be repo-relative like src/x.py or src/x.py:10-20");
+  .regex(ADR_FILE, "must be an ADR file like docs/adr/0001-one-decision.md");
 
 const verbatim = (max: number, description: string) =>
   z
@@ -35,7 +35,7 @@ const destination = z
   .discriminatedUnion("kind", [
     z.strictObject({
       kind: z.literal("adr"),
-      ref: repoPath.describe("The ADR file drafted in this PR or already recording it."),
+      ref: adrFile.describe("The ADR file drafted in this PR or already recording it."),
     }),
     z.strictObject({
       kind: z.literal("code"),
@@ -175,7 +175,8 @@ function inventoryErrors(
 
 function leakErrors(value: unknown, localFolders: readonly string[], field = ""): string[] {
   if (typeof value === "string") {
-    const isLocal = LOCAL_PATH.test(value) || localFolders.some((folder) => value.includes(folder));
+    const isLocal =
+      LOCAL_PATH.test(value) || localFolders.some((folder) => folder && value.includes(folder));
     return [
       ...(HTML.test(value) ? [`${field}: HTML/tags are not allowed`] : []),
       ...(isLocal ? [`${field}: contains a local/absolute path`] : []),
