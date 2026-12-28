@@ -133,7 +133,9 @@ When the change touches a check, a merge or a comment, add a small flowchart of 
 
 The terminal shows Mermaid as source, so draw the diagrams in a copy of [map-template.html](map-template.html), outside the repo. Take every name from the code or the workflow file. Render the page, look at it, and open it once every diagram draws without an error. In the reply, put the why in one or two sentences, a plain-text version of the flowchart, one line each on where the code lives, who calls the interface and what triggers it, then the decision and the question.
 
-Done when the page is open, and the reply alone tells the user why the change is worth making, where the interface lives, who calls it and what a yes covers.
+After a yes, record the design in the ticket's body, when there is a ticket: the heading `## Approved design: <name of the one-way door>`, a line saying who approved it and when, then what the yes covers. Explore passes a one-way door only on that record.
+
+Done when the page is open, and the reply alone tells the user why the change is worth making, where the interface lives, who calls it and what a yes covers. After a yes, done when the ticket holds the record.
 
 ### guidance
 
