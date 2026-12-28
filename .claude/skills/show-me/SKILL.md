@@ -127,7 +127,7 @@ The user knows neither the ticket's reason nor where the pieces live. Orient the
 1. **Why**: the problem in plain words, what this change contributes to solving it, and what it leaves to other tickets.
 2. **What changes**: a Mermaid flowchart of the path the change sits on, about seven boxes, so the new piece stands out. Name each box by what it does for the user; keep files, repos and layers for the text. Colour means one thing only: exists today, new, or comes later. Say what data really is and where it is kept ("a file attached to the CI run, kept 30 days"), in a plain box: a cylinder claims a database.
 3. **The interaction**: a Mermaid sequence diagram of the main path, from the person or event that starts it, through the consumer and the interface, to the dependencies.
-4. **The decision**: exactly what a yes covers. For an interface, its types, its field table (the `codebase-design` skill's DESIGN-AN-INTERFACE.md, step 6, says how to write it) and its "when / feedback" table; for anything else, what becomes hard to undo and who it affects.
+4. **The decision**: exactly what a yes covers. For an interface, its types, its field table (the `codebase-design` skill's DESIGN-AN-INTERFACE.md, "Name and explain every field", says how to write it) and its "when / feedback" table; for anything else, what becomes hard to undo and who it affects.
 
 When the change touches a check, a merge or a comment, add a small flowchart of what blocks the PR and what only informs.
 
