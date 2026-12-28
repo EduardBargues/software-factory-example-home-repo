@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from checks.common.git_base import known_merge_base
+from checks.common.git_base import known_commit, known_merge_base
 from checks.python.mutation_run.broken_copy import NO_TESTS, SURVIVED, Lines, Mutant, Stopped
 from checks.python.mutation_run.changed_lines import changed_lines
 from checks.python.mutation_run.engine_code import engine_code
@@ -27,6 +27,10 @@ class Graded:
     caught: int
     survivors: tuple[Survivor, ...]
 
+    @property
+    def score(self) -> float:
+        return self.caught * 100 / (self.caught + len(self.survivors))
+
 
 @dataclass(frozen=True)
 class NothingToGrade:
@@ -39,12 +43,14 @@ class Failed:
     output: str
 
 
-def mutation_run(repo: Path, scope: Scope) -> Graded | NothingToGrade | Failed:
+def mutation_run(
+    repo: Path, scope: Scope, base: str | None = None
+) -> Graded | NothingToGrade | Failed:
     settings = repo_settings(repo)
     engine = engine_code(repo)
     python_lines = engine_lines = None
     if scope == "changes":
-        base = known_merge_base(repo)
+        base = known_merge_base(repo) if base is None else known_commit(base, repo)
         if base is None:
             return Failed("no base commit to compare the changes with", "")
         changed = changed_lines(repo, base)

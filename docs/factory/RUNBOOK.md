@@ -40,7 +40,8 @@ ticket published (drafted)
 | review | `agent-review.yml` (a thin caller of the hub's `agent-review.yml`) | `review` | `pull_request: labeled` | marks the PR ready, or labels it `review:changes-required` and keeps it draft |
 | merge | — | — | human | — |
 | retro | `agent-retro.yml` (a thin caller of the hub's `agent-retro.yml`) | `retro` | `pull_request: closed` on an `agent/implement/` branch, merged or not | files the retro ticket, with a sub-issue for each proposal worth building |
-| record | the `record` job in the hub's `agent-retro.yml` | — (plain code) | the retro ended, even if it failed | writes the **ticket record** to `ticket-records.jsonl` on the child repo's `metrics` branch; it finds failed runs by the `agent-<task>.yml` file name and the `<task> #<number>` job name, so keep both |
+| score | the `score` job in the hub's `agent-retro.yml` | — (plain code) | the PR merged | measures the merged code's coverage and **mutation scores** in a job that can only read the repo, for the `record` job |
+| record | the `record` job in the hub's `agent-retro.yml` | — (plain code) | the retro and the scoring ended, even if they failed | writes the **ticket record** to `ticket-records.jsonl` on the child repo's `metrics` branch; it finds failed runs by the `agent-<task>.yml` file name and the `<task> #<number>` job name, so keep both |
 
 To run a stage by hand, run its task skill in a Claude Code session (`/explore <ticket>`, `/implement <ticket>`, `/review <branch or PR>`, `/retro <PR or ticket>`, or `/retro` alone for the current session) from the home repo, or from a child repo with the home repo added.
 
@@ -51,7 +52,7 @@ A human always starts a ticket by applying `agent:explore` ([ADR-0020](../adr/00
 - Explore and implement skip a ticket with open blockers and say so in a comment. Once they close, remove the stage's label and add it again. Implement fails when it can't read the blockers.
 - A ticket labelled `sf:local` belongs to the **local factory**, so the cloud tasks skip it silently (see [`sandcastle/README.md`](../../sandcastle/README.md)).
 - Labels accumulate as an **audit trail**; they are never removed.
-- When the `record` job fails, rerun it within 30 days, while the ticket's run artifacts exist. A rerun replaces the PR's record ([ADR-0024](../adr/0024-ticket-records-measure-the-factory.md)).
+- When the `record` job fails, rerun it within 30 days, while the ticket's run artifacts exist. A rerun replaces the PR's record, scores included: writing it by hand with `ticket-record-cli.ts` blanks every score you don't pass ([ADR-0024](../adr/0024-ticket-records-measure-the-factory.md)).
 - **Human merge is the final gate.** Auto-merge is off.
 
 ---
@@ -85,6 +86,8 @@ Two keyless or scoped token mechanisms, worth knowing when debugging a run. Sett
 - **Merge**: review marks the PR ready, and you merge.
 
 ---
+
+**Check a ticket record's scores:** check out the merge commit in the child repo, run `uv sync --locked`, then `uvx --python .venv/bin/python --from git+https://github.com/EduardBargues/software-factory-example-home-repo@v0 test-scores HEAD^`. It compares the commit with its parent, so squash or merge PRs: after a rebase merge of several commits, the changed-lines score covers only the last one. In a **PR stack** each PR's record covers only its own lines.
 
 **Assess a repo's tests:** in an implement or review run, or in the hub, `uv run mutation-run` gives the **mutation score** of the lines the branch changed, committed or not, and lists each surviving **mutant**. Add `--all` for the whole repo, which can take minutes (over 15 for the hub). In the hub it also covers the TypeScript engine, through StrykerJS, once `npm ci --prefix sandcastle` has run: about 10 seconds plus the mutants in the changed files, or 5 minutes for the whole engine. Engine code that tests only run in a child process shows as "no test runs this", even when they check it. In your own checkout of a child repo, run `uvx --python .venv/bin/python --from git+https://github.com/EduardBargues/software-factory-example-home-repo@v0 mutation-run`. It works on a copy, so your files stay as they are, and it never blocks: it exits with 1 only when it cannot give a score ([ADR-0021](../adr/0021-mutation-score-measures-tests.md)).
 
