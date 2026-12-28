@@ -5,6 +5,9 @@ inputs:
   pr:
     description: The merged or closed PR whose ticket to record.
     required: true
+  scores:
+    description: The test-scores action's outputs, as JSON. A missing score stays blank in the record.
+    default: "{}"
   github-token:
     description: A token that can read the repo's Actions artifacts and write its contents.
     required: true
@@ -24,7 +27,8 @@ runs:
         ENGINE_DIR: ${{ github.action_path }}/../../../sandcastle
         GH_TOKEN: ${{ inputs.github-token }}
         PR: ${{ inputs.pr }}
+        SCORES: ${{ inputs.scores }}
       run: |
         set -euo pipefail
         npm ci --prefix "$ENGINE_DIR" --omit=dev --ignore-scripts --no-audit --no-fund
-        node "$ENGINE_DIR/ticket-record-cli.ts" "$PR" "$GITHUB_REPOSITORY" | tee -a "$GITHUB_STEP_SUMMARY"
+        node "$ENGINE_DIR/ticket-record-cli.ts" "$PR" "$GITHUB_REPOSITORY" "$SCORES" | tee -a "$GITHUB_STEP_SUMMARY"
