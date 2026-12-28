@@ -198,7 +198,7 @@ export const given = {
       workflowRuns: [],
       branches: { main: { ...MAIN } },
     };
-    const github = fakeGithub(t, ["GET issue"], repo);
+    const github = fakeGithub(t, ["GET issue"], { repository: repo });
     const scenario = { ticket: 0, pr: 0, repo, github, gh: fakeGh(t, REPO), runs: 0 };
     given.another_merged_pr(scenario, cycle);
     return scenario;
