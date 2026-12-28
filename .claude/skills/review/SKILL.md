@@ -1,6 +1,6 @@
 ---
 name: review
-description: "Review a branch or PR on three axes (standards, spec and security), fix every finding it safely can as its own commit, and leave only real judgment calls for a human, as a review report. Use when the user wants a branch or PR reviewed and fixed before opening or labelling it, or when a factory review run names this skill."
+description: "Review a branch or PR on four axes (standards, spec, security and impact), fix every finding it safely can as its own commit, and leave only real judgment calls for a human, as a review report. Use when the user wants a branch or PR reviewed and fixed before opening or labelling it, or when a factory review run names this skill."
 ---
 
 Review one change on this branch, fix what you safely can, and produce the **review report**.
@@ -18,15 +18,17 @@ Done when the fixed point resolves (`git rev-parse`), the diff against it is non
 
 Call the Skill tool with "code-review" on that fixed point and spec. Follow it in full, including its parallel sub-agents, however small the diff.
 
-Done when you hold its Standards, Spec and Security findings.
+Done when you hold its Standards, Spec, Security and Impact findings, and the child-repo uses its Impact report names.
 
 ## 3. Route every finding
 
 Each finding goes exactly one way. **FIX** is the default: a finding is fixed unless it clearly belongs to BLOCK or LEAVE.
 
 - **FIX** on this branch every finding you can fix safely, not only the trivial ones: standards violations, bugs, missing edge cases, duplicated code (extract the shared logic), shallow modules (deepen or merge them), missing tests (write them), nits (naming, wording).
-- **BLOCK** every `CODING_STANDARDS.md` violation you cannot fix safely, whatever its kind: a structural one (wrong layering, a vendor mixed into the wrong adapter, the domain reaching a vendor directly), a testing one or a modelling one. BLOCK every Security finding you cannot fix safely too. Either makes the verdict `changes-required`.
-- **LEAVE** unchanged only a real human-judgment call: a design trade-off, ambiguous scope, a one-way door the human hasn't approved or that differs from what they approved, a spec mismatch you should not silently "fix", or a surviving mutant whose reason the PR body still needs. A `CODING_STANDARDS.md` violation is never LEAVE, and neither is a Security finding: fix it or BLOCK it. The code-review label (hard violation or judgement call) does not decide this: a smell that breaks a `CODING_STANDARDS.md` rule is a violation, and only the other baseline smells may be LEAVE.
+- **BLOCK** every `CODING_STANDARDS.md` violation you cannot fix safely, whatever its kind: a structural one (wrong layering, a vendor mixed into the wrong adapter, the domain reaching a vendor directly), a testing one or a modelling one. BLOCK every Security or Impact finding you cannot fix safely too. Each makes the verdict `changes-required`.
+- **LEAVE** unchanged only a real human-judgment call: a design trade-off, ambiguous scope, a one-way door the human hasn't approved or that differs from what they approved, a spec mismatch you should not silently "fix", or a surviving mutant whose reason the PR body still needs. A `CODING_STANDARDS.md` violation is never LEAVE, and neither is a Security or Impact finding: fix it or BLOCK it. The code-review label (hard violation or judgement call) does not decide this: a smell that breaks a `CODING_STANDARDS.md` rule is a violation, and only the other baseline smells may be LEAVE.
+
+A child-repo use the Impact report names without a breakage is not a finding to route: it goes in `left` as a `risk`.
 
 Done when every finding is routed.
 
@@ -50,14 +52,14 @@ Done when the full suite passes on the last commit or its failure is routed, the
 
 Each part below is a field of the review report schema; use these names exactly. List each finding once: in `fixed` or in `left`, never both. Use the `GLOSSARY.md` terms.
 
-- **`fixed`** — every fix you committed, each a repo-relative `path` (optionally `:10-20`) and a `note` on what you changed. Start the note of a fixed Security finding with `Security:` and say what an attacker needed and what they gained. Empty if you committed nothing. It must match your commits exactly: the factory checks it against the branch.
-- **`left`** — everything left for a human, each a `kind`, a `path` (null for a cross-cutting note) and a `note`. `kind` is `blocking` (a BLOCK finding: an unfixed `CODING_STANDARDS.md` violation), `security` (an unfixed Security finding, whichever axis found it and even when it also breaks a standard; the note names what an attacker needs and what they gain), `judgment` (a LEAVE finding, never a `CODING_STANDARDS.md` violation or a Security finding) or `risk` (a remaining risk no change on this branch can remove, never a Security finding; a missing test is never a risk: write it).
+- **`fixed`** — every fix you committed, each a repo-relative `path` (optionally `:10-20`) and a `note` on what you changed. Start the note of a fixed Security finding with `Security:` and say what an attacker needed and what they gained. Start the note of a fixed Impact finding with `Impact:` and say what the change broke. Empty if you committed nothing. It must match your commits exactly: the factory checks it against the branch.
+- **`left`** — everything left for a human, each a `kind`, a `path` (null for a cross-cutting note) and a `note`. `kind` is `blocking` (a BLOCK finding: an unfixed `CODING_STANDARDS.md` violation), `security` (an unfixed Security finding, whichever axis found it and even when it also breaks a standard; the note names what an attacker needs and what they gain), `impact` (an unfixed Impact finding, even when it also breaks a standard, unless it is a Security finding: the `path` is what breaks, null when it is in a child repo, and the note says how it breaks and the evidence), `judgment` (a LEAVE finding, never a `CODING_STANDARDS.md` violation, a Security finding or an Impact finding) or `risk` (a remaining risk no change on this branch can remove, never a Security or Impact finding; a missing test is never a risk: write it).
 - **`spec`** — the Spec axis: `spec.criteria` holds one entry per acceptance criterion in the spec, each with the `criterion`, whether it is `met`, and the `evidence` (how the diff meets it and the test that would fail if it broke, counting tests you added; what is missing; or, when no test can cover it, that and its other evidence).
-- **`verdict`** — `verdict.reason` says why. The outcome follows from the findings: `changes-required` when there is a `blocking` or `security` finding or an unmet criterion (name what must change), else `fixed` when `fixed` is non-empty, else `good-as-is`.
+- **`verdict`** — `verdict.reason` says why. The outcome follows from the findings: `changes-required` when there is a `blocking`, `security` or `impact` finding or an unmet criterion (name what must change), else `fixed` when `fixed` is non-empty, else `good-as-is`.
 
 Each text value is one plain line under 300 characters: no headings, no HTML, no absolute or `~` paths, nothing secret.
 
-Done when every field above has a value, `fixed` matches your commits, and the entries in `fixed` plus `left` account for every code-review finding every real gap the grading found and every reason the PR body still needs.
+Done when every field above has a value, `fixed` matches your commits, and the entries in `fixed` plus `left` account for every code-review finding, every child-repo use the Impact report names, every real gap the grading found and every reason the PR body still needs.
 
 ## 6. Return it
 
