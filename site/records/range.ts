@@ -1,5 +1,12 @@
-import { NUMBER_NAMES } from "./load.ts";
-import type { ChildRepo, LoadedRecords, NumberName, Ticket } from "./load.ts";
+import { NUMBER_NAMES, TASK_NAMES, TASK_NUMBER_NAMES } from "./load.ts";
+import type {
+  ChildRepo,
+  LoadedRecords,
+  NumberName,
+  TaskName,
+  TaskNumberName,
+  Ticket,
+} from "./load.ts";
 
 export type Range = { repo: ChildRepo | "all"; last: number | "all" };
 
@@ -10,10 +17,17 @@ export type NumberView = {
   byRepo: { repo: ChildRepo; figure: number | null; isAtLeast: boolean }[];
 };
 
+export type TaskNumberView = {
+  name: TaskNumberName;
+  byTask: { task: TaskName; figure: number | null; isAtLeast: boolean }[];
+};
+
 export type RangeView = {
   merged: number;
   closed: number;
   numbers: NumberView[];
+  taskNumbers: TaskNumberView[];
+  taskModels: { task: TaskName; models: string[] }[];
   tickets: Ticket[];
 };
 
@@ -26,13 +40,30 @@ const sum = (values: number[]): number => values.reduce((total, value) => total 
 const mergedIn = (tickets: Ticket[]): number =>
   tickets.filter(({ outcome }) => outcome === "merged").length;
 
-function figureOf(name: NumberName, tickets: Ticket[]): Figure {
-  const values = tickets.map(({ numbers }) => numbers[name]).filter((value) => value !== null);
+function figureOf(
+  name: NumberName | TaskNumberName,
+  tickets: Ticket[],
+  valueOf: (ticket: Ticket) => number | null,
+): Figure {
+  const values = tickets.map(valueOf).filter((value) => value !== null);
   const isCost = name === "cost_usd";
   const over = isCost ? mergedIn(tickets) : values.length;
   const figure = over > 0 && values.length > 0 ? sum(values) / over : null;
   const isAtLeast = isCost && figure !== null && tickets.some(({ costComplete }) => !costComplete);
   return { figure, isAtLeast };
+}
+
+function taskNumbersOf(tickets: Ticket[]): TaskNumberView[] {
+  const shown = TASK_NUMBER_NAMES.filter((name) =>
+    tickets.some(({ tasks }) => TASK_NAMES.some((task) => tasks[task].numbers[name] !== null)),
+  );
+  return shown.map((name) => ({
+    name,
+    byTask: TASK_NAMES.map((task) => ({
+      task,
+      ...figureOf(name, tickets, ({ tasks }) => tasks[task].numbers[name]),
+    })),
+  }));
 }
 
 export const showRange: ShowRange = ({ tickets: all }, { repo: picked, last }) => {
@@ -48,11 +79,16 @@ export const showRange: ShowRange = ({ tickets: all }, { repo: picked, last }) =
     closed: tickets.length - merged,
     numbers: shown.map((name) => ({
       name,
-      ...figureOf(name, tickets),
+      ...figureOf(name, tickets, ({ numbers }) => numbers[name]),
       byRepo: repos.map((repo) => {
         const ofThisRepo = tickets.filter((ticket) => ticket.repo === repo);
-        return { repo, ...figureOf(name, ofThisRepo) };
+        return { repo, ...figureOf(name, ofThisRepo, ({ numbers }) => numbers[name]) };
       }),
+    })),
+    taskNumbers: taskNumbersOf(tickets),
+    taskModels: TASK_NAMES.map((task) => ({
+      task,
+      models: [...new Set(tickets.flatMap(({ tasks }) => tasks[task].models))].toSorted(),
     })),
     tickets,
   };

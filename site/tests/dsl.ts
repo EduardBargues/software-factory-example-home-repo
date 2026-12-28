@@ -8,6 +8,8 @@ import type {
   NumberView,
   Range,
   RangeView,
+  TaskName,
+  TaskNumberName,
 } from "../records/interface.ts";
 
 type StoredRecord = Record<string, unknown>;
@@ -42,6 +44,16 @@ const recordOf = (pr: number, fields: StoredRecord): StoredRecord => ({
   ...fields,
 });
 
+const TASKS: TaskName[] = ["explore", "implement", "review", "retro"];
+
+const tasksWith = (task: TaskName, fields: StoredRecord): StoredRecord =>
+  Object.fromEntries(
+    TASKS.map((name) => {
+      const idle = { runs: 0, models: [], failed_runs: 0, agent_minutes: 0, cost_usd: 0 };
+      return [name, name === task ? { ...idle, ...fields } : idle];
+    }),
+  );
+
 const fakeGithub =
   (answers: Map<string, Answer>): typeof fetch =>
   async (url) =>
@@ -57,6 +69,13 @@ const viewOf = ({ view }: Scenario): RangeView => view ?? assert.fail("no range 
 const numberIn = (scenario: Scenario, name: NumberName): NumberView | undefined =>
   viewOf(scenario).numbers.find((number) => number.name === name);
 
+const byTaskIn = (
+  scenario: Scenario,
+  name: TaskNumberName,
+): RangeView["taskNumbers"][0]["byTask"] =>
+  viewOf(scenario).taskNumbers.find((number) => number.name === name)?.byTask ??
+  assert.fail(`${name} is left out`);
+
 export const given = {
   no_child_repos(): Scenario {
     return { repos: [], answers: new Map() };
@@ -66,6 +85,19 @@ export const given = {
     const lines = records.map((fields, index) => recordOf(index + 1, fields));
     const text = lines.map((line) => `${JSON.stringify(line)}\n`).join("");
     answerFor(scenario, repo, () => new Response(text));
+  },
+
+  a_repo_where_a_task_ran(
+    scenario: Scenario,
+    repo: ChildRepo,
+    task: TaskName,
+    tickets: { ticket?: StoredRecord; task: StoredRecord }[],
+  ): void {
+    const records = tickets.map(({ ticket, task: fields }) => ({
+      tasks: tasksWith(task, fields),
+      ...ticket,
+    }));
+    given.a_repo_with_records(scenario, repo, records);
   },
 
   a_repo_whose_file_is(scenario: Scenario, repo: ChildRepo, text: string): void {
@@ -139,6 +171,50 @@ export const outcome = {
   the_numbers_are(scenario: Scenario, expected: NumberName[]): void {
     assert.deepEqual(
       viewOf(scenario).numbers.map(({ name }) => name),
+      expected,
+    );
+  },
+
+  the_figures_by_task_are(
+    scenario: Scenario,
+    name: TaskNumberName,
+    expected: Record<TaskName, number | null>,
+  ): void {
+    assert.deepEqual(
+      Object.fromEntries(byTaskIn(scenario, name).map(({ task, figure }) => [task, figure])),
+      expected,
+    );
+  },
+
+  every_task_is_at_least(scenario: Scenario, name: TaskNumberName, expected: boolean): void {
+    assert.deepEqual(
+      byTaskIn(scenario, name).map(({ isAtLeast }) => isAtLeast),
+      TASKS.map(() => expected),
+    );
+  },
+
+  the_task_numbers_are(scenario: Scenario, expected: TaskNumberName[]): void {
+    assert.deepEqual(
+      viewOf(scenario).taskNumbers.map(({ name }) => name),
+      expected,
+    );
+  },
+
+  the_models_are(scenario: Scenario, expected: Record<TaskName, string[]>): void {
+    assert.deepEqual(
+      Object.fromEntries(viewOf(scenario).taskModels.map(({ task, models }) => [task, models])),
+      expected,
+    );
+  },
+
+  the_tickets_show_for(
+    scenario: Scenario,
+    task: TaskName,
+    name: TaskNumberName,
+    expected: (number | null)[],
+  ): void {
+    assert.deepEqual(
+      viewOf(scenario).tickets.map(({ tasks }) => tasks[task].numbers[name]),
       expected,
     );
   },

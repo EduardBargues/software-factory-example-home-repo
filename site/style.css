@@ -19,7 +19,7 @@
 
 body {
   margin: 0 auto;
-  max-width: 76rem;
+  max-width: 96rem;
   padding: 1.5rem 1rem 3rem;
   background: var(--page);
   color: var(--ink);
@@ -44,6 +44,11 @@ h1 {
 }
 
 h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+h3 {
   margin: 0;
   font-size: 0.95rem;
 }
@@ -119,7 +124,7 @@ a {
   color: var(--muted);
 }
 
-#numbers {
+.cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(21rem, 100%), 1fr));
   gap: 1rem;
@@ -214,9 +219,74 @@ svg circle.closed {
   --series: var(--series-5);
 }
 
+.number > .unit {
+  margin: 0.25rem 0;
+}
+
+#by-task,
 #tickets {
-  margin-top: 1.5rem;
+  margin-top: 2rem;
+}
+
+#by-task h2 {
+  margin-bottom: 0.75rem;
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.count {
+  margin: 0 auto 0 0;
+  color: var(--muted);
+}
+
+.scroll {
   overflow-x: auto;
+}
+
+.sort {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.sort::after {
+  content: " ↕";
+  opacity: 0.4;
+}
+
+[aria-sort="ascending"] .sort::after {
+  content: " ↑";
+  opacity: 1;
+}
+
+[aria-sort="descending"] .sort::after {
+  content: " ↓";
+  opacity: 1;
+}
+
+.filters input,
+.filters select {
+  width: 100%;
+  min-width: 4.2rem;
+  padding: 0.2rem 0.4rem;
+  font-size: 0.85rem;
+}
+
+.filters [aria-invalid="true"] {
+  border-color: var(--series-5);
+  outline: 1px solid var(--series-5);
+}
+
+.dates {
+  display: grid;
+  gap: 0.25rem;
 }
 
 table {
@@ -228,7 +298,7 @@ table {
 
 th,
 td {
-  padding: 0.45rem 0.75rem;
+  padding: 0.45rem 0.5rem;
   border-bottom: 1px solid var(--line);
   text-align: right;
   white-space: nowrap;
@@ -237,6 +307,15 @@ td {
 th {
   color: var(--muted);
   font-weight: 500;
+}
+
+th,
+td.wraps {
+  white-space: normal;
+}
+
+td.wraps:first-child {
+  min-width: 11rem;
 }
 
 th.text,

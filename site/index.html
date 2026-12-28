@@ -34,7 +34,7 @@
           </div>
           <div>
             <dt>Stop</dt>
-            <dd>The ticket had to wait for a person: explore found it needs a human decision, or review found changes it could not make itself. Merging is not a stop.</dd>
+            <dd>The ticket had to wait for a person: explore found it needs a human decision, or review found changes it could not make itself. Merging is not a stop. Stops are counted per ticket, so each of its rows in the table shows the same number.</dd>
           </div>
           <div>
             <dt>Coverage</dt>
@@ -64,8 +64,12 @@
       </details>
       <ul id="notices"></ul>
       <p id="summary" role="status">Loading the ticket records…</p>
-      <div id="numbers"></div>
-      <div id="tickets"></div>
+      <div id="numbers" class="cards"></div>
+      <section id="by-task" hidden>
+        <h2>By task</h2>
+        <div id="task-numbers" class="cards"></div>
+      </section>
+      <div id="tickets" hidden></div>
     </main>
     <noscript>This page needs JavaScript to load the ticket records.</noscript>
   </body>

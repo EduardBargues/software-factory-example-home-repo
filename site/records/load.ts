@@ -11,6 +11,12 @@ export type NumberName =
   | "agent_minutes"
   | "cost_usd";
 
+export type TaskName = "explore" | "implement" | "review" | "retro";
+
+export type TaskNumberName = "runs" | "failed_runs" | "agent_minutes" | "cost_usd";
+
+export type TaskNumbers = { models: string[]; numbers: Record<TaskNumberName, number | null> };
+
 export type Ticket = {
   repo: ChildRepo;
   ticket: number;
@@ -21,6 +27,7 @@ export type Ticket = {
   finishedAt: string;
   costComplete: boolean;
   numbers: Record<NumberName, number | null>;
+  tasks: Record<TaskName, TaskNumbers>;
 };
 
 export type LoadedRepo =
@@ -45,14 +52,30 @@ export const NUMBER_NAMES: NumberName[] = [
   "cost_usd",
 ];
 
+export const TASK_NAMES: TaskName[] = ["explore", "implement", "review", "retro"];
+
+export const TASK_NUMBER_NAMES: TaskNumberName[] = [
+  "runs",
+  "failed_runs",
+  "agent_minutes",
+  "cost_usd",
+];
+
 type LoadedFile = { repo: LoadedRepo; tickets: Ticket[] };
 
-const numberOrNull = (value: unknown): number | null => (typeof value === "number" ? value : null);
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
 
-const numbersOf = (record: Record<string, unknown>): Ticket["numbers"] =>
+const numbersIn = <Name extends string>(names: Name[], source: Record<string, unknown>) =>
   Object.fromEntries(
-    NUMBER_NAMES.map((name) => [name, numberOrNull(record[name])]),
-  ) as Ticket["numbers"];
+    names.map((name) => [name, typeof source[name] === "number" ? source[name] : null]),
+  ) as Record<Name, number | null>;
+
+function taskIn(tasks: unknown, name: TaskName): TaskNumbers {
+  const task = isObject(tasks) && isObject(tasks[name]) ? tasks[name] : {};
+  const models = Array.isArray(task.models) ? task.models.map(String) : [];
+  return { models, numbers: numbersIn(TASK_NUMBER_NAMES, task) };
+}
 
 function parseTicket(repo: ChildRepo, line: string): Ticket {
   const record: Record<string, unknown> = JSON.parse(line);
@@ -75,7 +98,13 @@ function parseTicket(repo: ChildRepo, line: string): Ticket {
     outcome,
     finishedAt,
     costComplete: record.cost_complete === true,
-    numbers: numbersOf(record),
+    numbers: numbersIn(NUMBER_NAMES, record),
+    tasks: {
+      explore: taskIn(record.tasks, "explore"),
+      implement: taskIn(record.tasks, "implement"),
+      review: taskIn(record.tasks, "review"),
+      retro: taskIn(record.tasks, "retro"),
+    },
   };
 }
 
