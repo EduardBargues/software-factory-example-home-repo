@@ -1,23 +1,14 @@
-import { TARGET_KIND, TASKS } from "../../run-summary.ts";
+import type {
+  Commit,
+  IssueEdit,
+  LinkedIssue,
+  TimelineEvent,
+} from "../../adapters/github/histories.ts";
 
 const REVIEW_MARKER = "## Automated review";
 const FACTORY_AUTHOR = "software-factory";
 
-export type CycleTask = Exclude<(typeof TASKS)[number], "retro">;
-const CYCLE_TASKS: readonly CycleTask[] = TASKS.filter((t): t is CycleTask => t !== "retro");
-
 export type Comment = { author: string; body: string; at: string };
-type Commit = { oid: string; headline: string; at: string; authors: string[] };
-type TimelineEvent = {
-  event: string;
-  at: string | null;
-  actor: string | null;
-  label?: string | null;
-  body?: string | null;
-  source?: string | null;
-};
-type Edit = { at: string; editor: string | null; diff: string | null };
-type Link = { number: number; title: string; state?: string };
 
 type Ticket = {
   number: number;
@@ -26,12 +17,12 @@ type Ticket = {
   state: string;
   labels: string[];
   timeline: TimelineEvent[];
-  edits: Edit[];
-  parent: Link | null;
+  edits: IssueEdit[];
+  parent: LinkedIssue | null;
   parentBody: string | null;
-  subIssues: Link[];
-  blockedBy: Link[];
-  blocking: Link[];
+  subIssues: LinkedIssue[];
+  blockedBy: LinkedIssue[];
+  blocking: LinkedIssue[];
 };
 
 type StagedPr = {
@@ -75,7 +66,8 @@ const list = (items: readonly string[]): string => (items.length ? items.join("\
 const commitLine = (c: Commit): string =>
   `- ${c.oid.slice(0, 8)} ${c.at} ${c.authors.join(", ")}: ${oneLine(c.headline)}`;
 const commentLine = (c: Comment): string => `- ${c.at} ${c.author}: ${oneLine(c.body)}`;
-const linkLine = (l: Link): string => `#${l.number} ${l.title}${l.state ? ` (${l.state})` : ""}`;
+const linkLine = (l: LinkedIssue): string =>
+  `#${l.number} ${l.title}${l.state ? ` (${l.state})` : ""}`;
 
 function eventLines(e: TimelineEvent): string[] {
   const head = [
@@ -166,13 +158,6 @@ export function renderTicket(t: Ticket): string {
       ? [`## Parent #${t.parent.number}: ${t.parent.title}`, "", t.parentBody || "None.", ""]
       : []),
   ].join("\n");
-}
-
-export function cycleTargets(ticket: number, pr: number): { task: CycleTask; prefix: string }[] {
-  return CYCLE_TASKS.map((task) => {
-    const target = TARGET_KIND[task] === "pr" ? pr : ticket;
-    return { task, prefix: `run-${task}-${target}-` };
-  });
 }
 
 const localLine = ({ summary, transcript }: LocalRun): string =>
