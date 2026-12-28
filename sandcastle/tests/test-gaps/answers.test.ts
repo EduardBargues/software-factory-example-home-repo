@@ -44,7 +44,8 @@ test("reasons without bullets count, also after a line that mentions a # sign", 
 });
 
 const REASONS: Record<string, string> = {
-  "in a numbered list": "\n  1. `src/poll.py:42` rewords a log",
+  "in a numbered list": "\n  10. `src/poll.py:42` rewords a log",
+  "below a line of prose": "\n  All harmless:\n  - `src/poll.py:42` rewords a log",
   "in a ticked list": "\n  + [x] `src/poll.py:42` rewords a log",
   "wrapped onto the next line": "\n  - `src/poll.py:42`:\n    rewords a log",
   "after locations wrapped over two lines":
