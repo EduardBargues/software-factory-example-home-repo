@@ -30,7 +30,7 @@ The local factory **engine** lives in [`sandcastle/`](sandcastle/) — hub-owned
 
 - Look up every fact yourself (filesystem, `git`, `gh`). Bring decisions, not raw dumps.
 - Use subagents for exploration (reading another repo, mapping unfamiliar code) and for automated review; keep the main context for decisions and edits.
-- A hub commit runs only the fast **brakes**, not the test suites. Before you finish, run every brake and the test suites once, as CI does: `uv run pre-commit run --all-files --hook-stage manual`. It needs `npm ci` in `sandcastle/`. For the Python suite alone: `uv run pytest -n auto`.
+- A hub commit runs only the fast **automated checks**, not the test suites. Before you finish, run all of them once, test suites included, as CI does: `uv run pre-commit run --all-files --hook-stage manual`. It needs `npm ci` in `sandcastle/`. For the Python suite alone: `uv run pytest -n auto`. After a Python or engine change, then grade its tests with `uv run mutation-run`.
 - File issues in **each repo's own** GitHub Issues, not here.
 - A merged PR is done. Don't check what automation does next (closing the issue, moving `v0`, CI on `main`) unless asked.
 - Every ticket has a parent **goal** or **milestone**. When work is too small to deserve a goal, **fix now**: include it in the current work, or hand it off to a new session.
