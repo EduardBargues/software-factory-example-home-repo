@@ -17,7 +17,12 @@ import {
 
 export type Artifact = { id: number; name: string; runId: number; expired: boolean };
 
-export type WorkflowRun = { id: number; attempts: number; conclusion: string | null };
+export type WorkflowRun = {
+  id: number;
+  attempts: number;
+  conclusion: string | null;
+  createdAt: string;
+};
 
 export type Job = {
   name: string;
@@ -47,18 +52,26 @@ export async function artifactsOf(
       per_page: 100,
     }),
   );
-  return parsed(listedArtifacts, listed).flatMap(({ id, name, expired, workflow_run }) =>
-    workflow_run?.id ? [{ id, name, expired, runId: workflow_run.id }] : [],
+  const artifacts = parsed(listedArtifacts, listed).flatMap(
+    ({ id, name, expired, workflow_run }) =>
+      workflow_run?.id ? [{ id, name, expired, runId: workflow_run.id }] : [],
   );
+  return [...new Map(artifacts.map((artifact) => [artifact.id, artifact])).values()];
 }
 
-const listedRuns = z.array(
-  z.object({
-    id: z.number(),
-    run_attempt: z.number().optional(),
-    conclusion: z.string().nullable(),
-  }),
-);
+const listedRun = z.object({
+  id: z.number(),
+  run_attempt: z.number().optional(),
+  conclusion: z.string().nullable(),
+  created_at: z.string(),
+});
+
+const workflowRunFrom = (listed: z.infer<typeof listedRun>): WorkflowRun => ({
+  id: listed.id,
+  attempts: listed.run_attempt ?? 1,
+  conclusion: listed.conclusion,
+  createdAt: listed.created_at,
+});
 
 export async function workflowRunsOn(
   { repo, branch }: { repo: string; branch: string },
@@ -74,11 +87,7 @@ export async function workflowRunsOn(
       per_page: 100,
     }),
   ).catch(undefinedWhenNotFound);
-  return parsed(listedRuns, listed ?? []).map(({ id, run_attempt, conclusion }) => ({
-    id,
-    attempts: run_attempt ?? 1,
-    conclusion,
-  }));
+  return parsed(z.array(listedRun), listed ?? []).map(workflowRunFrom);
 }
 
 export async function workflowRunsSince(
@@ -94,11 +103,7 @@ export async function workflowRunsSince(
     ({ data }, done) => {
       const recent = data.filter(({ created_at }) => Date.parse(created_at) >= since.getTime());
       if (recent.length < data.length) done();
-      return recent.map(({ id, run_attempt, conclusion }) => ({
-        id,
-        attempts: run_attempt ?? 1,
-        conclusion,
-      }));
+      return recent.map(workflowRunFrom);
     },
   );
 }

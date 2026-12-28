@@ -123,12 +123,16 @@ const commentIn = ({ actor, body, at }: TimelineEvent): Comment => ({
 });
 
 async function findRuns(
-  { repo, branch, ticket, pr }: { repo: string; branch: string; ticket: number; pr: number },
+  { ticket, pr }: { ticket: number; pr: number },
+  { repo, branch, closedAt }: { repo: string; branch: string; closedAt: string },
   { github, localRunsFolder }: RetroStagingDependencies,
 ): Promise<CycleRuns> {
-  const reviewRuns = await reading(
+  const branchReviewRuns = await reading(
     "the review runs",
     workflowRunsOn({ repo, branch }, REVIEW_WORKFLOW, github),
+  );
+  const reviewRuns = branchReviewRuns.filter(
+    ({ createdAt }) => Date.parse(createdAt) <= Date.parse(closedAt),
   );
   const artifacts = await reading("the kept runs", artifactsOf(repo, github));
   const localFiles = existsSync(localRunsFolder) ? readdirSync(localRunsFolder) : [];
@@ -171,19 +175,25 @@ async function stage(
   dependencies: RetroStagingDependencies,
 ): Promise<StagedRetroCycle> {
   const { github, stagedFilesFolder, localRunsFolder } = dependencies;
+  rmSync(stagedFilesFolder, { recursive: true, force: true });
   const prName = `PR #${number}`;
   const pull =
     (await reading(prName, readPullHistory({ repo: askedRepo, number }, github))) ??
     refuse(`${askedRepo} has no ${prName}`);
   const { repo } = pull;
-  if (!pull.closedAt) return refuse(`${prName} is still open`);
+  const { closedAt } = pull;
+  if (!closedAt) return refuse(`${prName} is still open`);
   const ref = ticketOf(prName, pull);
   const ticket =
     (await reading(`ticket #${ref.number}`, readIssueHistory(ref, github))) ??
     refuse(`${repo} has no ticket #${ref.number}, which ${prName} names`);
 
   const { title, url, branch, mergedAt } = pull;
-  const runs = await findRuns({ repo, branch, ticket: ref.number, pr: number }, dependencies);
+  const runs = await findRuns(
+    { ticket: ref.number, pr: number },
+    { repo, branch, closedAt },
+    dependencies,
+  );
 
   const ticketTimeline = await reading(
     `the timeline of ticket #${ref.number}`,
@@ -224,7 +234,6 @@ async function stage(
   try {
     for (const [name, text] of Object.entries(files)) writeFileSync(join(unfinished, name), text);
     await writeRuns(repo, runs, { from: localRunsFolder, to: unfinished });
-    rmSync(stagedFilesFolder, { recursive: true, force: true });
     cpSync(unfinished, stagedFilesFolder, { recursive: true });
   } finally {
     rmSync(unfinished, { recursive: true });

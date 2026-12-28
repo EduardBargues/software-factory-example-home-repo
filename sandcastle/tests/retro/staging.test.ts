@@ -172,13 +172,14 @@ test("kept runs are listed in the order they ran, whatever their task", async (t
   const { staging } = await stage(t, (cycle) => {
     cycle.keptRuns = [
       keptRun("run-explore-7-504-1"),
+      { ...keptRun("run-review-9-503-2"), id: 5031 },
       keptRun("run-review-9-503-1"),
       keptRun("run-explore-7-501-10"),
     ];
   });
   assert.deepEqual(
     cycleIn(staging).keptCloudRuns.map(({ artifactName }) => artifactName),
-    ["run-explore-7-501-10", "run-review-9-503-1", "run-explore-7-504-1"],
+    ["run-explore-7-501-10", "run-review-9-503-1", "run-review-9-503-2", "run-explore-7-504-1"],
   );
 });
 
@@ -306,6 +307,28 @@ test("a review running on another branch is not the cycle's", async (t) => {
     cycle.reviewRuns = [reviewRun(504, null, { branch: "agent/implement/issue-8" })];
   });
   assert.deepEqual(cycleIn(staging).missingRuns, []);
+});
+
+test("a review started after the PR closed is not the cycle's", async (t) => {
+  const { staging } = await stage(t, (cycle) => {
+    cycle.reviewRuns = [reviewRun(504, null, { createdAt: at("15:01") })];
+  });
+  assert.deepEqual(cycleIn(staging).missingRuns, []);
+});
+
+test("a kept run that GitHub lists twice is staged once", async (t) => {
+  const { staging } = await stage(t, (cycle) => {
+    cycle.keptRuns = [keptRun("run-explore-7-501-1"), keptRun("run-explore-7-501-1")];
+  });
+  assert.equal(cycleIn(staging).keptCloudRuns.length, 1);
+});
+
+test("staging that stops leaves no file of an earlier cycle", async (t) => {
+  const change = ({ pull }: Cycle): void => {
+    pull.closedAt = null;
+  };
+  const { files } = await stage(t, change, { stageHolds: { "old.patch": "an earlier diff" } });
+  assert.equal(files, undefined);
 });
 
 test("the PR's diff is staged", async (t) => {

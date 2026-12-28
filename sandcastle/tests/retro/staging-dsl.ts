@@ -47,12 +47,12 @@ export const keptRun = (
 export const reviewRun = (
   id: number,
   conclusion: "success" | null,
-  { branch = "agent/implement/issue-7", attempt = 1 } = {},
+  { branch = "agent/implement/issue-7", attempt = 1, createdAt = "2026-12-23T14:00:00Z" } = {},
 ): FakeRepo["workflowRuns"][number] => ({
   id,
   workflow: "agent-review.yml",
   branch,
-  createdAt: "2026-12-23T14:00:00Z",
+  createdAt,
   conclusion,
   jobs: [{ name: "review", attempt, conclusion, startedAt: "2026-12-23T14:00:00Z", steps: [] }],
 });

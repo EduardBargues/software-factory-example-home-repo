@@ -45,7 +45,9 @@ export function runsOfCycle(
     return { kept: ofTask.filter(({ expired }) => !expired), local, missing };
   });
   return {
-    keptArtifacts: runs.flatMap(({ kept }) => kept).toSorted((a, b) => a.runId - b.runId),
+    keptArtifacts: runs
+      .flatMap(({ kept }) => kept)
+      .toSorted((a, b) => a.runId - b.runId || a.id - b.id),
     localRunSummaryFiles: runs.flatMap(({ local }) => local.toSorted()),
     missingRuns: runs.flatMap(({ missing }) => missing),
   };
