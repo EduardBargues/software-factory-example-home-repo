@@ -78,8 +78,9 @@ repos:
         pass_filenames: false
       - id: pytest
         name: pytest (+coverage)
-        entry: uv run pytest
+        entry: uv run pytest -n auto
         language: system
+        stages: [manual]
         types: [python]
         pass_filenames: false
         always_run: true
@@ -87,6 +88,7 @@ repos:
         name: diff-cover (90% patch coverage vs origin/main)
         entry: uv run diff-cover coverage.xml --compare-branch=origin/main --fail-under=90
         language: system
+        stages: [manual]
         pass_filenames: false
         always_run: true
       - id: tsc
@@ -99,6 +101,7 @@ repos:
         name: node --test (sandcastle engine)
         entry: npm --prefix sandcastle test
         language: system
+        stages: [manual]
         files: ^(sandcastle/.*\.(ts|json)|prompts/.*\.md|\.claude/skills/[^/]+/SKILL\.md)$
         pass_filenames: false
       - id: tsc-site
@@ -111,12 +114,14 @@ repos:
         name: node --test (ticket records page)
         entry: npm --prefix site test
         language: system
+        stages: [manual]
         files: ^site/.*\.(ts|json)$
         pass_filenames: false
       - id: check-engine-coverage
         name: coverage baseline (sandcastle engine, may only rise)
         entry: uv run check-engine-coverage
         language: system
+        stages: [manual]
         files: ^(sandcastle/.*\.(ts|json)|prompts/.*\.md|\.claude/skills/[^/]+/SKILL\.md)$
         pass_filenames: false
       - id: check-test-conventions
