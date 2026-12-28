@@ -7,7 +7,7 @@ inputs:
     required: false
     default: ""
   path:
-    description: The swept file, repo-relative. Leave empty to only output the schema.
+    description: The swept file, repo-relative. Leave all three inputs empty to only output the schema.
     required: false
     default: ""
   base:
