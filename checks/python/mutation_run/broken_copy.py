@@ -18,7 +18,11 @@ class Mutant:
     line: int
     status: str
     diff: str
-    changed: bool
+    new: bool
+
+    @property
+    def survived(self) -> bool:
+        return self.status in (SURVIVED, NO_TESTS)
 
 
 @dataclass(frozen=True)

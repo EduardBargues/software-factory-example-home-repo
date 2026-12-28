@@ -54,6 +54,10 @@ class StrykerReport(TypedDict):
     files: dict[str, MutatedFile]
 
 
+def engine_packages(repo: Path) -> Path:
+    return repo.resolve() / ENGINE / "node_modules"
+
+
 def break_an_engine_copy(
     repo: Path, packages: Path, lines: Lines, scope: Scope
 ) -> list[Mutant] | Stopped:
@@ -90,7 +94,7 @@ def break_an_engine_copy(
         if run.returncode != 0:
             return Stopped("StrykerJS", run.stdout, by_the_tests=TESTS_FAILED in run.stdout)
         found = _mutants(json.loads(report.read_text(encoding="utf-8")), lines)
-        return [mutant for mutant in found if mutant.changed or scope != "changes"]
+        return [mutant for mutant in found if mutant.new or scope != "changes"]
 
 
 def _mutants(report: StrykerReport, lines: Lines) -> list[Mutant]:
@@ -100,7 +104,7 @@ def _mutants(report: StrykerReport, lines: Lines) -> list[Mutant]:
             line=mutant["location"]["start"]["line"],
             status=STATUSES[mutant["status"]],
             diff=_diff(str(ENGINE / name), mutated["source"], mutant),
-            changed=_breaks_a_change(mutant, lines[str(ENGINE / name)]),
+            new=_breaks_a_change(mutant, lines[str(ENGINE / name)]),
         )
         for name, mutated in report["files"].items()
         for mutant in mutated["mutants"]

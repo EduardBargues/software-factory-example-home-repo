@@ -7,7 +7,7 @@ from checks.python.mutation_run.earlier_repo import earlier_repo
 from checks.python.mutation_run.file_scores import NoEarlierScore, Score, score_by_file
 from checks.python.mutation_run.mutmut_copy import break_a_python_copy
 from checks.python.mutation_run.repo_settings import repo_settings
-from checks.python.mutation_run.stryker_copy import break_an_engine_copy
+from checks.python.mutation_run.stryker_copy import break_an_engine_copy, engine_packages
 from checks.python.repo_python import python_of
 from checks.typescript.engine_files import ENGINE
 
@@ -22,13 +22,12 @@ def earlier_scores(repo: Path, base: str, files: list[str]) -> dict[str, Score |
     engine = [path for path in earlier.values() if path.startswith(f"{ENGINE}/")]
     scores: dict[str, Score | NoEarlierScore] = {}
     if earlier:
-        with earlier_repo(repo, base) as before:
+        with earlier_repo(repo, base) as earlier_root:
             if python:
-                scores |= _scores(python, _break_python(repo, before, python))
+                scores |= _scores(python, _break_python(repo, earlier_root, python))
             if engine:
-                packages = repo.resolve() / ENGINE / "node_modules"
                 lines: Lines = {path: [] for path in engine}
-                broken = break_an_engine_copy(before, packages, lines, "files")
+                broken = break_an_engine_copy(earlier_root, engine_packages(repo), lines, "files")
                 scores |= _scores(engine, broken)
     return {
         file: scores.get(earlier[file], UNBREAKABLE) if file in earlier else ADDED for file in files
@@ -36,16 +35,16 @@ def earlier_scores(repo: Path, base: str, files: list[str]) -> dict[str, Score |
 
 
 def _break_python(
-    repo: Path, before: Path, files: list[str]
+    repo: Path, earlier_root: Path, files: list[str]
 ) -> list[Mutant] | Stopped | NoEarlierScore:
     try:
-        settings = repo_settings(before)
+        settings = repo_settings(earlier_root)
     except (OSError, KeyError, TOMLDecodeError) as error:
         return NoEarlierScore(
             "the earlier settings can't be read", f"{type(error).__name__}: {error}"
         )
     lines: Lines = {file: [] for file in files}
-    return break_a_python_copy(before, python_of(repo), settings, lines, "files")
+    return break_a_python_copy(earlier_root, python_of(repo), settings, lines, "files")
 
 
 def _scores(

@@ -47,7 +47,7 @@ def write_report(wanted: Lines | None, scope: str, report: Path) -> None:
             "line": line,
             "status": status_of(data, name),
             "diff": get_diff_for_mutant(name, path=data.path),
-            "changed": changed,
+            "new": changed,
         }
         for data, name, line, changed in mutants(wanted, scope)
     ]

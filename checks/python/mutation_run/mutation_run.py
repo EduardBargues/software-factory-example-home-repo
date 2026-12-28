@@ -3,16 +3,15 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from checks.common.git_base import known_commit, known_merge_base
-from checks.python.mutation_run.broken_copy import NO_TESTS, SURVIVED, Lines, Mutant, Scope, Stopped
+from checks.python.mutation_run.broken_copy import SURVIVED, Lines, Mutant, Scope, Stopped
 from checks.python.mutation_run.changed_lines import changed_lines
 from checks.python.mutation_run.earlier_scores import earlier_scores
 from checks.python.mutation_run.engine_code import engine_code
 from checks.python.mutation_run.file_scores import FileScore, score_by_file
 from checks.python.mutation_run.mutmut_copy import break_a_python_copy
 from checks.python.mutation_run.repo_settings import RepoSettings, repo_settings
-from checks.python.mutation_run.stryker_copy import break_an_engine_copy
+from checks.python.mutation_run.stryker_copy import break_an_engine_copy, engine_packages
 from checks.python.repo_python import python_of
-from checks.typescript.engine_files import ENGINE
 
 
 @dataclass(frozen=True)
@@ -89,8 +88,7 @@ def _break_copies(
     scope: Scope,
 ) -> Iterator[list[Mutant] | Stopped]:
     if engine_lines:
-        packages = repo.resolve() / ENGINE / "node_modules"
-        yield break_an_engine_copy(repo, packages, engine_lines, scope)
+        yield break_an_engine_copy(repo, engine_packages(repo), engine_lines, scope)
     if python_lines != {}:
         yield break_a_python_copy(repo, python_of(repo), settings, python_lines, scope)
 
@@ -102,9 +100,9 @@ def _graded(mutants: list[Mutant], scope: Scope, files: tuple[FileScore, ...]) -
             mutant.line,
             mutant.diff,
             reached=mutant.status == SURVIVED,
-            new=None if scope == "all" else mutant.changed,
+            new=None if scope == "all" else mutant.new,
         )
         for mutant in mutants
-        if mutant.status in (SURVIVED, NO_TESTS)
+        if mutant.survived
     )
     return Graded(len(mutants) - len(survivors), survivors, files)

@@ -2,7 +2,7 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
-from checks.python.mutation_run.broken_copy import NO_TESTS, SURVIVED, Mutant
+from checks.python.mutation_run.broken_copy import Mutant
 
 
 @dataclass(frozen=True)
@@ -26,5 +26,5 @@ class FileScore:
 
 def score_by_file(mutants: list[Mutant]) -> dict[str, Score]:
     total = Counter(mutant.file for mutant in mutants)
-    missed = Counter(mutant.file for mutant in mutants if mutant.status in (SURVIVED, NO_TESTS))
+    missed = Counter(mutant.file for mutant in mutants if mutant.survived)
     return {file: Score(total[file] - missed[file], total[file]) for file in total}
