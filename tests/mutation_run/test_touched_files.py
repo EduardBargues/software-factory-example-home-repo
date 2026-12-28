@@ -290,6 +290,80 @@ def test_a_file_that_only_moved_is_compared_with_its_old_path(
     assert result.files == (FileScore(STOCK, now=Score(2, 4), before=Score(2, 4)),)
 
 
+@pytest.mark.parametrize("path", [Path("scripts/price.py"), Path("tools/price.ts")])
+def test_a_file_moved_in_from_ungraded_code_was_not_graded_before(
+    scenario: Scenario, path: Path
+) -> None:
+    engine = path.suffix == ".ts"
+    scenario.write({str(path): ENGINE_REFUND if engine else REFUND})
+    given.an_engine_on_a_branch(scenario, test="total(100)")
+    moved = ENGINE_STOCK if engine else STOCK
+    path.rename(moved)
+
+    assert graded(scenario).files == (
+        FileScore(moved, now=Score(0, 2), before=NoEarlierScore("it wasn't graded before", "")),
+    )
+
+
+def test_a_file_the_base_left_out_of_coverage_was_not_graded_before(scenario: Scenario) -> None:
+    given.a_change_in_a_file_left_out_of_coverage(scenario)
+    scenario.write({"pyproject.toml": PYPROJECT})
+
+    assert graded(scenario).files == (
+        FileScore(PRICE, now=Score(0, 2), before=NoEarlierScore("it wasn't graded before", "")),
+    )
+
+
+@pytest.mark.parametrize("settings", [b"# \xff\n", b"[tool]\nhatch = 'x'\n", b"tool = 1\n"])
+def test_earlier_settings_that_make_no_sense_leave_the_current_score(
+    scenario: Scenario, settings: bytes
+) -> None:
+    given.a_shop(scenario, test="total(100)")
+    Path("pyproject.toml").write_bytes(settings)
+    scenario.commit()
+    scenario.start_feature_branch_in_a_clone()
+    scenario.write({"pyproject.toml": PYPROJECT, str(PRICE): TAXED})
+
+    [file] = graded(scenario).files
+
+    assert file.now == Score(0, 2)
+    assert isinstance(file.before, NoEarlierScore)
+    assert file.before.reason == "the earlier settings can't be read"
+
+
+def test_earlier_code_git_cannot_check_out_leaves_the_current_score(scenario: Scenario) -> None:
+    scenario.write({"README.md": "A shop.\n"})
+    given.a_shop_on_a_branch(scenario, test="total(100)")
+    PRICE.write_text(TAXED, encoding="utf-8")
+    blob = scenario.git("rev-parse", "HEAD:README.md").strip()
+    Path(".git/objects", blob[:2], blob[2:]).unlink()
+
+    [file] = graded(scenario).files
+
+    assert file.now == Score(0, 2)
+    assert isinstance(file.before, NoEarlierScore)
+    assert file.before.reason == "the earlier code can't be checked out"
+    assert "README.md" in file.before.output
+
+
+def test_a_run_inside_a_git_hook_leaves_the_repo_alone(scenario: Scenario) -> None:
+    given.a_shop_on_a_branch(scenario, test="total(100)")
+    PRICE.write_text(TAXED, encoding="utf-8")
+    scenario.write({str(STOCK): REFUND})
+    scenario.git("add", "-A")
+    status = scenario.git("status", "--porcelain")
+    scenario.monkeypatch.setenv("GIT_DIR", str(Path.cwd() / ".git"))
+    scenario.monkeypatch.setenv("GIT_INDEX_FILE", str(Path.cwd() / ".git/index"))
+
+    result = graded(scenario)
+
+    assert result.files == (
+        FileScore(PRICE, now=Score(0, 2), before=Score(0, 2)),
+        FileScore(STOCK, now=Score(0, 2), before=ADDED),
+    )
+    assert scenario.git("status", "--porcelain") == status
+
+
 def test_earlier_tests_that_start_python_get_the_earlier_code(scenario: Scenario) -> None:
     started = (
         "import subprocess, sys\n    "

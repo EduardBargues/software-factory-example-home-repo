@@ -77,7 +77,7 @@ def mutation_run(
 def _file_scores(repo: Path, base: str, mutants: list[Mutant]) -> tuple[FileScore, ...]:
     now = score_by_file(mutants)
     before = earlier_scores(repo, base, list(now))
-    return tuple(FileScore(Path(file), now[file], before[file]) for file in now)
+    return tuple(FileScore(Path(file), now[file], before[file]) for file in sorted(now))
 
 
 def _break_copies(

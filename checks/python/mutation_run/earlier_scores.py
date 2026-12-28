@@ -1,62 +1,63 @@
 from pathlib import Path
-from tomllib import TOMLDecodeError
+from subprocess import CalledProcessError
 
 from checks.python.mutation_run.broken_copy import Lines, Mutant, Stopped
 from checks.python.mutation_run.changed_lines import earlier_paths
 from checks.python.mutation_run.earlier_repo import earlier_repo
+from checks.python.mutation_run.engine_code import engine_code
 from checks.python.mutation_run.file_scores import NoEarlierScore, Score, score_by_file
 from checks.python.mutation_run.mutmut_copy import break_a_python_copy
 from checks.python.mutation_run.repo_settings import repo_settings
 from checks.python.mutation_run.stryker_copy import break_an_engine_copy, engine_packages
 from checks.python.repo_python import python_of
-from checks.typescript.engine_files import ENGINE
 
 ADDED = NoEarlierScore("the branch added it", "")
 UNBREAKABLE = NoEarlierScore("nothing in it could be broken", "")
+UNGRADED = NoEarlierScore("it wasn't graded before", "")
+UNREADABLE = (OSError, ValueError, LookupError, TypeError, AttributeError)
+
+Scores = dict[str, Score | NoEarlierScore]
 
 
-def earlier_scores(repo: Path, base: str, files: list[str]) -> dict[str, Score | NoEarlierScore]:
+def earlier_scores(repo: Path, base: str, files: list[str]) -> Scores:
     paths = earlier_paths(repo, base)
     earlier = {file: paths[file] for file in files if file in paths}
-    python = [path for path in earlier.values() if path.endswith(".py")]
-    engine = [path for path in earlier.values() if path.startswith(f"{ENGINE}/")]
-    scores: dict[str, Score | NoEarlierScore] = {}
+    scores: Scores = {}
     if earlier:
-        with earlier_repo(repo, base) as earlier_root:
-            if python:
-                scores |= _scores(python, _break_python(repo, earlier_root, python))
-            if engine:
-                lines: Lines = {path: [] for path in engine}
-                broken = break_an_engine_copy(earlier_root, engine_packages(repo), lines, "files")
-                scores |= _scores(engine, broken)
-    return {
-        file: scores.get(earlier[file], UNBREAKABLE) if file in earlier else ADDED for file in files
-    }
+        try:
+            with earlier_repo(repo, base) as earlier_root:
+                scores = _grade(repo, earlier_root, list(earlier.values()))
+        except CalledProcessError as error:
+            failure = NoEarlierScore("the earlier code can't be checked out", error.stderr)
+            scores = dict.fromkeys(earlier.values(), failure)
+    return {file: scores[earlier[file]] if file in earlier else ADDED for file in files}
 
 
-def _break_python(
-    repo: Path, earlier_root: Path, files: list[str]
-) -> list[Mutant] | Stopped | NoEarlierScore:
+def _grade(repo: Path, earlier_root: Path, paths: list[str]) -> Scores:
     try:
         settings = repo_settings(earlier_root)
-    except (OSError, KeyError, TOMLDecodeError) as error:
-        return NoEarlierScore(
-            "the earlier settings can't be read", f"{type(error).__name__}: {error}"
-        )
-    lines: Lines = {file: [] for file in files}
-    return break_a_python_copy(earlier_root, python_of(repo), settings, lines, "files")
+        engine_files = engine_code(earlier_root)
+    except UNREADABLE as error:
+        output = f"{type(error).__name__}: {error}"
+        return dict.fromkeys(paths, NoEarlierScore("the earlier settings can't be read", output))
+    python: Lines = {path: [] for path in paths if settings.counts(path)}
+    engine: Lines = {path: [] for path in paths if path in engine_files}
+    scores: Scores = dict.fromkeys(paths, UNGRADED)
+    if python:
+        broken = break_a_python_copy(earlier_root, python_of(repo), settings, python, "files")
+        scores |= _scores(list(python), broken)
+    if engine:
+        broken = break_an_engine_copy(earlier_root, engine_packages(repo), engine, "files")
+        scores |= _scores(list(engine), broken)
+    return scores
 
 
-def _scores(
-    files: list[str], broken: list[Mutant] | Stopped | NoEarlierScore
-) -> dict[str, Score | NoEarlierScore]:
+def _scores(files: list[str], broken: list[Mutant] | Stopped) -> Scores:
     match broken:
-        case NoEarlierScore():
-            return dict.fromkeys(files, broken)
         case Stopped(tool, output, by_the_tests):
             reason = (
                 "the earlier tests fail" if by_the_tests else f"{tool} failed on the earlier code"
             )
             return dict.fromkeys(files, NoEarlierScore(reason, output))
         case mutants:
-            return {**score_by_file(mutants)}
+            return {**dict.fromkeys(files, UNBREAKABLE), **score_by_file(mutants)}
