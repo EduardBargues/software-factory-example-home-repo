@@ -45,7 +45,7 @@ Canonical, repo-independent vocabulary for the factory. Shared across every repo
 - **Trigger** — the event that starts a run: a label change, a clock, or another run.
 - **Run** — one execution of a task on one runner, from trigger to finish, treated as a black box. A run never waits for a human. _Avoid: session._
 - **Verdict** — the explore run's classification of a ticket: `easy-call`, `needs-a-human`, or `blocked`.
-- **Review verdict** — the review run's outcome for a PR: `good-as-is` (nothing to fix), `fixed` (it committed fixes), or `changes-required` (a blocking finding or an unmet spec criterion it would not fix). _Avoid: verdict alone (that is explore's)._
+- **Review verdict** — the review run's outcome for a PR: `good-as-is` (nothing to fix), `fixed` (it committed fixes), or `changes-required` (a blocking or security finding, or an unmet spec criterion, it would not fix). _Avoid: verdict alone (that is explore's)._
 - **Label (`agent:*`)** — both the trigger for a task and the hand-off between tasks; applying one is an **approval**. Only a triage-role-or-above collaborator applies `agent:explore`, which starts a **cycle**; the factory applies the later labels itself when the previous run allows it (an `easy-call` verdict advances to implement, unless the change touches a protected path).
 
 ## PR lifecycle

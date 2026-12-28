@@ -21,7 +21,10 @@ const shape = z
       .array(
         z.strictObject({
           path: repoPath.describe("A repo-relative file, optionally with a line range."),
-          note: text(300, "What you changed and committed."),
+          note: text(
+            300,
+            "What you changed and committed. For a security finding, start with Security: and say what an attacker needed and what they gained.",
+          ),
         }),
       )
       .max(10)
@@ -32,9 +35,9 @@ const shape = z
       .array(
         z.strictObject({
           kind: z
-            .enum(["blocking", "judgment", "risk"])
+            .enum(["blocking", "security", "judgment", "risk"])
             .describe(
-              "blocking: a CODING_STANDARDS.md violation you did not fix (BLOCK). judgment: a human call you left unchanged (LEAVE), never a CODING_STANDARDS.md violation. risk: a remaining risk no change on this branch can remove; a missing test is never a risk (write it).",
+              "blocking: a CODING_STANDARDS.md violation you did not fix (BLOCK). security: a security finding you did not fix (BLOCK); name what an attacker needs and what they gain. judgment: a human call you left unchanged (LEAVE), never a CODING_STANDARDS.md violation or a security finding. risk: a remaining risk no change on this branch can remove; never a security finding; a missing test is never a risk (write it).",
             ),
           path: repoPath
             .nullable()
@@ -68,11 +71,11 @@ const shape = z
       .strictObject({
         reason: text(
           300,
-          "Why; for changes-required (a blocking finding or an unmet criterion), name what must change.",
+          "Why; for changes-required (a blocking or security finding, or an unmet criterion), name what must change.",
         ),
       })
       .describe(
-        "The review outcome. You write only its reason; the runner derives it from your findings: changes-required when there is a blocking finding or an unmet criterion, else fixed when fixed is non-empty, else good-as-is.",
+        "The review outcome. You write only its reason; the runner derives it from your findings: changes-required when there is a blocking or security finding or an unmet criterion, else fixed when fixed is non-empty, else good-as-is.",
       ),
   })
   .describe("The review report. The runner validates it and renders the PR comment from it.");
@@ -108,7 +111,8 @@ export type AgentReport = z.infer<typeof shape>;
 export type ReviewReport = z.infer<typeof reviewReportSchema>;
 
 export function reviewVerdictOf(r: AgentReport): ReviewVerdict {
-  if (r.left.some((f) => f.kind === "blocking") || r.spec.criteria.some((k) => !k.met)) {
+  const hasBlockingFinding = r.left.some((f) => f.kind === "blocking" || f.kind === "security");
+  if (hasBlockingFinding || r.spec.criteria.some((k) => !k.met)) {
     return "changes-required";
   }
   return r.fixed.length > 0 ? "fixed" : "good-as-is";
