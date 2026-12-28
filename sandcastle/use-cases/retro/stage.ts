@@ -254,6 +254,7 @@ async function stage(
     "diff.patch": diff.kind === "read" ? diff.text : NO_DIFF,
     "pr.md": renderPr({
       ...pull,
+      closedAt,
       number,
       headRefName: branch,
       comments,

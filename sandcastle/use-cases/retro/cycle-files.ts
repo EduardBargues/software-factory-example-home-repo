@@ -31,7 +31,7 @@ type StagedPr = {
   body: string;
   url: string;
   mergedAt: string | null;
-  closedAt: string | null;
+  closedAt: string;
   headRefName: string;
   commits: Commit[];
   comments: Comment[];
