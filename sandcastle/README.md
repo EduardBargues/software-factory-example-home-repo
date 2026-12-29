@@ -281,6 +281,7 @@ use-cases/
 └ retro/
   ├ retro.ts                the use case: chains the steps
   ├ cloud.ts                runs the one step the cloud names
+  ├ step-files.ts           reads the files the cloud hands to a step
   ├ request.ts              reads a developer's arguments, and the cloud's
   ├ local-setup.ts          a local run's settings and Claude credential
   ├ proposals.ts            how proposals and missing runs read

@@ -1,15 +1,13 @@
-import { readFileSync, writeFileSync } from "node:fs";
-import { z } from "zod";
-import { messageOf } from "../../errors.ts";
-import { plainLine, zodErrors } from "../../report-core.ts";
+import { writeFileSync } from "node:fs";
+import { plainLine } from "../../report-core.ts";
 import { fileRetroReport } from "./file.ts";
 import type { RetroFilingResult } from "./file.ts";
 import { checkRetroReport, retroJsonSchema } from "./report.ts";
 import type { RetroCheckDependencies } from "./report.ts";
-import { REPO } from "./request.ts";
 import type { AcceptedRetroStep } from "./request.ts";
 import { stageRetro } from "./stage.ts";
-import type { RetroStagingDependencies, StagedRetroCycle } from "./stage.ts";
+import type { RetroStagingDependencies } from "./stage.ts";
+import { UnusableFile, cycleIn, textOf } from "./step-files.ts";
 
 export type RetroStepDependencies = RetroStagingDependencies &
   RetroCheckDependencies & { print: (line: string) => void };
@@ -20,55 +18,6 @@ export type RetroStepEnd = {
 };
 
 type StepOf<Kind extends AcceptedRetroStep["kind"]> = Extract<AcceptedRetroStep, { kind: Kind }>;
-
-const issueNumber = z.number().int().positive();
-
-const cycleShape: z.ZodType<StagedRetroCycle> = z.object({
-  repo: z.string().regex(REPO, "must be owner/name"),
-  ticket: z.object({ number: issueNumber, title: z.string() }),
-  pr: z.object({
-    number: issueNumber,
-    title: z.string(),
-    url: z.string(),
-    outcome: z.enum(["merged", "closed"]),
-  }),
-  keptCloudRuns: z.array(
-    z.object({ artifactName: z.string(), workflowRunUrl: z.string(), artifactUrl: z.string() }),
-  ),
-  localRunSummaryFiles: z.array(z.string()),
-  missingRuns: z.array(
-    z.object({
-      task: z.enum(["explore", "implement", "review"]),
-      reason: z.enum(["none-kept", "expired", "still-running"]),
-    }),
-  ),
-  prDiff: z.enum(["staged", "too-large"]),
-});
-
-class UnusableFile extends Error {}
-
-function textOf(name: "cycle" | "report", path: string): string {
-  try {
-    return readFileSync(path, "utf8");
-  } catch (error) {
-    throw new UnusableFile(`can't read the ${name} file: ${messageOf(error)}`);
-  }
-}
-
-function cycleIn(path: string): StagedRetroCycle {
-  const text = textOf("cycle", path);
-  const malformed = (reason: string): UnusableFile =>
-    new UnusableFile(`the cycle file is malformed: ${reason}`);
-  let answer: unknown;
-  try {
-    answer = JSON.parse(text);
-  } catch (error) {
-    throw malformed(messageOf(error));
-  }
-  const { data, error } = cycleShape.safeParse(answer);
-  if (error) throw malformed(zodErrors(error).join("; "));
-  return data;
-}
 
 async function stage(
   { pr, repo, cycleFile }: StepOf<"stage">,
