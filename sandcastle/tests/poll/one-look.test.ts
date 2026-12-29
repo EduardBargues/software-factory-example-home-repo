@@ -8,6 +8,10 @@ test("--once starts one task and ends", async (t) => {
   poller.ticket(4, EXPLORE);
   assert.deepEqual(await poller.run("--once"), { result: "finished" });
   assert.deepEqual(startsOf(poller), ["explore 3"]);
+  assert.deepEqual(poller.printed, [
+    "0 PRs to review · 0 to implement · 2 to explore",
+    'explore issue #3 "Ticket 3" …',
+  ]);
   assert.deepEqual(poller.waits, []);
 });
 

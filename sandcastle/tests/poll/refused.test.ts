@@ -34,10 +34,12 @@ for (const origin of [undefined, "https://gitlab.com/acme/shop.git"]) {
   });
 }
 
-test("a repo that does not exist is refused, naming it", async (t) => {
-  const poller = aPoller(t);
-  assertStopped(poller, await poller.watch("--repo", "acme/gone"), "refused", "acme/gone");
-});
+for (const repo of ["acme/gone", "acme/.github"]) {
+  test(`${repo} does not exist, so it is refused, naming it`, async (t) => {
+    const poller = aPoller(t);
+    assertStopped(poller, await poller.watch("--repo", repo), "refused", `${repo} doesn't exist`);
+  });
+}
 
 const REPO_RULE = "--repo must be owner/name";
 const INTERVAL_RULE = "--interval must be a whole number of seconds from 1 to 86400";
@@ -48,6 +50,8 @@ const BAD_ARGUMENTS: [commandLine: string[], reason: string][] = [
   [["--repo", "--verbose"], `${REPO_RULE}; unknown argument --verbose`],
   [["--repo", "shop"], REPO_RULE],
   [["--repo", "acme/.."], REPO_RULE],
+  [["--repo", "https://github.com/acme/shop"], REPO_RULE],
+  [["--repo", "acme/shop docs"], REPO_RULE],
   [["--repo", REPO, "--repo", "acme/docs"], "--repo is given more than once"],
   [["--once", "--once"], "--once is given more than once"],
   [["--interval"], INTERVAL_RULE],
