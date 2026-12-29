@@ -162,13 +162,13 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   (`runner: "cloud"`) through `keepRun` in `interface.ts` (`run-retention-cli.ts` calls it), used by the hub's
   `.github/actions/keep-run@v0`: it redacts secrets from the summary and the transcript `run-agent`
   recorded, and uploads both as an artifact for 30 days (ADR-0015).
-- **Sweep report** → `sweep-report.ts` (+ `sweep-report-cli.ts`) — not a local runner: the cloud
+- **Sweep report** → `use-cases/sweep-report/` (+ `sweep-report-cli.ts`) — not a local runner: the cloud
   **Lint rule ratchet** uses it through the hub's `.github/actions/sweep-report@v0`. The same
-  pattern: one Zod schema → the JSON Schema `run-agent` passes to `--json-schema` → re-check +
-  refinement (no overlapping comments) → runner-observed checks (every comment in the swept file,
-  the comments cover the base baseline's count, lines shed match `git diff --numstat`) → leak pass
-  (verbatim `comment`/`quote`/`sketch` fields are exempt; they render as code) → the PR body. An
-  invalid report pushes nothing and opens no PR.
+  pattern: one Zod schema → the JSON Schema `run-agent` passes to `--json-schema` → re-check
+  (no overlapping comments) → checks against the branch (every comment in the swept file, the comments
+  cover the base baseline's count, every ADR named is there) → leak pass (verbatim fields are exempt;
+  they render as code) → the PR body, with the lines shed counted by git. Without a rendered body,
+  nothing is pushed and no PR opens.
 - **`poll`** → `poll.ts` — the **unified local orchestrator loop** (grill-bot T7 #56 → #70;
   supersedes the explore-only `poll-explore.mjs`). `poll.ts` only wires `runPoller`
   (`use-cases/poll/`, reached through `interface.ts`). Outbound GitHub poll (no inbound exposure; not a
@@ -262,8 +262,8 @@ them as it migrates:
 The files not migrated yet, at the root, are exempt: they may import each other, and any file may import them.
 Review enforces the other rules above.
 
-The layout the migrations move towards. Today `interface.ts`, `adapters/github/`, `tests/`, run retention and the
-migrated parts of explore, retro and poll are in place. Each task still has its own `run-*.ts` and `*-cli.ts`, `claude-settings/` and
+The layout the migrations move towards. Today `interface.ts`, `adapters/github/`, `tests/`, run retention, the
+sweep report and the migrated parts of explore, retro and poll are in place. Each task still has its own `run-*.ts` and `*-cli.ts`, `claude-settings/` and
 `task-skills/` still have their own interface, DSL and tests, and the files not migrated yet sit at the root:
 
 ```

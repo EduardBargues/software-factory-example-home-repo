@@ -50,6 +50,15 @@ export type {
   RunRetentionRefusal,
 } from "./use-cases/run-retention/keep.ts";
 export type { SecretKind } from "./use-cases/run-retention/redaction.ts";
+export { renderSweepPrBody } from "./use-cases/sweep-report/render.ts";
+export type {
+  RenderSweepPrBody,
+  SweepDependencies,
+  SweepRefusal,
+  SweepRendering,
+  SweepRequest,
+} from "./use-cases/sweep-report/render.ts";
+export { sweepJsonSchema } from "./use-cases/sweep-report/report.ts";
 export { checkTestGaps } from "./use-cases/test-gaps/check.ts";
 export type {
   CheckTestGaps,
