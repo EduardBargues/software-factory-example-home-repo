@@ -16,6 +16,8 @@ export type {
   RunPoller,
   TaskStart,
 } from "./use-cases/poll/poll.ts";
+export { runRetroStep } from "./use-cases/retro/cloud.ts";
+export type { RetroStepDependencies, RetroStepEnd } from "./use-cases/retro/cloud.ts";
 export { fileRetroReport } from "./use-cases/retro/file.ts";
 export type {
   FiledRetroIssue,
@@ -30,8 +32,12 @@ export type {
   RetroCheckRequest,
   RetroProposal,
 } from "./use-cases/retro/report.ts";
-export { readRetroRequest } from "./use-cases/retro/request.ts";
-export type { RetroRequest } from "./use-cases/retro/request.ts";
+export { readRetroRequest, readRetroStep } from "./use-cases/retro/request.ts";
+export type {
+  AcceptedRetroStep,
+  RetroRequest,
+  RetroStepRequest,
+} from "./use-cases/retro/request.ts";
 export type { RetroCredential } from "./use-cases/retro/local-setup.ts";
 export { runRetro } from "./use-cases/retro/retro.ts";
 export type {

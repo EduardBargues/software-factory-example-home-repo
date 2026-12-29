@@ -47,7 +47,13 @@ async function claude(request: RetroAgentRequest): Promise<RetroAgentAnswer> {
   return { output: stdout, sessionFile: iterations.at(-1)?.sessionFilePath ?? null };
 }
 
-const request = readRetroRequest(process.argv.slice(2));
+const [task, ...args] = process.argv.slice(2);
+if (task !== "retro") {
+  console.error(`Usage: local.ts retro [args]\nunknown task: ${task ?? "none given"}`);
+  process.exit(2);
+}
+
+const request = readRetroRequest(args);
 if (request.kind === "refused") {
   console.error(`[retro] ${request.reason}\n${USAGE}`);
   process.exit(2);

@@ -2,12 +2,26 @@ export type RetroRequest =
   | { kind: "dry-run" | "post"; pr: number; repo: string | null }
   | { kind: "refused"; reason: string };
 
-const REPO = /^[\w-]+\/(?!\.{1,2}$)[\w.-]+$/;
+export type RetroStepRequest =
+  | { kind: "schema" }
+  | { kind: "stage"; pr: number; repo: string; cycleFile: string }
+  | { kind: "post"; reportFile: string; cycleFile: string }
+  | { kind: "refused"; reason: string };
 
-const isPrNumber = (digits: string): boolean =>
-  !digits.startsWith("0") && Number.isSafeInteger(Number(digits));
+export type AcceptedRetroStep = Exclude<RetroStepRequest, { kind: "refused" }>;
 
-const refused = (reason: string): RetroRequest => ({ kind: "refused", reason });
+const STEP_USAGE =
+  "usage: cloud.ts retro schema | stage <pr> <owner/name> <cycle-file> | post <report-file> <cycle-file>";
+
+export const REPO = /^[\w-]+\/(?!\.{1,2}$)[\w.-]+$/;
+
+const isPrNumber = (text: string): boolean =>
+  /^[1-9]\d*$/.test(text) && Number.isSafeInteger(Number(text));
+
+const refused = (reason: string): { kind: "refused"; reason: string } => ({
+  kind: "refused",
+  reason,
+});
 
 export function readRetroRequest(args: readonly string[]): RetroRequest {
   const prs: string[] = [];
@@ -31,4 +45,48 @@ export function readRetroRequest(args: readonly string[]): RetroRequest {
   if (repos.length > 1) return refused(`several repos given: ${repos.join(" and ")}`);
   if (flags.size > 1) return refused("--post and --dry-run can't be used together");
   return { kind: flags.has("--post") ? "post" : "dry-run", pr: Number(pr), repo: repos[0] ?? null };
+}
+
+type StepReader = { takes: number; read: (args: string[]) => RetroStepRequest };
+
+const STEP_READERS = new Map<string, StepReader>([
+  ["schema", { takes: 0, read: () => ({ kind: "schema" }) }],
+  [
+    "stage",
+    {
+      takes: 3,
+      read(args) {
+        const [pr, repo, cycleFile] = args as [string, string, string];
+        if (!isPrNumber(pr)) return refused(`${pr} is not a PR number`);
+        if (!REPO.test(repo)) return refused(`${repo} is not an owner/name`);
+        return { kind: "stage", pr: Number(pr), repo, cycleFile };
+      },
+    },
+  ],
+  [
+    "post",
+    {
+      takes: 2,
+      read(args) {
+        const [reportFile, cycleFile] = args as [string, string];
+        return { kind: "post", reportFile, cycleFile };
+      },
+    },
+  ],
+]);
+
+function readStep([step, ...args]: readonly string[]): RetroStepRequest {
+  if (!step) return refused("no step given");
+  const reader = STEP_READERS.get(step);
+  if (!reader) return refused(`unknown step: ${step}`);
+  if (args.length !== reader.takes) {
+    return refused(`${step} takes ${reader.takes} arguments, not ${args.length}`);
+  }
+  if (args.some((arg) => !arg.trim())) return refused(`${step} was given an empty argument`);
+  return reader.read(args);
+}
+
+export function readRetroStep(args: readonly string[]): RetroStepRequest {
+  const step = readStep(args);
+  return step.kind === "refused" ? refused(`${step.reason}\n${STEP_USAGE}`) : step;
 }

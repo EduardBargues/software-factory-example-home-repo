@@ -9,17 +9,17 @@ import { exitStatusOf, messageOf } from "./errors.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
-const TASKS: Record<string, string> = {
-  explore: "run-explore.ts",
-  implement: "run-implement.ts",
-  review: "run-review.ts",
-  retro: "run-retro.ts",
-  poll: "poll.ts",
+const TASKS: Record<string, readonly [string, ...string[]]> = {
+  explore: ["run-explore.ts"],
+  implement: ["run-implement.ts"],
+  review: ["run-review.ts"],
+  retro: ["local.ts", "retro"],
+  poll: ["poll.ts"],
 };
 
 const [task, ...rest] = process.argv.slice(2);
-const engineFile = task !== undefined && Object.hasOwn(TASKS, task) ? TASKS[task] : undefined;
-if (engineFile === undefined) {
+const command = task !== undefined && Object.hasOwn(TASKS, task) ? TASKS[task] : undefined;
+if (command === undefined) {
   console.error(
     `Usage: node bootstrap.ts <${Object.keys(TASKS).join("|")}> [args…]\n` +
       (task ? `Unknown task: ${task}` : "No task given."),
@@ -49,9 +49,12 @@ if (!fresh) {
   console.error("[bootstrap] engine dependencies up to date (cache hit).");
 }
 
-const engine = join(HERE, engineFile);
+const [engineFile, ...taskArgs] = command;
 try {
-  execFileSync("node", [engine, ...rest], { stdio: "inherit", env: process.env });
+  execFileSync("node", [join(HERE, engineFile), ...taskArgs, ...rest], {
+    stdio: "inherit",
+    env: process.env,
+  });
 } catch (err) {
   process.exit(exitStatusOf(err));
 }
