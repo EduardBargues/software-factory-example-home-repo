@@ -421,18 +421,26 @@ test("a finished report is kept when the sandbox then fails to save the session"
   assert.equal(transcript, undefined);
 });
 
-test("an agent that stops with an error is a failure even when the sandbox carries on", async (t) => {
-  const { run } = await retro(t, {
-    agentAnswers: (_session, say) => {
-      say(
-        '{"type":"result","subtype":"error_max_turns","is_error":true,"errors":["Reached maximum number of turns (80)"]}',
-      );
-      return { output: "", sessionFile: null };
-    },
+for (const [reason, line] of [
+  [
+    "Reached maximum number of turns (80)",
+    '{"type":"result","subtype":"error_max_turns","is_error":true,"errors":["Reached maximum number of turns (80)"]}',
+  ],
+  [
+    "API Error: 529 Overloaded",
+    '{"type":"result","subtype":"success","is_error":true,"result":"API Error: 529 Overloaded"}',
+  ],
+] as const) {
+  test(`the run fails when the sandbox carries on after an agent error: ${reason}`, async (t) => {
+    const { run } = await retro(t, {
+      agentAnswers: (_session, say) => {
+        say(line);
+        return { output: "", sessionFile: null };
+      },
+    });
+    assert.deepEqual(run, { kind: "failed", reason: `the agent failed: ${reason}` });
   });
-  const reason = "the agent failed: Reached maximum number of turns (80)";
-  assert.deepEqual(run, { kind: "failed", reason });
-});
+}
 
 test("a filing that stops part-way fails the run, and its summary says it posted", async (t) => {
   const { run, printed, summary } = await retro(t, {
