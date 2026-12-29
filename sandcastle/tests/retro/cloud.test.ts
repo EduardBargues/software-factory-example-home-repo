@@ -1,0 +1,254 @@
+import { test } from "node:test";
+import type { TestContext } from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { readRetroStep, retroJsonSchema, runRetroStep } from "../../interface.ts";
+import type { AcceptedRetroStep, RetroStepEnd, StagedRetroCycle } from "../../interface.ts";
+import type { FakeGithub } from "../fakes/github.ts";
+import { LINT, reporting } from "./run-dsl.ts";
+import { filesIn, newStagedCycle, prepare, retroTicketOf } from "./staging-dsl.ts";
+import type { Cycle } from "./staging-dsl.ts";
+
+const USAGE =
+  "usage: cloud.ts retro schema | stage <pr> <owner/name> <cycle-file> | post <report-file> <cycle-file>";
+const RETRO_TICKET = "https://github.com/acme/shop/issues/100";
+const REPORT = reporting("One catch.", LINT);
+
+const CYCLE: StagedRetroCycle = {
+  repo: "acme/shop",
+  ticket: { number: 7, title: "Poll skips closed issues" },
+  pr: {
+    number: 9,
+    title: "Skip closed issues",
+    url: "https://github.com/acme/shop/pull/9",
+    outcome: "merged",
+  },
+  keptCloudRuns: [
+    {
+      artifactName: "run-review-9-1-2",
+      workflowRunUrl: "https://github.com/acme/shop/actions/runs/1",
+      artifactUrl: "https://github.com/acme/shop/actions/runs/1/artifacts/5",
+    },
+  ],
+  localRunSummaryFiles: ["run-explore-7-3.json"],
+  missingRuns: [{ task: "implement", reason: "none-kept" }],
+  prDiff: "staged",
+};
+
+type Runner = {
+  github: FakeGithub;
+  cycleFile: string;
+  reportFile: string;
+  stagedFilesFolder: string;
+  run: (
+    step: AcceptedRetroStep,
+  ) => Promise<{ end: RetroStepEnd; printed: string[]; requests: number }>;
+};
+
+function runner(t: TestContext, change: (cycle: Cycle) => void = () => {}): Runner {
+  const cycle = newStagedCycle();
+  change(cycle);
+  const { github, root, stagedFilesFolder, localRunsFolder } = prepare(t, cycle, [
+    "GET issues",
+    "POST issues",
+    "PATCH issue",
+    "POST issue/sub_issues",
+  ]);
+  return {
+    github,
+    cycleFile: join(root, "cycle.json"),
+    reportFile: join(root, "report.json"),
+    stagedFilesFolder,
+    async run(step) {
+      const printed: string[] = [];
+      let requests = 0;
+      const end = await runRetroStep(step, {
+        async github(input, init) {
+          requests++;
+          return github.fetch(input, init);
+        },
+        print: (line) => printed.push(line),
+        checkout: root,
+        home: "/srv/dev",
+        stagedFilesFolder,
+        localRunsFolder,
+      });
+      return { end, printed, requests };
+    },
+  };
+}
+
+function post(
+  t: TestContext,
+  { report = REPORT, cycle = JSON.stringify(CYCLE), failures = [] as FakeGithub["failures"] } = {},
+) {
+  const { github, cycleFile, reportFile, run } = runner(t);
+  github.failures = failures;
+  writeFileSync(cycleFile, cycle);
+  writeFileSync(reportFile, report);
+  return run({ kind: "post", reportFile, cycleFile });
+}
+
+for (const [args, expected] of [
+  ["schema", { kind: "schema" }],
+  [
+    "stage 120 acme/shop cycle.json",
+    { kind: "stage", pr: 120, repo: "acme/shop", cycleFile: "cycle.json" },
+  ],
+  [
+    "post report.json cycle.json",
+    { kind: "post", reportFile: "report.json", cycleFile: "cycle.json" },
+  ],
+] as const) {
+  test(`"cloud.ts retro ${args}" names the ${expected.kind} step`, () => {
+    assert.deepEqual(readRetroStep(args.split(" ")), expected);
+  });
+}
+
+for (const [args, reason] of [
+  [[], "no step given"],
+  [[""], "no step given"],
+  [["render"], "unknown step: render"],
+  [["toString"], "unknown step: toString"],
+  [["schema", "9"], "schema takes 0 arguments, not 1"],
+  [["stage", "9", "acme/shop"], "stage takes 3 arguments, not 2"],
+  [["stage", "9", "acme/shop", "cycle.json", "extra"], "stage takes 3 arguments, not 4"],
+  [["stage", "", "acme/shop", "cycle.json"], "stage was given an empty argument"],
+  [["stage", "9", "acme/shop", " "], "stage was given an empty argument"],
+  [["stage", "09", "acme/shop", "cycle.json"], "09 is not a PR number"],
+  [["stage", "0", "acme/shop", "cycle.json"], "0 is not a PR number"],
+  [["stage", "9a", "acme/shop", "cycle.json"], "9a is not a PR number"],
+  [["stage", "1e3", "acme/shop", "cycle.json"], "1e3 is not a PR number"],
+  [["stage", "9", "shop", "cycle.json"], "shop is not an owner/name"],
+  [["post", "report.json"], "post takes 2 arguments, not 1"],
+  [["post", "report.json", "cycle.json", "extra"], "post takes 2 arguments, not 3"],
+  [["post", "report.json", ""], "post was given an empty argument"],
+] as const) {
+  test(`"cloud.ts retro ${args.join(" ")}" is refused: ${reason}`, () => {
+    assert.deepEqual(readRetroStep(args), { kind: "refused", reason: `${reason}\n${USAGE}` });
+  });
+}
+
+test("the schema step outputs the schema that reports are checked against", async (t) => {
+  const { end, requests } = await runner(t).run({ kind: "schema" });
+  assert.deepEqual(end, { result: "done", outputs: { "json-schema": retroJsonSchema } });
+  assert.equal(requests, 0);
+});
+
+test("the cycle that the stage step keeps is the one the post step files", async (t) => {
+  const { github, cycleFile, reportFile, stagedFilesFolder, run } = runner(t);
+  const staged = await run({ kind: "stage", pr: 9, repo: "acme/shop", cycleFile });
+  assert.deepEqual(staged.end, { result: "done", outputs: { "origin-file": cycleFile } });
+  assert.ok(filesIn(stagedFilesFolder)?.["pr.md"]?.includes("Skip closed issues"));
+  assert.deepEqual(github.writes, []);
+
+  writeFileSync(reportFile, REPORT);
+  const { end, printed } = await run({ kind: "post", reportFile, cycleFile });
+  const detail = `filed ${RETRO_TICKET} with 1 sub-issues, 0 seen before`;
+  assert.deepEqual(end, {
+    result: "done",
+    outputs: { outcome: "report", detail, posted: true, "ticket-url": RETRO_TICKET },
+  });
+  assert.deepEqual(printed, [detail]);
+  assert.deepEqual(
+    github.issues.map(({ title }) => title),
+    ['Retro: #7 "Poll skips closed issues"', "Lint bans bare except"],
+  );
+  assert.match(github.issues[0]?.body ?? "", /\[run-review-9-503-1\]/);
+});
+
+test("the stage step refuses a PR whose open retro ticket would be filed twice", async (t) => {
+  const { cycleFile, run } = runner(t, (cycle) => {
+    cycle.issues = [retroTicketOf(9)];
+  });
+  const { end, printed } = await run({ kind: "stage", pr: 9, repo: "acme/shop", cycleFile });
+  assert.deepEqual(end, { result: "failed", outputs: {} });
+  assert.deepEqual(printed, [
+    `the retro stopped before its agent ran: PR #9 already has an open retro ticket, ${RETRO_TICKET}: close it to post another`,
+  ]);
+  assert.ok(!existsSync(cycleFile));
+});
+
+test("an invalid report files nothing, and its detail names each error on one line", async (t) => {
+  const report = reporting("See <b>this</b>.", { ...LINT, repo: "acme/docs" });
+  const { end, printed, requests } = await post(t, { report });
+  const errors = [
+    "summary: HTML/tags are not allowed",
+    "proposals[0].repo: must be acme/shop or EduardBargues/software-factory-example-home-repo, not acme/docs",
+  ];
+  assert.deepEqual(end, {
+    result: "failed",
+    outputs: {
+      outcome: "failure",
+      detail: `invalid report: ${errors.join("; ")}`,
+      posted: false,
+      "ticket-url": "",
+    },
+  });
+  assert.deepEqual(printed, [`invalid report: ${errors.join("; ")}`]);
+  assert.equal(requests, 0);
+});
+
+test("a filing that stops part-way fails the step, which still outputs the retro ticket", async (t) => {
+  const { end } = await post(t, { failures: [null, null, "refused"] });
+  const { detail, ...outputs } = end.outputs;
+  assert.equal(end.result, "failed");
+  assert.deepEqual(outputs, { outcome: "failure", posted: true, "ticket-url": RETRO_TICKET });
+  assert.match(String(detail), /^filing stopped part-way through /);
+});
+
+test("a filing that posts nothing fails the step without a retro ticket", async (t) => {
+  const { end } = await post(t, { failures: [null, "refused"] });
+  const { detail, ...outputs } = end.outputs;
+  assert.equal(end.result, "failed");
+  assert.deepEqual(outputs, { outcome: "failure", posted: false, "ticket-url": "" });
+  assert.match(String(detail), /^filing failed: 403 /);
+});
+
+const { ticket: _, ...WITHOUT_TICKET } = CYCLE;
+
+for (const [name, cycle, reason] of [
+  ["is not JSON", "not json", /^the cycle file is malformed: Unexpected token/],
+  ["is empty", "", /^the cycle file is malformed: Unexpected end/],
+  ["holds no cycle", "null", /^the cycle file is malformed: \(report\): /],
+  ["names no ticket", WITHOUT_TICKET, /^the cycle file is malformed: ticket: /],
+  [
+    "names a repo without its owner",
+    { ...CYCLE, repo: "shop" },
+    /^the cycle file is malformed: repo: must be owner\/name$/,
+  ],
+  [
+    "names no real PR or missing run",
+    {
+      ...CYCLE,
+      pr: { ...CYCLE.pr, number: 0 },
+      missingRuns: [{ task: "retro", reason: "expired" }],
+    },
+    /^the cycle file is malformed: pr\.number: .+; missingRuns\[0\]\.task: /,
+  ],
+] as const) {
+  test(`nothing is filed when the cycle file ${name}`, async (t) => {
+    const text = typeof cycle === "string" ? cycle : JSON.stringify(cycle);
+    const { end, printed, requests } = await post(t, { cycle: text });
+    const { detail, ...outputs } = end.outputs;
+    assert.equal(end.result, "failed");
+    assert.deepEqual(outputs, { outcome: "failure", posted: false, "ticket-url": "" });
+    assert.match(String(detail), reason);
+    assert.deepEqual(printed, [detail]);
+    assert.equal(requests, 0);
+  });
+}
+
+for (const missing of ["cycle", "report"] as const) {
+  test(`nothing is filed when the ${missing} file can't be read`, async (t) => {
+    const { cycleFile, reportFile, run } = runner(t);
+    if (missing === "report") writeFileSync(cycleFile, JSON.stringify(CYCLE));
+    const { end, requests } = await run({ kind: "post", reportFile, cycleFile });
+    const { detail, ...outputs } = end.outputs;
+    assert.equal(end.result, "failed");
+    assert.deepEqual(outputs, { outcome: "failure", posted: false, "ticket-url": "" });
+    assert.match(String(detail), new RegExp(`^can't read the ${missing} file: ENOENT`));
+    assert.equal(requests, 0);
+  });
+}

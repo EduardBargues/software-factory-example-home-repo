@@ -1,5 +1,5 @@
 name: retro-report
-description: The retro report contract (sandcastle/retro-report-cli.ts). Outputs its JSON Schema; given a PR, stages its cycle in .factory/retro/ as the local runner does; given a report, validates it and files the retro ticket, with a sub-issue for each proposal worth building.
+description: The retro report contract (sandcastle/cloud.ts retro). Outputs its JSON Schema; given a PR, stages its cycle in .factory/retro/ as the local runner does; given a report, validates it and files the retro ticket, with a sub-issue for each proposal worth building.
 
 inputs:
   pr:
@@ -30,7 +30,7 @@ outputs:
     description: The filed retro ticket's URL, when `report` is set and valid and the ticket was created, even if filing then stopped part-way and the action failed.
     value: ${{ steps.post.outputs.ticket-url }}
   outcome:
-    description: The filing's outcome for keep-run's `outcome` input, report or failure. Empty when the action stopped before checking the report.
+    description: The filing's outcome for keep-run's `outcome` input, report or failure. Empty when the arguments were refused.
     value: ${{ steps.post.outputs.outcome }}
   detail:
     description: What was filed, or why filing stopped and what may have been created, for keep-run's `detail` input.
@@ -56,7 +56,7 @@ runs:
         ENGINE_DIR: ${{ github.action_path }}/../../../sandcastle
       run: |
         set -euo pipefail
-        echo "json-schema=$(node "$ENGINE_DIR/retro-report-cli.ts" schema)" >> "$GITHUB_OUTPUT"
+        node "$ENGINE_DIR/cloud.ts" retro schema >> "$GITHUB_OUTPUT"
 
     - name: Stage the cycle as data
       id: stage
@@ -68,9 +68,7 @@ runs:
         PR: ${{ inputs.pr }}
       run: |
         set -euo pipefail
-        origin="$RUNNER_TEMP/retro-origin.json"
-        node "$ENGINE_DIR/retro-report-cli.ts" stage "$PR" "$GITHUB_REPOSITORY" "$origin"
-        echo "origin-file=$origin" >> "$GITHUB_OUTPUT"
+        node "$ENGINE_DIR/cloud.ts" retro stage "$PR" "$GITHUB_REPOSITORY" "$RUNNER_TEMP/retro-origin.json" >> "$GITHUB_OUTPUT"
 
     - id: post
       if: inputs.report != ''
@@ -86,7 +84,7 @@ runs:
         printf '%s' "$REPORT" > "$report"
         outputs="$(mktemp)"
         status=0
-        node "$ENGINE_DIR/retro-report-cli.ts" post "$report" "$ORIGIN_FILE" > "$outputs" || status=$?
+        node "$ENGINE_DIR/cloud.ts" retro post "$report" "$ORIGIN_FILE" > "$outputs" || status=$?
         cat "$outputs" >> "$GITHUB_OUTPUT"
         sed -n 's/^detail=/Retro: /p' "$outputs" >> "$GITHUB_STEP_SUMMARY"
         exit "$status"

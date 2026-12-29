@@ -28,7 +28,7 @@ child repo                      the seed pulls …          shared per-ref cache
                                                        │  ├ run-explore.ts    the engines
                                                        │  ├ run-implement.ts
                                                        │  ├ run-review.ts
-                                                       │  ├ run-retro.ts    retro over a PR's cycle (dry run; --post files it)
+                                                       │  ├ local.ts        a whole use case; today only retro (dry run; --post files it)
                                                        │  └ poll.ts         the unified orchestrator loop
                                                        └ prompts/python/{explore,implement,review,retro}.prompt.md   hub-owned, pulled (not copied)
 ```
@@ -97,6 +97,7 @@ they map a task to its engine:
 explore   <issue-number> [--post] [--repo owner/name]    # → run-explore.ts
 implement <issue-number> [--post] [--repo owner/name]    # → run-implement.ts
 review    <pr-number>    [--post] [--repo owner/name]    # → run-review.ts
+retro     <pr-number>    [--post] [--repo owner/name]    # → local.ts retro
 poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.ts   (the default task)
 ```
 
@@ -268,7 +269,7 @@ The files not migrated yet, at the root, are exempt: they may import each other,
 Review enforces the other rules above.
 
 The layout the migrations move towards. Today `interface.ts`, `adapters/github/`, `common/`, `tests/`, run retention, the
-sweep report, review and the migrated parts of explore, retro and poll are in place. Each task still has its own `run-*.ts` and `*-cli.ts`, `claude-settings/` and
+sweep report, review, retro and the migrated parts of explore and poll are in place. `local.ts` and `cloud.ts` run only retro: each other task still has its own `run-*.ts` and `*-cli.ts`, `claude-settings/` and
 `task-skills/` still have their own interface, DSL and tests, and the files not migrated yet sit at the root:
 
 ```
@@ -279,7 +280,8 @@ cloud.ts                    runs one step, for GitHub Actions: cloud.ts retro st
 use-cases/
 └ retro/
   ├ retro.ts                the use case: chains the steps
-  ├ request.ts              reads a developer's arguments
+  ├ cloud.ts                runs the one step the cloud names
+  ├ request.ts              reads a developer's arguments, and the cloud's
   ├ local-setup.ts          a local run's settings and Claude credential
   ├ proposals.ts            how proposals and missing runs read
   ├ stage.ts, file.ts       the steps, one file each
@@ -400,8 +402,10 @@ the run before Claude starts.
   change which commit its fixes are checked against. Only the cloud refuses a PR labelled `sf:local`.
 - **retro** ← `.github/workflows/agent-retro.yml`: runs the hub's `retro` task skill over a closed
   factory PR's cycle. Both stage the same inputs in `.factory/retro/` through `stageRetro`
-  (`retro-report-cli.ts stage` in the cloud) and file through `fileRetroReport`, both in `interface.ts`. Locally
-  `runRetro` chains the whole retro and `run-retro.ts` only wires it to the real GitHub, sandbox and terminal. It is
+  and file through `fileRetroReport`, both in `interface.ts`. In the cloud the workflow runs the agent between two
+  steps of `runRetroStep` (`cloud.ts retro stage` and `cloud.ts retro post`, through the `retro-report` action); `post`
+  files nothing when the staged cycle it is given is unreadable or malformed. Locally
+  `runRetro` chains the whole retro and `local.ts` only wires it to the real GitHub, sandbox and terminal. It is
   a dry run unless `--post`; the cloud always files. Bad arguments or settings, no Claude credential or two of them
   are refused before GitHub is contacted. Every refusal, a cycle that can't be retroed included, exits with 2. A crash, 10 silent minutes and the turn limit all end as
   one failure that files nothing, isn't retried and is explained in the run summary. A run that files stops before the agent when an open retro ticket
