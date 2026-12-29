@@ -19,7 +19,7 @@ const STEP_ARGUMENTS = new Map([
   ["post", 2],
 ]);
 
-const REPO = /^[\w-]+\/(?!\.{1,2}$)[\w.-]+$/;
+export const REPO = /^[\w-]+\/(?!\.{1,2}$)[\w.-]+$/;
 
 const isPrNumber = (text: string): boolean =>
   /^[1-9]\d*$/.test(text) && Number.isSafeInteger(Number(text));

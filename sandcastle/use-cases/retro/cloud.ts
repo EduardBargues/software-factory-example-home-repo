@@ -1,11 +1,12 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { z } from "zod";
 import { messageOf } from "../../errors.ts";
-import { OWNER_REPO, plainLine, zodErrors } from "../../report-core.ts";
+import { plainLine, zodErrors } from "../../report-core.ts";
 import { fileRetroReport } from "./file.ts";
-import type { RetroFilingResult, RetroRunEnd } from "./file.ts";
+import type { RetroFilingResult } from "./file.ts";
 import { checkRetroReport, retroJsonSchema } from "./report.ts";
 import type { RetroCheckDependencies } from "./report.ts";
+import { REPO } from "./request.ts";
 import type { AcceptedRetroStep } from "./request.ts";
 import { stageRetro } from "./stage.ts";
 import type { RetroStagingDependencies, StagedRetroCycle } from "./stage.ts";
@@ -23,7 +24,7 @@ type StepOf<Kind extends AcceptedRetroStep["kind"]> = Extract<AcceptedRetroStep,
 const issueNumber = z.number().int().positive();
 
 const cycleShape: z.ZodType<StagedRetroCycle> = z.object({
-  repo: z.string().regex(new RegExp(`^${OWNER_REPO}$`), "must be owner/name"),
+  repo: z.string().regex(REPO, "must be owner/name"),
   ticket: z.object({ number: issueNumber, title: z.string() }),
   pr: z.object({
     number: issueNumber,
@@ -82,25 +83,28 @@ async function stage(
   return { result: "done", outputs: { "origin-file": cycleFile } };
 }
 
-const nothingFiled = (reason: string): { runEnd: RetroRunEnd } => ({
+const notFiled = (reason: string): RetroFilingResult => ({
+  kind: "not-filed",
+  maybePosted: null,
+  reason,
   runEnd: { outcome: "failure", detail: plainLine(reason), posted: false },
 });
 
 async function fileFrom(
   { reportFile, cycleFile }: StepOf<"post">,
   { github, checkout, home }: RetroStepDependencies,
-): Promise<RetroFilingResult | { kind?: undefined; runEnd: RetroRunEnd }> {
+): Promise<RetroFilingResult> {
   try {
     const cycle = cycleIn(cycleFile);
     const output = textOf("report", reportFile);
     const report = checkRetroReport({ output, repo: cycle.repo }, { checkout, home });
     if (report.kind === "invalid") {
-      return nothingFiled(`invalid report: ${report.errors.join("; ")}`);
+      return notFiled(`invalid report: ${report.errors.join("; ")}`);
     }
     const { summary, proposals: ranked } = report;
     return await fileRetroReport({ cycle, summary, ranked }, { github });
   } catch (error) {
-    if (error instanceof UnusableFile) return nothingFiled(error.message);
+    if (error instanceof UnusableFile) return notFiled(error.message);
     throw error;
   }
 }
@@ -113,7 +117,10 @@ async function post(
   dependencies.print(filing.runEnd.detail);
   return {
     result: filing.kind === "filed" ? "done" : "failed",
-    outputs: { ...filing.runEnd, "ticket-url": "ticket" in filing ? filing.ticket.url : "" },
+    outputs: {
+      ...filing.runEnd,
+      "ticket-url": filing.kind === "not-filed" ? "" : filing.ticket.url,
+    },
   };
 }
 

@@ -219,6 +219,11 @@ for (const [name, cycle, reason] of [
     /^the cycle file is malformed: repo: must be owner\/name$/,
   ],
   [
+    "names a repo that is a folder",
+    { ...CYCLE, repo: "acme/.." },
+    /^the cycle file is malformed: repo: must be owner\/name$/,
+  ],
+  [
     "names no real PR or missing run",
     {
       ...CYCLE,
