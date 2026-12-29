@@ -39,6 +39,15 @@ export type {
 } from "./use-cases/retro/stage.ts";
 export type { RetroFilingRequest } from "./use-cases/retro/tickets.ts";
 export { renderRetroReport } from "./retro-report.ts";
+export { renderSweepPrBody } from "./use-cases/sweep-report/render.ts";
+export type {
+  RenderSweepPrBody,
+  SweepDependencies,
+  SweepRefusal,
+  SweepRendering,
+  SweepRequest,
+} from "./use-cases/sweep-report/render.ts";
+export { sweepJsonSchema } from "./use-cases/sweep-report/report.ts";
 export { checkTestGaps } from "./use-cases/test-gaps/check.ts";
 export type {
   CheckTestGaps,

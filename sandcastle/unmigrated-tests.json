@@ -9,7 +9,6 @@
     "run-retention.test.ts",
     "run-summary.test.ts",
     "sandbox-provisioning.test.ts",
-    "sweep-report.test.ts",
     "ticket-index.test.ts"
   ]
 }
