@@ -73,6 +73,7 @@ for (const [args, reason] of [
   [["post", "9", "acme/shop", " "], "post was given an empty argument"],
   [["stage", "09", "acme/shop"], "09 is not a ticket number"],
   [["stage", "9a", "acme/shop"], "9a is not a ticket number"],
+  [["stage", "1e3", "acme/shop"], "1e3 is not a ticket number"],
   [["post", "a9", "acme/shop", "report.json"], "a9 is not a ticket number"],
   [["hand-off", "9", "shop", "report.json"], "shop is not an owner/name"],
 ] as const) {

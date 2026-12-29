@@ -111,6 +111,7 @@ type Ran = {
   asked: Omit<ExploreAgentRequest, "onOutputLine">[];
   staged: { ticket: string; others: string } | undefined;
   printed: string[];
+  logged: string[];
   summary: Record<string, unknown> | undefined;
   transcript: string | undefined;
 };
@@ -128,7 +129,8 @@ export async function exploreIn(
   const { root, github, settingsFile, stagedFilesFolder } = workspace;
   for (const name of LOCAL_SETTINGS) delete process.env[name];
   Object.assign(process.env, shell);
-  t.mock.method(console, "error", () => {});
+  const logged: string[] = [];
+  t.mock.method(console, "error", (line: string) => logged.push(line));
   const localRunsFolder = join(root, ".sandcastle", "logs");
   const requests: URL[] = [];
   const asked: Ran["asked"] = [];
@@ -168,6 +170,7 @@ export async function exploreIn(
     asked,
     staged,
     printed,
+    logged,
     summary: summary === undefined ? undefined : JSON.parse(summary),
     transcript: kept(".jsonl"),
   };

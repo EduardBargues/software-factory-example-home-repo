@@ -342,6 +342,22 @@ test("nothing is posted from an invalid report, and the run is still recorded", 
   assert.equal(transcript, SESSION);
 });
 
+test("a run says where its summary is, once, and leaves nothing behind in the process", async (t) => {
+  const listeners = process.listenerCount("exit");
+  const { root, logged } = await explore(t);
+  assert.equal(process.listenerCount("exit"), listeners);
+  const [name = ""] = readdirSync(join(root, ".sandcastle", "logs")).filter((file) =>
+    file.endsWith(".json"),
+  );
+  assert.deepEqual(logged, [`[explore] run summary: ${join(root, ".sandcastle", "logs", name)}`]);
+});
+
+test("a run whose summary is not written doesn't say where it is", async (t) => {
+  const { logged } = await explore(t, { request: { ...DRY_RUN, repo: "shop" } });
+  assert.equal(logged.length, 1);
+  assert.match(logged[0] ?? "", /^\[explore\] run summary is INVALID, not written:/);
+});
+
 test("a run that stops after its comment says that it posted", async (t) => {
   const workspace = newWorkspace(t);
   workspace.github.refusedLabel = "agent:implement";

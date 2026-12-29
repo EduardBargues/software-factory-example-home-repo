@@ -97,7 +97,7 @@ const answerFor = (issue: FakeIssue): object => ({
   html_url: `https://github.com/${issue.repo}/issues/${issue.number}`,
   repository_url: `https://api.github.com/repos/${issue.repo}`,
   title: issue.title,
-  body: issue.body,
+  body: issue.body || null,
   state: issue.state,
   created_at: issue.createdAt,
   labels: labelsOf(issue),

@@ -44,7 +44,7 @@ export type ListedIssue = {
   title: string;
   state: "OPEN" | "CLOSED";
   closedAt: string | null;
-  body: string | null;
+  body: string;
 };
 
 async function listIssues(
@@ -197,7 +197,7 @@ export async function issuesOf(
         title: issue.title,
         state: query.state === "open" ? "OPEN" : "CLOSED",
         closedAt: issue.closed_at,
-        body: issue.body ?? null,
+        body: issue.body ?? "",
       }),
     );
   };

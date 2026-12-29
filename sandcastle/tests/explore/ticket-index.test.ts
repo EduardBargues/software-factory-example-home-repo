@@ -96,6 +96,21 @@ test("a ticket's text can't add a heading, and a long body is cut", async (t) =>
   assert.equal(cut?.split("\n")[5], `${"x".repeat(500)}…`);
 });
 
+test("a ticket's text is on one line, and may be empty", async (t) => {
+  const { index } = await indexWith(t, [
+    another(1, { body: "" }),
+    another(2, { title: "#hashtag  first", body: "one\n\n  two" }),
+  ]);
+  assert.deepEqual(index?.split("\n").slice(4), [
+    "## #2 (open) hashtag first",
+    "one two",
+    "",
+    "## #1 (open) Ticket 1",
+    "",
+    "",
+  ]);
+});
+
 test("only the newest 300 tickets are listed", async (t) => {
   const others = Array.from({ length: 301 }, (_, index) => another(100 + index));
   const { index } = await indexWith(t, others);

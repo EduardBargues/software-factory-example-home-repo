@@ -30,7 +30,7 @@ export function renderTicketIndex(tickets: readonly ListedIssue[], since: Date):
     ...(listed.length
       ? listed.flatMap(({ number, state, title, body }) => [
           `## #${number} (${state.toLowerCase()}) ${oneLine(title)}`,
-          cut(oneLine(body ?? "")),
+          cut(oneLine(body)),
           "",
         ])
       : ["None.", ""]),

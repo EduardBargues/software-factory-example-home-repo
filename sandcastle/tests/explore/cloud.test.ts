@@ -159,6 +159,17 @@ test("a hand-off whose label is refused doesn't say that implement starts", asyn
   assert.deepEqual(ticket.comments, []);
 });
 
+test("a hand-off whose comment is refused says that implement started", async (t) => {
+  const { end, ticket } = await runWithReport(t, "hand-off", reporting(), ({ github }) => {
+    github.failures = [null, "refused"];
+  });
+  assert.equal(
+    end.outputs.detail,
+    "can't post the next step: 403 Resource not accessible by personal access token; already done: start implement",
+  );
+  assert.ok(ticket.labels.includes("agent:implement"));
+});
+
 test("only an easy-call is handed off", async (t) => {
   const report = reporting({ verdict: { value: "needs-a-human", reason: "pick a store" } });
   const { end, requests } = await runWithReport(t, "hand-off", report);
