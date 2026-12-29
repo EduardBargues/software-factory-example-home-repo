@@ -10,7 +10,7 @@ inputs:
     default: "false"
   minutes:
     description: How long the grading may take.
-    default: "26"
+    default: "60"
   github-token:
     description: A token that can read the repo's Actions artifacts.
     required: true
