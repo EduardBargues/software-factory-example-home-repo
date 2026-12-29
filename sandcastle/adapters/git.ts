@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { withGithubLoginOnly, withoutCredentials } from "../common/child-environment.ts";
 
 export type ChangedLines = { deleted: number; added: number };
 
@@ -11,9 +12,13 @@ const NO = 1;
 const HUNK = /^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@/;
 const MAX_OUTPUT_BYTES = 16 * 1024 * 1024;
 
-async function git(checkoutFolder: string, args: string[]): Promise<string> {
+async function git(
+  checkoutFolder: string,
+  args: string[],
+  env = withoutCredentials(),
+): Promise<string> {
   try {
-    const options = { cwd: checkoutFolder, maxBuffer: MAX_OUTPUT_BYTES };
+    const options = { cwd: checkoutFolder, maxBuffer: MAX_OUTPUT_BYTES, env };
     return (await run("git", args, options)).stdout;
   } catch (error) {
     if (!(error instanceof Error)) throw error;
@@ -78,11 +83,67 @@ export async function linesChangedSince(
 
 const GITHUB_REPO = /^[^/]*(?:\/\/[^/]*)?github[^/]*[:/]([^/]+\/[^/]+?)(?:\.git)?\/?$/i;
 
-export async function originRepoOf(checkoutFolder: string): Promise<string | undefined> {
-  const args = ["-C", checkoutFolder, "remote", "get-url", "origin"];
-  const url = await run("git", args).then(
-    ({ stdout }) => stdout.trim(),
+const originUrl = (checkoutFolder: string): Promise<string> =>
+  git(checkoutFolder, ["remote", "get-url", "origin"]).then(
+    (url) => url.trim(),
     () => "",
   );
-  return GITHUB_REPO.exec(url)?.[1];
+
+export const originRepoOf = async (checkoutFolder: string): Promise<string | undefined> =>
+  GITHUB_REPO.exec(await originUrl(checkoutFolder))?.[1];
+
+export async function originIs(checkoutFolder: string, repo: string): Promise<boolean> {
+  const url = await originUrl(checkoutFolder);
+  const [name = "", owner] = url.replace(/\/$/, "").split(/[/:]/).reverse();
+  return `${owner}/${name.replace(/\.git$/, "")}`.toLowerCase() === repo.toLowerCase();
+}
+
+const GH_LOGIN = [
+  "-c",
+  "credential.helper=",
+  "-c",
+  "credential.helper=!gh auth git-credential",
+] as const;
+
+const gitLoggedIn = (checkoutFolder: string, args: string[]): Promise<string> =>
+  git(checkoutFolder, [...GH_LOGIN, ...args], withGithubLoginOnly());
+
+export const commitAt = async (checkoutFolder: string, revision: string): Promise<string> =>
+  (await git(checkoutFolder, ["rev-parse", "--verify", `${revision}^{commit}`])).trim();
+
+export async function fetchBranch(checkoutFolder: string, branch: string): Promise<string> {
+  const ref = `refs/heads/${branch}`;
+  await gitLoggedIn(checkoutFolder, ["fetch", "--quiet", "--no-tags", "origin", ref]);
+  return commitAt(checkoutFolder, "FETCH_HEAD");
+}
+
+export const changesBetween = (
+  checkoutFolder: string,
+  base: string,
+  head: string,
+): Promise<string> =>
+  git(checkoutFolder, ["diff", "--no-color", "--no-ext-diff", `${base}...${head}`]);
+
+export const uncommittedFiles = async (checkoutFolder: string): Promise<string[]> =>
+  (await git(checkoutFolder, ["status", "--porcelain"]))
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => line.slice(3));
+
+export async function moveLocalBranch(
+  checkoutFolder: string,
+  branch: string,
+  commit: string,
+): Promise<void> {
+  await git(checkoutFolder, ["worktree", "prune"]);
+  await git(checkoutFolder, ["branch", "--force", branch, commit]);
+}
+
+export async function pushTo(
+  checkoutFolder: string,
+  branch: string,
+  commit: string,
+): Promise<void> {
+  const refspec = `${commit}:refs/heads/${branch}`;
+  await gitLoggedIn(checkoutFolder, ["push", "--quiet", "origin", refspec]);
 }

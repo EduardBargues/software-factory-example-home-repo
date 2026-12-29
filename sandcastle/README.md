@@ -69,6 +69,7 @@ the one-time **Claude credential** (it asks: a subscription token from `claude s
 default, or an Anthropic API key; only the chosen one is written to `.sandcastle/.env` `chmod 600`),
 and the "apply these labels" hint — then dispatches the task. Idempotent — safe to re-run.
 `--setup` re-asks the credential and stops after onboarding; `--once` / `--interval` / `--repo` pass through to `poll`.
+`poll --repo` must name the checkout's own repo: a review of any other repo's PR is refused.
 
 The seed reads two env vars of its own. Override them only to test a hub ref before it is released to `@v0`:
 
@@ -114,7 +115,7 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   **renders the comment itself** from one fixed template (Request → Where → Blast radius → Door →
   Size → Readiness → Risks → one `VERDICT:` line). An **invalid report
   posts nothing and applies no label** (fail closed); the errors are logged — retry with `explore <n> --post` or by restarting the loop.
-- The explore, implement and review runners call `gh` through `gh.ts`; retro and the poller reach GitHub through
+- The explore and implement runners call `gh` through `gh.ts`; review, retro and the poller reach GitHub through
   `adapters/github/`. Both make a bounded retry (2s/5s/10s) on transient network
   failures. Creates (`issue comment`, `pr comment`, `pr create`) retry **only** when the request
   never reached GitHub (DNS/connect/TLS handshake), so a retry can never post twice.
@@ -129,28 +130,31 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   no PR / applies no labels — prints the plan); `--post` performs the write-back. It stops at a
   **draft PR** — never auto-ready, never auto-merge (the two human gates stay intact). The
   `sf:local` label on the PR is what makes the cloud `agent-review` gate skip it (T11 #66).
-- **`review`** → `run-review.ts`. Reviews an **existing PR** (argument is a **PR number**, not an
-  issue): the host checks out the PR's **own head branch** into an isolated worktree and stages the
-  PR **diff**, the originating **spec** and the PR's **base** as files (`.factory/diff.patch`,
-  `.factory/spec.md` — found via the PR's `closingIssuesReferences` —, `.factory/base.sha` and the PR's body, `.factory/pr-body.md`), so the
-  sandbox reads them with **no network**. The agent runs the hub's `review` task skill, which finds problems with `code-review`
+- **`review`** → `run-review.ts`, which only wires `runReview` (`use-cases/review/`, reached through `interface.ts`) to
+  the real GitHub, sandbox and terminal. Reviews an **existing PR** (argument is a **PR number**, not an
+  issue): the host points a local branch at the PR's **own head branch**, for an isolated worktree, and stages the
+  PR **diff** against the PR's own base branch, the originating **spec** and the **base** as files (`.factory/diff.patch`,
+  `.factory/spec.md` (every ticket the PR closes), `.factory/base.sha` and the PR's body, `.factory/pr-body.md`), so the
+  sandbox reads them with **no network**. A PR that is closed, from a fork or of another repo than the checkout's is
+  **refused**, and a ticket that can't be read stops the review. The agent runs the hub's `review` task skill, which finds problems with `code-review`
   (the hub clone is mounted read-only and added with `--add-dir`, so Claude Code discovers its skills),
   then **commits fixes through the brakes _inside_ the sandbox** (same write mode / toolchain /
-  hook as implement); then **deterministic host-side steps** push fixes **only if any were made**
-  (the cloud `HEAD != HEAD_SHA` guard), post the review comment, and mark the PR **ready**
+  hook as implement); then **deterministic host-side steps** push fixes **only if any were made**, never by force,
+  post the review comment, and mark the PR **ready**
   (draft→ready) unless the report's verdict is `changes-required`, which labels it `review:changes-required` and keeps it draft. Dev's own `gh` auth; `software-factory` commit author. Default is a **dry run**
   (agent runs + commits fixes to the local branch, but pushes nothing / posts nothing / leaves the PR
-  as-is — prints the plan); `--post` performs the write-back. It stops at a **ready PR** — never
+  as-is, and prints the review); `--post` performs the write-back. It stops at a **ready PR**, never
   auto-merge (the human merge gate stays intact). Like explore, the agent returns **structured data**
-  through `--json-schema`; the schema is defined once, in Zod, in `review-report.ts`. The runner
-  re-checks stdout against it (shape, then the **consistency** rules: any `blocking`, `security` or `impact` finding or
+  through `--json-schema`; the schema is defined once, in Zod, in `use-cases/review/report.ts`. The engine
+  re-checks the answer against it (shape, then the **consistency** rules: any `blocking`, `security` or `impact` finding or
   unmet spec criterion ⇒ `changes-required`; a finding listed in both `fixed` and `left` fails), then
-  checks the listed `fixed` against the fix commits it actually observed, then the leak pass — then
+  checks the listed `fixed` against the branch, then the leak pass, then
   renders the PR comment from one fixed template (Fixed → Left for a human → Spec ✅/❌ → Test grading → Verdict). The test grading is CI's, for the
-  commit under review: the runner reads it after the agent finishes, and a missing, unfinished or
+  commit under review: the engine reads it after the agent finishes, and a missing, unfinished or
   unreadable one shows as skipped, with the reason. Validation runs **before any write**: an invalid
-  report pushes nothing, posts nothing, and leaves the PR draft (fail closed). Explore and review
-  share `report-core.ts` (JSON parsing, the text/path schema pieces, the leak pass, rendering helpers).
+  report, uncommitted changes, a protected path or brake setting changed, or a PR that got new commits meanwhile
+  publishes nothing (fail closed). A failed `--post` leaves a note on the PR, which also says what was already published when GitHub fails part-way.
+  Exit codes: 0 reviewed, 1 failed, 2 refused.
 - **Run summary** → `run-summary.ts`. Every explore, implement and review run, dry or `--post`,
   writes one JSON summary to `.sandcastle/logs/run-<task>-<n>-<started>.json` when it exits: task,
   repo, ticket or PR, model, start time, duration, outcome (`verdict`, `committed`, `pr-opened`,
@@ -263,8 +267,8 @@ them as it migrates:
 The files not migrated yet, at the root, are exempt: they may import each other, and any file may import them.
 Review enforces the other rules above.
 
-The layout the migrations move towards. Today `interface.ts`, `adapters/github/`, `tests/`, run retention, the
-sweep report and the migrated parts of explore, retro and poll are in place. Each task still has its own `run-*.ts` and `*-cli.ts`, `claude-settings/` and
+The layout the migrations move towards. Today `interface.ts`, `adapters/github/`, `common/`, `tests/`, run retention, the
+sweep report, review and the migrated parts of explore, retro and poll are in place. Each task still has its own `run-*.ts` and `*-cli.ts`, `claude-settings/` and
 `task-skills/` still have their own interface, DSL and tests, and the files not migrated yet sit at the root:
 
 ```
@@ -355,7 +359,7 @@ reviewed, tagged ref.
 Each runner mirrors its child-repo cloud workflow, changing only *where* it runs. Both read the task's
 model, permission mode, allowed and denied tools and turn limit from
 [`claude-settings/settings.json`](claude-settings/settings.json): the local runners through
-`local-agent.ts` (retro through `use-cases/retro/local-setup.ts`), the cloud's `run-agent` through `claude-settings-cli.ts`. Where the two runs differ
+`local-agent.ts` (retro and review through the `local-setup.ts` of their use case), the cloud's `run-agent` through `claude-settings-cli.ts`. Where the two runs differ
 on purpose, a task's `model` names one for `local` and one for `cloud`. Missing or invalid settings stop
 the run before Claude starts.
 
@@ -381,14 +385,19 @@ the run before Claude starts.
   the PR so the cloud review gate skips it.
 - **review** ← `.github/workflows/agent-review.yml`: runs the hub's `review` task skill, with a stronger model locally (same
   subscription-economics divergence as implement), hub skills via `--add-dir`, inputs `.factory/diff.patch`
-  (PR diff vs `main`) + `.factory/spec.md` (the linked issue/spec, via `closingIssuesReferences`)
+  (PR diff vs its base branch) + `.factory/spec.md` (the linked issue/spec, via `closingIssuesReferences`)
   + `.factory/base.sha` (the `code-review` fixed point) + `.factory/pr-body.md` (whose reasons for test gaps it judges),
   commit author `software-factory <…>`, output = the validated review report rendered as a PR comment, the PR
   marked **ready**, or labelled `review:changes-required` and kept draft when the verdict is `changes-required`. Same deliberate **divergences** as implement (ADR-0008): brakes **inside** the
   sandbox via the `core.hooksPath` hook; push/comment/ready with the **dev's `gh` auth** (vs
   `FACTORY_PAT`). Unlike implement, review acts on the PR's **own head branch** (not a fresh one) and
-  pushes fixes **only if the agent made any** (the `HEAD != HEAD_SHA` guard). It stops at a **ready
-  PR** — never auto-merge.
+  pushes fixes **only if the agent made any**. It stops at a **ready
+  PR** — never auto-merge. Locally `runReview` chains the whole review; in the cloud the workflow runs the agent between
+  `prepareReview` and `publishReview` (`review-report-cli.ts`, through the `review-report` action), so the agent's step
+  never gets the GitHub token. Neither does the step after it, `checkReviewWork`, because a git setting or hook that the
+  agent planted would run there; and git and the checks get no credential at all, except for the fetch and the push
+  (`common/child-environment.ts`). The prepared review travels as a step output, not a file, so that the agent can't
+  change which commit its fixes are checked against. Only the cloud refuses a PR labelled `sf:local`.
 - **retro** ← `.github/workflows/agent-retro.yml`: runs the hub's `retro` task skill over a closed
   factory PR's cycle. Both stage the same inputs in `.factory/retro/` through `stageRetro`
   (`retro-report-cli.ts stage` in the cloud) and file through `fileRetroReport`, both in `interface.ts`. Locally

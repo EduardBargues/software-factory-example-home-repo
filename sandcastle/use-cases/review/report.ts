@@ -7,13 +7,10 @@ import {
   repoPath,
   text,
   zodErrors,
-} from "./report-core.ts";
-import type { CheckerOptions } from "./report-core.ts";
-import type { TestGrading } from "./interface.ts";
+} from "../../report-core.ts";
+import type { TestGrading } from "./ci-grading.ts";
 
-export const REVIEW_VERDICTS = ["good-as-is", "fixed", "changes-required"] as const;
-
-export type ReviewVerdict = (typeof REVIEW_VERDICTS)[number];
+export type ReviewVerdict = "good-as-is" | "fixed" | "changes-required";
 
 const shape = z
   .strictObject({
@@ -80,20 +77,7 @@ const shape = z
   })
   .describe("The review report. The runner validates it and renders the PR comment from it.");
 
-const testGrading = z.discriminatedUnion(
-  "result",
-  [
-    z.strictObject({ result: z.literal("graded"), score: z.number() }),
-    z.strictObject({ result: z.literal("nothing-to-grade") }),
-    z.strictObject({
-      result: z.literal("skipped"),
-      reason: z.string().regex(/\S/, "required non-empty string"),
-    }),
-  ],
-  { error: "required" },
-);
-
-export const reviewReportSchema = shape.extend({ grading: testGrading }).superRefine((r, ctx) => {
+const agentReport = shape.superRefine((r, ctx) => {
   r.left.forEach((l, i) => {
     const j = r.fixed.findIndex((f) => f.path === l.path && f.note === l.note);
     if (j >= 0) {
@@ -106,9 +90,7 @@ export const reviewReportSchema = shape.extend({ grading: testGrading }).superRe
   });
 });
 
-export type AgentReport = z.infer<typeof shape>;
-
-export type ReviewReport = z.infer<typeof reviewReportSchema>;
+type AgentReport = z.infer<typeof shape>;
 
 const CHANGES_REQUIRED_KINDS: readonly AgentReport["left"][number]["kind"][] = [
   "blocking",
@@ -116,7 +98,7 @@ const CHANGES_REQUIRED_KINDS: readonly AgentReport["left"][number]["kind"][] = [
   "impact",
 ];
 
-export function reviewVerdictOf(r: AgentReport): ReviewVerdict {
+function verdictOf(r: AgentReport): ReviewVerdict {
   const requiresChanges = r.left.some((f) => CHANGES_REQUIRED_KINDS.includes(f.kind));
   if (requiresChanges || r.spec.criteria.some((k) => !k.met)) {
     return "changes-required";
@@ -124,22 +106,18 @@ export function reviewVerdictOf(r: AgentReport): ReviewVerdict {
   return r.fixed.length > 0 ? "fixed" : "good-as-is";
 }
 
-export type ReviewOptions = CheckerOptions & {
-  fixesMade?: boolean | undefined;
-  grading: TestGrading | undefined;
-};
+type LocalPaths = { repoRoot: string; home: string };
 
-export type ReviewResult =
-  | { ok: true; body: string; verdict: ReviewVerdict; grading: TestGrading }
-  | { ok: false; errors: string[] };
+export type CheckedReport =
+  | { kind: "valid"; verdict: ReviewVerdict; body: string }
+  | { kind: "invalid"; errors: string[] };
 
 export const reviewJsonSchema = JSON.stringify(shape.toJSONSchema({ target: "draft-07" }));
 
-function observedFixesErrors(r: AgentReport, fixesMade: boolean | undefined): string[] {
-  const hasFixes = r.fixed.length > 0;
-  if (typeof fixesMade !== "boolean" || fixesMade === hasFixes) return [];
+function fixesErrors({ fixed }: AgentReport, hasFixes: boolean): string[] {
+  if (hasFixes === fixed.length > 0) return [];
   return [
-    fixesMade
+    hasFixes
       ? "fixed: empty, but the agent committed fixes on the branch"
       : "fixed: lists fixes, but the agent committed nothing",
   ];
@@ -147,14 +125,14 @@ function observedFixesErrors(r: AgentReport, fixesMade: boolean | undefined): st
 
 const where = (path: string | null): string => (path ? `\`${path}\` — ` : "");
 
-function gradingText(grading: TestGrading, opts: CheckerOptions): string {
+function gradingText(grading: TestGrading, paths: LocalPaths): string {
   if (grading.result === "graded") return `graded, mutation score ${grading.score}%`;
   if (grading.result === "nothing-to-grade") return "nothing to grade";
   const reason = inline(plainLine(grading.reason));
-  return `skipped, ${leakErrors(reason, opts).length > 0 ? "its reason names a local path" : reason}`;
+  return `skipped, ${leakErrors(reason, paths).length > 0 ? "its reason names a local path" : reason}`;
 }
 
-export function renderReviewReport(r: ReviewReport, opts: CheckerOptions = {}): string {
+function rendered(r: AgentReport, grading: TestGrading, paths: LocalPaths): string {
   return [
     "## Fixed",
     r.fixed.length
@@ -171,35 +149,23 @@ export function renderReviewReport(r: ReviewReport, opts: CheckerOptions = {}): 
       .map((k) => `- ${k.met ? "✅" : "❌"} ${inline(k.criterion)} — ${inline(k.evidence)}`)
       .join("\n"),
     "",
-    `**Test grading:** ${gradingText(r.grading, opts)}`,
+    `**Test grading:** ${gradingText(grading, paths)}`,
     "",
-    `**Verdict: ${reviewVerdictOf(r)}** — ${inline(r.verdict.reason)}`,
+    `**Verdict: ${verdictOf(r)}** — ${inline(r.verdict.reason)}`,
   ].join("\n");
 }
 
-const withGrading = (report: unknown, ciGrading: TestGrading | undefined): unknown =>
-  report !== null && typeof report === "object" && !Array.isArray(report)
-    ? { ...report, grading: ciGrading }
-    : report;
-
-export function buildReviewReport(
-  stdout: string,
-  { fixesMade, grading: ciGrading, ...opts }: ReviewOptions,
-): ReviewResult {
-  const parsed = parseJson(stdout);
-  if (parsed.error) return { ok: false, errors: [parsed.error] };
-  const checked = reviewReportSchema.safeParse(withGrading(parsed.data, ciGrading));
-  if (!checked.success) return { ok: false, errors: zodErrors(checked.error) };
-  const { grading: checkedGrading, ...agentReport } = checked.data;
-  const errors = [
-    ...observedFixesErrors(checked.data, fixesMade),
-    ...leakErrors(agentReport, opts),
-  ];
-  if (errors.length) return { ok: false, errors };
-  return {
-    ok: true,
-    body: renderReviewReport(checked.data, opts),
-    verdict: reviewVerdictOf(checked.data),
-    grading: checkedGrading,
-  };
+export function checkReviewReport(
+  answer: string,
+  { hasFixes, grading }: { hasFixes: boolean; grading: TestGrading },
+  paths: LocalPaths,
+): CheckedReport {
+  const parsed = parseJson(answer);
+  if (parsed.error) return { kind: "invalid", errors: [parsed.error] };
+  const checked = agentReport.safeParse(parsed.data);
+  if (!checked.success) return { kind: "invalid", errors: zodErrors(checked.error) };
+  const report = checked.data;
+  const errors = [...fixesErrors(report, hasFixes), ...leakErrors(report, paths)];
+  if (errors.length > 0) return { kind: "invalid", errors };
+  return { kind: "valid", verdict: verdictOf(report), body: rendered(report, grading, paths) };
 }

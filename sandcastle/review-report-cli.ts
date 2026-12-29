@@ -1,37 +1,48 @@
-import { readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { readTestGrading } from "./interface.ts";
-import { buildReviewReport, reviewJsonSchema } from "./review-report.ts";
+import { checkReviewWork, prepareReview, publishReview } from "./interface.ts";
+import type { CheckedReviewWork, PreparedReview } from "./interface.ts";
 
-const USAGE =
-  "usage: review-report-cli.ts schema | render <report-file> <fixes-made:true|false> <body-file> <repo> <commit>";
+const USAGE = "usage: review-report-cli.ts prepare <repo> <pr> | check | publish";
 
-const [command, reportFile, fixesMade, bodyFile, repo, commit] = process.argv.slice(2);
+const [command, repo, pr] = process.argv.slice(2);
+const env = (name: string): string => process.env[name] ?? "";
+const prepared = (): PreparedReview => JSON.parse(env("REVIEW"));
+const checked = (): CheckedReviewWork | null => JSON.parse(env("WORK") || "null");
 
-if (command === "schema") {
-  process.stdout.write(`${reviewJsonSchema}\n`);
-} else if (
-  command === "render" &&
-  reportFile &&
-  bodyFile &&
-  repo &&
-  commit &&
-  (fixesMade === "true" || fixesMade === "false")
-) {
-  const grading = await readTestGrading({ repo, commit }, { github: fetch });
-  const result = buildReviewReport(readFileSync(reportFile, "utf8"), {
-    repoRoot: process.cwd(),
-    home: homedir(),
-    fixesMade: fixesMade === "true",
-    grading,
-  });
-  if (!result.ok) {
-    console.error("the review report is INVALID:");
-    for (const e of result.errors) console.error(`  - ${e}`);
+const writeOutputs = (outputs: Record<string, string | boolean>): void => {
+  for (const [name, value] of Object.entries(outputs)) process.stdout.write(`${name}=${value}\n`);
+};
+
+if (command === "prepare" && repo && pr) {
+  const preparation = await prepareReview(
+    { repo, number: Number(pr) },
+    { github: fetch, checkout: process.cwd() },
+  );
+  if (preparation.result !== "prepared") {
+    console.error(`the review ${preparation.result} before its agent ran: ${preparation.reason}`);
     process.exit(1);
   }
-  writeFileSync(bodyFile, `${result.body}\n`, "utf8");
-  process.stdout.write(`verdict=${result.verdict}\ngrading=${result.grading.result}\n`);
+  writeOutputs({
+    review: JSON.stringify(preparation.review),
+    "json-schema": preparation.jsonSchema,
+  });
+} else if (command === "check") {
+  const work = await checkReviewWork(prepared(), { checkout: process.cwd() });
+  writeOutputs({ work: JSON.stringify(work) });
+} else if (command === "publish") {
+  const end = await publishReview(
+    {
+      review: prepared(),
+      agent:
+        env("AGENT_OUTCOME") === "success"
+          ? { result: "answered", answer: env("REPORT"), work: checked() }
+          : { result: "failed", error: `its step ended as "${env("AGENT_OUTCOME")}"` },
+      runUrl: env("RUN_URL"),
+    },
+    { github: fetch, print: console.error, checkout: process.cwd(), home: homedir() },
+  );
+  writeOutputs(end);
+  if (end.outcome === "failure") process.exitCode = 1;
 } else {
   console.error(USAGE);
   process.exit(2);

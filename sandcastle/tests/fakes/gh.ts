@@ -9,6 +9,10 @@ export type FakeGh = {
 };
 
 const SCRIPT = `#!/bin/sh
+if [ "$1 $2" = "auth git-credential" ]; then
+  [ "$3" = "get" ] && printf 'username=x-access-token\\npassword=%s\\n' "$GH_TOKEN"
+  exit 0
+fi
 if [ "$1 $2 $4 $6 $8" != "run download -R -n -D" ]; then
   echo "gh's fake has no answer for $*" >&2
   exit 2

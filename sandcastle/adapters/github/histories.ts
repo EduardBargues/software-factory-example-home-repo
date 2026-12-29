@@ -4,6 +4,7 @@ import {
   readUntilAnswered,
   octokitReading,
   parsed,
+  queryAnswer,
   ownerAndName,
   at,
 } from "./client.ts";
@@ -60,19 +61,6 @@ const account = z.object({ login: z.string() }).nullish();
 const repositoryName = z.object({ nameWithOwner: z.string() });
 
 const linkedIssue = z.object({ number: z.number(), title: z.string(), state: z.string() });
-
-const queryAnswer = z.object({
-  data: z.unknown(),
-  errors: z
-    .array(
-      z.object({
-        type: z.string().optional(),
-        path: z.array(z.union([z.string(), z.number()])).optional(),
-        message: z.string(),
-      }),
-    )
-    .optional(),
-});
 
 async function queryIn<T>(
   { repo, number }: IssueRef,
@@ -154,6 +142,37 @@ export async function readPullHistory(
       authors: commit.authors.flatMap(({ name, user }) => user?.login ?? name ?? []),
     })),
   };
+}
+
+const CLOSED_TICKETS = {
+  query: `query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){
+    pullRequest(number:$number){
+      closingIssuesReferences(first:50){nodes{number title body repository{nameWithOwner}}}}}}`,
+  shape: z.object({
+    pullRequest: z.object({
+      closingIssuesReferences: nodesOf(
+        z.object({
+          number: z.number(),
+          title: z.string(),
+          body: z.string(),
+          repository: repositoryName,
+        }),
+      ),
+    }),
+  }),
+};
+
+export type ClosedTicket = IssueRef & { title: string; body: string };
+
+export async function ticketsClosedBy(
+  pull: PullRef,
+  fetch: typeof globalThis.fetch,
+): Promise<ClosedTicket[] | undefined> {
+  const found = await queryIn(pull, CLOSED_TICKETS, fetch);
+  return found?.pullRequest.closingIssuesReferences.map(({ repository, ...ticket }) => ({
+    ...ticket,
+    repo: repository.nameWithOwner,
+  }));
 }
 
 const ISSUE_HISTORY = {

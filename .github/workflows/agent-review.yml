@@ -40,7 +40,6 @@ jobs:
     env:
       PIP_CONFIG_FILE: ${{ github.workspace }}/.config/pip/pip.conf
       PR_NUMBER: ${{ github.event.pull_request.number }}
-      HEAD_REF: ${{ github.event.pull_request.head.ref }}
     steps:
       - name: Authorize the labeler
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
@@ -66,8 +65,6 @@ jobs:
         run: |
           git config user.name "software-factory"
           git config user.email "software-factory@users.noreply.github.com"
-          git fetch --no-tags origin main
-          echo "HEAD_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
 
       - uses: EduardBargues/software-factory-example-home-repo/.github/actions/load-shared-skills@v0
 
@@ -76,44 +73,18 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Stage the PR diff and its base as data
-        run: |
-          mkdir -p .factory
-          git diff origin/main...HEAD > .factory/diff.patch
-          git rev-parse origin/main > .factory/base.sha
-
-      - name: Stage the PR body as data
-        env:
-          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
-        run: gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json body --jq .body > .factory/pr-body.md
-
-      - name: Stage the originating spec as data
-        env:
-          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
-        run: |
-          nums="$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" \
-            --json closingIssuesReferences --jq '.closingIssuesReferences[].number' 2>/dev/null || true)"
-          {
-            if [ -z "$nums" ]; then
-              echo "# Spec"
-              echo
-              echo "_No linked issue found. Judge the Spec axis from the diff and PR description as best you can._"
-            else
-              for n in $nums; do
-                echo "# Spec — issue #$n"
-                echo
-                gh issue view "$n" --repo "$GITHUB_REPOSITORY" --json title,body \
-                  --jq '"## " + .title + "\n\n" + (.body // "")'
-                echo
-              done
-            fi
-          } > .factory/spec.md
-
       - name: Install Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v5
         with:
           node-version: "24"
           package-manager-cache: false
+
+      - name: Stage the PR and get the review report schema
+        id: contract
+        uses: EduardBargues/software-factory-example-home-repo/.github/actions/review-report@v0
+        with:
+          pr: ${{ env.PR_NUMBER }}
+          github-token: ${{ secrets.FACTORY_PAT }}
 
       - name: Install the brakes (so the agent commits fixes through pre-commit)
         run: |
@@ -134,10 +105,6 @@ jobs:
 
       - uses: EduardBargues/software-factory-example-home-repo/.github/actions/install-mutation-run@v0
 
-      - name: Get the review report schema
-        id: contract
-        uses: EduardBargues/software-factory-example-home-repo/.github/actions/review-report@v0
-
       - name: Review
         id: review
         uses: EduardBargues/software-factory-example-home-repo/.github/actions/run-agent@v0
@@ -152,128 +119,21 @@ jobs:
           stack: ${{ inputs.stack }}
           json-schema: ${{ steps.contract.outputs.json-schema }}
 
-      - name: Verify a clean tree
-        id: tree
-        run: |
-          if [ -n "$(git status --porcelain)" ]; then
-            echo "::error::working tree not clean — the agent left uncommitted changes"
-            git status --short
-            exit 1
-          fi
-          if [ "$(git rev-parse HEAD)" != "$HEAD_SHA" ]; then
-            echo "fixes-made=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "fixes-made=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Refuse changes to protected paths
-        id: protected
-        if: steps.tree.outputs.fixes-made == 'true'
-        uses: EduardBargues/software-factory-example-home-repo/.github/actions/protected-paths@v0
-        with:
-          base: ${{ env.HEAD_SHA }}
-
-      - name: Refuse changes to brake settings
-        id: settings
-        if: ${{ !cancelled() && steps.tree.outputs.fixes-made == 'true' }}
-        uses: EduardBargues/software-factory-example-home-repo/.github/actions/brake-settings@v0
-        with:
-          base: ${{ env.HEAD_SHA }}
-
-      - name: Validate and render the review report
-        id: report
+      - name: Validate and publish the review
+        id: publish
+        if: ${{ !cancelled() && steps.contract.outcome == 'success' }}
         uses: EduardBargues/software-factory-example-home-repo/.github/actions/review-report@v0
         with:
+          review: ${{ steps.contract.outputs.review }}
           report: ${{ steps.review.outputs.response }}
-          fixes-made: ${{ steps.tree.outputs.fixes-made }}
-          commit: ${{ env.HEAD_SHA }}
+          agent-outcome: ${{ steps.review.outcome }}
           github-token: ${{ secrets.FACTORY_PAT }}
-
-      - name: Push any fixes
-        if: steps.tree.outputs.fixes-made == 'true'
-        env:
-          FACTORY_PAT: ${{ secrets.FACTORY_PAT }}
-        run: |
-          echo "Pushing review fixes to $HEAD_REF"
-          git push "https://x-access-token:${FACTORY_PAT}@github.com/${{ github.repository }}.git" "HEAD:refs/heads/${HEAD_REF}"
-
-      - name: Post the review
-        id: post
-        env:
-          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
-          BODY_FILE: ${{ steps.report.outputs.body-file }}
-          VERDICT: ${{ steps.report.outputs.verdict }}
-          FIXES_MADE: ${{ steps.tree.outputs.fixes-made }}
-        run: |
-          {
-            printf '## Automated review (agent:review)\n\n'
-            cat "$BODY_FILE"
-            printf '\n---\n'
-            if [ "$FIXES_MADE" = "true" ]; then
-              printf 'Fixes are committed on the branch and went through the pre-commit brakes. '
-            else
-              printf 'No fixes were needed. '
-            fi
-            if [ "$VERDICT" = "changes-required" ]; then
-              printf 'Changes are required, so the PR stays draft for a human.\n'
-            else
-              printf 'Marking ready for human review.\n'
-            fi
-          } > /tmp/review.md
-          gh pr comment "$PR_NUMBER" --body-file /tmp/review.md
-
-      - name: Set the PR state
-        env:
-          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
-          VERDICT: ${{ steps.report.outputs.verdict }}
-          IS_DRAFT: ${{ github.event.pull_request.draft }}
-        run: |
-          if [ "$VERDICT" = "changes-required" ]; then
-            gh pr edit "$PR_NUMBER" --add-label "review:changes-required"
-            if [ "$IS_DRAFT" != "true" ]; then
-              gh pr ready --undo "$PR_NUMBER"
-            fi
-          else
-            gh pr edit "$PR_NUMBER" --remove-label "review:changes-required" >/dev/null 2>&1 || true
-            gh pr ready "$PR_NUMBER"
-          fi
-
-      - name: Post a failure note
-        if: failure() && steps.contract.outcome == 'success'
-        env:
-          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
-          POSTED: ${{ steps.post.outcome == 'success' }}
-          PROTECTED_PATHS_FILE: ${{ steps.protected.outputs.paths-file }}
-          BRAKE_SETTINGS_FILE: ${{ steps.settings.outputs.settings-file }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          named_in() {
-            local names=""
-            if [ -n "$1" ] && [ -s "$1" ]; then
-              while IFS= read -r name; do
-                names="${names:+$names, }\`$name\`"
-              done < "$1"
-            fi
-            printf '%s' "$names"
-          }
-          touched="$(named_in "$PROTECTED_PATHS_FILE")"
-          settings="$(named_in "$BRAKE_SETTINGS_FILE")"
-          refused="${touched:+ They touch protected paths: $touched.}"
-          refused="$refused${settings:+ They change brake settings in \`pyproject.toml\`: $settings.}"
-          if [ "$POSTED" = "true" ]; then
-            note="_The review is posted above, but setting the PR's label or draft/ready state failed, so check them by hand. See the run log: ${RUN_URL}_"
-          elif [ -n "$refused" ]; then
-            note="_The review run refused to push its fixes.${refused} The PR was left as it is. See this run's Actions logs._"
-          else
-            note="_The review run failed before posting a review, so the PR was left as it is. See this run's Actions logs._"
-          fi
-          gh pr comment "$PR_NUMBER" --body "$note"
 
       - name: Keep the run
         if: always()
         uses: EduardBargues/software-factory-example-home-repo/.github/actions/keep-run@v0
         with:
-          outcome: ${{ steps.report.outputs.verdict == '' && 'failure' || steps.report.outputs.verdict == 'changes-required' && 'review-blocked' || 'review-ready' }}
-          detail: ${{ steps.report.outputs.verdict || 'no valid review report' }}
-          posted: ${{ steps.post.outcome == 'success' }}
+          outcome: ${{ steps.publish.outputs.outcome || 'failure' }}
+          detail: ${{ steps.publish.outputs.detail || 'no review published' }}
+          posted: ${{ steps.publish.outputs.posted == 'true' }}
           job-status: ${{ job.status }}

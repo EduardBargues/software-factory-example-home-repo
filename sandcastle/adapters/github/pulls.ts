@@ -4,6 +4,8 @@ import {
   octokitReading,
   octokitThrowingGithubErrors,
   ownerAndName,
+  parsed,
+  queryAnswer,
   readUntilAnswered,
   undefinedWhenNotFound,
   unreadableAnswer,
@@ -11,23 +13,48 @@ import {
 
 export type PullRef = { repo: string; number: number };
 
-export type Pull = { branch: string; merged: boolean; closedAt: string | null; body: string };
+export type Pull = {
+  id: string;
+  repo: string;
+  title: string;
+  body: string;
+  url: string;
+  open: boolean;
+  merged: boolean;
+  closedAt: string | null;
+  draft: boolean;
+  labels: string[];
+  baseBranch: string;
+  branch: string;
+  headCommit: string;
+  headRepo: string | null;
+};
 
 export async function readPull(
   { repo, number }: PullRef,
   fetch: typeof globalThis.fetch,
 ): Promise<Pull | undefined> {
-  const { rest } = octokitThrowingGithubErrors(fetch);
-  const found = await rest.pulls
-    .get({ ...ownerAndName(repo), pull_number: number })
-    .catch(undefinedWhenNotFound);
+  const { rest } = octokitReading(fetch);
+  const found = await readUntilAnswered(() =>
+    rest.pulls.get({ ...ownerAndName(repo), pull_number: number }),
+  ).catch(undefinedWhenNotFound);
   if (!found) return undefined;
-  const { head, merged_at, closed_at, body } = found.data;
+  const { data } = found;
   return {
-    branch: head.ref,
-    merged: merged_at !== null,
-    closedAt: closed_at,
-    body: body ?? "",
+    id: data.node_id,
+    repo: data.base.repo.full_name,
+    title: data.title,
+    body: data.body ?? "",
+    url: data.html_url,
+    open: data.state === "open",
+    merged: data.merged_at !== null,
+    closedAt: data.closed_at,
+    draft: data.draft === true,
+    labels: data.labels.map(nameOf),
+    baseBranch: data.base.ref,
+    branch: data.head.ref,
+    headCommit: data.head.sha,
+    headRepo: data.head.repo?.full_name ?? null,
   };
 }
 
@@ -92,4 +119,24 @@ export async function readPullDiff(
     if (error instanceof GithubError && error.status === TOO_LARGE) return { kind: "too-large" };
     throw error;
   }
+}
+
+const DRAFT_STATE_CHANGES = {
+  draft: "convertPullRequestToDraft",
+  ready: "markPullRequestReadyForReview",
+};
+
+export async function setDraftState(
+  { id }: Pick<Pull, "id">,
+  state: "draft" | "ready",
+  fetch: typeof globalThis.fetch,
+): Promise<void> {
+  const change = DRAFT_STATE_CHANGES[state];
+  const query = `mutation($id:ID!){${change}(input:{pullRequestId:$id}){pullRequest{isDraft}}}`;
+  const octokit = octokitReading(fetch);
+  const answer = await readUntilAnswered(() =>
+    octokit.request("POST /graphql", { query, variables: { id } }),
+  );
+  const [error] = parsed(queryAnswer, answer.data).errors ?? [];
+  if (error) throw new GithubError(undefined, error.message);
 }

@@ -1,7 +1,8 @@
+import { z } from "zod";
 import { artifactsOf, readFromArtifact, runsOfCommit } from "../../adapters/github/actions.ts";
 import type { Artifact } from "../../adapters/github/actions.ts";
 import { GithubError } from "../../adapters/github/client.ts";
-import { gradingOf, scoreOf } from "./grading.ts";
+import { parseJson } from "../../report-core.ts";
 
 const GRADING_WORKFLOWS = [
   ".github/workflows/grade-tests.yml",
@@ -9,33 +10,51 @@ const GRADING_WORKFLOWS = [
 ];
 const GRADING_FILE = "test-grading.json";
 
-export type GradedCommit = { repo: string; commit: string };
+const reason = z.string().regex(/\S/);
 
-export type TestGradingDependencies = { github: typeof fetch };
+const gradingFile = z.discriminatedUnion("result", [
+  z.object({
+    result: z.literal("graded"),
+    commit: z.string(),
+    caught: z.number(),
+    gaps: z.array(z.unknown()),
+  }),
+  z.object({ result: z.literal("nothing-to-grade"), commit: z.string() }),
+  z.object({ result: z.literal("skipped"), commit: z.string(), reason }),
+]);
+
+type GradedCommit = { repo: string; commit: string };
 
 export type TestGrading =
   | { result: "graded"; score: number }
   | { result: "nothing-to-grade" }
   | { result: "skipped"; reason: string };
 
-export type ReadTestGrading = (
-  commit: GradedCommit,
-  dependencies: TestGradingDependencies,
-) => Promise<TestGrading>;
+const skipped = (why: string): TestGrading => ({ result: "skipped", reason: why });
 
-export const readTestGrading: ReadTestGrading = async ({ repo, commit }, { github }) => {
+export async function readCiGrading(
+  { repo, commit }: GradedCommit,
+  github: typeof fetch,
+): Promise<TestGrading> {
   try {
     const found = await findGrading({ repo, commit }, github);
-    if ("missing" in found) return { result: "skipped", reason: found.missing };
-    const grading = gradingOf(commit, await textOf(repo, found.artifact));
-    if (grading.result === "graded") return { result: "graded", score: scoreOf(grading) };
-    if (grading.result === "nothing-to-grade") return { result: "nothing-to-grade" };
-    return { result: "skipped", reason: grading.reason };
+    if ("missing" in found) return skipped(found.missing);
+    return gradingIn(await textOf(repo, found.artifact), commit);
   } catch (error) {
     if (!(error instanceof GithubError)) throw error;
-    return { result: "skipped", reason: `GitHub couldn't be read: ${error.message}` };
+    return skipped(`GitHub couldn't be read: ${error.message}`);
   }
-};
+}
+
+function gradingIn(text: string, commit: string): TestGrading {
+  const { data: grading } = gradingFile.safeParse(parseJson(text).data);
+  if (!grading) return skipped("the grading can't be read");
+  if (grading.commit !== commit) return skipped("it graded another commit");
+  if (grading.result === "nothing-to-grade") return { result: "nothing-to-grade" };
+  if (grading.result === "skipped") return skipped(grading.reason);
+  const { caught, gaps } = grading;
+  return { result: "graded", score: Math.floor((caught * 100) / (caught + gaps.length)) };
+}
 
 async function findGrading(
   { repo, commit }: GradedCommit,

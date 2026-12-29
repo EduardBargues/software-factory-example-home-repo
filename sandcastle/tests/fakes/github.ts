@@ -6,7 +6,7 @@ import { delimiter, join } from "node:path";
 import { cutOff, pageOf, timedOut } from "./answers.ts";
 import { brokenAnswerOr, cycleAnswer } from "./github-cycle.ts";
 import type { FakeCycle } from "./github-cycle.ts";
-import { REPO_PATH, repoAnswers } from "./github-repo.ts";
+import { REPO_PATH, repoAnswers, repoQueryAnswer } from "./github-repo.ts";
 import type { FakeRepo } from "./github-repo.ts";
 
 type Failure =
@@ -212,6 +212,10 @@ export function fakeGithub(
       const accept = new Headers(init?.headers).get("accept");
       const answered = cycle && cycleAnswer(cycle, { url: String(input), sent, accept });
       if (answered) return Object.defineProperty(answered, "url", { value: String(input) });
+      if (repository && pathname === "/graphql") {
+        const answer = repoQueryAnswer(repository, sent);
+        return Object.defineProperty(answer, "url", { value: String(input) });
+      }
       if (kind && answerForRepo) {
         if (repository.name !== undefined && askedRepo !== repository.name) {
           return Response.json({ message: "Not Found" }, { status: 404 });
@@ -308,9 +312,14 @@ export function fakeGithub(
           }
           target.labels = [...new Set([...target.labels, ...sent.labels])];
           return Response.json(labelsOf(target));
-        case "DELETE issue/labels":
-          target.labels = target.labels.filter((name) => name !== decodeURIComponent(label));
+        case "DELETE issue/labels": {
+          const removed = decodeURIComponent(label);
+          if (!target.labels.includes(removed)) {
+            return Response.json({ message: "Label does not exist" }, { status: 404 });
+          }
+          target.labels = target.labels.filter((name) => name !== removed);
           return Response.json(labelsOf(target));
+        }
         case "POST issue/sub_issues": {
           const child = github.issues.find((i) => idOf(i.number) === sent.sub_issue_id);
           assert.ok(child, `GitHub's fake can't link ${sent.sub_issue_id} at ${pathname}`);

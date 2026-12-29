@@ -208,7 +208,7 @@ export async function addLabels(
   fetch: typeof globalThis.fetch,
 ): Promise<string[]> {
   const { rest } = octokitThrowingGithubErrors(fetch);
-  const { data } = await rest.issues.addLabels({ ...at(issue), labels });
+  const { data } = await readUntilAnswered(() => rest.issues.addLabels({ ...at(issue), labels }));
   return data.map(nameOf);
 }
 
@@ -218,5 +218,7 @@ export async function removeLabel(
   fetch: typeof globalThis.fetch,
 ): Promise<void> {
   const { rest } = octokitThrowingGithubErrors(fetch);
-  await rest.issues.removeLabel({ ...at(issue), name });
+  await readUntilAnswered(() => rest.issues.removeLabel({ ...at(issue), name })).catch(
+    undefinedWhenNotFound,
+  );
 }
