@@ -146,7 +146,7 @@ jobs:
           ISSUE_NUMBER: ${{ github.event.issue.number }}
         run: |
           gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" \
-            --body "_The explore run failed before posting a report, so no verdict was applied. See this run's Actions logs._"
+            --body "_The explore run failed, so no verdict was applied. See this run's Actions logs._"
 
       - name: Hand off the easy-call
         id: hand-off
@@ -156,6 +156,15 @@ jobs:
           report: ${{ steps.explore.outputs.response }}
           issue-number: ${{ github.event.issue.number }}
           token: ${{ secrets.FACTORY_PAT }}
+
+      - name: Say that the posted report is unfinished
+        if: failure() && steps.report.outputs.posted == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" \
+            --body "_The explore run failed after posting its report, so its labels or its next step may be missing. See this run's Actions logs._"
 
       - name: Keep the run
         if: always()

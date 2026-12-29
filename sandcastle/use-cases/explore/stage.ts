@@ -3,15 +3,13 @@ import { join } from "node:path";
 import type { IssueRef } from "../../adapters/github/client.ts";
 import { issuesOf, openBlockersOf, readIssue } from "../../adapters/github/issues.ts";
 import { ExploreStopped, reading } from "./stopped.ts";
-import { RECENT_DAYS, renderTicketIndex } from "./ticket-index.ts";
+import { recentSince, renderTicketIndex } from "./ticket-index.ts";
 
 export type ExploreStagingDependencies = {
   github: typeof fetch;
   now: () => Date;
   stagedFilesFolder: string;
 };
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 function stageFile(folder: string, name: string, text: string): void {
   mkdirSync(folder, { recursive: true });
@@ -45,7 +43,7 @@ export async function stageOtherTickets(
   { repo, number }: IssueRef,
   { github, now, stagedFilesFolder }: ExploreStagingDependencies,
 ): Promise<void> {
-  const closedSince = new Date(now().getTime() - RECENT_DAYS * DAY_MS);
+  const closedSince = recentSince(now());
   const tickets = await reading("the other tickets", issuesOf(repo, { closedSince }, github));
   const others = tickets.filter((ticket) => ticket.number !== number);
   stageFile(stagedFilesFolder, "tickets.md", renderTicketIndex(others, closedSince));

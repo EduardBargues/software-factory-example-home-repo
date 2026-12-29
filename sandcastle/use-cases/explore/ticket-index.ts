@@ -3,7 +3,10 @@ import type { ListedIssue } from "../../adapters/github/issues.ts";
 const LIMIT = 300;
 const BODY_MAX = 500;
 
-export const RECENT_DAYS = 90;
+const RECENT_DAYS = 90;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export const recentSince = (now: Date): Date => new Date(now.getTime() - RECENT_DAYS * DAY_MS);
 
 const oneLine = (text: string): string =>
   text

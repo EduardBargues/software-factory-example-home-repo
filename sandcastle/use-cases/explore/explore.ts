@@ -70,7 +70,7 @@ async function ask(
   return answer;
 }
 
-async function verdictOn(
+async function exploreTicket(
   { ticket, willPost, settings, credential }: ReadyRun,
   record: RunRecorder,
   dependencies: ExploreRunDependencies,
@@ -132,7 +132,7 @@ export async function runExplore(
   process.once("exit", write);
   let codeIfUnexplained = 1;
   try {
-    const verdict = await verdictOn(
+    const verdict = await exploreTicket(
       { ticket, willPost, settings, credential },
       record,
       dependencies,

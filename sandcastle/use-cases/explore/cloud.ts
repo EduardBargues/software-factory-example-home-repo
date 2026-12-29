@@ -31,7 +31,7 @@ function reportIn(path: string, dependencies: ExploreStepDependencies): ExploreR
   throw new ExploreStopped("failed", `invalid report: ${checked.errors.join("; ")}`);
 }
 
-async function outputsOf(
+async function runStep(
   step: AcceptedExploreStep,
   dependencies: ExploreStepDependencies,
 ): Promise<Outputs> {
@@ -57,7 +57,7 @@ export async function runExploreStep(
   dependencies: ExploreStepDependencies,
 ): Promise<ExploreStepEnd> {
   try {
-    return { result: "done", outputs: await outputsOf(step, dependencies) };
+    return { result: "done", outputs: await runStep(step, dependencies) };
   } catch (error) {
     if (!(error instanceof ExploreStopped)) throw error;
     const detail = plainLine(error.message);
