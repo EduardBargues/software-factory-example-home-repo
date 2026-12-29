@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { localSettings } from "../../claude-settings/interface.ts";
 import type { ClaudeSettings } from "../../claude-settings/interface.ts";
 import { messageOf } from "../../errors.ts";
@@ -16,17 +17,6 @@ const NO_CREDENTIAL = [
   "  ANTHROPIC_API_KEY (API billing)",
 ].join("\n");
 
-const isMissing = (error: unknown): boolean =>
-  error instanceof Error && "code" in error && error.code === "ENOENT";
-
-function loadSettingsFile(file: string): void {
-  try {
-    process.loadEnvFile(file);
-  } catch (error) {
-    if (!isMissing(error)) throw error;
-  }
-}
-
 const SETTINGS = [
   "CLAUDE_CODE_OAUTH_TOKEN",
   "ANTHROPIC_API_KEY",
@@ -41,7 +31,7 @@ function dropEmptySettings(): void {
 export function readLocalSetup(settingsFile: string): LocalSetup {
   try {
     dropEmptySettings();
-    loadSettingsFile(settingsFile);
+    if (existsSync(settingsFile)) process.loadEnvFile(settingsFile);
     dropEmptySettings();
     const settings = localSettings("retro", process.env);
     const { CLAUDE_CODE_OAUTH_TOKEN: token, ANTHROPIC_API_KEY: key } = process.env;
