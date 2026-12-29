@@ -30,6 +30,17 @@ export type {
   RetroCheckRequest,
   RetroProposal,
 } from "./use-cases/retro/report.ts";
+export { readRetroRequest } from "./use-cases/retro/request.ts";
+export type { RetroRequest } from "./use-cases/retro/request.ts";
+export type { RetroCredential } from "./use-cases/retro/local-setup.ts";
+export { runRetro } from "./use-cases/retro/retro.ts";
+export type {
+  AcceptedRetroRequest,
+  RetroAgentAnswer,
+  RetroAgentRequest,
+  RetroRun,
+  RetroRunDependencies,
+} from "./use-cases/retro/retro.ts";
 export { stageRetro } from "./use-cases/retro/stage.ts";
 export type {
   RetroStaging,
@@ -38,7 +49,6 @@ export type {
   StagedRetroCycle,
 } from "./use-cases/retro/stage.ts";
 export type { RetroFilingRequest } from "./use-cases/retro/tickets.ts";
-export { renderRetroReport } from "./retro-report.ts";
 export { keepRun } from "./use-cases/run-retention/keep.ts";
 export type {
   CloudRunEnd,
