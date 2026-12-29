@@ -184,6 +184,24 @@ for (const url of [
   });
 }
 
+test("a repo whose name contains .git is recognised", async (t) => {
+  const shop = aShopWithAPr(t);
+  shop.refuse(/pulls/);
+  shop.git("config", "remote.origin.url", "git@github.com:acme/shop.github.io.git");
+  assert.deepEqual(await prepared(shop, { ...PR, repo: "acme/shop.github.io" }), {
+    result: "failed",
+    reason: "can't read PR #9: 403 Resource not accessible",
+  });
+});
+
+test("a PR without a body can be prepared, again and again", async (t) => {
+  const shop = aShopWithAPr(t);
+  delete shop.pull.body;
+  assert.equal((await prepared(shop)).result, "prepared");
+  assert.equal((await prepared(shop)).result, "prepared");
+  assert.equal(shop.staged("pr-body.md"), "");
+});
+
 test("a ticket that can't be looked up stops the review", async (t) => {
   const shop = aShopWithAPr(t);
   shop.refuse(/graphql/);

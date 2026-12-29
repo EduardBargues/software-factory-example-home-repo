@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { BRANCH, FIX, PR, RUN_URL, aShopWithAPr, published, report } from "./dsl.ts";
+import { BRANCH, FIX, HOME, PR, RUN_URL, aShopWithAPr, published, report } from "./dsl.ts";
 import type { Shop } from "./dsl.ts";
 
 const RUN_LOG = `See the [run log](${RUN_URL}).`;
@@ -87,6 +87,12 @@ for (const [what, files, detail, note] of [
     "They change brake settings in `pyproject.toml`: `tool.mypy.strict`.",
   ],
   [
+    "two brake settings",
+    { "pyproject.toml": "[tool.mypy]\nstrict = false\nwarn_return_any = false\n" },
+    "the agent's commits change brake settings in pyproject.toml: tool.mypy.strict, tool.mypy.warn_return_any",
+    "They change brake settings in `pyproject.toml`: `tool.mypy.strict`, `tool.mypy.warn_return_any`.",
+  ],
+  [
     "both",
     { "ruff.toml": "x = 1\n", "pyproject.toml": "[tool.mypy]\nstrict = false\n" },
     "the agent's commits touch protected paths: ruff.toml; the agent's commits change brake settings in pyproject.toml: tool.mypy.strict",
@@ -124,6 +130,7 @@ test("fixes that can't be checked are not pushed", async (t) => {
     printed.join(),
     /^the brake-settings check could not run, so nothing was pushed: .*TOMLDecodeError/,
   );
+  assert.doesNotMatch(printed.join(), /Command failed/);
   assert.equal(shop.pushed(), head);
   assert.deepEqual(shop.comments, [
     `_The review run failed before posting a review: the brake-settings check could not run. The PR was left as it is. ${RUN_LOG}_`,
@@ -161,6 +168,15 @@ test("a PR closed during the review gets nothing, not even a note", async (t) =>
   const shop = aShopWithAPr(t);
   fix(shop);
   shop.pull.state = "closed";
+  const { end } = await published(shop, FIXED);
+  assert.deepEqual(end, failure("the PR was closed during the review"));
+  assert.deepEqual([shop.comments, shop.pushed()], [[], shop.head]);
+});
+
+test("a PR that can't be found any more gets nothing", async (t) => {
+  const shop = aShopWithAPr(t);
+  fix(shop);
+  shop.repository.pulls.pop();
   const { end } = await published(shop, FIXED);
   assert.deepEqual(end, failure("the PR was closed during the review"));
   assert.deepEqual([shop.comments, shop.pushed()], [[], shop.head]);
@@ -250,10 +266,12 @@ for (const [what, request, refusal, change, answer, parts] of [
   });
 }
 
-test("a reason that names a local path is only printed", async (t) => {
-  const shop = aShopWithAPr(t);
-  const error = "no room in /Users/dev/tmp";
-  const { end, printed } = await published(shop, { result: "failed", error });
-  assert.deepEqual(end, failure("the review failed: see the run log"));
-  assert.deepEqual(printed, [`the agent failed: ${error}`]);
-});
+for (const folder of ["/Users/dev", HOME]) {
+  test(`a reason that names a path in ${folder} is only printed`, async (t) => {
+    const shop = aShopWithAPr(t);
+    const error = `no room in ${folder}/tmp`;
+    const { end, printed } = await published(shop, { result: "failed", error });
+    assert.deepEqual(end, failure("the review failed: see the run log"));
+    assert.deepEqual(printed, [`the agent failed: ${error}`]);
+  });
+}
