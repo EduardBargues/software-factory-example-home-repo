@@ -75,6 +75,7 @@ for (const [args, reason] of [
   [["publish", "9", "acme/shop", "", "Poll", "s.md"], "publish was given an empty argument"],
   [["publish", "9", "acme/shop", COMMIT, " ", "s.md"], "publish was given an empty argument"],
   [["publish", "09", "acme/shop", COMMIT, "Poll", "s.md"], "09 is not a ticket number"],
+  [["publish", "9a", "acme/shop", COMMIT, "Poll", "s.md"], "9a is not a ticket number"],
   [["publish", "9", "shop", COMMIT, "Poll", "s.md"], "shop is not an owner/name"],
   [["publish", "9", "acme/shop", "main", "Poll", "s.md"], "main is not a commit"],
 ] as const) {

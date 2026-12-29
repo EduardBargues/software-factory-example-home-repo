@@ -105,6 +105,15 @@ test("a checkout that git can't read is refused", async (t) => {
   assert.match(String(end.outputs.detail), /^can't read the agent's changes: .*not a git repo/);
 });
 
+test("a checkout without commits is refused", async (t) => {
+  const shop = aShopWithWork(t);
+  shop.git("switch", "--quiet", "--orphan", "empty");
+  const { end } = await check(shop);
+  const why = "can't read the agent's commits";
+  assert.ok(String(end.outputs.detail).startsWith(`${why}: `), String(end.outputs.detail));
+  assert.equal(end.outputs.note, failed("", why).outputs.note);
+});
+
 test("the checked commit is pushed and opened as a draft PR that starts review", async (t) => {
   const shop = aShopWithWork(t);
   shop.commit(CLOUD_BRANCH, { "ruff.toml": "after_the_check = 1\n" });

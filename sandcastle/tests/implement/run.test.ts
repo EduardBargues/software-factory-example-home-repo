@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { newIssue } from "../fakes/github.ts";
@@ -33,7 +33,7 @@ const withoutTimes = (summary: Record<string, unknown> | undefined): object => {
 };
 
 test("a dry run prints the plan and leaves the commits on a local branch", async (t) => {
-  const { shop, run, printed, summary, transcript } = await implement(t);
+  const { shop, run, printed, logged, summary, transcript } = await implement(t);
   assert.deepEqual(run, { result: "committed", branch: BRANCH });
   const head = shop.git("rev-parse", BRANCH);
   assert.notEqual(head, shop.base);
@@ -58,6 +58,8 @@ ${BODY}
     posted: false,
   });
   assert.equal(transcript, SESSION);
+  assert.equal(logged.length, 1);
+  assert.match(logged[0] ?? "", /^\[implement\] run summary: .*run-implement-12-.*\.json$/);
 });
 
 test("a post pushes the commits, opens a draft PR and hands it to the local review", async (t) => {
@@ -114,6 +116,7 @@ test("a second run replaces the branch and reuses its open PR", async (t) => {
   const { shop, run } = await implement(t, {
     request: POST,
     change: (shop) => {
+      mkdirSync(join(shop.checkout, ".factory"));
       shop.git("branch", BRANCH, shop.base);
       first = shop.commit(BRANCH, { "src/old.py": "old()\n" });
       shop.git("push", "--quiet", "origin", BRANCH);
@@ -264,6 +267,39 @@ for (const request of [DRY_RUN, POST]) {
     assert.partialDeepStrictEqual(summary, { outcome: "failure", detail: reason, posted: false });
   });
 }
+
+test("a run whose brake settings can't be compared fails, and nothing is pushed", async (t) => {
+  const { shop, run } = await implement(t, {
+    request: POST,
+    change: (shop) => {
+      shop.commit("main", { "pyproject.toml": "[tool.mypy\n" });
+      shop.git("push", "--quiet", "origin", "main");
+    },
+  });
+  assert.ok(run.result === "failed", JSON.stringify(run));
+  assert.match(run.reason, /^the brake-settings check could not run, so nothing was pushed: ./);
+  assert.equal(shop.pushed(BRANCH), undefined);
+});
+
+test("a run whose branch is gone fails", async (t) => {
+  const { run } = await implement(t, {
+    agent: ({ shop, answer }) => {
+      shop.git("branch", "--quiet", "--delete", "--force", BRANCH);
+      return answer();
+    },
+  });
+  assert.ok(run.result === "failed", JSON.stringify(run));
+  assert.match(run.reason, /^can't read the agent's commits: ./);
+});
+
+test("a crash of implement's own code is not taken for a stop", async (t) => {
+  const crash = implement(t, {
+    print: () => {
+      throw new Error("write EPIPE");
+    },
+  });
+  await assert.rejects(crash, /write EPIPE/);
+});
 
 test("a run without commits fails", async (t) => {
   const { run } = await implement(t, { request: POST, agent: ({ answer }) => answer() });

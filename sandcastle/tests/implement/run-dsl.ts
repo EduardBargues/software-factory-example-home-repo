@@ -36,6 +36,7 @@ type Setup = {
   isSettingsFileUnreadable?: boolean;
   change?: (shop: Shop) => void | Promise<void>;
   agent?: (agent: Agent) => ImplementAgentAnswer;
+  print?: (text: string) => void;
 };
 
 type Asked = Omit<ImplementAgentRequest, "onOutputLine">;
@@ -48,6 +49,7 @@ type Ran = {
   startedAt: string | undefined;
   staged: string | undefined;
   printed: string[];
+  logged: string[];
   summary: Record<string, unknown> | undefined;
   transcript: string | undefined;
 };
@@ -76,6 +78,7 @@ export async function implement(
     isSettingsFileUnreadable = false,
     change = () => {},
     agent = buildAndAnswer,
+    print,
   }: Setup = {},
 ): Promise<Ran> {
   const shop = aShopWithATicket(t);
@@ -100,7 +103,9 @@ export async function implement(
   let startedAt: string | undefined;
   let staged: string | undefined;
   let requests = 0;
-  t.mock.method(console, "error", () => {});
+  const logged: string[] = [];
+  t.mock.method(console, "error", (line: string) => logged.push(line));
+  const exitListeners = process.listenerCount("exit");
   const run = await runImplement(request, {
     async github(input, init) {
       requests++;
@@ -113,11 +118,12 @@ export async function implement(
       const answer = (output = SUMMARY) => ({ output, sessionFile, uncommittedWorktree: null });
       return agent({ shop, say: onOutputLine, answer });
     },
-    print: (text) => printed.push(text),
+    print: print ?? ((text) => printed.push(text)),
     checkout: shop.checkout,
     settingsFile: settings,
     localRunsFolder,
   });
+  assert.equal(process.listenerCount("exit"), exitListeners);
   const files = existsSync(localRunsFolder) ? readdirSync(localRunsFolder) : [];
   const read = (extension: string): string | undefined => {
     const found = files.filter(
@@ -135,6 +141,7 @@ export async function implement(
     startedAt,
     staged,
     printed,
+    logged,
     summary: summary === undefined ? undefined : JSON.parse(summary),
     transcript: read(".jsonl"),
   };
