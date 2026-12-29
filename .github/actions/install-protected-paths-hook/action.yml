@@ -1,0 +1,11 @@
+name: install-protected-paths-hook
+description: Make the caller repo's installed pre-commit hook refuse a commit that touches the factory's protected paths (the list in the protected-paths action's check.sh), before it runs the brakes. Run it after `pre-commit install` and before the agent.
+
+runs:
+  using: composite
+  steps:
+    - name: Refuse commits to protected paths
+      shell: bash
+      env:
+        HUB_DIR: ${{ github.action_path }}/../../..
+      run: '"$HUB_DIR/scripts/install-protected-paths-hook.sh" "$(git rev-parse --git-path hooks/pre-commit)"'
