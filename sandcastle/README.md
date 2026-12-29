@@ -25,10 +25,9 @@ child repo                      the seed pulls …          shared per-ref cache
 .sandcastle/.env  (per-dev)                            ├ sandcastle/  (this dir)
                                                        │  ├ onboard.ts      entrypoint: onboard + dispatch
                                                        │  ├ bootstrap.ts    npm ci once
-                                                       │  ├ run-explore.ts    the engines
-                                                       │  ├ run-implement.ts
+                                                       │  ├ run-implement.ts  the engines
                                                        │  ├ run-review.ts
-                                                       │  ├ local.ts        a whole use case; today only retro (dry run; --post files it)
+                                                       │  ├ local.ts        a whole use case; today explore and retro (dry run; --post publishes)
                                                        │  └ poll.ts         the unified orchestrator loop
                                                        └ prompts/python/{explore,implement,review,retro}.prompt.md   hub-owned, pulled (not copied)
 ```
@@ -94,29 +93,32 @@ they map a task to its engine:
 
 ```bash
 # via the seed:  ./.sandcastle/start.sh <task> [args]   (onboard.ts → bootstrap.ts → runner)
-explore   <issue-number> [--post] [--repo owner/name]    # → run-explore.ts
+explore   <issue-number> [--post] [--repo owner/name]    # → local.ts explore
 implement <issue-number> [--post] [--repo owner/name]    # → run-implement.ts
 review    <pr-number>    [--post] [--repo owner/name]    # → run-review.ts
 retro     <pr-number>    [--post] [--repo owner/name]    # → local.ts retro
 poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.ts   (the default task)
 ```
 
-- **`explore`** → `run-explore.ts`. Default is a **dry run** (prints the verdict, posts
-  nothing) so a human reviews the AI verdict first. `--post` comments the verdict and applies
+- **`explore`** → `local.ts explore`, which only wires `runExplore` (`use-cases/explore/`, reached through
+  `interface.ts`) to the real GitHub, sandbox and terminal. Default is a **dry run** (prints the report, posts
+  nothing) so a human reviews the AI verdict first. A ticket that doesn't exist, is closed, has open blockers or is
+  really a PR is **refused** before the agent runs. `--post` comments the report with the ticket's next step, and applies
   the owner/provenance label `sf:local` plus the matching `verdict:*` label (swap-don't-stack).
   On `easy-call`, unless the report's `where` names a protected path, `--post` then applies
   `agent:implement`, so the poller goes on to implement
   (ADR-0017); the cloud implementer skips the ticket because it carries `sf:local`.
   If that last label fails, the run exits non-zero and the poller won't explore the ticket again: add
-  `agent:implement` by hand. The agent returns **structured data**: `run-explore.ts` passes the
+  `agent:implement` by hand. The agent returns **structured data**: explore passes the
   report's JSON Schema to Claude Code's `--json-schema`, so the CLI corrects a wrong shape
   in-session and stdout is the report JSON. The schema is defined once, in Zod, in
-  `explore-report.ts`; the runner re-checks stdout against it (required fields, enums, length caps,
+  `use-cases/explore/report.ts`; the engine re-checks the answer against it (required fields, enums, length caps,
   repo-relative paths), then its cross-field rules, then a leak pass (no host paths or HTML), and
   **renders the comment itself** from one fixed template (Request → Where → Blast radius → Door →
   Size → Readiness → Risks → one `VERDICT:` line). An **invalid report
   posts nothing and applies no label** (fail closed); the errors are logged — retry with `explore <n> --post` or by restarting the loop.
-- The explore and implement runners call `gh` through `gh.ts`; review, retro and the poller reach GitHub through
+  Exit codes: 0 explored, 1 failed, 2 refused.
+- The implement runner calls `gh` through `gh.ts`; explore, review, retro and the poller reach GitHub through
   `adapters/github/`. Both make a bounded retry (2s/5s/10s) on transient network
   failures. Creates (`issue comment`, `pr comment`, `pr create`) retry **only** when the request
   never reached GitHub (DNS/connect/TLS handshake), so a retry can never post twice.
@@ -186,7 +188,7 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   |---|---|---|---|---|
   | 1 | review | open **draft** PR, `sf:local` + `agent:review` | draft→ready (`gh pr ready`) | `run-review.ts <pr> --post` |
   | 2 | implement | open issue, `sf:local` + `agent:implement`, **no open PR** on `sandcastle-implement/issue-N` | the PR's existence | `run-implement.ts <n> --post` |
-  | 3 | explore | open issue, `sf:local` + `agent:explore`, no `verdict:*` | the `verdict:*` label | `run-explore.ts <n> --post` |
+  | 3 | explore | open issue, `sf:local` + `agent:explore`, no `verdict:*` | the `verdict:*` label | `local.ts explore <n> --post` |
 
   Oldest first within a stage. An **in-memory attempted-set** is a second guard, so a failed or
   unparseable run can't re-fire every tick (restart to retry). Explore/implement issues with open
@@ -269,7 +271,7 @@ The files not migrated yet, at the root, are exempt: they may import each other,
 Review enforces the other rules above.
 
 The layout the migrations move towards. Today `interface.ts`, `adapters/github/`, `common/`, `tests/`, run retention, the
-sweep report, review, retro and the migrated parts of explore and poll are in place. `local.ts` and `cloud.ts` run only retro: each other task still has its own `run-*.ts` and `*-cli.ts`, `claude-settings/` and
+sweep report, explore, review, retro and the migrated part of poll are in place. `local.ts` and `cloud.ts` run explore and retro: each other task still has its own `run-*.ts` and `*-cli.ts`, `claude-settings/` and
 `task-skills/` still have their own interface, DSL and tests, and the files not migrated yet sit at the root:
 
 ```
@@ -362,14 +364,15 @@ reviewed, tagged ref.
 Each runner mirrors its child-repo cloud workflow, changing only *where* it runs. Both read the task's
 model, permission mode, allowed and denied tools and turn limit from
 [`claude-settings/settings.json`](claude-settings/settings.json): the local runners through
-`local-agent.ts` (retro and review through the `local-setup.ts` of their use case), the cloud's `run-agent` through `claude-settings-cli.ts`. Where the two runs differ
+`local-agent.ts` (explore, retro and review through the `local-setup.ts` of their use case), the cloud's `run-agent` through `claude-settings-cli.ts`. Where the two runs differ
 on purpose, a task's `model` names one for `local` and one for `cloud`. Missing or invalid settings stop
 the run before Claude starts.
 
 - **explore** ← `.github/workflows/agent-explore.yml`: runs the hub's `explore` task skill
-  (hub skills via `--add-dir`), input `.factory/ticket.md`
-  (`# Ticket #<n>` / `## Title` / `## Body`), output posted as an issue comment plus `sf:local`
-  + `verdict:*` labels.
+  (hub skills via `--add-dir`), inputs `.factory/ticket.md`
+  (`# Ticket #<n>` / `## Title` / `## Body`) and `.factory/tickets.md`, output posted as an issue comment plus `sf:local`
+  + `verdict:*` labels. The cloud stages the ticket's text as it was when it was labelled, and hands an
+  easy-call to implement in its own step, the only one with `FACTORY_PAT`.
 - **implement** ← `.github/workflows/agent-implement.yml`: runs the hub's `implement` task skill
   (hub skills via `--add-dir`), with a stronger model locally
   (a deliberate divergence; the local runner authenticates with a

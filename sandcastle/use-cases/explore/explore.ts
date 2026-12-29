@@ -1,141 +1,152 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { cloudSettings } from "../../claude-settings/interface.ts";
+import { claudeResultIn } from "../../adapters/claude.ts";
+import type { ClaudeResult } from "../../adapters/claude.ts";
+import { originRepoOf } from "../../adapters/git.ts";
+import type { IssueRef } from "../../adapters/github/client.ts";
 import type { ClaudeSettings } from "../../claude-settings/interface.ts";
-import { buildExploreReport, exploreJsonSchema } from "../../explore-report.ts";
-import type { ExploreReport, Verdict } from "../../explore-report.ts";
-import { easyCallHandOff } from "../../hand-off.ts";
-import type { HandOff } from "../../hand-off.ts";
-import { RECENT_DAYS, renderTicketIndex } from "../../ticket-index.ts";
-import { GithubError } from "../../adapters/github/client.ts";
-import { commentOn } from "../../adapters/github/comments.ts";
-import {
-  addLabels,
-  issuesOf,
-  openBlockersOf,
-  readIssue,
-  removeLabel,
-} from "../../adapters/github/issues.ts";
+import { messageOf } from "../../errors.ts";
+import { plainLine } from "../../report-core.ts";
+import { recordRun } from "../../run-summary.ts";
+import type { RunRecorder } from "../../run-summary.ts";
+import { readLocalSetup } from "./local-setup.ts";
+import type { ExploreCredential } from "./local-setup.ts";
+import { publishLocally } from "./publish.ts";
+import { checkExploreReport, exploreJsonSchema, renderReport } from "./report.ts";
+import type { Verdict } from "./report.ts";
+import type { ExploreRequest } from "./request.ts";
+import { stageOtherTickets, stageTicket } from "./stage.ts";
+import type { ExploreStagingDependencies } from "./stage.ts";
+import { ExploreStopped } from "./stopped.ts";
 
-export type TicketRef = { repo: string; number: number };
+export type AcceptedExploreRequest = Exclude<ExploreRequest, { kind: "refused" }>;
 
-export type ExploreAgentRequest = ClaudeSettings & { prompt: string; jsonSchema: string };
+export type ExploreAgentRequest = ClaudeSettings & {
+  credential: ExploreCredential;
+  jsonSchema: string;
+  branch: string;
+  onOutputLine: (line: string) => void;
+};
 
-export type ExploreDependencies = {
-  github: typeof fetch;
-  claude: (request: ExploreAgentRequest) => Promise<string>;
+export type ExploreAgentAnswer = { output: string; sessionFile: string | null };
+
+export type ExploreRunDependencies = ExploreStagingDependencies & {
+  claude: (request: ExploreAgentRequest) => Promise<ExploreAgentAnswer>;
+  print: (report: string) => void;
   checkout: string;
-  supportedRepos: readonly [string, ...string[]];
-  now: () => Date;
+  home: string;
+  settingsFile: string;
+  localRunsFolder: string;
 };
 
-export type ExploreRefusal =
-  | { reason: "unsupported-repo"; supported: readonly string[] }
-  | { reason: "ticket-not-found" }
-  | { reason: "ticket-closed" }
-  | { reason: "open-blockers"; blockers: readonly TicketRef[] }
-  | { reason: "owned-by-local-factory" };
+export type ExploreRun =
+  | { result: "explored"; verdict: Verdict }
+  | { result: "refused" | "failed"; reason: string };
 
-export type ExploreFailure =
-  | { reason: "invalid-report"; errors: readonly string[] }
-  | { reason: "github-failed"; error: string }
-  | { reason: "claude-failed"; error: string };
-
-export type Exploration =
-  | { result: "explored"; report: ExploreReport }
-  | { result: "refused"; refusal: ExploreRefusal }
-  | { result: "failed"; failure: ExploreFailure };
-
-export type Explore = (
-  ticket: TicketRef,
-  dependencies: ExploreDependencies,
-) => Promise<Exploration>;
-
-const PROMPT_FILE = new URL("../../../prompts/python/explore.prompt.md", import.meta.url);
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-const HAND_OFFS: Record<Verdict, (report: ExploreReport) => HandOff> = {
-  "easy-call": easyCallHandOff,
-  "needs-a-human": () => ({
-    note: "🧑‍🏫 **Next step:** apply the `agent:grill-with-docs` label to grill this ticket in Slack, or pick it up by hand.",
-  }),
-  blocked: () => ({
-    note: "⛔ **Next step:** add what is missing, then apply the `agent:explore` label again.",
-  }),
+type ReadyRun = {
+  ticket: IssueRef;
+  willPost: boolean;
+  settings: ClaudeSettings;
+  credential: ExploreCredential;
 };
 
-const refused = (refusal: ExploreRefusal): Exploration => ({ result: "refused", refusal });
+const agentFailed = (reason: string): ExploreStopped =>
+  new ExploreStopped("failed", `the agent failed: ${plainLine(reason)}`);
 
-const failed = (failure: ExploreFailure): Exploration => ({ result: "failed", failure });
-
-class ClaudeError extends Error {}
-
-const claudeAnswer = async (
-  claude: ExploreDependencies["claude"],
-  request: ExploreAgentRequest,
-) => {
+async function ask(
+  claude: ExploreRunDependencies["claude"],
+  request: Omit<ExploreAgentRequest, "onOutputLine">,
+): Promise<ExploreAgentAnswer> {
+  let result: ClaudeResult | undefined;
+  const onOutputLine = (line: string): void => {
+    result = claudeResultIn(line) ?? result;
+  };
+  let answer: ExploreAgentAnswer;
   try {
-    return await claude(request);
+    answer = await claude({ ...request, onOutputLine });
   } catch (error) {
-    throw new ClaudeError(error instanceof Error ? error.message : String(error));
+    if (result?.kind === "answered") return { output: result.output, sessionFile: null };
+    throw agentFailed(result?.reason ?? messageOf(error));
   }
-};
+  if (result?.kind === "failed") throw agentFailed(result.reason);
+  return answer;
+}
 
-const run: Explore = async (ref, { github, claude, checkout, supportedRepos, now }) => {
-  if (!supportedRepos.includes(ref.repo)) {
-    return refused({ reason: "unsupported-repo", supported: supportedRepos });
-  }
-  const ticket = await readIssue(ref, github);
-  if (!ticket) return refused({ reason: "ticket-not-found" });
-  if (!ticket.open) return refused({ reason: "ticket-closed" });
-  if (ticket.labels.includes("sf:local")) return refused({ reason: "owned-by-local-factory" });
-  const blockers = await openBlockersOf(ref, github);
-  if (blockers.length) return refused({ reason: "open-blockers", blockers });
-
-  const others = await issuesOf(
-    ref.repo,
-    { closedSince: new Date(now().getTime() - RECENT_DAYS * DAY_MS) },
-    github,
-  );
-  mkdirSync(join(checkout, ".factory"), { recursive: true });
-  writeFileSync(
-    join(checkout, ".factory/ticket.md"),
-    `# Ticket #${ref.number}\n\n## Title\n${ticket.title}\n\n## Body\n${ticket.body}\n`,
-  );
-  writeFileSync(
-    join(checkout, ".factory/tickets.md"),
-    renderTicketIndex(others, ref.number, now()),
-  );
-
-  const answer = await claudeAnswer(claude, {
-    ...cloudSettings("explore"),
-    prompt: readFileSync(PROMPT_FILE, "utf8"),
+async function verdictOn(
+  { ticket, willPost, settings, credential }: ReadyRun,
+  record: RunRecorder,
+  dependencies: ExploreRunDependencies,
+): Promise<Verdict> {
+  const { github, claude, print, checkout, home } = dependencies;
+  await stageTicket(ticket, dependencies);
+  await stageOtherTickets(ticket, dependencies);
+  const { output, sessionFile } = await ask(claude, {
+    ...settings,
+    credential,
     jsonSchema: exploreJsonSchema,
+    branch: `sandcastle-explore/issue-${ticket.number}`,
   });
-  const built = buildExploreReport(answer, { repoRoot: checkout });
-  if (!built.ok) return failed({ reason: "invalid-report", errors: built.errors });
-
-  const handOff = HAND_OFFS[built.verdict](built.report);
-  await commentOn(ref, `${built.comment}\n\n${handOff.note}`, github);
-  const verdict = `verdict:${built.verdict}`;
-  const labels = await addLabels(ref, ["sf:github", verdict], github);
-  for (const label of labels) {
-    if (label.startsWith("verdict:") && label !== verdict) await removeLabel(ref, label, github);
+  record.session({ iterations: sessionFile ? [{ sessionFilePath: sessionFile }] : [] });
+  const checked = checkExploreReport(output, { checkout, home });
+  if (checked.kind === "invalid") {
+    throw new ExploreStopped("failed", `invalid report: ${checked.errors.join("; ")}`);
   }
-  if (handOff.label) await addLabels(ref, [handOff.label], github);
-  return { result: "explored", report: built.report };
-};
+  const { report } = checked;
+  print(
+    [
+      `\n===== REPORT (issue #${ticket.number}) =====\n`,
+      renderReport(report),
+      "\n======================================\n",
+    ].join("\n"),
+  );
+  if (willPost) await publishLocally(ticket, report, github);
+  return report.verdict.value;
+}
 
-export const explore: Explore = async (ref, dependencies) => {
+export async function runExplore(
+  request: AcceptedExploreRequest,
+  dependencies: ExploreRunDependencies,
+): Promise<ExploreRun> {
+  const setup = readLocalSetup(dependencies.settingsFile);
+  if (setup.kind === "refused") return { result: "refused", reason: setup.reason };
+  const { settings, credential } = setup;
+  const { checkout, localRunsFolder } = dependencies;
+  const repo = request.repo ?? (await originRepoOf(checkout));
+  if (!repo) {
+    const reason = `the origin of ${checkout} is not a GitHub repo: name the ticket's repo with --repo owner/name`;
+    return { result: "refused", reason };
+  }
+
+  const ticket = { repo, number: request.ticket };
+  const willPost = request.kind === "post";
+  const record = recordRun({
+    task: "explore",
+    repo,
+    target: { kind: "issue", number: ticket.number },
+    model: settings.model,
+    posted: willPost,
+    dir: localRunsFolder,
+  });
+  const write = (exitCode: number): void => {
+    const file = record.write(exitCode);
+    if (file) console.error(`[explore] run summary: ${file}`);
+  };
+  process.once("exit", write);
+  let codeIfUnexplained = 1;
   try {
-    return await run(ref, dependencies);
+    const verdict = await verdictOn(
+      { ticket, willPost, settings, credential },
+      record,
+      dependencies,
+    );
+    record.end("verdict", verdict);
+    codeIfUnexplained = 0;
+    return { result: "explored", verdict };
   } catch (error) {
-    if (error instanceof GithubError) {
-      return failed({ reason: "github-failed", error: error.message });
-    }
-    if (error instanceof ClaudeError) {
-      return failed({ reason: "claude-failed", error: error.message });
-    }
-    throw error;
+    if (!(error instanceof ExploreStopped)) throw error;
+    const { result, message: reason, posted } = error;
+    record.fail(plainLine(reason), { posted });
+    return { result, reason };
+  } finally {
+    process.off("exit", write);
+    write(codeIfUnexplained);
   }
-};
+}

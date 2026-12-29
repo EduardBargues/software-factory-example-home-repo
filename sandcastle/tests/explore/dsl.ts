@@ -1,102 +1,38 @@
 import type { TestContext } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import type { ExploreReport, Verdict } from "../../explore-report.ts";
-import { explore } from "../../interface.ts";
-import type {
-  ExploreAgentRequest,
-  Exploration,
-  ExploreDependencies,
-  ExploreFailure,
-  ExploreRefusal,
-  TicketRef,
-} from "../../interface.ts";
-import { fakeGithub, newIssue } from "../fakes/github.ts";
+import type { ExploreAgentRequest, ExploreReport, Verdict } from "../../interface.ts";
+import { newIssue } from "../fakes/github.ts";
 import type { FakeGithub } from "../fakes/github.ts";
+import { EASY_CALL, POST, TICKET, exploreIn, newWorkspace, reporting } from "./run-dsl.ts";
+import type { Workspace } from "./run-dsl.ts";
+
+type TicketRef = { repo: string; number: number };
 
 type World = {
-  agent: {
-    answer: string;
-    error?: string;
-    ticket?: string;
-    otherTickets?: string;
-    request?: ExploreAgentRequest;
-  };
-  exploration?: Exploration;
+  agent: { answer: string; error?: string };
+  exploration?: Awaited<ReturnType<typeof exploreIn>>;
 };
 
-type Scenario = {
-  ticket: TicketRef;
-  github: FakeGithub;
-  dependencies: ExploreDependencies;
-  world: World;
-};
-
-const TICKET: TicketRef = { repo: "acme/shop", number: 12 };
-
-const EASY_CALL: ExploreReport = {
-  request: "Poll each configured repo once.",
-  where: [{ path: "src/app/poll.py:14-21", note: "the poll pass iterates the repo list" }],
-  blast_radius: { level: "small", note: "one pure function" },
-  door: { type: "two-way", note: "trivially revertible" },
-  size: { prs: 1, note: "dedupe the list" },
-  readiness: { ready: true, gaps: [] },
-  risks: [],
-  duplicates: [],
-  verdict: { value: "easy-call", reason: "one small PR" },
-};
+type Scenario = { t: TestContext; workspace: Workspace; github: FakeGithub; world: World };
 
 const NOT_READY = { ready: false, gaps: ["no acceptance criteria"] };
 
 const openIssue = (ref: TicketRef, title: string) =>
   newIssue({ ...ref, title, body: `Body of ${title}` });
 
-const reporting = (changes: Partial<ExploreReport>): string =>
-  JSON.stringify({ ...EASY_CALL, ...changes });
-
-const exploredTicket = ({ github }: Scenario): FakeGithub["issues"][number] =>
-  github.issues[0] ?? assert.fail("GitHub's fake has no ticket");
+const exploredTicket = ({ workspace }: Scenario): FakeGithub["issues"][number] => workspace.ticket;
 
 const allComments = ({ github }: Scenario): string[] => github.issues.flatMap((i) => i.comments);
 
 export const given = {
   an_open_ticket_will_be_explored(t: TestContext): Scenario {
-    const checkout = mkdtempSync(join(tmpdir(), "explore-"));
-    t.after(() => rmSync(checkout, { recursive: true }));
-    const github = fakeGithub(t, [
-      "GET issues",
-      "GET issue",
-      "GET issue/dependencies/blocked_by",
-      "POST issue/comments",
-      "POST issue/labels",
-      "DELETE issue/labels",
-    ]);
-    github.issues.push({
-      ...openIssue(TICKET, "Poll each repo once"),
-      labels: ["agent:explore"],
-    });
-    const world: World = { agent: { answer: reporting({}) } };
-    const dependencies: ExploreDependencies = {
-      github: github.fetch,
-      claude: async (request) => {
-        world.agent.request = request;
-        if (world.agent.error) throw new Error(world.agent.error);
-        world.agent.ticket = readFileSync(join(checkout, ".factory/ticket.md"), "utf8");
-        world.agent.otherTickets = readFileSync(join(checkout, ".factory/tickets.md"), "utf8");
-        return world.agent.answer;
-      },
-      checkout,
-      supportedRepos: ["acme/shop", "acme/docs"],
-      now: () => new Date("2026-12-23T00:00:00Z"),
+    const workspace = newWorkspace(t);
+    return {
+      t,
+      workspace,
+      github: workspace.github,
+      world: { agent: { answer: reporting({}) } },
     };
-    return { ticket: TICKET, github, dependencies, world };
-  },
-
-  the_ticket_will_be_in_the_repo(scenario: Scenario, repo: string): void {
-    scenario.ticket = { ...scenario.ticket, repo };
-    exploredTicket(scenario).repo = repo;
   },
 
   the_ticket_will_not_exist(scenario: Scenario): void {
@@ -171,7 +107,14 @@ export const given = {
 
 export const when = {
   async the_ticket_is_explored(scenario: Scenario): Promise<void> {
-    scenario.world.exploration = await explore(scenario.ticket, scenario.dependencies);
+    const { t, workspace, world } = scenario;
+    world.exploration = await exploreIn(t, workspace, {
+      request: POST,
+      agentAnswers: ({ sessionFile }) => {
+        if (world.agent.error) throw new Error(world.agent.error);
+        return { output: world.agent.answer, sessionFile };
+      },
+    });
   },
 };
 
@@ -179,28 +122,30 @@ export const outcome = {
   it_was_explored_with_the_whole_report(scenario: Scenario, verdict: Verdict): void {
     const report: ExploreReport = JSON.parse(scenario.world.agent.answer);
     assert.equal(report.verdict.value, verdict);
-    assert.deepEqual(scenario.world.exploration, { result: "explored", report });
+    assert.deepEqual(scenario.world.exploration?.run, { result: "explored", verdict });
   },
 
-  it_was_refused(scenario: Scenario, refusal: ExploreRefusal): void {
-    assert.deepEqual(scenario.world.exploration, { result: "refused", refusal });
+  it_was_refused(scenario: Scenario, reason: string): void {
+    assert.deepEqual(scenario.world.exploration?.run, { result: "refused", reason });
+    assert.deepEqual(scenario.world.exploration?.asked, []);
   },
 
-  it_failed(scenario: Scenario, failure: ExploreFailure): void {
-    assert.deepEqual(scenario.world.exploration, { result: "failed", failure });
+  it_failed(scenario: Scenario, reason: string): void {
+    assert.deepEqual(scenario.world.exploration?.run, { result: "failed", reason });
   },
 
   the_agent_was_given_the_ticket(scenario: Scenario, title: string): void {
-    const given = scenario.world.agent.ticket ?? "";
+    const given = scenario.world.exploration?.staged?.ticket ?? "";
     for (const text of [title, `Body of ${title}`]) assert.ok(given.includes(text), text);
   },
 
   the_agent_was_given_the_other_tickets(scenario: Scenario, ...headings: string[]): void {
-    assert.deepEqual(scenario.world.agent.otherTickets?.match(/(?<=^## ).*/gm), headings);
+    const listed = scenario.world.exploration?.staged?.others.match(/(?<=^## ).*/gm);
+    assert.deepEqual(listed, headings);
   },
 
   the_agent_ran_with(scenario: Scenario, settings: Partial<ExploreAgentRequest>): void {
-    assert.partialDeepStrictEqual(scenario.world.agent.request, settings);
+    assert.partialDeepStrictEqual(scenario.world.exploration?.asked[0], settings);
   },
 
   the_ticket_got_one_comment_with(scenario: Scenario, ...texts: string[]): void {

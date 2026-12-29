@@ -1,13 +1,22 @@
-export { explore } from "./use-cases/explore/explore.ts";
+export { runExploreStep } from "./use-cases/explore/cloud.ts";
+export type { ExploreStepDependencies, ExploreStepEnd } from "./use-cases/explore/cloud.ts";
+export { runExplore } from "./use-cases/explore/explore.ts";
 export type {
+  AcceptedExploreRequest,
+  ExploreAgentAnswer,
   ExploreAgentRequest,
-  Exploration,
-  Explore,
-  ExploreDependencies,
-  ExploreFailure,
-  ExploreRefusal,
-  TicketRef,
+  ExploreRun,
+  ExploreRunDependencies,
 } from "./use-cases/explore/explore.ts";
+export type { ExploreCredential } from "./use-cases/explore/local-setup.ts";
+export { exploreJsonSchema } from "./use-cases/explore/report.ts";
+export type { ExploreReport, Verdict } from "./use-cases/explore/report.ts";
+export { readExploreRequest, readExploreStep } from "./use-cases/explore/request.ts";
+export type {
+  AcceptedExploreStep,
+  ExploreRequest,
+  ExploreStepRequest,
+} from "./use-cases/explore/request.ts";
 export { runPoller } from "./use-cases/poll/poll.ts";
 export type {
   PolledTask,

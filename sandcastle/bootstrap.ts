@@ -10,7 +10,7 @@ import { exitStatusOf, messageOf } from "./errors.ts";
 const HERE = dirname(fileURLToPath(import.meta.url));
 
 const TASKS: Record<string, readonly [string, ...string[]]> = {
-  explore: ["run-explore.ts"],
+  explore: ["local.ts", "explore"],
   implement: ["run-implement.ts"],
   review: ["run-review.ts"],
   retro: ["local.ts", "retro"],

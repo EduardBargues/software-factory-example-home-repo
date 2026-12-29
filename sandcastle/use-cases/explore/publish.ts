@@ -1,0 +1,112 @@
+import { GithubError } from "../../adapters/github/client.ts";
+import type { IssueRef } from "../../adapters/github/client.ts";
+import { commentOn } from "../../adapters/github/comments.ts";
+import { addLabels, removeLabel } from "../../adapters/github/issues.ts";
+import { nextStepOf } from "./next-step.ts";
+import type { NextStep, Owner } from "./next-step.ts";
+import { renderReport } from "./report.ts";
+import type { ExploreReport, Verdict } from "./report.ts";
+import { ExploreStopped } from "./stopped.ts";
+
+type Part = { does: string; send: () => Promise<unknown> };
+
+const LOCAL_FOOTER = "<sub>— local sandcastle explore runner (coexisting pilot)</sub>";
+
+async function sendInOrder(parts: readonly Part[]): Promise<void> {
+  const done: string[] = [];
+  for (const { does, send } of parts) {
+    try {
+      await send();
+    } catch (error) {
+      if (!(error instanceof GithubError)) throw error;
+      const { outcome, reason } = error.failure;
+      const maybe = outcome === "unknown" ? " (it may have worked anyway)" : "";
+      throw new ExploreStopped(
+        "failed",
+        `can't ${does}: ${reason}${maybe}; already done: ${done.join(", ") || "nothing"}`,
+        { posted: done.length > 0 },
+      );
+    }
+    done.push(does);
+  }
+}
+
+async function setLabels(
+  ticket: IssueRef,
+  owner: Owner,
+  value: Verdict,
+  github: typeof fetch,
+): Promise<void> {
+  const verdict = `verdict:${value}`;
+  const labels = await addLabels(ticket, [owner, verdict], github);
+  for (const label of labels) {
+    if (label.startsWith("verdict:") && label !== verdict) await removeLabel(ticket, label, github);
+  }
+}
+
+const comment = (does: string, ticket: IssueRef, body: string, github: typeof fetch): Part => ({
+  does,
+  send: () => commentOn(ticket, body, github),
+});
+
+const startImplement = (
+  { startsImplement }: NextStep,
+  ticket: IssueRef,
+  github: typeof fetch,
+): Part[] =>
+  startsImplement
+    ? [{ does: "start implement", send: () => addLabels(ticket, ["agent:implement"], github) }]
+    : [];
+
+const reportAndLabels = (
+  ticket: IssueRef,
+  report: ExploreReport,
+  { owner, below }: { owner: Owner; below: string[] },
+  github: typeof fetch,
+): Part[] => [
+  comment("post the report", ticket, [renderReport(report), ...below].join("\n\n"), github),
+  {
+    does: "set the labels",
+    send: () => setLabels(ticket, owner, report.verdict.value, github),
+  },
+];
+
+export async function publishLocally(
+  ticket: IssueRef,
+  report: ExploreReport,
+  github: typeof fetch,
+): Promise<void> {
+  const owner = "sf:local";
+  const next = nextStepOf(report, ticket, owner);
+  await sendInOrder([
+    ...reportAndLabels(ticket, report, { owner, below: [next.note, LOCAL_FOOTER] }, github),
+    ...startImplement(next, ticket, github),
+  ]);
+}
+
+export async function publishBeforeHandOff(
+  ticket: IssueRef,
+  report: ExploreReport,
+  github: typeof fetch,
+): Promise<void> {
+  const owner = "sf:github";
+  const below =
+    report.verdict.value === "easy-call" ? [] : [nextStepOf(report, ticket, owner).note];
+  await sendInOrder(reportAndLabels(ticket, report, { owner, below }, github));
+}
+
+export async function handOff(
+  ticket: IssueRef,
+  report: ExploreReport,
+  github: typeof fetch,
+): Promise<void> {
+  const { value } = report.verdict;
+  if (value !== "easy-call") {
+    throw new ExploreStopped("failed", `only an easy-call is handed off, not ${value}`);
+  }
+  const next = nextStepOf(report, ticket, "sf:github");
+  await sendInOrder([
+    ...startImplement(next, ticket, github),
+    comment("post the next step", ticket, next.note, github),
+  ]);
+}

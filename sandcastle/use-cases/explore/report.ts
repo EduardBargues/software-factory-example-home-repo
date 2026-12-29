@@ -8,10 +8,9 @@ import {
   repoPath,
   text,
   zodErrors,
-} from "./report-core.ts";
-import type { CheckerOptions } from "./report-core.ts";
+} from "../../report-core.ts";
 
-export const VERDICTS = ["easy-call", "needs-a-human", "blocked"] as const;
+const VERDICTS = ["easy-call", "needs-a-human", "blocked"] as const;
 
 const TICKET_RE = new RegExp(String.raw`^(?:${OWNER_REPO})?#\d+$`);
 
@@ -90,7 +89,7 @@ const shape = z
   })
   .describe("The explore report. The runner validates it and renders the issue comment from it.");
 
-export const exploreReportSchema = shape.superRefine((r, ctx) => {
+const exploreReportSchema = shape.superRefine((r, ctx) => {
   if (!r.readiness.ready && r.readiness.gaps.length === 0) {
     ctx.addIssue({
       code: "custom",
@@ -123,9 +122,9 @@ export const exploreReportSchema = shape.superRefine((r, ctx) => {
 
 export type ExploreReport = z.infer<typeof exploreReportSchema>;
 
-export type ExploreResult =
-  | { ok: true; report: ExploreReport; comment: string; verdict: Verdict }
-  | { ok: false; errors: string[] };
+export type CheckedExploreReport =
+  | { kind: "valid"; report: ExploreReport }
+  | { kind: "invalid"; errors: string[] };
 
 const verdictIs = (rule: Record<string, unknown>) => ({
   properties: { verdict: { properties: { value: rule } } },
@@ -190,13 +189,14 @@ export function renderReport(r: ExploreReport): string {
   ].join("\n");
 }
 
-export function buildExploreReport(stdout: string, opts: CheckerOptions = {}): ExploreResult {
-  const parsed = parseJson(stdout);
-  if (parsed.error) return { ok: false, errors: [parsed.error] };
-  const checked = exploreReportSchema.safeParse(parsed.data);
-  if (!checked.success) return { ok: false, errors: zodErrors(checked.error) };
-  const leaks = leakErrors(checked.data, opts);
-  if (leaks.length) return { ok: false, errors: leaks };
-  const report = checked.data;
-  return { ok: true, report, comment: renderReport(report), verdict: report.verdict.value };
+export function checkExploreReport(
+  output: string,
+  { checkout, home }: { checkout: string; home: string },
+): CheckedExploreReport {
+  const parsed = parseJson(output);
+  if (parsed.error) return { kind: "invalid", errors: [parsed.error] };
+  const { data: report, error } = exploreReportSchema.safeParse(parsed.data);
+  if (error) return { kind: "invalid", errors: zodErrors(error) };
+  const errors = leakErrors(report, { repoRoot: checkout, home });
+  return errors.length ? { kind: "invalid", errors } : { kind: "valid", report };
 }

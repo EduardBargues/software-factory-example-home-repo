@@ -19,7 +19,7 @@ test("when the ticket is clear", async (t) => {
     scenario,
     "agent:explore",
     "agent:implement",
-    "sf:github",
+    "sf:local",
     "verdict:easy-call",
   );
 });
@@ -38,7 +38,7 @@ test("when the ticket is clear but touches a protected path", async (t) => {
     "VERDICT: easy-call",
     "a human has to build this: it touches a protected path (`.github/workflows/ci.yml:3-9`)",
   );
-  then.the_ticket_carries_only(scenario, "agent:explore", "sf:github", "verdict:easy-call");
+  then.the_ticket_carries_only(scenario, "agent:explore", "sf:local", "verdict:easy-call");
 });
 
 test("when the ticket needs a decision", async (t) => {
@@ -51,7 +51,7 @@ test("when the ticket needs a decision", async (t) => {
     "VERDICT: needs-a-human",
     "`agent:grill-with-docs`",
   );
-  then.the_ticket_carries_only(scenario, "agent:explore", "sf:github", "verdict:needs-a-human");
+  then.the_ticket_carries_only(scenario, "agent:explore", "sf:local", "verdict:needs-a-human");
 });
 
 test("when the agent lacks something it needs", async (t) => {
@@ -59,13 +59,13 @@ test("when the agent lacks something it needs", async (t) => {
   given.the_agent_will_conclude(scenario, "blocked");
   await when.the_ticket_is_explored(scenario);
   then.it_was_explored_with_the_whole_report(scenario, "blocked");
-  then.the_ticket_got_one_comment_with(scenario, "VERDICT: blocked", "`agent:explore`");
-  then.the_ticket_carries_only(scenario, "agent:explore", "sf:github", "verdict:blocked");
+  then.the_ticket_got_one_comment_with(scenario, "VERDICT: blocked", "start.sh explore 12 --post`");
+  then.the_ticket_carries_only(scenario, "agent:explore", "sf:local", "verdict:blocked");
 });
 
 test("when the ticket was explored before", async (t) => {
   const scenario = given.an_open_ticket_will_be_explored(t);
-  given.the_ticket_will_carry(scenario, "sf:github", "verdict:blocked");
+  given.the_ticket_will_carry(scenario, "sf:local", "verdict:blocked");
   given.the_agent_will_conclude(scenario, "easy-call");
   await when.the_ticket_is_explored(scenario);
   then.it_was_explored_with_the_whole_report(scenario, "easy-call");
@@ -74,7 +74,7 @@ test("when the ticket was explored before", async (t) => {
     scenario,
     "agent:explore",
     "agent:implement",
-    "sf:github",
+    "sf:local",
     "verdict:easy-call",
   );
 });
@@ -90,7 +90,7 @@ test("when the ticket that blocked it is closed", async (t) => {
   then.the_ticket_got_one_comment_with(scenario, "VERDICT: easy-call");
 });
 
-test("when the agent starts, it gets the cloud settings for explore", async (t) => {
+test("when the agent starts, it gets the settings for explore", async (t) => {
   const scenario = given.an_open_ticket_will_be_explored(t);
   await when.the_ticket_is_explored(scenario);
   then.the_agent_ran_with(scenario, {

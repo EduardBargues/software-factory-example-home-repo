@@ -1,9 +1,17 @@
 name: explore-report
-description: The explore report contract (sandcastle/explore-report.ts). Outputs its JSON Schema; given a report, validates it and renders the issue comment, the verdict and the hand-off to implement.
+description: The explore report contract (sandcastle/cloud.ts explore). Outputs its JSON Schema; given a report, validates it, posts it on the ticket and sets the ticket's labels. An easy-call still needs the explore-hand-off action.
 
 inputs:
   report:
     description: The agent's explore report as JSON. Leave empty to only output the schema.
+    required: false
+    default: ""
+  issue-number:
+    description: The explored ticket. Required with `report`.
+    required: false
+    default: ""
+  token:
+    description: A token that can comment on the ticket and label it. Required with `report`.
     required: false
     default: ""
 
@@ -11,18 +19,18 @@ outputs:
   json-schema:
     description: The explore report's JSON Schema, for run-agent's `json-schema` input.
     value: ${{ steps.schema.outputs.json-schema }}
-  comment-file:
-    description: The rendered issue comment, when `report` is set and valid.
-    value: ${{ steps.render.outputs.comment-file }}
   verdict:
-    description: The validated verdict (easy-call, needs-a-human or blocked), when `report` is set and valid.
-    value: ${{ steps.render.outputs.verdict }}
-  hand-off-label:
-    description: The label that starts implement. Empty when the ticket doesn't advance.
-    value: ${{ steps.render.outputs.hand-off-label }}
-  hand-off-file:
-    description: The rendered next-step comment for an easy-call ticket; an empty file for other verdicts.
-    value: ${{ steps.render.outputs.hand-off-file }}
+    description: The verdict (easy-call, needs-a-human or blocked), once the report is posted and the labels are set.
+    value: ${{ steps.post.outputs.verdict }}
+  outcome:
+    description: The posting's outcome for keep-run's `outcome` input, verdict or failure. Empty when the posting step was skipped or could not report.
+    value: ${{ steps.post.outputs.outcome }}
+  detail:
+    description: The verdict, or why posting stopped and what was already done, for keep-run's `detail` input.
+    value: ${{ steps.post.outputs.detail }}
+  posted:
+    description: Whether the report is on the ticket (true or false), even if the action then failed.
+    value: ${{ steps.post.outputs.posted }}
 
 runs:
   using: composite
@@ -41,21 +49,18 @@ runs:
         ENGINE_DIR: ${{ github.action_path }}/../../../sandcastle
       run: |
         set -euo pipefail
-        echo "json-schema=$(node "$ENGINE_DIR/explore-report-cli.ts" schema)" >> "$GITHUB_OUTPUT"
+        node "$ENGINE_DIR/cloud.ts" explore schema >> "$GITHUB_OUTPUT"
 
-    - id: render
+    - id: post
       if: inputs.report != ''
       shell: bash
       env:
         ENGINE_DIR: ${{ github.action_path }}/../../../sandcastle
+        GH_TOKEN: ${{ inputs.token }}
+        ISSUE_NUMBER: ${{ inputs.issue-number }}
         REPORT: ${{ inputs.report }}
       run: |
         set -euo pipefail
-        report="$(mktemp)"; comment="$(mktemp)"; note="$(mktemp)"
+        report="$(mktemp)"
         printf '%s' "$REPORT" > "$report"
-        verdict="$(node "$ENGINE_DIR/explore-report-cli.ts" render "$report" "$comment")"
-        label="$(node "$ENGINE_DIR/explore-report-cli.ts" hand-off "$report" "$note")"
-        echo "comment-file=$comment" >> "$GITHUB_OUTPUT"
-        echo "verdict=$verdict" >> "$GITHUB_OUTPUT"
-        echo "hand-off-label=$label" >> "$GITHUB_OUTPUT"
-        echo "hand-off-file=$note" >> "$GITHUB_OUTPUT"
+        node "$ENGINE_DIR/cloud.ts" explore post "$ISSUE_NUMBER" "$GITHUB_REPOSITORY" "$report" >> "$GITHUB_OUTPUT"

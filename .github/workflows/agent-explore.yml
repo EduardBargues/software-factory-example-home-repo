@@ -131,71 +131,37 @@ jobs:
           stack: ${{ inputs.stack }}
           json-schema: ${{ steps.contract.outputs.json-schema }}
 
-      - name: Validate and render the explore report
+      - name: Post the report and its labels
         id: report
         uses: EduardBargues/software-factory-example-home-repo/.github/actions/explore-report@v0
         with:
           report: ${{ steps.explore.outputs.response }}
-
-      - name: Post the report
-        id: post
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ISSUE_NUMBER: ${{ github.event.issue.number }}
-          COMMENT_FILE: ${{ steps.report.outputs.comment-file }}
-        run: gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body-file "$COMMENT_FILE"
+          issue-number: ${{ github.event.issue.number }}
+          token: ${{ github.token }}
 
       - name: Post a failure note
-        if: failure()
+        if: failure() && steps.report.outputs.posted != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
         run: |
           gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" \
-            --body "_The explore run produced no valid report, so no verdict was applied. See this run's Actions logs._"
-
-      - name: Apply verdict labels and post next-step guidance
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERDICT: ${{ steps.report.outputs.verdict }}
-          ISSUE_NUMBER: ${{ github.event.issue.number }}
-        run: |
-          echo "verdict: $VERDICT"
-          gh issue edit "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --add-label "sf:github" || true
-          for v in easy-call needs-a-human blocked; do
-            [ "$v" = "$VERDICT" ] || gh issue edit "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" \
-              --remove-label "verdict:$v" >/dev/null 2>&1 || true
-          done
-          gh issue edit "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --add-label "verdict:$VERDICT" || true
-
-          case "$VERDICT" in
-            easy-call)
-              echo "easy-call — the next step hands the ticket to implement, or to a human if it touches a protected path" ;;
-            needs-a-human)
-              gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" \
-                --body "🧑‍🏫 **Needs a human.** If a grilling session would sharpen this ticket, apply the \`agent:grill-with-docs\` label — the grill-bot opens a Slack thread and grills it, then feeds a spec back. Otherwise, pick it up by hand." ;;
-            *)
-              echo "blocked — the report comment stands; leaving for a human" ;;
-          esac
+            --body "_The explore run failed before posting a report, so no verdict was applied. See this run's Actions logs._"
 
       - name: Hand off the easy-call
+        id: hand-off
         if: steps.report.outputs.verdict == 'easy-call'
-        env:
-          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
-          ISSUE_NUMBER: ${{ github.event.issue.number }}
-          HAND_OFF_LABEL: ${{ steps.report.outputs.hand-off-label }}
-          HAND_OFF_FILE: ${{ steps.report.outputs.hand-off-file }}
-        run: |
-          if [ -n "$HAND_OFF_LABEL" ]; then
-            gh issue edit "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --add-label "$HAND_OFF_LABEL"
-          fi
-          gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body-file "$HAND_OFF_FILE"
+        uses: EduardBargues/software-factory-example-home-repo/.github/actions/explore-hand-off@v0
+        with:
+          report: ${{ steps.explore.outputs.response }}
+          issue-number: ${{ github.event.issue.number }}
+          token: ${{ secrets.FACTORY_PAT }}
 
       - name: Keep the run
         if: always()
         uses: EduardBargues/software-factory-example-home-repo/.github/actions/keep-run@v0
         with:
-          outcome: ${{ steps.report.outputs.verdict != '' && 'verdict' || 'failure' }}
-          detail: ${{ steps.report.outputs.verdict || 'no valid explore report' }}
-          posted: ${{ steps.post.outcome == 'success' }}
+          outcome: ${{ steps.report.outputs.outcome }}
+          detail: ${{ steps.hand-off.outputs.detail || steps.report.outputs.detail || 'no valid explore report' }}
+          posted: ${{ steps.report.outputs.posted == 'true' }}
           job-status: ${{ job.status }}
