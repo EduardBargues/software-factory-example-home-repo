@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { prepareReview, publishReview } from "../../interface.ts";
+import { checkReviewWork, prepareReview, publishReview } from "../../interface.ts";
 import type { PreparedReview, ReviewAgentRun, ReviewEnd } from "../../interface.ts";
 import { fakeGh } from "../fakes/gh.ts";
 import type { FakeGh } from "../fakes/gh.ts";
@@ -114,8 +114,11 @@ export function aShopWithAPr(t: TestContext, change: Partial<Pull> = {}): Shop {
   const origin = join(root, "acme", "shop.git");
   const checkout = join(root, "shop");
   mkdirSync(origin, { recursive: true });
-  const gitIn = (folder: string, ...args: string[]): string =>
-    execFileSync("git", args, { cwd: folder, encoding: "utf8", stdio: "pipe" }).trim();
+  const { PATH } = process.env;
+  const gitIn = (folder: string, ...args: string[]): string => {
+    const env = { ...process.env, PATH };
+    return execFileSync("git", args, { cwd: folder, encoding: "utf8", stdio: "pipe", env }).trim();
+  };
   gitIn(origin, "init", "--quiet", "--bare", "--initial-branch", "main");
   gitIn(root, "clone", "--quiet", "git@github.com:acme/shop.git", checkout);
   const git = (...args: string[]) => gitIn(checkout, ...args);
@@ -215,10 +218,14 @@ export async function published(
   review: PreparedReview = { pr: PR, head: shop.head },
 ): Promise<Published> {
   const printed: string[] = [];
+  const answered = async (answer: string): Promise<ReviewAgentRun> => {
+    const work = await checkReviewWork(review, { checkout: shop.checkout });
+    return { result: "answered", answer, work };
+  };
   const end = await publishReview(
     {
       review,
-      agent: typeof agent === "string" ? { result: "answered", answer: agent } : agent,
+      agent: typeof agent === "string" ? await answered(agent) : agent,
       runUrl: RUN_URL,
     },
     {

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
+import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { BRANCH, FIX, PR, RUN_URL, aShopWithAPr, published, report } from "./dsl.ts";
 import type { Shop } from "./dsl.ts";
@@ -32,6 +32,28 @@ test("an agent that fails leaves a note and publishes nothing", async (t) => {
     shop,
     "The review run failed before posting a review: the agent failed. The PR was left as it is.",
   );
+});
+
+test("checks that crashed push nothing", async (t) => {
+  const shop = aShopWithAPr(t);
+  fix(shop);
+  const { end } = await published(shop, { result: "answered", answer: FIXED, work: null });
+  assert.deepEqual(
+    end,
+    failure("the checks of the agent's work crashed, so nothing was pushed: see their step's log"),
+  );
+  assertUntouched(
+    shop,
+    "The review run failed before posting a review: the checks of the agent's work crashed. The PR was left as it is.",
+  );
+});
+
+test("a checkout whose commits can't be read is not published", async (t) => {
+  const shop = aShopWithAPr(t);
+  rmSync(join(shop.checkout, ".git"), { recursive: true });
+  const { end } = await published(shop);
+  assert.match(end.detail, /^git failed: .*not a git repository/);
+  assert.equal(shop.pull.draft, true);
 });
 
 test("changes the agent didn't commit stop the review", async (t) => {

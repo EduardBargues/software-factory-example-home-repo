@@ -16,6 +16,7 @@ import type { AgentWork, ReviewPreview, ReviewPublicationDependencies } from "./
 import { reviewJsonSchema } from "./report.ts";
 import type { ReviewVerdict } from "./report.ts";
 import type { ReviewRequest } from "./request.ts";
+import { refuseProtectedChanges } from "./work.ts";
 
 export type AcceptedReviewRequest = Exclude<ReviewRequest, { kind: "refused" }>;
 
@@ -116,7 +117,9 @@ async function reviewWith(
     const { output, sessionFile, uncommittedWorktree } = await ask(claude, asked);
     record.session({ iterations: sessionFile ? [{ sessionFilePath: sessionFile }] : [] });
     if (uncommittedWorktree) throw leftUncommitted(uncommittedWorktree);
-    return { answer: output, head: await commitAt(checkout, `refs/heads/${branch}`) };
+    const head = await commitAt(checkout, `refs/heads/${branch}`);
+    await refuseProtectedChanges(checkout, { base: review.head, head });
+    return { answer: output, head };
   };
   const finished = await finishReview(
     {

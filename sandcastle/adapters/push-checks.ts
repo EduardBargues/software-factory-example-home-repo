@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { withoutCredentials } from "../common/child-environment.ts";
 
 export type PushCheck = "protected-paths" | "brake-settings";
 
@@ -21,7 +22,10 @@ export async function checkPush(
   { base, head }: { base: string; head: string },
 ): Promise<PushChecked> {
   try {
-    await run("bash", [scriptOf(check), base, head], { cwd: checkoutFolder });
+    await run("bash", [scriptOf(check), base, head], {
+      cwd: checkoutFolder,
+      env: withoutCredentials(),
+    });
     return { kind: "checked", refused: [] };
   } catch (error) {
     if (!(error instanceof Error && "stdout" in error && "stderr" in error)) throw error;

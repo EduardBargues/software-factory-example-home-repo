@@ -65,6 +65,15 @@ export const branchMoved = (): ReviewStopped =>
     notPosted("the PR got new commits meanwhile, so it needs another review"),
   );
 
+export const checksCrashed = (): ReviewStopped =>
+  new ReviewStopped(
+    "the checks of the agent's work crashed, so nothing was pushed: see their step's log",
+    notPosted("the checks of the agent's work crashed"),
+  );
+
+export const crashNote = (published: readonly PublishedPart[]): string =>
+  noteAfter(published, "the review's own code");
+
 export const prClosed = (): ReviewStopped =>
   new ReviewStopped("the PR was closed during the review", null);
 
@@ -84,9 +93,12 @@ function noteAfter(published: readonly PublishedPart[], what: string): string {
   return notPosted(`${what} failed and nothing was published`);
 }
 
-export function failureOf(error: unknown, published: readonly PublishedPart[]): ReviewFailure {
+export function expectedFailureOf(
+  error: unknown,
+  published: readonly PublishedPart[],
+): ReviewFailure | undefined {
   if (error instanceof ReviewStopped) return { reason: error.message, note: error.note };
-  if (!(error instanceof GithubError || error instanceof GitError)) throw error;
+  if (!(error instanceof GithubError || error instanceof GitError)) return undefined;
   const what = error instanceof GitError ? "git" : "GitHub";
   const names = published.map((part) => NAMES[part]).join(", ");
   return {

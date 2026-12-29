@@ -267,7 +267,7 @@ them as it migrates:
 The files not migrated yet, at the root, are exempt: they may import each other, and any file may import them.
 Review enforces the other rules above.
 
-The layout the migrations move towards. Today `interface.ts`, `adapters/github/`, `tests/`, run retention, the
+The layout the migrations move towards. Today `interface.ts`, `adapters/github/`, `common/`, `tests/`, run retention, the
 sweep report, review and the migrated parts of explore, retro and poll are in place. Each task still has its own `run-*.ts` and `*-cli.ts`, `claude-settings/` and
 `task-skills/` still have their own interface, DSL and tests, and the files not migrated yet sit at the root:
 
@@ -394,7 +394,9 @@ the run before Claude starts.
   pushes fixes **only if the agent made any**. It stops at a **ready
   PR** — never auto-merge. Locally `runReview` chains the whole review; in the cloud the workflow runs the agent between
   `prepareReview` and `publishReview` (`review-report-cli.ts`, through the `review-report` action), so the agent's step
-  never gets the GitHub token. The prepared review travels as a step output, not a file, so that the agent can't
+  never gets the GitHub token. Neither does the step after it, `checkReviewWork`, because a git setting or hook that the
+  agent planted would run there; and git and the checks get no credential at all, except for the fetch and the push
+  (`common/child-environment.ts`). The prepared review travels as a step output, not a file, so that the agent can't
   change which commit its fixes are checked against. Only the cloud refuses a PR labelled `sf:local`.
 - **retro** ← `.github/workflows/agent-retro.yml`: runs the hub's `retro` task skill over a closed
   factory PR's cycle. Both stage the same inputs in `.factory/retro/` through `stageRetro`

@@ -1,11 +1,13 @@
 import { homedir } from "node:os";
-import { prepareReview, publishReview } from "./interface.ts";
-import type { PreparedReview } from "./interface.ts";
+import { checkReviewWork, prepareReview, publishReview } from "./interface.ts";
+import type { CheckedReviewWork, PreparedReview } from "./interface.ts";
 
-const USAGE = "usage: review-report-cli.ts prepare <repo> <pr> | publish";
+const USAGE = "usage: review-report-cli.ts prepare <repo> <pr> | check | publish";
 
 const [command, repo, pr] = process.argv.slice(2);
 const env = (name: string): string => process.env[name] ?? "";
+const prepared = (): PreparedReview => JSON.parse(env("REVIEW"));
+const checked = (): CheckedReviewWork | null => JSON.parse(env("WORK") || "null");
 
 const writeOutputs = (outputs: Record<string, string | boolean>): void => {
   for (const [name, value] of Object.entries(outputs)) process.stdout.write(`${name}=${value}\n`);
@@ -24,14 +26,17 @@ if (command === "prepare" && repo && pr) {
     review: JSON.stringify(preparation.review),
     "json-schema": preparation.jsonSchema,
   });
+} else if (command === "check") {
+  const work = await checkReviewWork(prepared(), { checkout: process.cwd() });
+  writeOutputs({ work: JSON.stringify(work) });
 } else if (command === "publish") {
   const end = await publishReview(
     {
-      review: JSON.parse(env("REVIEW")) as PreparedReview,
+      review: prepared(),
       agent:
         env("AGENT_OUTCOME") === "success"
-          ? { result: "answered", answer: env("REPORT") }
-          : { result: "failed", error: "its step failed" },
+          ? { result: "answered", answer: env("REPORT"), work: checked() }
+          : { result: "failed", error: `its step ended as "${env("AGENT_OUTCOME")}"` },
       runUrl: env("RUN_URL"),
     },
     { github: fetch, print: console.error, checkout: process.cwd(), home: homedir() },

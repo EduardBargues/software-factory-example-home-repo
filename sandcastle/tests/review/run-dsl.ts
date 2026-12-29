@@ -35,6 +35,7 @@ type Setup = {
   isSettingsFileUnreadable?: boolean;
   change?: (shop: Shop) => void;
   agent?: (agent: Agent) => ReviewAgentAnswer;
+  print?: (text: string) => void;
 };
 
 type Asked = Omit<ReviewAgentRequest, "onOutputLine">;
@@ -67,6 +68,7 @@ export async function review(
     isSettingsFileUnreadable = false,
     change = () => {},
     agent = ({ answer }) => answer(report()),
+    print,
   }: Setup = {},
 ): Promise<Ran> {
   const shop = aShopWithAPr(t, { labels: ["sf:local"] });
@@ -104,7 +106,7 @@ export async function review(
       const answer = (output: string) => ({ output, sessionFile, uncommittedWorktree: null });
       return agent({ shop, say: onOutputLine, answer });
     },
-    print: (text) => printed.push(text),
+    print: print ?? ((text) => printed.push(text)),
     checkout: shop.checkout,
     home: HOME,
     settingsFile: settings,

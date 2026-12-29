@@ -1,30 +1,29 @@
-import { commitAt, pushTo, uncommittedFiles } from "../../adapters/git.ts";
+import { pushTo } from "../../adapters/git.ts";
 import { GithubError } from "../../adapters/github/client.ts";
 import { commentOn } from "../../adapters/github/comments.ts";
 import { addLabels, removeLabel } from "../../adapters/github/issues.ts";
 import { readPull, setDraftState } from "../../adapters/github/pulls.ts";
 import type { Pull } from "../../adapters/github/pulls.ts";
-import { checkPush } from "../../adapters/push-checks.ts";
-import type { PushCheck } from "../../adapters/push-checks.ts";
 import { leakErrors, plainLine } from "../../report-core.ts";
 import { readCiGrading } from "./ci-grading.ts";
 import {
   agentFailed,
   branchMoved,
-  changedProtected,
-  checkBroke,
-  failureOf,
+  checksCrashed,
+  crashNote,
+  expectedFailureOf,
   invalidReport,
-  leftUncommitted,
   prClosed,
+  ReviewStopped,
 } from "./failure.ts";
 import type { PublishedPart } from "./failure.ts";
 import type { PreparedReview } from "./prepare.ts";
 import { checkReviewReport } from "./report.ts";
 import type { ReviewVerdict } from "./report.ts";
+import type { CheckedReviewWork } from "./work.ts";
 
 export type ReviewAgentRun =
-  | { result: "answered"; answer: string }
+  | { result: "answered"; answer: string; work: CheckedReviewWork | null }
   | { result: "failed"; error: string };
 
 export type ReviewPublicationRequest = {
@@ -68,27 +67,12 @@ export type FinishedReview =
 
 const CHANGES_REQUIRED = "review:changes-required";
 
-async function refusedBy(
-  check: PushCheck,
-  checkout: string,
-  commits: { base: string; head: string },
-): Promise<string[]> {
-  const checked = await checkPush(check, checkout, commits);
-  if (checked.kind === "broken") throw checkBroke(check, checked.error);
-  return checked.refused;
-}
-
 async function judge(
   { pr, head: base }: PreparedReview,
   { answer, head }: AgentWork,
   { github, checkout, home }: ReviewPublicationDependencies,
 ): Promise<Judged> {
   const hasFixes = head !== base;
-  if (hasFixes) {
-    const paths = await refusedBy("protected-paths", checkout, { base, head });
-    const settings = await refusedBy("brake-settings", checkout, { base, head });
-    if (paths.length + settings.length > 0) throw changedProtected(paths, settings);
-  }
   const grading = await readCiGrading({ repo: pr.repo, commit: base }, github);
   const paths = { repoRoot: checkout, home };
   const report = checkReviewReport(answer, { hasFixes, grading }, paths);
@@ -169,8 +153,11 @@ export async function finishReview(
     const outcome = verdict === "changes-required" ? "review-blocked" : "review-ready";
     return { result: "reviewed", verdict, end: { outcome, detail: verdict, posted: willPost } };
   } catch (error) {
-    const { reason, note } = failureOf(error, published);
+    const failure = expectedFailureOf(error, published);
+    const note = failure ? failure.note : crashNote(published);
     if (willPost && note) await leaveNote(review, `_${note} ${wording.runLog}_`, github);
+    if (!failure) throw error;
+    const { reason } = failure;
     const posted = published.length > 0;
     return {
       result: "failed",
@@ -187,9 +174,10 @@ export async function publishReview(
   const { checkout, home, print } = dependencies;
   const work = async (): Promise<AgentWork> => {
     if (agent.result === "failed") throw agentFailed(agent.error);
-    const files = await uncommittedFiles(checkout);
-    if (files.length > 0) throw leftUncommitted(`the checkout (${files.join(", ")})`);
-    return { answer: agent.answer, head: await commitAt(checkout, "HEAD") };
+    const { answer, work: checked } = agent;
+    if (!checked) throw checksCrashed();
+    if (checked.result === "stopped") throw new ReviewStopped(checked.reason, checked.note);
+    return { answer, head: checked.head };
   };
   const finished = await finishReview(
     {

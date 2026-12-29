@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { withGithubLoginOnly, withoutCredentials } from "../common/child-environment.ts";
 
 export type ChangedLines = { deleted: number; added: number };
 
@@ -11,9 +12,13 @@ const NO = 1;
 const HUNK = /^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@/;
 const MAX_OUTPUT_BYTES = 16 * 1024 * 1024;
 
-async function git(checkoutFolder: string, args: string[]): Promise<string> {
+async function git(
+  checkoutFolder: string,
+  args: string[],
+  env = withoutCredentials(),
+): Promise<string> {
   try {
-    const options = { cwd: checkoutFolder, maxBuffer: MAX_OUTPUT_BYTES };
+    const options = { cwd: checkoutFolder, maxBuffer: MAX_OUTPUT_BYTES, env };
     return (await run("git", args, options)).stdout;
   } catch (error) {
     if (!(error instanceof Error)) throw error;
@@ -79,8 +84,8 @@ export async function linesChangedSince(
 const GITHUB_REPO = /^[^/]*(?:\/\/[^/]*)?github[^/]*[:/]([^/]+\/[^/]+?)(?:\.git)?\/?$/i;
 
 const originUrl = (checkoutFolder: string): Promise<string> =>
-  run("git", ["-C", checkoutFolder, "remote", "get-url", "origin"]).then(
-    ({ stdout }) => stdout.trim(),
+  git(checkoutFolder, ["remote", "get-url", "origin"]).then(
+    (url) => url.trim(),
     () => "",
   );
 
@@ -100,12 +105,15 @@ const GH_LOGIN = [
   "credential.helper=!gh auth git-credential",
 ] as const;
 
+const gitLoggedIn = (checkoutFolder: string, args: string[]): Promise<string> =>
+  git(checkoutFolder, [...GH_LOGIN, ...args], withGithubLoginOnly());
+
 export const commitAt = async (checkoutFolder: string, revision: string): Promise<string> =>
   (await git(checkoutFolder, ["rev-parse", "--verify", `${revision}^{commit}`])).trim();
 
 export async function fetchBranch(checkoutFolder: string, branch: string): Promise<string> {
   const ref = `refs/heads/${branch}`;
-  await git(checkoutFolder, [...GH_LOGIN, "fetch", "--quiet", "--no-tags", "origin", ref]);
+  await gitLoggedIn(checkoutFolder, ["fetch", "--quiet", "--no-tags", "origin", ref]);
   return commitAt(checkoutFolder, "FETCH_HEAD");
 }
 
@@ -137,5 +145,5 @@ export async function pushTo(
   commit: string,
 ): Promise<void> {
   const refspec = `${commit}:refs/heads/${branch}`;
-  await git(checkoutFolder, [...GH_LOGIN, "push", "--quiet", "origin", refspec]);
+  await gitLoggedIn(checkoutFolder, ["push", "--quiet", "origin", refspec]);
 }

@@ -79,6 +79,13 @@ jobs:
           node-version: "24"
           package-manager-cache: false
 
+      - name: Stage the PR and get the review report schema
+        id: contract
+        uses: EduardBargues/software-factory-example-home-repo/.github/actions/review-report@v0
+        with:
+          pr: ${{ env.PR_NUMBER }}
+          github-token: ${{ secrets.FACTORY_PAT }}
+
       - name: Install the brakes (so the agent commits fixes through pre-commit)
         run: |
           set -euo pipefail
@@ -97,13 +104,6 @@ jobs:
       - uses: EduardBargues/software-factory-example-home-repo/.github/actions/install-protected-paths-hook@v0
 
       - uses: EduardBargues/software-factory-example-home-repo/.github/actions/install-mutation-run@v0
-
-      - name: Stage the PR and get the review report schema
-        id: contract
-        uses: EduardBargues/software-factory-example-home-repo/.github/actions/review-report@v0
-        with:
-          pr: ${{ env.PR_NUMBER }}
-          github-token: ${{ secrets.FACTORY_PAT }}
 
       - name: Review
         id: review

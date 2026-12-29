@@ -308,6 +308,23 @@ for (const [how, lines, reason] of [
   });
 }
 
+test("a post that crashes still leaves a note", async (t) => {
+  let posted: string[] = [];
+  const crash = review(t, {
+    request: POST,
+    change: (shop) => {
+      posted = shop.comments;
+    },
+    print: () => {
+      throw new Error("write EPIPE");
+    },
+  });
+  await assert.rejects(crash, /write EPIPE/);
+  assert.deepEqual(posted, [
+    `_The review run failed before posting a review: the review's own code failed and nothing was published. The PR was left as it is. ${LOCAL_LOG}_`,
+  ]);
+});
+
 test("a dry run that fails leaves no note", async (t) => {
   const { shop, run } = await review(t, {
     agent: () => {

@@ -69,6 +69,8 @@ export type { ReviewVerdict } from "./use-cases/review/report.ts";
 export { readReviewRequest } from "./use-cases/review/request.ts";
 export type { ReviewRequest } from "./use-cases/review/request.ts";
 export type { ReviewCredential } from "./use-cases/review/local-setup.ts";
+export { checkReviewWork } from "./use-cases/review/work.ts";
+export type { CheckedReviewWork } from "./use-cases/review/work.ts";
 export { runReview } from "./use-cases/review/review.ts";
 export type {
   AcceptedReviewRequest,
