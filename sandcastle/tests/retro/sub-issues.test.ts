@@ -136,15 +136,17 @@ test("when a report is filed, the retro ticket comes first, each sub-issue is li
   );
 });
 
-test("when a sub-issue can't be filed, retro stops and names the retro ticket", async (t) => {
-  const scenario = given.a_report_to_file(t, "Two catches.");
-  given.a_proposal(scenario, { title: "Lint bans bare except" });
-  given.a_proposal(scenario, { title: "Skill names the seam" });
-  given.github_refuses_the_first_sub_issue(scenario);
-  await when.the_report_is_filed_until_it_stops(scenario);
-  then.filing_stopped(
-    scenario,
-    "filing stopped part-way through https://github.com/acme/shop/issues/100: 403 Resource not accessible by personal access token",
-  );
-  then.github_was_written_in_order(scenario, ["created acme/shop#100"]);
+test("when proposals improve several aspects, the retro ticket carries those of the ones worth building", async (t) => {
+  const scenario = given.a_report_to_file(t, "Three catches.");
+  given.a_proposal(scenario, { title: "Cheaper runs", aspects: ["cost", "autonomy"] });
+  given.a_proposal(scenario, { title: "Shorter prompt", aspects: ["cost"] });
+  given.a_proposal(scenario, { title: "Skipped", aspects: ["security"], worth_a_ticket: false });
+  await when.the_report_is_filed(scenario);
+  then.the_retro_ticket_was_labelled(scenario, [
+    "retro",
+    "impact:medium",
+    "effort:S",
+    "factory-aspect:autonomy",
+    "factory-aspect:cost",
+  ]);
 });

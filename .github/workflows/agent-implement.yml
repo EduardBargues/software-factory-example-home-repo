@@ -71,6 +71,7 @@ jobs:
             });
 
   implement:
+    name: "implement #${{ github.event.issue.number }}"
     needs: gate
     if: needs.gate.outputs.proceed == 'true'
     runs-on: ubuntu-latest
@@ -122,6 +123,8 @@ jobs:
             npm ci --prefix "$(dirname "$lock")"
           done
           pre-commit install --install-hooks
+
+      - uses: EduardBargues/software-factory-example-home-repo/.github/actions/install-protected-paths-hook@v0
 
       - uses: EduardBargues/software-factory-example-home-repo/.github/actions/install-mutation-run@v0
 

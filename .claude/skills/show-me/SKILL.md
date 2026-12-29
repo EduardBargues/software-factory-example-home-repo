@@ -1,7 +1,6 @@
 ---
 name: show-me
-description: Help the user understand the current topic visually with concise diagrams, code-shape sketches, and focused HTML artifacts.
-disable-model-invocation: true
+description: Help the user understand the current topic visually with concise diagrams, code-shape sketches, and focused HTML artifacts. Use when the user asks to be shown something, or before asking them to approve a one-way door.
 ---
 
 Help the user understand the current topic of conversation visually. Skip the preamble and keep prose brief. Pick the smallest view that makes the key point clear.
@@ -120,6 +119,21 @@ function expandSkill(command: string): string {
 ```
 Bash(open path/to/show-me-{description}.html)
 ```
+
+### Approving a one-way door
+
+The user knows neither the ticket's reason nor where the pieces live. Orient them first, then ask. Show four things, in this order:
+
+1. **Why**: the problem in plain words, what this change contributes to solving it, and what it leaves to other tickets.
+2. **What changes**: a Mermaid flowchart of the path the change sits on, about seven boxes, so the new piece stands out. Name each box by what it does for the user; keep files, repos and layers for the text. Colour means one thing only: exists today, new, or comes later. Say what data really is and where it is kept ("a file attached to the CI run, kept 30 days"), in a plain box: a cylinder claims a database.
+3. **The interaction**: a Mermaid sequence diagram of the main path, from the person or event that starts it, through the consumer and the interface, to the dependencies.
+4. **The decision**: exactly what a yes covers. For an interface, its types, its field table (the `codebase-design` skill's DESIGN-AN-INTERFACE.md, "Name and explain every field", says how to write it) and its "when / feedback" table; for anything else, what becomes hard to undo and who it affects.
+
+When the change touches a check, a merge or a comment, add a small flowchart of what blocks the PR and what only informs.
+
+The terminal shows Mermaid as source, so draw the diagrams in a copy of [map-template.html](map-template.html), outside the repo. Take every name from the code or the workflow file. Render the page, look at it, and open it once every diagram draws without an error. In the reply, put the why in one or two sentences, a plain-text version of the flowchart, one line each on where the code lives, who calls the interface and what triggers it, then the decision and the question.
+
+Done when the page is open, and the reply alone tells the user why the change is worth making, where the interface lives, who calls it and what a yes covers.
 
 ### guidance
 

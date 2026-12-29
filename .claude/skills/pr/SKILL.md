@@ -1,6 +1,6 @@
 ---
 name: pr
-description: "Decide whether a change is one PR or a PR stack, and write the PR body. Use before building a change, and when writing a PR body."
+description: "Tell a one-way door from a two-way door, and write the PR body. Use before building a change, and when writing a PR body."
 metadata:
   credits:
     skill: show-me
@@ -8,17 +8,6 @@ metadata:
     organisation: Humanlayer
     url: "https://github.com/humanlayer/skills/blob/main/plugins/show-me/skills/show-me/SKILL.md"
 ---
-
-## One PR or a PR stack
-
-Decide before the first edit, from the files you expect to touch. Open a **PR stack** when both hold; otherwise open one PR:
-
-- **The change holds a one-way door** (see [Merge Danger](#merge-danger)).
-- **It touches 6 or more files.** Tests and docs count; generated and empty files don't.
-
-A factory run always opens one PR, whatever the change.
-
-For a PR stack, follow [STACK.md](STACK.md): what goes in each PR, how to open them and how to merge them. If building shows the decision was wrong, decide again before you commit more.
 
 ## PR body
 
@@ -36,7 +25,7 @@ Use this template for writing the PR body:
 
 ## Merge Danger
 
-**Door:** <one-way or two-way>
+**Door:** <one-way or two-way>; for a one-way door, <where the human approved it, or "not approved">
 
 <optional: description>
 
@@ -180,17 +169,21 @@ When the change touches Python or engine code, add the **mutation score** from t
 
 ```markdown
 - **Mutation score:** 80% (8 of 10 mutants caught); 1 more caught by a test added since
-  **Left:** `src/bot/poll.py:42` only rewords a log message
+  **Left:**
+  - `src/bot/poll.py:42` only rewords a log message
+  - `src/bot/git.py:15`, `src/bot/git.py:20-31` equivalent values
 ```
 
-Give one reason per surviving mutant left; group survivors that share one. When the grading was skipped, write `**Mutation score:** skipped, <reason>`.
+Give one reason per surviving mutant left; survivors that share one can share a line. CI reads these lines, and the PR can't merge while a survivor has none: start each with its locations, as full `path:line` or `path:from-to` in backticks, then the reason. Update them when a later commit moves the lines. When the grading was skipped, write `**Mutation score:** skipped, <reason>`.
 
 ### Merge Danger
 
 Describe whether it's a one-way or two-way door. You can walk back through two-way doors, but not one-way doors. A PR that is cheap to roll back is lower risk. A change is a one-way door when it does any of these:
 
-- creates or changes a **deep module**'s **interface**, because later code builds on it; the PR adds or edits the scenarios that back it
+- creates or changes a **deep module**'s **interface**, because later code builds on it; its Summary shows the types, the field table (the `codebase-design` skill's DESIGN-AN-INTERFACE.md, "Name and explain every field") and the "when / feedback" table
 - breaks a consumer outside the repo
 - is hard to reverse in another way, such as data or destructive actions
+
+The human approves a one-way door before it is built (the `implement` skill says how), and doesn't review the PR for it. Say where they approved it. A one-way door they haven't approved, or that changed since, is "not approved": name it first in the Summary, because the PR waits for them.
 
 The blast radius is the potential impact or scope of the changes introduced by this PR. Consider all possibilities. Examples are layout shift, breakages for consumers, mobile responsiveness, etc.

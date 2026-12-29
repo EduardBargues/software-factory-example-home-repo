@@ -29,7 +29,7 @@ Delete every comment in one file, send each one where its category says, lower t
 
 5. **Verify.** Run `pre-commit run check-comments --all-files` until it passes: the first run lowers the baseline itself, so stage `.comment-baseline.json` and run again. Then run `pre-commit run --all-files` and the repo's tests. Done when every hook and test passes and the file has no entry in `.comment-baseline.json`.
 
-6. **Count lines shed**: deletions minus additions in the swept file, from `git diff --numstat <base> -- <path>`. Count ADR lines added separately.
+6. **Count lines shed** (interactive only; AFK, the ratchet counts them): deletions minus additions in the swept file, from `git diff --numstat <base> -- <path>`. Count ADR lines added separately.
 
 7. **Open the PR.** Commit, push, and open a PR titled `Sweep comments from <path>`, labelled `comment-ratchet`. Write the body with the `pr` skill, then add:
 

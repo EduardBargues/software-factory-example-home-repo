@@ -1,7 +1,13 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
   "files": {
-    "includes": ["sandcastle/**/*.ts", "sandcastle/**/*.json", "biome.json"]
+    "includes": [
+      "sandcastle/**/*.ts",
+      "sandcastle/**/*.json",
+      "site/**/*.ts",
+      "site/**/*.json",
+      "biome.json"
+    ]
   },
   "formatter": {
     "enabled": true,

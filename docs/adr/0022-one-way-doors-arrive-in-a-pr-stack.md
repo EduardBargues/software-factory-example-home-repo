@@ -1,5 +1,7 @@
 # A one-way door reaches the human in a PR stack
 
+> **Superseded** on 2026-12-28 by [ADR-0025](0025-one-way-doors-are-approved-before-they-are-built.md): the human approves a one-way door before it is built, so nothing has to be split for them to read.
+
 A one-way door needs human review (ADR-0017), but it usually arrives mixed into a large PR: #378 "Local and cloud runs read each task's Claude settings from one file (#350)" changed 25 files around an 11-line interface. So when a change holds a one-way door and is too big to read in one sitting, the agent opens a **PR stack**: exactly one PR is the one-way door, placed as low as its dependencies allow, and it is the only one the human reads. This holds for cloud runs, local runs and interactive sessions.
 
 - **When:** the change holds a one-way door and touches 6 or more files, not counting generated and empty ones. Otherwise it is one PR. The agent decides before it builds.

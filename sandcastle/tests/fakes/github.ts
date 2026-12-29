@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
+import { cutOff, pageOf, timedOut } from "./answers.ts";
+import { brokenAnswerOr, cycleAnswer } from "./github-cycle.ts";
+import type { FakeCycle } from "./github-cycle.ts";
 import { REPO_PATH, repoAnswers } from "./github-repo.ts";
 import type { FakeRepo } from "./github-repo.ts";
 
@@ -14,9 +17,10 @@ type Failure =
   | "route-lost"
   | "answer-cut-off"
   | "timeout"
+  | "timeout-page"
   | "refused";
 
-type FakeIssue = {
+export type FakeIssue = {
   repo: string;
   number: number;
   title: string;
@@ -27,6 +31,8 @@ type FakeIssue = {
   isPullRequest: boolean;
   blockers: { repo: string; number: number }[];
   comments: string[];
+  peopleSay: string[];
+  createdAt: string;
 };
 
 type Action =
@@ -35,7 +41,9 @@ type Action =
   | "GET issue"
   | "PATCH issue"
   | "GET issue/dependencies/blocked_by"
+  | "GET issue/comments"
   | "POST issue/comments"
+  | "PATCH comment"
   | "POST issue/labels"
   | "DELETE issue/labels"
   | "POST issue/sub_issues";
@@ -48,16 +56,19 @@ export type FakeGithub = {
   failures: (Failure | null)[];
   outage?: { status: number; message: string };
   refusedLabel?: string;
+  blockersAnswers: Map<number, () => Response>;
   replacesTokenOnFailure: boolean;
   replaceToken: () => void;
   keepTokenInGh: () => void;
 };
 
 const FIRST_NUMBER = 100;
+const FIRST_BOT_COMMENT = 1000;
 
 const idOf = (number: number): number => number * 10;
 
 const ISSUES_PATH = /^\/repos\/([^/]+\/[^/]+)\/issues(?:\/(\d+)(\/.+)?)?$/;
+const COMMENT_PATH = /^\/repos\/([^/]+\/[^/]+)\/issues\/comments\/(\d+)$/;
 const LABEL_PATH = /^\/labels\/(.+)$/;
 
 export const newIssue = (
@@ -70,8 +81,13 @@ export const newIssue = (
   isPullRequest: false,
   blockers: [],
   comments: [],
+  peopleSay: [],
+  createdAt: "2026-11-01T00:00:00Z",
   ...issue,
 });
+
+const commentIdOf = ({ number }: FakeIssue, index: number): number =>
+  number * FIRST_BOT_COMMENT + index;
 
 const labelsOf = ({ labels }: FakeIssue): object[] => labels.map((name) => ({ name }));
 
@@ -83,6 +99,7 @@ const answerFor = (issue: FakeIssue): object => ({
   title: issue.title,
   body: issue.body,
   state: issue.state,
+  created_at: issue.createdAt,
   labels: labelsOf(issue),
   closed_at: issue.state === "closed" ? "2026-12-01T00:00:00Z" : null,
   ...(issue.isPullRequest ? { pull_request: {} } : {}),
@@ -96,7 +113,12 @@ const fetchFailed = (cause: Error): TypeError => new TypeError("fetch failed", {
 const refusedAt = (address: string): Error =>
   systemError("ECONNREFUSED", "connect", `connect ECONNREFUSED ${address}`);
 
-const answerTo = (failure: Failure): Response => {
+const ANSWER_NAMES: Record<string, string> = {
+  "actions/artifacts": "the kept runs",
+  "actions/workflows": "the review runs",
+};
+
+const answerTo = (failure: Failure, method: string | undefined): Response => {
   switch (failure) {
     case "unreachable":
       throw fetchFailed(
@@ -115,12 +137,14 @@ const answerTo = (failure: Failure): Response => {
     case "route-lost":
       throw fetchFailed(systemError("EHOSTUNREACH", "read", "read EHOSTUNREACH"));
     case "answer-cut-off":
-      return new Response(
-        new ReadableStream({ start: (body) => body.error(new TypeError("terminated")) }),
-        { status: 201, headers: { "content-type": "application/json; charset=utf-8" } },
-      );
+      return cutOff(method === "POST" ? 201 : 200);
     case "timeout":
-      return Response.json({ message: "Gateway Timeout" }, { status: 504 });
+      return timedOut();
+    case "timeout-page":
+      return new Response("<html>\r\n<head><title>504 Gateway Time-out</title></head>\r\n</html>", {
+        status: 504,
+        headers: { "content-type": "text/html" },
+      });
     case "refused":
       return Response.json(
         { message: "Resource not accessible by personal access token" },
@@ -132,7 +156,7 @@ const answerTo = (failure: Failure): Response => {
 export function fakeGithub(
   t: TestContext,
   answers: readonly Action[],
-  repository?: FakeRepo,
+  { repository, cycle }: { repository?: FakeRepo; cycle?: FakeCycle } = {},
 ): FakeGithub {
   const answerForRepo = repository && repoAnswers(repository);
   const saved = { ...process.env };
@@ -148,6 +172,7 @@ export function fakeGithub(
     writes: [],
     sends: 0,
     failures: [],
+    blockersAnswers: new Map(),
     replacesTokenOnFailure: false,
     replaceToken() {
       process.env.GH_TOKEN = `fake-token-${++tokens}`;
@@ -162,10 +187,13 @@ export function fakeGithub(
     },
     async fetch(input, init) {
       const { pathname, searchParams } = new URL(String(input));
-      const [, , kind, name = ""] = REPO_PATH.exec(pathname) ?? [];
-      const [, repo = "", number, rest = ""] = ISSUES_PATH.exec(pathname) ?? [];
+      const [, askedRepo, kind, name = ""] = REPO_PATH.exec(pathname) ?? [];
+      const [, commentRepo, commentId] = COMMENT_PATH.exec(pathname) ?? [];
+      const [, repo = commentRepo ?? "", number, rest = ""] = ISSUES_PATH.exec(pathname) ?? [];
       const [, label = ""] = LABEL_PATH.exec(rest) ?? [];
-      const asked = `${init?.method} ${number ? "issue" : "issues"}${label ? "/labels" : rest}`;
+      const asked = commentId
+        ? `${init?.method} comment`
+        : `${init?.method} ${number ? "issue" : "issues"}${label ? "/labels" : rest}`;
       const action = repo ? answers.find((answer) => answer === asked) : undefined;
       if (action === "POST issues") github.sends++;
       if (github.outage) {
@@ -175,15 +203,26 @@ export function fakeGithub(
       const failure = github.failures.shift();
       if (failure) {
         if (github.replacesTokenOnFailure) github.replaceToken();
-        return answerTo(failure);
+        return answerTo(failure, init?.method);
       }
       if (new Headers(init?.headers).get("authorization") !== `token fake-token-${tokens}`) {
         return Response.json({ message: "Bad credentials" }, { status: 401 });
       }
       const sent = init?.body ? JSON.parse(String(init.body)) : {};
+      const accept = new Headers(init?.headers).get("accept");
+      const answered = cycle && cycleAnswer(cycle, { url: String(input), sent, accept });
+      if (answered) return Object.defineProperty(answered, "url", { value: String(input) });
       if (kind && answerForRepo) {
+        if (repository.name !== undefined && askedRepo !== repository.name) {
+          return Response.json({ message: "Not Found" }, { status: 404 });
+        }
         const method = init?.method ?? "GET";
-        const response = answerForRepo(kind, name, { method, query: searchParams, sent });
+        const answer = () => answerForRepo(kind, name, { method, url: String(input), sent });
+        const answerName = ANSWER_NAMES[kind];
+        const response =
+          cycle && answerName
+            ? brokenAnswerOr(cycle, answerName, { misshapen: {}, answer })
+            : answer();
         return Object.defineProperty(response, "url", { value: String(input) });
       }
       assert.ok(action, `GitHub's fake has no answer for ${init?.method} ${pathname}`);
@@ -194,15 +233,11 @@ export function fakeGithub(
         const matching = github.issues
           .filter((i) => i.repo === repo && i.state === state)
           .filter((i) => labels.every((name) => i.labels.includes(name)));
-        const perPage = Number(searchParams.get("per_page") ?? 30);
-        const page = Number(searchParams.get("page") ?? 1);
-        const next = new URL(String(input));
-        next.searchParams.set("page", String(page + 1));
-        const hasNext = matching.length > page * perPage;
-        return Response.json(
-          matching.slice((page - 1) * perPage, page * perPage).map(answerFor),
-          hasNext ? { headers: { link: `<${next}>; rel="next"` } } : {},
-        );
+        const { shown, headers } = pageOf(matching, String(input));
+        const answer = () => Response.json(shown.map(answerFor), { headers });
+        return cycle
+          ? brokenAnswerOr(cycle, "the open retro issues", { misshapen: [{}], answer })
+          : answer();
       }
       if (action === "POST issues") {
         const { title, body, labels } = sent;
@@ -211,6 +246,18 @@ export function fakeGithub(
         github.issues.push(created);
         github.writes.push({ did: `created ${repo}#${next}`, body });
         return Response.json(answerFor(created), { status: 201 });
+      }
+      if (action === "PATCH comment") {
+        if (Number(commentId) < FIRST_BOT_COMMENT) {
+          return Response.json({ message: "Forbidden" }, { status: 403 });
+        }
+        const written = github.issues.find(
+          (i) => i.repo === repo && i.comments[Number(commentId) - commentIdOf(i, 0)] !== undefined,
+        );
+        if (!written) return Response.json({ message: "Not Found" }, { status: 404 });
+        written.comments[Number(commentId) - commentIdOf(written, 0)] = sent.body;
+        github.writes.push({ did: `rewrote a comment on ${repo}#${written.number}` });
+        return Response.json({ id: Number(commentId) });
       }
       if (!target) return Response.json({ message: "Not Found" }, { status: 404 });
       switch (action) {
@@ -221,7 +268,9 @@ export function fakeGithub(
           github.writes.push({ did: `rewrote ${repo}#${target.number}`, body: sent.body });
           return Response.json(answerFor(target));
         }
-        case "GET issue/dependencies/blocked_by":
+        case "GET issue/dependencies/blocked_by": {
+          const broken = github.blockersAnswers.get(target.number)?.();
+          if (broken) return Object.defineProperty(broken, "url", { value: String(input) });
           return Response.json(
             github.issues
               .filter((i) =>
@@ -229,10 +278,30 @@ export function fakeGithub(
               )
               .map(answerFor),
           );
+        }
+        case "GET issue/comments": {
+          const said = [
+            ...target.peopleSay.map((body, index) => ({
+              id: index + 1,
+              body,
+              user: { type: "User" },
+            })),
+            ...target.comments.map((body, index) => ({
+              id: commentIdOf(target, index),
+              body,
+              user: { type: "Bot" },
+            })),
+          ];
+          const { shown, headers } = pageOf(said, String(input));
+          return Response.json(shown, { headers });
+        }
         case "POST issue/comments":
           target.comments.push(sent.body);
           github.writes.push({ did: `commented on ${repo}#${target.number}`, body: sent.body });
-          return Response.json({ id: target.comments.length }, { status: 201 });
+          return Response.json(
+            { id: commentIdOf(target, target.comments.length - 1) },
+            { status: 201 },
+          );
         case "POST issue/labels":
           if (sent.labels.includes(github.refusedLabel)) {
             return Response.json({ message: "Resource not accessible" }, { status: 403 });

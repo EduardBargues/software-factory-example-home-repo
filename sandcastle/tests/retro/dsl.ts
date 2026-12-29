@@ -6,8 +6,9 @@ import { checkRetroReport, fileRetroReport, retroJsonSchema } from "../../interf
 import type {
   CheckedRetroReport,
   RetroFilingResult,
-  RetroOrigin,
   RetroProposal,
+  RetroRunEnd,
+  StagedRetroCycle,
 } from "../../interface.ts";
 
 type Fields = Record<string, unknown>;
@@ -20,10 +21,9 @@ type Scenario = {
 };
 
 type FilingScenario = Scenario & {
-  origin: RetroOrigin;
+  cycle: StagedRetroCycle;
   github: FakeGithub;
   filing?: RetroFilingResult;
-  stopped?: unknown;
 };
 
 type Existing = { repo: string; number: number; title: string };
@@ -40,7 +40,7 @@ const SUB_ISSUE_LABELS = ["retro", "impact:medium", "effort:S"];
 const CHECKOUT = "/srv/work/shop";
 const HOME = "/srv/dev";
 
-const ORIGIN: RetroOrigin = {
+const CYCLE: StagedRetroCycle = {
   repo: PR_REPO,
   ticket: { number: 7, title: "Poll skips closed issues" },
   pr: {
@@ -49,15 +49,16 @@ const ORIGIN: RetroOrigin = {
     url: "https://github.com/acme/shop/pull/9",
     outcome: "merged",
   },
-  runs: [
+  keptCloudRuns: [
     {
-      name: "run-review-9-1-2",
-      run: "https://github.com/acme/shop/actions/runs/1",
-      artifact: "https://github.com/acme/shop/actions/runs/1/artifacts/5",
+      artifactName: "run-review-9-1-2",
+      workflowRunUrl: "https://github.com/acme/shop/actions/runs/1",
+      artifactUrl: "https://github.com/acme/shop/actions/runs/1/artifacts/5",
     },
   ],
-  local: ["run-explore-7-3.json"],
-  missing: ["implement: run 4 kept no artifact"],
+  localRunSummaryFiles: ["run-explore-7-3.json"],
+  missingRuns: [{ task: "implement", reason: "none-kept" }],
+  prDiff: "staged",
 };
 
 const proposal = (over: Fields): Fields => ({
@@ -81,6 +82,11 @@ const filedIn = (repo: string, number: number): object => ({
   url: `https://github.com/${repo}/issues/${number}`,
 });
 
+const withoutRunEnd = ({ filing }: FilingScenario): object => {
+  const { runEnd: _, ...result } = filing ?? {};
+  return result;
+};
+
 const retroTicketIn = ({ github }: FilingScenario) =>
   github.issues.find(({ number }) => number === RETRO_TICKET);
 
@@ -97,7 +103,7 @@ export const given = {
   a_report_to_file(t: TestContext, summary: string): FilingScenario {
     return {
       ...given.a_report(summary),
-      origin: ORIGIN,
+      cycle: { ...CYCLE },
       github: fakeGithub(t, [
         "GET issues",
         "POST issues",
@@ -110,6 +116,14 @@ export const given = {
 
   a_report_without_proposals(t: TestContext, summary: string): FilingScenario {
     return given.a_report_to_file(t, summary);
+  },
+
+  the_diff_was_too_large({ cycle }: FilingScenario): void {
+    cycle.prDiff = "too-large";
+  },
+
+  the_ticket_is_titled({ cycle }: FilingScenario, title: string): void {
+    cycle.ticket = { ...cycle.ticket, title };
   },
 
   github_is_unreachable({ github }: FilingScenario, { sends }: { sends: number }): void {
@@ -144,12 +158,28 @@ export const given = {
     github.failures = ["refused"];
   },
 
-  github_refuses_the_first_sub_issue({ github }: FilingScenario): void {
-    github.failures = [null, null, "refused"];
+  github_refuses_request({ github }: FilingScenario, { after }: { after: number }): void {
+    github.failures = [...Array.from({ length: after }, () => null), "refused"];
+  },
+
+  github_times_out_with_a_page({ github }: FilingScenario, { after }: { after: number }): void {
+    github.failures = [...Array.from({ length: after }, () => null), "timeout-page"];
+  },
+
+  github_times_out_on_request({ github }: FilingScenario, { after }: { after: number }): void {
+    github.failures = [...Array.from({ length: after }, () => null), "timeout"];
   },
 
   github_times_out_on_the_list({ github }: FilingScenario): void {
     github.failures = ["timeout"];
+  },
+
+  githubs_second_answer_is_cut_off({ github }: FilingScenario): void {
+    github.failures = [null, "answer-cut-off"];
+  },
+
+  githubs_every_answer_is_cut_off({ github }: FilingScenario): void {
+    github.failures = Array.from({ length: 4 }, () => "answer-cut-off");
   },
 
   github_is_unreachable_for_the_comment({ github }: FilingScenario): void {
@@ -242,19 +272,13 @@ export const when = {
 
   async the_report_is_filed(scenario: FilingScenario): Promise<void> {
     when.the_report_is_checked(scenario);
-    const { origin, github, world } = scenario;
+    const { cycle, github, world } = scenario;
     assert.equal(world.checked?.kind, "valid", JSON.stringify(world.checked));
     const { summary, proposals } = world.checked;
     scenario.filing = await fileRetroReport(
-      { origin, summary, ranked: proposals },
+      { cycle, summary, ranked: proposals },
       { github: github.fetch },
     );
-  },
-
-  async the_report_is_filed_until_it_stops(scenario: FilingScenario): Promise<void> {
-    await when.the_report_is_filed(scenario).catch((stopped: unknown) => {
-      scenario.stopped = stopped;
-    });
   },
 
   the_schema_is_requested(scenario: Scenario): void {
@@ -263,8 +287,8 @@ export const when = {
 };
 
 export const outcome = {
-  the_retro_ticket_was_filed({ filing }: FilingScenario, number: number): void {
-    assert.deepEqual(filing, {
+  the_retro_ticket_was_filed(scenario: FilingScenario, number: number): void {
+    assert.deepEqual(withoutRunEnd(scenario), {
       kind: "filed",
       ticket: filedIn(PR_REPO, number),
       subIssues: [],
@@ -273,11 +297,11 @@ export const outcome = {
   },
 
   the_sub_issues_were_filed(
-    { filing }: FilingScenario,
+    scenario: FilingScenario,
     subIssues: { repo: string; number: number }[],
     { recurred = [] }: { recurred?: { repo: string; number: number }[] } = {},
   ): void {
-    assert.deepEqual(filing, {
+    assert.deepEqual(withoutRunEnd(scenario), {
       kind: "filed",
       ticket: filedIn(PR_REPO, RETRO_TICKET),
       subIssues: subIssues.map(({ repo, number }) => filedIn(repo, number)),
@@ -330,9 +354,19 @@ export const outcome = {
     );
   },
 
-  filing_stopped({ stopped }: FilingScenario, reason: string): void {
-    assert.ok(stopped instanceof Error);
-    assert.equal(stopped.message, reason);
+  filing_stopped(
+    scenario: FilingScenario,
+    expected: { posted: string[]; maybePosted: string | null; reason: string },
+  ): void {
+    assert.deepEqual(withoutRunEnd(scenario), {
+      kind: "partly-filed",
+      ticket: filedIn(PR_REPO, RETRO_TICKET),
+      ...expected,
+    });
+  },
+
+  the_run_ended_with({ filing }: FilingScenario, runEnd: RetroRunEnd): void {
+    assert.deepEqual(filing?.runEnd, runEnd);
   },
 
   github_was_written_in_order({ github }: FilingScenario, expected: string[]): void {
@@ -357,13 +391,13 @@ export const outcome = {
     for (const text of texts) assert.ok(body?.includes(text), text);
   },
 
-  nothing_was_filed({ filing, github }: FilingScenario, reason: string): void {
-    assert.deepEqual(filing, { kind: "not-filed", maybePosted: null, reason });
-    assert.deepEqual(github.issues, []);
+  nothing_was_filed(scenario: FilingScenario, reason: string): void {
+    assert.deepEqual(withoutRunEnd(scenario), { kind: "not-filed", maybePosted: null, reason });
+    assert.deepEqual(scenario.github.issues, []);
   },
 
-  it_may_have_been_filed({ filing }: FilingScenario, title: string, reason: string): void {
-    assert.deepEqual(filing, { kind: "not-filed", maybePosted: title, reason });
+  it_may_have_been_filed(scenario: FilingScenario, title: string, reason: string): void {
+    assert.deepEqual(withoutRunEnd(scenario), { kind: "not-filed", maybePosted: title, reason });
   },
 
   github_was_sent_the_create({ github }: FilingScenario, { times }: { times: number }): void {
@@ -375,6 +409,11 @@ export const outcome = {
       github.issues.map(({ repo, title, labels }) => ({ repo, title, labels })),
       titles.map((title) => ({ repo: PR_REPO, title, labels: ["retro"] })),
     );
+  },
+
+  the_retro_ticket_ended(scenario: FilingScenario, lines: string[]): void {
+    const body = retroTicketIn(scenario)?.body ?? "";
+    assert.equal(body.split("\n").slice(-lines.length).join("\n"), lines.join("\n"));
   },
 
   the_retro_ticket_said(scenario: FilingScenario, ...texts: string[]): void {

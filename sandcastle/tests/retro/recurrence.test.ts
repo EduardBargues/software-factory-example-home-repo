@@ -2,6 +2,7 @@ import { test } from "node:test";
 import { given, when, outcome as then } from "./dsl.ts";
 
 const HOME_REPO = "EduardBargues/software-factory-example-home-repo";
+const RETRO_QUOTED = "Shorten titles like Retro: #7";
 
 test("when a proposal matches an open retro sub-issue, its evidence is commented there and the retro ticket marks it as seen before", async (t) => {
   const scenario = given.a_report_to_file(t, "One catch, again.");
@@ -31,8 +32,8 @@ test("when a proposal matches an open retro sub-issue, its evidence is commented
 
 test("when a proposal that isn't worth building was seen before, its evidence is still commented", async (t) => {
   const scenario = given.a_report_to_file(t, "One small catch, again.");
-  given.an_open_sub_issue(scenario, { repo: "acme/shop", number: 50, title: "Rename one helper" });
-  given.a_priced_proposal(scenario, "Rename one helper", {
+  given.an_open_sub_issue(scenario, { repo: "acme/shop", number: 50, title: RETRO_QUOTED });
+  given.a_priced_proposal(scenario, RETRO_QUOTED, {
     impact: "low",
     effort: "S",
     worth: false,
@@ -48,7 +49,7 @@ test("when a proposal that isn't worth building was seen before, its evidence is
     "### Worth building",
     "None worth building.",
     "### Not worth building",
-    '1. acme/shop#50 "Rename one helper" — impact low · effort S · seen before',
+    `1. acme/shop#50 "${RETRO_QUOTED}" — impact low · effort S · seen before`,
   ]);
 });
 
@@ -120,6 +121,36 @@ test("when GitHub times out on the open sub-issues, they are read again", async 
   given.github_times_out_on_the_list(scenario);
   await when.the_report_is_filed(scenario);
   then.the_sub_issues_were_filed(scenario, [], { recurred: [{ repo: "acme/shop", number: 50 }] });
+});
+
+test("when GitHub's list of open sub-issues is cut off once, it is read again and the match is seen before", async (t) => {
+  const scenario = given.a_report_to_file(t, "One catch, again.");
+  given.an_open_sub_issue(scenario, {
+    repo: "acme/shop",
+    number: 50,
+    title: "Lint bans bare except",
+  });
+  given.a_proposal(scenario, { title: "Lint bans bare except" });
+  given.githubs_answer_is_cut_off(scenario);
+  await when.the_report_is_filed(scenario);
+  then.the_sub_issues_were_filed(scenario, [], { recurred: [{ repo: "acme/shop", number: 50 }] });
+});
+
+test("when the second page of open sub-issues is cut off, the list is read again and the match is seen before", async (t) => {
+  const scenario = given.a_report_to_file(t, "One catch, again.");
+  given.open_sub_issues(scenario, { count: 101 });
+  given.a_proposal(scenario, { title: "Catch 101" });
+  given.githubs_second_answer_is_cut_off(scenario);
+  await when.the_report_is_filed(scenario);
+  then.only_these_recurred(scenario, [{ repo: "acme/shop", number: 101 }]);
+});
+
+test("when GitHub's list of open sub-issues is cut off every time, nothing is filed and the reason is given", async (t) => {
+  const scenario = given.a_report_to_file(t, "One catch.");
+  given.a_proposal(scenario, { title: "Lint bans bare except" });
+  given.githubs_every_answer_is_cut_off(scenario);
+  await when.the_report_is_filed(scenario);
+  then.nothing_was_filed(scenario, "GitHub's answer is unreadable");
 });
 
 test("when GitHub fails before it receives the comment, it is sent again", async (t) => {

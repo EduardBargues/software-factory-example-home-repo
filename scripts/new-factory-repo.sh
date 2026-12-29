@@ -124,11 +124,11 @@ fi
 echo "==> 0c. Create and push"
 run gh repo create "$OWNER/$NAME" --public --source="$DEST_DIR" --remote=origin --push --description "$DESCRIPTION"
 
-echo "==> 1. Branch protection (require 'brakes' strict, PRs, enforce admins, no force-push/delete)"
+echo "==> 1. Branch protection (require 'brakes' and 'tests / gaps' strict, PRs, enforce admins, no force-push/delete)"
 run gh api -X PUT "repos/$OWNER/$NAME/branches/main/protection" \
   --input - <<'EOF'
 {
-  "required_status_checks": { "strict": true, "contexts": ["brakes"] },
+  "required_status_checks": { "strict": true, "contexts": ["brakes", "tests / gaps"] },
   "enforce_admins": true,
   "required_pull_request_reviews": { "required_approving_review_count": 0 },
   "restrictions": null,
@@ -167,7 +167,7 @@ cat <<EOF
 
   5. AWS OIDC (only if this repo deploys): parked with the Terraform child (ADR-0013); wire it by hand.
 
-  6. Wire into the hub — add to $HUB_DIR/CLAUDE.md and GLOSSARY-MAP.md:
+  6. Wire into the hub — add to $HUB_DIR/CLAUDE.md, GLOSSARY-MAP.md and site/child-repos.ts:
        - **$NAME** — $DESCRIPTION Path: \`../$NAME\`. Clone from https://github.com/$OWNER/$NAME.git if missing.
 
   7. Smoke test — open a trivial issue ("add a line to the README") and apply agent:explore.

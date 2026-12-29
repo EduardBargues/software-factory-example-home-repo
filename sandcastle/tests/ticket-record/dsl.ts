@@ -1,7 +1,13 @@
 import type { TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { recordTicket } from "../../interface.ts";
-import type { TicketRecord, TicketRecordRefusal, TicketRecording } from "../../interface.ts";
+import type {
+  MeasuredScores,
+  TestScores,
+  TicketRecord,
+  TicketRecordRefusal,
+  TicketRecording,
+} from "../../interface.ts";
 import { fakeGh } from "../fakes/gh.ts";
 import type { FakeGh } from "../fakes/gh.ts";
 import { fakeGithub, newIssue } from "../fakes/github.ts";
@@ -10,7 +16,7 @@ import type { FakeRepo } from "../fakes/github-repo.ts";
 
 type Task = keyof TicketRecord["tasks"];
 
-type FinishedCycle = { ticket?: number; pr?: number; at?: string };
+type FinishedCycle = { ticket?: number; pr?: number; opened?: string; at?: string };
 
 type TokenCounts = [input: number, output: number, cacheRead: number, cacheCreation: number];
 
@@ -24,7 +30,20 @@ type Run = {
   ending?: Ending;
 };
 
-type Ending = "needs-a-human" | "easy-call" | "changes-required" | "fixed" | "failure";
+type Ending =
+  | "needs-a-human"
+  | "easy-call"
+  | "pr-opened"
+  | "changes-required"
+  | "fixed"
+  | "report"
+  | "failure";
+
+type ActionsRun = { at?: string; of?: number; kept?: boolean };
+
+type Conclusion = FakeRepo["workflowRuns"][number]["conclusion"];
+
+type Ended = { ended: Conclusion; agent: Conclusion };
 
 type TaskSplit = { runs: number; agent_minutes: number; cost_usd: number; tokens: TokenCounts };
 
@@ -35,6 +54,7 @@ type Scenario = {
   github: FakeGithub;
   gh: FakeGh;
   runs: number;
+  scores?: MeasuredScores;
   recording?: TicketRecording;
 };
 
@@ -52,14 +72,30 @@ const tokensOf = ([input, output, cache_read, cache_creation]: TokenCounts) => (
 const OUTCOME_OF: Record<Ending, string> = {
   "needs-a-human": "verdict",
   "easy-call": "verdict",
+  "pr-opened": "pr-opened",
   "changes-required": "review-blocked",
   fixed: "review-ready",
+  report: "report",
   failure: "failure",
+};
+
+const AGENT_STEP: Record<Task, string> = {
+  explore: "Explore",
+  implement: "Implement",
+  review: "Review",
+  retro: "Retro",
+};
+
+const GOOD_ENDING: Record<Task, Ending> = {
+  explore: "easy-call",
+  implement: "pr-opened",
+  review: "fixed",
+  retro: "report",
 };
 
 const summaryOf = (
   task: Task,
-  { minutes = 1, dollars, tokens, model, at, ending = "failure" }: Run,
+  { minutes = 1, dollars, tokens, model, at, ending = GOOD_ENDING[task] }: Run,
 ): string =>
   JSON.stringify({
     schema_version: 1,
@@ -80,15 +116,51 @@ const keepArtifact = (scenario: Scenario, name: string, expired = false): number
   return runId;
 };
 
-const runName = (scenario: Scenario, task: Task, of?: number): string => {
-  const own = task === "explore" || task === "implement" ? scenario.ticket : scenario.pr;
-  return `run-${task}-${of ?? own}-${5001 + scenario.runs}-1`;
-};
+const targetOf = ({ ticket, pr }: Scenario, task: Task): number =>
+  task === "explore" || task === "implement" ? ticket : pr;
+
+const runName = (scenario: Scenario, task: Task, of?: number): string =>
+  `run-${task}-${of ?? targetOf(scenario, task)}-${5001 + scenario.runs}-1`;
 
 const keepRun = (scenario: Scenario, task: Task, summary: string, of?: number): void => {
   const artifact = runName(scenario, task, of);
   const id = keepArtifact(scenario, artifact);
   scenario.gh.keep({ id, artifact, files: { "run-summary.json": summary } });
+};
+
+const actionsRun = (
+  scenario: Scenario,
+  task: Task,
+  { at = "2026-12-27T10:00:00Z", of, kept, ended, agent }: ActionsRun & Ended,
+): FakeRepo["workflowRuns"][number] => {
+  if (kept) keepRun(scenario, task, summaryOf(task, { at, ending: "failure" }), of);
+  else scenario.runs++;
+  const job = {
+    name: `${task} / ${task} #${of ?? targetOf(scenario, task)}`,
+    attempt: 1,
+    conclusion: ended,
+    startedAt: at,
+    steps: [
+      { name: "Set up job", conclusion: "success" as const },
+      { name: AGENT_STEP[task], conclusion: agent },
+    ],
+  };
+  const run = {
+    id: 5000 + scenario.runs,
+    workflow: `agent-${task}.yml`,
+    createdAt: at,
+    conclusion: ended,
+    jobs: [job],
+  };
+  scenario.repo.workflowRuns.push(run);
+  return run;
+};
+
+const retriedRun = (scenario: Scenario, task: Task, second: Conclusion): void => {
+  const run = actionsRun(scenario, task, { ended: "failure", agent: "failure" });
+  const steps = [{ name: AGENT_STEP[task], conclusion: second }];
+  run.jobs.push(...run.jobs.map((job) => ({ ...job, attempt: 2, conclusion: second, steps })));
+  run.conclusion = second;
 };
 
 const pullOf = ({ repo, pr }: Scenario): FakeRepo["pulls"][number] =>
@@ -100,9 +172,14 @@ const recordFor = (pr: number): Omit<TicketRecord, "tasks"> => ({
   outcome: "merged",
   finished_at: "2026-12-20T00:00:00Z",
   stops: 0,
+  failed_runs: 0,
   agent_minutes: 1,
   cost_usd: 99,
   cost_complete: true,
+  coverage: null,
+  mutation_score: null,
+  changed_mutation_score: null,
+  elapsed_minutes: null,
 });
 
 const storedRecords = ({ repo }: Scenario): TicketRecord[] => {
@@ -116,8 +193,19 @@ const storedRecords = ({ repo }: Scenario): TicketRecord[] => {
 
 export const given = {
   a_merged_pr(t: TestContext, cycle: FinishedCycle = {}): Scenario {
-    const repo: FakeRepo = { pulls: [], artifacts: [], branches: { main: { ...MAIN } } };
-    const github = fakeGithub(t, ["GET issue"], repo);
+    const repo: FakeRepo = {
+      pulls: [],
+      artifacts: [],
+      workflows: [
+        "agent-explore.yml",
+        "agent-implement.yml",
+        "agent-review.yml",
+        "agent-retro.yml",
+      ],
+      workflowRuns: [],
+      branches: { main: { ...MAIN } },
+    };
+    const github = fakeGithub(t, ["GET issue"], { repository: repo });
     const scenario = { ticket: 0, pr: 0, repo, github, gh: fakeGh(t, REPO), runs: 0 };
     given.another_merged_pr(scenario, cycle);
     return scenario;
@@ -125,11 +213,17 @@ export const given = {
 
   another_merged_pr(
     scenario: Scenario,
-    { ticket = 7, pr = 9, at = "2026-12-27T11:46:13Z" }: FinishedCycle,
+    { ticket = 7, pr = 9, opened, at = "2026-12-27T11:46:13Z" }: FinishedCycle,
   ): void {
     Object.assign(scenario, { ticket, pr });
     scenario.github.issues.push(
-      newIssue({ repo: REPO, number: ticket, title: "Poll each repo once", state: "closed" }),
+      newIssue({
+        repo: REPO,
+        number: ticket,
+        title: "Poll each repo once",
+        state: "closed",
+        ...(opened && { createdAt: opened }),
+      }),
     );
     scenario.repo.pulls.push({
       number: pr,
@@ -184,8 +278,61 @@ export const given = {
     keepArtifact(scenario, runName(scenario, task), true);
   },
 
+  a_failed_run(scenario: Scenario, task: Task, run: ActionsRun = {}): void {
+    actionsRun(scenario, task, { ...run, ended: "failure", agent: "failure" });
+  },
+
+  a_timed_out_run(scenario: Scenario, task: Task, run: ActionsRun = {}): void {
+    actionsRun(scenario, task, { ...run, ended: "cancelled", agent: "cancelled" });
+  },
+
+  a_run_github_calls_timed_out(scenario: Scenario, task: Task): void {
+    actionsRun(scenario, task, { ended: "timed_out", agent: "cancelled" });
+  },
+
+  a_run_that_passed(scenario: Scenario, task: Task): void {
+    actionsRun(scenario, task, { ended: "success", agent: "success" });
+  },
+
+  a_run_that_passed_on_its_second_attempt(scenario: Scenario, task: Task): void {
+    retriedRun(scenario, task, "success");
+  },
+
+  a_run_that_failed_on_both_attempts(scenario: Scenario, task: Task): void {
+    retriedRun(scenario, task, "failure");
+  },
+
+  a_skipped_run(scenario: Scenario, task: Task, { at }: { at?: string } = {}): void {
+    const run = actionsRun(scenario, task, { at, ended: "skipped", agent: "skipped" });
+    for (const job of run.jobs) job.steps = [];
+  },
+
+  many_skipped_runs(scenario: Scenario, task: Task, count: number): void {
+    for (let each = 0; each < count; each++) {
+      given.a_skipped_run(scenario, task, { at: "2026-12-27T11:00:00Z" });
+    }
+  },
+
+  a_run_cancelled_in_the_queue(scenario: Scenario, task: Task): void {
+    actionsRun(scenario, task, { ended: "cancelled", agent: "skipped" }).jobs = [];
+  },
+
+  a_run_cancelled_during_setup(scenario: Scenario, task: Task): void {
+    actionsRun(scenario, task, { ended: "cancelled", agent: "skipped" });
+  },
+
+  the_retro_has_just_failed(scenario: Scenario): void {
+    const at = "2026-12-27T11:46:15Z";
+    const run = actionsRun(scenario, "retro", { at, ended: "failure", agent: "failure" });
+    run.conclusion = null;
+  },
+
   an_artifact_that_is_no_run(scenario: Scenario, name: string): void {
     keepArtifact(scenario, name);
+  },
+
+  the_tests_were_scored(scenario: Scenario, scores: MeasuredScores): void {
+    scenario.scores = scores;
   },
 
   records_for({ repo }: Scenario, prs: number[]): void {
@@ -213,16 +360,19 @@ export const given = {
 export const when = {
   async the_ticket_is_recorded(scenario: Scenario, { pr }: { pr?: number } = {}): Promise<void> {
     scenario.recording = await recordTicket(
-      { repo: REPO, number: pr ?? scenario.pr },
+      { repo: REPO, number: pr ?? scenario.pr, scores: scenario.scores },
       { github: scenario.github.fetch },
     );
   },
 };
 
 export const outcome = {
-  the_recording_ended_with({ recording }: Scenario, totals: Omit<TicketRecord, "tasks">): void {
+  the_recording_ended_with(
+    { recording }: Scenario,
+    totals: Omit<TicketRecord, "tasks" | "elapsed_minutes">,
+  ): void {
     assert.ok(recording?.result === "recorded", JSON.stringify(recording));
-    const { tasks: _, ...recorded } = recording.record;
+    const { tasks: _, elapsed_minutes: __, ...recorded } = recording.record;
     assert.deepEqual(recorded, totals);
   },
 
@@ -241,8 +391,33 @@ export const outcome = {
     assert.deepEqual(Object.fromEntries(used), expected);
   },
 
+  the_tasks_failed({ recording }: Scenario, expected: Record<Task, number>): void {
+    assert.ok(recording?.result === "recorded", JSON.stringify(recording));
+    const { tasks } = recording.record;
+    const failed = Object.entries(tasks).map(([task, { failed_runs }]) => [task, failed_runs]);
+    assert.deepEqual(Object.fromEntries(failed), expected);
+  },
+
+  the_time_was_spent({ recording }: Scenario, expected: TicketRecord["elapsed_minutes"]): void {
+    assert.ok(recording?.result === "recorded", JSON.stringify(recording));
+    assert.deepEqual(recording.record.elapsed_minutes, expected);
+  },
+
+  the_tasks_stopped({ recording }: Scenario, expected: Record<Task, number>): void {
+    assert.ok(recording?.result === "recorded", JSON.stringify(recording));
+    const { tasks } = recording.record;
+    const stopped = Object.entries(tasks).map(([task, { stops }]) => [task, stops]);
+    assert.deepEqual(Object.fromEntries(stopped), expected);
+  },
+
   the_record_said({ recording }: Scenario, expected: Partial<TicketRecord>): void {
     assert.partialDeepStrictEqual(recording, { result: "recorded", record: expected });
+  },
+
+  the_recorded_scores_were({ recording }: Scenario, expected: TestScores): void {
+    assert.ok(recording?.result === "recorded", JSON.stringify(recording));
+    const { coverage, mutation_score, changed_mutation_score } = recording.record;
+    assert.deepEqual({ coverage, mutation_score, changed_mutation_score }, expected);
   },
 
   it_was_skipped({ recording }: Scenario): void {

@@ -47,13 +47,13 @@ repos:
     hooks:
       - id: oxlint
         args: [--deny-warnings]
-        files: ^sandcastle/
+        files: ^(sandcastle|site)/
 
   - repo: https://github.com/biomejs/pre-commit
     rev: v2.6.10
     hooks:
       - id: biome-format
-        files: ^(sandcastle/.*\.(ts|json)|biome\.json)$
+        files: ^((sandcastle|site)/.*\.(ts|json)|biome\.json)$
 
   - repo: local
     hooks:
@@ -78,9 +78,17 @@ repos:
         pass_filenames: false
       - id: pytest
         name: pytest (+coverage)
-        entry: uv run pytest
+        entry: uv run pytest -n auto
         language: system
+        stages: [manual]
         types: [python]
+        pass_filenames: false
+        always_run: true
+      - id: diff-cover
+        name: diff-cover (90% patch coverage vs origin/main)
+        entry: uv run diff-cover coverage.xml --compare-branch=origin/main --fail-under=90
+        language: system
+        stages: [manual]
         pass_filenames: false
         always_run: true
       - id: tsc
@@ -93,23 +101,50 @@ repos:
         name: node --test (sandcastle engine)
         entry: npm --prefix sandcastle test
         language: system
+        stages: [manual]
         files: ^(sandcastle/.*\.(ts|json)|prompts/.*\.md|\.claude/skills/[^/]+/SKILL\.md)$
+        pass_filenames: false
+      - id: tsc-site
+        name: tsc (strict, ticket records page)
+        entry: sandcastle/node_modules/.bin/tsc -p site
+        language: system
+        files: ^(site/.*\.(ts|json)|sandcastle/tsconfig\.json)$
+        pass_filenames: false
+      - id: site-tests
+        name: node --test (ticket records page)
+        entry: npm --prefix site test
+        language: system
+        stages: [manual]
+        files: ^site/.*\.(ts|json)$
         pass_filenames: false
       - id: check-engine-coverage
         name: coverage baseline (sandcastle engine, may only rise)
         entry: uv run check-engine-coverage
         language: system
+        stages: [manual]
         files: ^(sandcastle/.*\.(ts|json)|prompts/.*\.md|\.claude/skills/[^/]+/SKILL\.md)$
         pass_filenames: false
       - id: check-test-conventions
-        name: test conventions (hub, given/when/then, assert via then, public imports only)
+        name: test imports (hub, public names, modules only through their interface)
         entry: uv run check-test-conventions
         language: system
         types: [python]
         files: ^tests/
       - id: check-engine-test-conventions
-        name: test conventions (sandcastle engine, given/when/then through the interface)
+        name: test imports (sandcastle engine, only through the interface)
         entry: uv run check-engine-test-conventions
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: check-interfaces
+        name: interfaces (hub Python, enter a deep module through interface.py)
+        entry: uv run check-interfaces
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: check-engine-interfaces
+        name: interfaces (sandcastle engine, enter through interface.ts, use cases independent)
+        entry: uv run check-engine-interfaces
         language: system
         pass_filenames: false
         always_run: true

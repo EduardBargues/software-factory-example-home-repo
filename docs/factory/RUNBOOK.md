@@ -2,7 +2,7 @@
 
 How to **operate and debug** the factory pipeline in any child repo. To stand a new child up (labels, secrets, WIF, the PAT), see [`NEW-REPO-CHECKLIST.md`](NEW-REPO-CHECKLIST.md). For the multi-repo design, see [`SPEC.md`](SPEC.md). A child's own docs cover only what is specific to it; `-terraform` keeps its own runbook.
 
-> The factory is **built by hand**. The agent tasks must never edit `.github/`, `.pre-commit-config.yaml`, `.config/`, `CODING_STANDARDS.md` or a tool config file; implement and review runs enforce this with the hub's `protected-paths` check before pushing. So every change in this runbook is a hand-authored PR through branch protection.
+> The factory is **built by hand**. The agent tasks must never edit `.github/`, `.pre-commit-config.yaml`, `.config/`, `CODING_STANDARDS.md` or a tool config file; in implement and review runs, the pre-commit hook refuses a commit that touches one of these paths, and the hub's `protected-paths` check looks again before pushing, because an agent can skip the hook. The hook of a person's own checkout has no such rule. So every change in this runbook is a hand-authored PR through branch protection.
 >
 > A **tool config file** is protected because it can override or weaken a brake:
 >
@@ -38,9 +38,11 @@ ticket published (drafted)
 | explore | `agent-explore.yml` (a thin caller of the hub's `agent-explore.yml`) | `explore` | `issues: labeled` | adds `agent:implement` on `easy-call`, unless the change touches a protected path |
 | implement | `agent-implement.yml` (a thin caller of the hub's `agent-implement.yml`) | `implement` | `issues: labeled` | opens a draft PR (`Closes #N`), adds `agent:review` |
 | review | `agent-review.yml` (a thin caller of the hub's `agent-review.yml`) | `review` | `pull_request: labeled` | marks the PR ready, or labels it `review:changes-required` and keeps it draft |
+| grade | `grade-tests.yml` (a thin caller of the hub's `grade-tests.yml`) | — (plain code) | every push to a PR, and every edit of its body | its required check `tests / gaps` fails while a **test gap** is unanswered |
 | merge | — | — | human | — |
 | retro | `agent-retro.yml` (a thin caller of the hub's `agent-retro.yml`) | `retro` | `pull_request: closed` on an `agent/implement/` branch, merged or not | files the retro ticket, with a sub-issue for each proposal worth building |
-| record | the `record` job in the hub's `agent-retro.yml` | — (plain code) | the retro ended, even if it failed | writes the **ticket record** to `ticket-records.jsonl` on the child repo's `metrics` branch |
+| score | the `score` job in the hub's `agent-retro.yml` | — (plain code) | the PR merged | measures the merged code's coverage and **mutation scores** in a job that can only read the repo, for the `record` job |
+| record | the `record` job in the hub's `agent-retro.yml` | — (plain code) | the retro and the scoring ended, even if they failed | writes the **ticket record** to `ticket-records.jsonl` on the child repo's `metrics` branch; it finds failed runs by the `agent-<task>.yml` file name and the `<task> #<number>` job name, so keep both |
 
 To run a stage by hand, run its task skill in a Claude Code session (`/explore <ticket>`, `/implement <ticket>`, `/review <branch or PR>`, `/retro <PR or ticket>`, or `/retro` alone for the current session) from the home repo, or from a child repo with the home repo added.
 
@@ -51,18 +53,18 @@ A human always starts a ticket by applying `agent:explore` ([ADR-0020](../adr/00
 - Explore and implement skip a ticket with open blockers and say so in a comment. Once they close, remove the stage's label and add it again. Implement fails when it can't read the blockers.
 - A ticket labelled `sf:local` belongs to the **local factory**, so the cloud tasks skip it silently (see [`sandcastle/README.md`](../../sandcastle/README.md)).
 - Labels accumulate as an **audit trail**; they are never removed.
-- When the `record` job fails, rerun it within 30 days, while the ticket's run artifacts exist. A rerun replaces the PR's record ([ADR-0024](../adr/0024-ticket-records-measure-the-factory.md)).
+- When the `record` job fails, rerun it within 30 days, while the ticket's run artifacts exist. A rerun replaces the PR's record, scores included: writing it by hand with `ticket-record-cli.ts` blanks every score you don't pass ([ADR-0024](../adr/0024-ticket-records-measure-the-factory.md)).
 - **Human merge is the final gate.** Auto-merge is off.
 
 ---
 
 ## 2. Components
 
-- **Workflows**: the stages above, plus `ci.yml` (the `brakes` job) and `morning-rebase.yml`, in `.github/workflows/`.
+- **Workflows**: the stages above, plus `ci.yml` (the `brakes` job), `grade-tests.yml` (the `gaps` job) and `morning-rebase.yml`, in `.github/workflows/`.
 - **`run-agent`**: the single swappable agent harness, pulled from the hub at `@v0` (`EduardBargues/software-factory-example-home-repo/.github/actions/run-agent@v0`). Every task invokes Claude through it, so changing the CLI or auth is a one-file change in the hub. Each task's model, permission mode, tools and turn limit are in the hub's `sandcastle/claude-settings/settings.json`, which local runs read too. It runs the Claude Code CLI headless (`claude -p`).
 - **Shared skills**: loaded at run time by the hub's `load-shared-skills@v0` action (ADR-0002).
 - **Brakes**: the child's `pre-commit` hooks, which are its stack's linters, type checker, tests and security scanners plus the hub's **Shared checks**. The agents commit **through** the hook, and the PR's own `brakes` CI job re-runs them as the required status check.
-- **Branch protection on `main`**: PR-only, `enforce_admins`, required check `brakes`, `delete_branch_on_merge`.
+- **Branch protection on `main`**: PR-only, `enforce_admins`, required checks `brakes` and `tests / gaps`, `delete_branch_on_merge`.
 
 ---
 
@@ -72,7 +74,6 @@ Two keyless or scoped token mechanisms, worth knowing when debugging a run. Sett
 
 - **Claude auth (OIDC → Anthropic WIF).** No long-lived Claude key is stored. Per run, GitHub mints a short-lived OIDC token (audience `https://api.anthropic.com`). `run-agent` writes it to a file and the CLI exchanges it, through a WIF **federation rule**, for a short-lived Claude token. The rule must match the repo's **immutable** subject `repo:<owner>@<owner_id>/<repo>@<repo_id>:*`: numeric ids, not names, and the trailing `:*` covers both branch- and PR-triggered subjects. A mismatch shows `outcome: failure, reason: match_subject_prefix` in the Anthropic activity log. The four `ANTHROPIC_*` secrets are identifiers, not credentials: they are useless without the repo's OIDC token, and live in secrets only to keep the Anthropic org out of the public repo. The OIDC token expires about 5 minutes after it is minted, but a long run re-exchanges it later (`jwt_expired` was seen 14 minutes in), so `run-agent` re-mints it every 3 minutes and swaps the file in atomically.
 - **FACTORY_PAT (cascade writes).** The built-in `GITHUB_TOKEN` can't trigger downstream workflows or make its PRs run CI. So the stage hand-offs (apply the next label, push, open the PR) use a fine-grained, single-repo PAT. The PAT owner is a collaborator, so the next stage's `Authorize the labeler` check passes. Write-mode checkouts use `persist-credentials: false`, so no token sits in `.git/config` for the agent to read; the PAT is injected only at the push and label steps. Mint or rotate it with the child's `scripts/mint-factory-pat.sh`.
-- **`gh stack` (PR stacks).** Opening, rebasing and merging a **PR stack** ([ADR-0022](../adr/0022-one-way-doors-arrive-in-a-pr-stack.md)) works with `FACTORY_PAT` and needs no permission beyond the five in [`NEW-REPO-CHECKLIST.md`](NEW-REPO-CHECKLIST.md). Install the pinned version, `gh extension install github/gh-stack --pin v0.3.0`, and run `gh auth setup-git` so its pushes use the token. In a run, `gh stack checkout <pr>` comes before any commit to a lower PR: after the commit is pushed, a fresh checkout can no longer rebase the PRs above.
 - **Ticket text is data.** The agent tasks stage the issue title and body in `.factory/ticket.md` through environment variables, and pass agent output to later steps the same way. Neither is interpolated into a script or a prompt, and the prompt tells the agent to treat the file as data, not instructions.
 
 ---
@@ -82,18 +83,32 @@ Two keyless or scoped token mechanisms, worth knowing when debugging a run. Sett
 - **Start work**: open an issue, or apply `agent:explore` to an existing one.
 - **Override a stage**: apply `agent:implement` or `agent:review` by hand to run that stage directly, e.g. after a `needs-a-human` verdict you judge safe.
 - **Re-run a stage**: remove, then re-add its label. Re-adding a label that is already there fires no event. A re-run of implement reuses the branch's open PR instead of opening a second one.
-- **Rebase a PR now**: add `agent:rebase` to the PR. The scheduled job rebases all open PRs each morning. A **PR stack** moves as a whole: labelling one of its PRs rebases them all, and on a conflict none of them changes and a comment names the PR that conflicts.
+- **Rebase a PR now**: add `agent:rebase` to the PR. The scheduled job rebases all open PRs each morning. A PR that conflicts is left as it is, with a comment.
 - **Merge**: review marks the PR ready, and you merge.
 
 ---
 
-**Assess a repo's tests:** in an implement or review run, or in the hub, `uv run mutation-run` gives the **mutation score** of the lines the branch changed, committed or not, and lists each surviving **mutant**. Add `--all` for the whole repo, which can take minutes (over 15 for the hub). In the hub it also covers the TypeScript engine, through StrykerJS, once `npm ci --prefix sandcastle` has run: about 10 seconds plus the mutants in the changed files, or 5 minutes for the whole engine. Engine code that tests only run in a child process shows as "no test runs this", even when they check it. In your own checkout of a child repo, run `uvx --python .venv/bin/python --from git+https://github.com/EduardBargues/software-factory-example-home-repo@v0 mutation-run`. It works on a copy, so your files stay as they are, and it never blocks: it exits with 1 only when it cannot give a score ([ADR-0021](../adr/0021-mutation-score-measures-tests.md)).
+**See the ticket records:** open <https://eduardbargues.github.io/software-factory-example-home-repo/>, pick one child repo or all, and the last N tickets. The page reads each repo's `metrics` branch when opened, and GitHub may serve a copy up to 5 minutes old. `≥` marks a cost that misses a run. Its code is in [`site/`](../../site/), and a merge to `main` that changes it deploys it (`ticket-records-page.yml`). That needs **Settings → Pages → Source: GitHub Actions** once. To build it on your machine: `npm ci --prefix sandcastle`, then `npm --prefix site run build`, and serve `site/dist/`.
+
+**Check a ticket record's scores:** check out the merge commit in the child repo, run `uv sync --locked`, then `uvx --python .venv/bin/python --from git+https://github.com/EduardBargues/software-factory-example-home-repo@v0 test-scores HEAD^`. It compares the commit with its parent, so squash or merge PRs: after a rebase merge of several commits, the changed-lines score covers only the last one. In a **PR stack** each PR's record covers only its own lines.
+
+**Assess a repo's tests:** in an implement or review run, or in the hub, `uv run mutation-run` gives the **mutation score** of the lines the branch changed, committed or not, and lists each surviving **mutant**. Add `--touched-files` for the whole of every file the branch touched, before and after the change, with each surviving mutant marked new (on a changed line) or old; when the earlier score can't be measured, it says why and still gives the current one. Add `--all` for the whole repo, which can take minutes (over 15 for the hub). In the hub it also covers the TypeScript engine, through StrykerJS, once `npm ci --prefix sandcastle` has run: about 10 seconds plus the mutants in the changed files, twice with `--touched-files`, or 5 minutes for the whole engine. Engine code that tests only run in a child process shows as "no test runs this", even when they check it. In your own checkout of a child repo, run `uvx --python .venv/bin/python --from git+https://github.com/EduardBargues/software-factory-example-home-repo@v0 mutation-run`. It works on a copy, so your files stay as they are, and exits with 1 only when it cannot give a score ([ADR-0021](../adr/0021-mutation-score-measures-tests.md)).
+
+**Unblock a PR with a test gap:** on every push, the hub's `grade-tests.yml` grades the lines the PR changed, and its `gaps` job keeps one comment on the PR that lists each **test gap**. Its check, `tests / gaps`, fails while a gap is unanswered. Close the gap with a test, or give its reason in the PR body, which reruns the check without grading again:
+
+```markdown
+**Left:**
+- `src/bot/poll.py:42` only rewords a log message
+- `src/bot/git.py:15`, `src/bot/git.py:20-31` equivalent values
+```
+
+Use the full path. A line starts with its locations, and a push that moves a gap to another line means updating its location. When the comment says the grading was skipped, the PR can merge, but nothing checked its tests: read the reason, and rerun the `grade` job if the failure was temporary. The review comment shows the grading as it was when the review ended, so "CI hasn't finished grading" there is normal, and a later grading doesn't update it: read the `gaps` comment instead. When `gaps` fails without naming a gap, GitHub couldn't be read: rerun it.
 
 ## 5. Debugging
 
 **Where to look first:** the repo's **Actions** tab, in the failing workflow's run. `run-agent` streams the agent's steps live into a collapsed **agent steps** group: its reasoning text, each tool call (name and a short input) and whether it worked, with sub-agent steps indented and tokens redacted. Tool results are never printed, since the logs are public. On failure, it also prints the CLI's stderr and the final `result` event, redacted.
 
-**After the logs:** each agent job's last step, **Keep the run**, uploads an artifact `run-<task>-<n>-<run id>-<attempt>` with `run-summary.json` and the full `transcript.jsonl` (tool results included), secrets redacted, kept for 30 days ([ADR-0015](../adr/0015-run-retention.md)). Download it from the run page or with `gh run download <run id>`. If the step says the run was not kept, its summary was invalid or its transcript held a secret it could not redact.
+**After the logs:** each agent job's last step, **Keep the run**, uploads an artifact `run-<task>-<n>-<run id>-<attempt>` with `run-summary.json` and the full `transcript.jsonl` (tool results included), secrets redacted, kept for 30 days ([ADR-0015](../adr/0015-run-retention.md)). Download it from the run page or with `gh run download <run id>`. If the step says the run was not kept, it says why: a job detail or agent record was invalid or unsafe, the transcript held part of a private key, or a file could not be read or written.
 
 **Reproduce an agent locally:** run the same `claude -p "<prompt>" --model … --permission-mode … --allowedTools … --disallowedTools … --max-turns …` the task uses (`sandcastle/claude-settings/settings.json` in the hub). For auth, set the four `ANTHROPIC_*` identifiers and point `ANTHROPIC_IDENTITY_TOKEN_FILE` at a token file. **Unset** `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` first: even empty, they shadow federation.
 
@@ -106,8 +121,7 @@ Two keyless or scoped token mechanisms, worth knowing when debugging a run. Sett
 | `easy-call` verdict doesn't auto-advance | its next-step comment names a protected path; or the explore run could not apply `agent:implement` (its **Hand off the easy-call** step failed, usually an expired `FACTORY_PAT`), or the ticket already carried the label | for a protected path, build the ticket by hand; otherwise rotate `FACTORY_PAT` if it expired, then remove `agent:implement` if present and add it by hand |
 | `pip` / `pip-audit` / pre-commit install 401 | a token-gated private index in the machine's pip config | `PIP_CONFIG_FILE` points at public PyPI (`.config/pip/pip.conf`) |
 | a stage silently didn't run | `GITHUB_TOKEN` applied the label instead of `FACTORY_PAT` | apply triggering labels with `FACTORY_PAT` |
-| `gh stack rebase` stops with "could not determine the previous base" | a commit was pushed to a lower PR, then the stack was checked out fresh | with a local branch for every PR above the changed one, check out the top one, run `git rebase --update-refs origin/<changed branch>`, then push those branches with `git push --atomic --force-with-lease` |
-| implement or review fails with "touch the factory's protected paths" | the agent's commits changed a protected path (listed at the top of this runbook); nothing was pushed | make that change by hand in its own PR, then re-run the stage |
+| implement or review fails with "touch the factory's protected paths" | the agent's commits changed a protected path (listed at the top of this runbook) without the pre-commit hook refusing them, for example with `--no-verify`; nothing was pushed | make that change by hand in its own PR, then re-run the stage |
 | implement or review fails with "change brake settings in pyproject.toml" | the agent's commits added, changed or removed the settings it names, or lowered the coverage floor; nothing was pushed | if the change is right, make it by hand in its own PR, then re-run the stage |
 | implement or review fails with "the brake settings check could not run" | the comparison itself failed, usually because `pyproject.toml` on the base commit is not valid TOML or `uv` failed; nothing was pushed | read the error in the run log, fix it, then re-run the stage |
 | a stage silently didn't run on a ticket | the ticket carries `sf:local` | the local factory owns it; remove `sf:local` to hand it to the cloud |

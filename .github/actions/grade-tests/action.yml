@@ -1,0 +1,76 @@
+name: grade-tests
+description: Grade the tests of the lines a PR changed and write the grading as JSON. Runs the repo's own code, so call it from a job that can only read. A grading that fails or takes too long is written as skipped, with its reason. Needs the full history, uv and Node.
+
+inputs:
+  base:
+    description: The branch the PR merges into.
+    required: true
+  reuse:
+    description: Take the grading an earlier run made of the same commit and base, when there is one (true or false).
+    default: "false"
+  minutes:
+    description: How long the grading may take.
+    default: "26"
+  github-token:
+    description: A token that can read the repo's Actions artifacts.
+    required: true
+
+outputs:
+  grading:
+    description: The name of the artifact with the grading. Empty when the grading was stopped before it could write one.
+    value: ${{ steps.grade.outputs.grading }}
+
+runs:
+  using: composite
+  steps:
+    - name: Find an earlier grading of this commit
+      id: earlier
+      shell: bash
+      env:
+        BASE: ${{ inputs.base }}
+        REUSE: ${{ inputs.reuse }}
+        GH_TOKEN: ${{ inputs.github-token }}
+      run: |
+        set -euo pipefail
+        commit="$(git rev-parse HEAD)"
+        base="$(git merge-base HEAD "origin/$BASE")"
+        name="test-grading-${commit}-${base}"
+        folder="$(mktemp -d)"
+        {
+          echo "commit=$commit"
+          echo "base=$base"
+          echo "name=$name"
+          echo "file=$folder/test-grading.json"
+        } >> "$GITHUB_OUTPUT"
+        [ "$REUSE" = "true" ] || exit 0
+        artifact="$(COMMIT="$commit" gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$name" --jq \
+          '[.artifacts[] | select((.expired | not) and .workflow_run.head_sha == env.COMMIT)]
+            | sort_by(.created_at) | last | .id // empty')" || artifact=""
+        [ -n "$artifact" ] || exit 0
+        gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact/zip" > "$folder/grading.zip" &&
+          unzip -q "$folder/grading.zip" test-grading.json -d "$folder" &&
+          jq -e '.result != "skipped"' "$folder/test-grading.json" > /dev/null ||
+          rm -f "$folder/test-grading.json"
+
+    - name: Grade the tests
+      id: grade
+      shell: bash
+      env:
+        HUB_DIR: ${{ github.action_path }}/../../..
+        COMMIT: ${{ steps.earlier.outputs.commit }}
+        BASE: ${{ steps.earlier.outputs.base }}
+        GRADING: ${{ steps.earlier.outputs.file }}
+        MINUTES: ${{ inputs.minutes }}
+        NAME: ${{ steps.earlier.outputs.name }}
+      run: |
+        set -euo pipefail
+        "$HUB_DIR/.github/actions/grade-tests/grade.sh"
+        echo "grading=$NAME" >> "$GITHUB_OUTPUT"
+
+    - name: Keep the grading
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ${{ steps.earlier.outputs.name }}
+        path: ${{ steps.earlier.outputs.file }}
+        overwrite: true
+        retention-days: 30

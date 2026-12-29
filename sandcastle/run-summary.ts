@@ -130,9 +130,11 @@ type Start = Pick<RunSummary, "task" | "repo" | "target" | "model"> & {
   dir: string;
 };
 
+type RunEnd = Pick<RunSummary, "outcome" | "detail" | "posted">;
+
 export type RunRecorder = {
   end(outcome: RunSummary["outcome"], detail: string): void;
-  fail(detail: string): void;
+  fail(detail: string, options?: { posted: boolean }): void;
   session(result: { iterations?: readonly { sessionFilePath?: string }[] }): void;
   write(exitCode: number): string | null;
 };
@@ -149,16 +151,16 @@ function writeTranscript(file: string, session: string): string | null {
 
 export function recordRun(start: Start, now: () => Date = () => new Date()): RunRecorder {
   const began = now();
-  let ended: { outcome: RunSummary["outcome"]; detail: string } | null = null;
+  let ended: RunEnd | null = null;
   let session: string | null = null;
   let noSession = "the run captured no session";
   let written: string | null = null;
   const rec: RunRecorder = {
     end(outcome, detail) {
-      ended = { outcome, detail };
+      ended = { outcome, detail, posted: start.posted };
     },
-    fail(detail) {
-      ended = { outcome: "failure", detail };
+    fail(detail, { posted } = { posted: false }) {
+      ended = { outcome: "failure", detail, posted };
     },
     session(result) {
       const file = result.iterations?.at(-1)?.sessionFilePath;
@@ -171,10 +173,10 @@ export function recordRun(start: Start, now: () => Date = () => new Date()): Run
     },
     write(exitCode) {
       if (written) return written;
-      const finish: { outcome: RunSummary["outcome"]; detail: string } =
+      const finish: RunEnd =
         ended && (exitCode === 0 || ended.outcome === "failure")
           ? ended
-          : { outcome: "failure", detail: `exited with code ${exitCode}` };
+          : { outcome: "failure", detail: `exited with code ${exitCode}`, posted: false };
       const summary: RunSummary = {
         schema_version: 1,
         task: start.task,
@@ -186,7 +188,7 @@ export function recordRun(start: Start, now: () => Date = () => new Date()): Run
         duration_ms: Math.max(0, now().getTime() - began.getTime()),
         outcome: finish.outcome,
         detail: finish.detail.slice(0, 300),
-        posted: start.posted && finish.outcome !== "failure",
+        posted: finish.posted,
         ...(session === null ? {} : usageFromSession(session)),
       };
       const errors = checkRunSummary(summary);

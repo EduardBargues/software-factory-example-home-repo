@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
   accessSync,
   constants,
@@ -236,5 +236,47 @@ test("the sandbox setup installs the mutation run from the engine's own hub clon
     assert.equal(env.FACTORY_HUB_DIR, dir);
     const installer = /"\$FACTORY_HUB_DIR\/(\S+)"/.exec(SETUP_COMMAND)![1]!;
     accessSync(join(import.meta.dirname, "..", installer), constants.X_OK);
+  });
+});
+
+test("after the sandbox setup, a commit to a protected path is refused and any other reaches the brakes", () => {
+  withScratch((dir) => {
+    const bin = join(dir, "bin");
+    const home = join(dir, "home");
+    const repo = join(dir, "repo");
+    for (const d of [bin, home, repo]) mkdirSync(d);
+    const uv = `#!/bin/sh
+case "$*" in
+  "sync --locked" | "run pre-commit install-hooks") ;;
+  "run pre-commit run") echo "the brakes ran" ;;
+  *) echo "unexpected: uv $*" >&2; exit 1 ;;
+esac
+`;
+    writeFileSync(join(bin, "uv"), uv, { mode: 0o755 });
+    git(repo, "init", "-q");
+    git(repo, "commit", "-q", "--allow-empty", "-m", "first");
+    const env = {
+      PATH: `${bin}:${process.env.PATH}`,
+      HOME: home,
+      GIT_CONFIG_NOSYSTEM: "1",
+      FACTORY_HUB_DIR: join(import.meta.dirname, ".."),
+      GIT_AUTHOR_NAME: "t",
+      GIT_AUTHOR_EMAIL: "t@example.invalid",
+      GIT_COMMITTER_NAME: "t",
+      GIT_COMMITTER_EMAIL: "t@example.invalid",
+    };
+    const sandboxed = (command: string) =>
+      spawnSync("bash", ["-c", command], { cwd: repo, env, encoding: "utf8" });
+    assert.equal(sandboxed(SETUP_COMMAND).status, 0);
+    writeFileSync(join(repo, "app.py"), "x = 1\n");
+    writeFileSync(join(repo, "CODING_STANDARDS.md"), "# rules\n");
+
+    const refused = sandboxed("git add CODING_STANDARDS.md && git commit -m rules");
+    const passed = sandboxed("git reset -q && git add app.py && git commit -m app");
+
+    assert.equal(refused.status, 1);
+    assert.match(refused.stderr, /^ {2}- CODING_STANDARDS\.md$/m);
+    assert.equal(passed.status, 0);
+    assert.match(passed.stdout + passed.stderr, /the brakes ran/);
   });
 });

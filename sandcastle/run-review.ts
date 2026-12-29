@@ -9,7 +9,9 @@ import { fileURLToPath } from "node:url";
 import { homedir, tmpdir } from "node:os";
 import { firstLineOf, messageOf, preservedWorktreeOf } from "./errors.ts";
 import { gh } from "./gh.ts";
+import { readTestGrading } from "./interface.ts";
 import { localAgent, settingsOrExit } from "./local-agent.ts";
+import { remoteOf } from "./push-remote.ts";
 import { recordRunOnExit, repoOf } from "./run-summary.ts";
 import {
   HUB_HOOKS_REF,
@@ -83,7 +85,7 @@ function gitTry(args: string[]): string | null {
 
 const { pr, post, repo } = parseArgs(process.argv.slice(2));
 const repoArgs = repo ? ["--repo", repo] : [];
-const remote = repo ? `https://github.com/${repo}.git` : "origin";
+const remote = remoteOf(REPO_ROOT, repo);
 
 type PrMeta = {
   number: number;
@@ -93,6 +95,7 @@ type PrMeta = {
   isDraft: boolean;
   url: string;
   baseRefName: string;
+  body: string;
   closingIssuesReferences?: { number: number }[];
 };
 
@@ -103,7 +106,7 @@ const prMeta: PrMeta = JSON.parse(
     pr,
     ...repoArgs,
     "--json",
-    "number,title,headRefName,headRefOid,isDraft,url,baseRefName,closingIssuesReferences",
+    "number,title,headRefName,headRefOid,isDraft,url,baseRefName,body,closingIssuesReferences",
   ]),
 );
 const { number, title, headRefName, isDraft, url: prUrl, baseRefName } = prMeta;
@@ -142,6 +145,7 @@ mkdirSync(join(REPO_ROOT, ".factory"), { recursive: true });
 const diff = git(["diff", `${baseSha}...${headSha}`]);
 writeFileSync(join(REPO_ROOT, ".factory", "diff.patch"), diff, "utf8");
 writeFileSync(join(REPO_ROOT, ".factory", "base.sha"), `${baseSha}\n`, "utf8");
+writeFileSync(join(REPO_ROOT, ".factory", "pr-body.md"), prMeta.body, "utf8");
 
 let spec;
 if (specNumbers.length === 0) {
@@ -209,7 +213,9 @@ try {
     sandbox: seatbelt({ env: authEnv, mounts }),
     cwd: REPO_ROOT,
     branchStrategy: { type: "branch", branch: headRefName },
-    copyToWorktree: [".factory/diff.patch", ".factory/spec.md", ".factory/base.sha"],
+    copyToWorktree: ["diff.patch", "spec.md", "base.sha", "pr-body.md"].map(
+      (name) => `.factory/${name}`,
+    ),
     hooks: { sandbox: { onSandboxReady: [{ command: SETUP_COMMAND, timeoutMs: 900_000 }] } },
     promptFile: PROMPT_FILE,
     maxIterations: 1,
@@ -247,10 +253,12 @@ if (refusal) {
   process.exit(1);
 }
 
+const grading = await readTestGrading({ repo: repoOf(prUrl), commit: headSha }, { github: fetch });
 const report = buildReviewReport(result.stdout ?? "", {
   repoRoot: REPO_ROOT,
   home: homedir(),
   fixesMade,
+  grading,
 });
 if (!report.ok) {
   console.error(

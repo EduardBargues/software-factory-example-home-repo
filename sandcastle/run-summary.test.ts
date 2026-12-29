@@ -156,6 +156,21 @@ test("a run that records why it failed keeps that reason", () => {
   assert.equal(s.posted, false);
 });
 
+test("a run that failed after it posted says so", () => {
+  const r = recordRun({
+    task: "retro",
+    repo: "acme/child-repo",
+    target: { kind: "pr", number: 9 },
+    model: "m",
+    posted: true,
+    dir: mkdtempSync(join(tmpdir(), "run-summary-")),
+  });
+  r.fail("filing stopped part-way", { posted: true });
+  const s = JSON.parse(readFileSync(r.write(1) ?? "", "utf8"));
+  assert.equal(s.outcome, "failure");
+  assert.equal(s.posted, true);
+});
+
 function runWithSession(session: string): { files: string[]; dir: string; said: string[] } {
   const dir = mkdtempSync(join(tmpdir(), "run-summary-"));
   const sessionFilePath = join(mkdtempSync(join(tmpdir(), "session-")), "s.jsonl");
@@ -179,16 +194,30 @@ function runWithSession(session: string): { files: string[]; dir: string; said: 
 
 test("a local run keeps its trimmed, redacted transcript beside its summary", () => {
   const github = `ghp_${"F".repeat(36)}`;
-  const message = { content: [{ type: "tool_result", content: `token ${github}` }] };
+  const secrets = `sk-ant-oat01-FAKEFAKE xoxb-0000000000-FAKEfakeFAKE ${github}`;
+  const message = {
+    content: [
+      { type: "tool_result", content: secrets },
+      { type: "thinking", thinking: "", signature: "EqQBCkYIBxgCKkB" },
+    ],
+  };
   const { files, dir, said } = runWithSession(
-    JSON.stringify({ type: "user", message, toolUseResult: { stdout: `token ${github}` } }),
+    JSON.stringify({ type: "user", message, toolUseResult: { stdout: secrets } }),
   );
   const [summary = "", transcript = ""] = files;
   assert.equal(files.length, 2);
   assert.equal(transcript, summary.replace(/\.json$/, ".jsonl"));
   assert.deepEqual(JSON.parse(readFileSync(join(dir, transcript), "utf8")), {
     type: "user",
-    message: { content: [{ type: "tool_result", content: "token <redacted:github>" }] },
+    message: {
+      content: [
+        {
+          type: "tool_result",
+          content: "<redacted:anthropic> <redacted:slack> <redacted:github>",
+        },
+        { type: "thinking", thinking: "" },
+      ],
+    },
   });
   assert.deepEqual(said, []);
 });
@@ -217,4 +246,47 @@ test("a retro run targets a PR and ends in a report", () => {
   assert.deepEqual(checkRunSummary({ ...retro, outcome: "verdict" }), [
     "outcome: a retro run ends in report, failure",
   ]);
+});
+
+test("a run whose session can't be read is recorded without its transcript, and says so", () => {
+  const dir = mkdtempSync(join(tmpdir(), "run-summary-"));
+  const said: string[] = [];
+  const log = mock.method(console, "error", (line: string) => said.push(line));
+  const r = recordRun({
+    task: "retro",
+    repo: "acme/child-repo",
+    target: { kind: "pr", number: 9 },
+    model: "m",
+    posted: false,
+    dir,
+  });
+  r.session({ iterations: [{ sessionFilePath: join(dir, "gone.jsonl") }] });
+  r.end("report", "0 proposals");
+  r.write(0);
+  log.mock.restore();
+  assert.equal(readdirSync(dir).length, 1);
+  assert.match(
+    said[0] ?? "",
+    /^\[retro\] transcript not kept: could not read the session \(ENOENT/,
+  );
+});
+
+test("an invalid run summary is not written, and the run says so", () => {
+  const dir = mkdtempSync(join(tmpdir(), "run-summary-"));
+  const said: string[] = [];
+  const log = mock.method(console, "error", (line: string) => said.push(line));
+  const r = recordRun({
+    task: "retro",
+    repo: "acme/child-repo",
+    target: { kind: "pr", number: 9 },
+    model: "m",
+    posted: false,
+    dir,
+  });
+  r.end("verdict", "easy-call");
+  const file = r.write(0);
+  log.mock.restore();
+  assert.equal(file, null);
+  assert.deepEqual(readdirSync(dir), []);
+  assert.match(said[0] ?? "", /^\[retro\] run summary is INVALID, not written:/);
 });

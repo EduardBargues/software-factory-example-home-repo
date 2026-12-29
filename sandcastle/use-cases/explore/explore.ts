@@ -7,15 +7,15 @@ import type { ExploreReport, Verdict } from "../../explore-report.ts";
 import { easyCallHandOff } from "../../hand-off.ts";
 import type { HandOff } from "../../hand-off.ts";
 import { RECENT_DAYS, renderTicketIndex } from "../../ticket-index.ts";
+import { GithubError } from "../../adapters/github/client.ts";
+import { commentOn } from "../../adapters/github/comments.ts";
 import {
-  GithubError,
   addLabels,
-  commentOn,
   issuesOf,
   openBlockersOf,
   readIssue,
   removeLabel,
-} from "../../adapters/github.ts";
+} from "../../adapters/github/issues.ts";
 
 export type TicketRef = { repo: string; number: number };
 

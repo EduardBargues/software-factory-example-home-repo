@@ -17,7 +17,7 @@ export type Redaction = {
   unredactable: string[];
 };
 
-export function redactSecrets(input: string): Redaction {
+function redactSecrets(input: string): Redaction {
   const redacted: Record<string, number> = {};
   let text = input;
   for (const [kind, re] of SECRETS) {
@@ -45,7 +45,7 @@ function trimEntry(entry: Record<string, unknown>): Record<string, unknown> {
   return { ...rest, message: { ...m, content } };
 }
 
-export function trimTranscript(jsonl: string): string {
+function trimTranscript(jsonl: string): string {
   return jsonl
     .split("\n")
     .map((line) => {

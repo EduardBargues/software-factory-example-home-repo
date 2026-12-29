@@ -7,10 +7,10 @@ sandcastle/
 ├ interface.ts                     one operation per use case and per step the cloud calls, no logic
 ├ onboard.ts, local.ts, cloud.ts   the composition roots
 ├ use-cases/<use case>/            the use case, its steps, and everything else only it needs
-├ adapters/<technology>.ts         one per technology
+├ adapters/<technology>.ts         one per technology, or a folder when one file gets too large
 ├ common/                          only what every use case needs
 └ tests/
-  ├ <use case>/                    its DSL and its scenarios
+  ├ <use case>/                    its scenarios, and a DSL if they use one
   └ fakes/<technology>.ts          one fake per technology
 ```
 

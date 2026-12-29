@@ -45,17 +45,16 @@ Canonical, repo-independent vocabulary for the factory. Shared across every repo
 - **Trigger** — the event that starts a run: a label change, a clock, or another run.
 - **Run** — one execution of a task on one runner, from trigger to finish, treated as a black box. A run never waits for a human. _Avoid: session._
 - **Verdict** — the explore run's classification of a ticket: `easy-call`, `needs-a-human`, or `blocked`.
-- **Review verdict** — the review run's outcome for a PR: `good-as-is` (nothing to fix), `fixed` (it committed fixes), or `changes-required` (a blocking finding or an unmet spec criterion it would not fix). _Avoid: verdict alone (that is explore's)._
+- **Review verdict** — the review run's outcome for a PR: `good-as-is` (nothing to fix), `fixed` (it committed fixes), or `changes-required` (a blocking, security or impact finding, or an unmet spec criterion, it would not fix). _Avoid: verdict alone (that is explore's)._
 - **Label (`agent:*`)** — both the trigger for a task and the hand-off between tasks; applying one is an **approval**. Only a triage-role-or-above collaborator applies `agent:explore`, which starts a **cycle**; the factory applies the later labels itself when the previous run allows it (an `easy-call` verdict advances to implement, unless the change touches a protected path).
 
 ## PR lifecycle
 
-A PR moves **draft → in review → merged by the factory**, **ready for human review** or **changes required → merged or closed**. The factory merges a two-way-door PR whose review verdict is `good-as-is` or `fixed` (ADR-0017); every other merge and every close stays a human decision.
+A PR moves **draft → in review → merged by the factory**, **ready for human review** or **changes required → merged or closed**. The factory merges a PR whose review verdict is `good-as-is` or `fixed`, unless it holds a one-way door no human approved (ADR-0017, ADR-0025); every other merge and every close stays a human decision.
 
 - **Draft PR** — a PR not yet offered for human review. Implement opens every PR as one.
 - **In review** — a PR whose review run is in progress.
-- **Ready for human review** — a one-way-door PR whose review verdict is `good-as-is` or `fixed`; it waits for human review. Review fixes don't make a separate state. _Avoid: reviewed, PR ready._
-- **PR stack** — the PRs of one **ticket**, each based on the one below it, with exactly one **one-way door**, placed as low as its dependencies allow. A human reviews only that one (ADR-0022). _Avoid: stack alone (that is a toolchain family), PR chain._
+- **Ready for human review** — a PR whose review verdict is `good-as-is` or `fixed`, but which holds a one-way door no human approved; it waits for them. Review fixes don't make a separate state. _Avoid: reviewed, PR ready._
 - **Changes required** — a PR whose review verdict is `changes-required`. It stays a draft PR, labelled `review:changes-required`, until a human acts on it. _Avoid: blocked (that is an explore verdict)._
 
 ## Quality & control
@@ -72,14 +71,14 @@ A PR moves **draft → in review → merged by the factory**, **ready for human 
 - **No-op** — a standard line you can delete with no change to agent output. Cut it.
 - **Sediment** — stale, duplicate, or contradictory standards. Prune them.
 - **Trust ladder** — removing human gates one at a time as `/retro` shows the agent reliably handles a hand-off.
-- **Two-way door / one-way door** — a reversible vs hard-to-reverse change; drives blast-radius and auto-merge eligibility. Creating or changing a **deep module**'s **interface** is a one-way door.
+- **Two-way door / one-way door** — a reversible vs hard-to-reverse change; drives blast-radius and auto-merge eligibility. Creating or changing a **deep module**'s **interface** is a one-way door. A human approves a one-way door before it is built, from its design, not from the PR (ADR-0025).
 
 ## Feedback loop
 
 - **Retro (`/retro`)** — the task that audits an interactive session or a ticket's **cycle** (explore → implement → review, ending when the PR is merged or closed, or earlier when explore's verdict is not `easy-call`) and ends in a **retro report**: every finding as a proposal naming the cheapest layer where a change would have caught it, ranked by impact over effort (ADR-0016).
 - **Factory aspect (`factory-aspect:*`)** — a quality of the factory that a **goal** improves: `autonomy` (needs the human less), `quality` (more correct changes), `reliability` (fewer failed, timed-out or stuck runs), `speed` (shorter cycles), `cost` (fewer tokens or dollars), `security` (resists leaks, injection and excess permissions), `legibility` (easier for the human to understand). A factory goal carries every aspect it improves; on its milestones and tickets they are optional, and product goals carry none. _Avoid: category, area, theme._
-- **Ticket record** — the numbers kept for one finished **ticket**: **stops**, coverage, **mutation score**, failed runs, agent minutes and dollars. Written once its PR is merged or closed and its retro has ended, and read as a trend, never a target. _Avoid: scorecard, cycle metrics, roll-up._
-- **Stop** — a point where a **ticket** waits for a human because a **run** could not carry on: a `needs-a-human` **verdict** or a `changes-required` **review verdict**. Reviewing a **one-way door** and merging are not stops. _Avoid: override, intervention._
+- **Ticket record** — the numbers kept for one finished **ticket**: **stops**, coverage, **mutation score**, failed runs, agent minutes, dollars, and the time from asking to merged. Written once its PR is merged or closed and its retro and the scoring of its tests have ended, and read as a trend, never a target. _Avoid: scorecard, cycle metrics, roll-up._
+- **Stop** — a point where a **ticket** waits for a human because a **run** could not carry on: a `needs-a-human` **verdict** or a `changes-required` **review verdict**. Merging is not a stop. _Avoid: override, intervention._
 - **Out-of-scope record** — the durable note, one per rejected idea, of what was rejected and why, with every ticket or retro proposal that asked for it. Explore and `/retro` read them so a rejected idea is not raised again. Not for things already built. _Avoid: wontfix list, rejection log._
 - **Lint baseline** — the committed per-file count of a lint rule's known violations. Counts may only go down, and any new violation fails. The lint rule ratchet works it down to zero. _Avoid: allowlist, ignore file._
 - **Ratchet list** — the committed list of files that don't follow a new rule yet. The rule's check skips them, and entries may only be removed. _Avoid: allowlist, ignore file._
@@ -99,13 +98,15 @@ A PR moves **draft → in review → merged by the factory**, **ready for human 
 - **Use case** — one complete thing the factory does, such as reviewing a PR, made of **steps**. Each **task** is one use case. It holds the decisions and reaches each technology only through an **adapter**. _Avoid: service, handler, workflow._
 - **Step** — one part of a **use case** that a caller can also run alone, such as staging a **cycle** or filing a **retro report**. _Avoid: phase, stage (that is what retro does to a cycle)._
 - **Adapter** — a concrete thing that satisfies an **interface** at a **seam**. The one a **use case** reaches a technology through (GitHub, Claude, git) takes and returns typed values, makes no decisions and never calls another adapter. It is shared when several **deep modules** use it, and otherwise belongs to the one that does. _Avoid: client, gateway, wrapper._
-- **Scenario** — one test: **given** preconditions inside the system, **when** an external action through a **deep module**'s **interface**, **then** assertions. A scenario records two things, the **world** (everything that went outside: calls to `gh`, messages, stdout, exit code) and the **state** (what the system stored); each `then` reads only one. **when → then** may repeat to assert an intermediate state. _Avoid: unit test, test case._
-- **DSL** (domain-specific language) — the `given`, `when` and `then` sentences a **deep module**'s **scenarios** are written in. Each deep module has its own.
+- **Scenario** — one test that drives a **deep module** through its **interface** and checks what a caller or the outside world can see: what it returned, what it sent out, what it stored. Only external dependencies are **fakes**. It has no required format. _Avoid: unit test, test case._
+- **DSL** (domain-specific language) — optional helpers that let a **deep module**'s **scenarios** read as sentences (`given`, `when`, `then`). Older tests use one; new tests don't need it.
 - **Fake** — the **adapter** tests use in place of an external dependency, never in place of our own code. It answers as the real one would and records what it was asked. _Avoid: mock, stub._
 - **Composition root** — a thin entry point (a script, a CLI, `__main__`) that only wires real dependencies into a **deep module**'s **interface**. Scenarios drive the interface, not the root, and coverage leaves roots out. _Avoid: main, wrapper._
 - **Mutation testing** — grading the tests by breaking the code on purpose, one small change at a time, and checking whether a test fails. Coverage shows which code the tests ran; mutation testing shows whether they would notice a **bug** in it.
-- **Mutant** — one deliberate breakage of the code. It is **caught** when a test fails, and a **surviving mutant** when none does, including when no test runs that code. A surviving mutant is either a gap in the tests or noise, such as a reworded log message. _Avoid: mutation (for the breakage)._
-- **Mutation score** — the share of **mutants** the tests caught. It is the factory's measure of how good tests are. Code left out of coverage, such as a **composition root**, doesn't count. _Avoid: kill rate._
+- **Mutant** — one deliberate breakage of the code. It is **caught** when a test fails, and a **surviving mutant** when none does, including when no test runs that code. A surviving mutant is either a real gap, behaviour that could break unnoticed, or noise, such as a reworded log message. It is **new** when it breaks a line the branch changed, and **old** when it is elsewhere in a file the branch touched. _Avoid: mutation (for the breakage)._
+- **Test gap** — a new **surviving mutant** on a PR, whether a real gap or noise. It is **answered** when the PR body gives its reason under `**Left:**`, and a PR can't merge while one is unanswered (ADR-0021). _Avoid: hole, miss._
+- **Grading** — CI's answer for one commit of a PR: graded, with its **mutation score**; nothing to grade; or skipped, with the reason. The review report shows it, and the agent never writes it. _Avoid: grade (for the answer)._
+- **Mutation score** — the share of **mutants** the tests caught. It is the factory's measure of how good tests are. It covers the lines the branch changed; the whole of every touched file, before and after the change, or the whole repo on request. Code left out of coverage, such as a **composition root**, doesn't count. It never blocks a PR; an unanswered **test gap** does. _Avoid: kill rate._
 
 ## Comments
 

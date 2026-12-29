@@ -114,7 +114,8 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   **renders the comment itself** from one fixed template (Request → Where → Blast radius → Door →
   Size → Readiness → Risks → one `VERDICT:` line). An **invalid report
   posts nothing and applies no label** (fail closed); the errors are logged — retry with `explore <n> --post` or by restarting the loop.
-- Every runner (and the `poll` loop) calls `gh` through `gh.ts`: a bounded retry (2s/5s/10s) on transient network
+- The explore, implement and review runners call `gh` through `gh.ts`; retro and the poller reach GitHub through
+  `adapters/github/`. Both make a bounded retry (2s/5s/10s) on transient network
   failures. Creates (`issue comment`, `pr comment`, `pr create`) retry **only** when the request
   never reached GitHub (DNS/connect/TLS handshake), so a retry can never post twice.
 - **`implement`** → `run-implement.ts`. Builds a ticket in **write mode** and opens a **draft PR**,
@@ -131,7 +132,7 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
 - **`review`** → `run-review.ts`. Reviews an **existing PR** (argument is a **PR number**, not an
   issue): the host checks out the PR's **own head branch** into an isolated worktree and stages the
   PR **diff**, the originating **spec** and the PR's **base** as files (`.factory/diff.patch`,
-  `.factory/spec.md` — found via the PR's `closingIssuesReferences` — and `.factory/base.sha`), so the
+  `.factory/spec.md` — found via the PR's `closingIssuesReferences` —, `.factory/base.sha` and the PR's body, `.factory/pr-body.md`), so the
   sandbox reads them with **no network**. The agent runs the hub's `review` task skill, which finds problems with `code-review`
   (the hub clone is mounted read-only and added with `--add-dir`, so Claude Code discovers its skills),
   then **commits fixes through the brakes _inside_ the sandbox** (same write mode / toolchain /
@@ -142,10 +143,12 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   as-is — prints the plan); `--post` performs the write-back. It stops at a **ready PR** — never
   auto-merge (the human merge gate stays intact). Like explore, the agent returns **structured data**
   through `--json-schema`; the schema is defined once, in Zod, in `review-report.ts`. The runner
-  re-checks stdout against it (shape, then the **consistency** rules: any `blocking` finding or
+  re-checks stdout against it (shape, then the **consistency** rules: any `blocking`, `security` or `impact` finding or
   unmet spec criterion ⇒ `changes-required`; a finding listed in both `fixed` and `left` fails), then
   checks the listed `fixed` against the fix commits it actually observed, then the leak pass — then
-  renders the PR comment from one fixed template (Fixed → Left for a human → Spec ✅/❌ → Verdict). Validation runs **before any write**: an invalid
+  renders the PR comment from one fixed template (Fixed → Left for a human → Spec ✅/❌ → Test grading → Verdict). The test grading is CI's, for the
+  commit under review: the runner reads it after the agent finishes, and a missing, unfinished or
+  unreadable one shows as skipped, with the reason. Validation runs **before any write**: an invalid
   report pushes nothing, posts nothing, and leaves the PR draft (fail closed). Explore and review
   share `report-core.ts` (JSON parsing, the text/path schema pieces, the leak pass, rendering helpers).
 - **Run summary** → `run-summary.ts`. Every explore, implement and review run, dry or `--post`,
@@ -153,21 +156,23 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   repo, ticket or PR, model, start time, duration, outcome (`verdict`, `committed`, `pr-opened`,
   `review-ready`, `review-blocked` or `failure`) with its detail, whether it posted, and the token
   figures summed from the session transcript (and cost when the transcript reports it). A run that
-  exits non-zero, or dies before it ends, records `failure`. The session transcript goes beside it as
-  `run-<task>-<n>-<started>.jsonl`, trimmed and redacted by `transcript.ts` like a cloud run's. A
+  exits non-zero, or dies before it ends, records `failure`. A retro whose filing stops part-way records
+  `failure` too, but says it posted and links the retro ticket. The session transcript goes beside it as
+  `run-<task>-<n>-<started>.jsonl`, trimmed and redacted by `transcript.ts`. A
   transcript with a secret it cannot redact is not written, and the run says so. Cloud runs write the same schema
-  (`runner: "cloud"`) through `run-retention.ts` (+ `run-retention-cli.ts`), used by the hub's
+  (`runner: "cloud"`) through `keepRun` in `interface.ts` (`run-retention-cli.ts` calls it), used by the hub's
   `.github/actions/keep-run@v0`: it redacts secrets from the summary and the transcript `run-agent`
-  recorded, and uploads both as an artifact for `RETENTION_DAYS` (ADR-0015).
-- **Sweep report** → `sweep-report.ts` (+ `sweep-report-cli.ts`) — not a local runner: the cloud
+  recorded, and uploads both as an artifact for 30 days (ADR-0015).
+- **Sweep report** → `use-cases/sweep-report/` (+ `sweep-report-cli.ts`) — not a local runner: the cloud
   **Lint rule ratchet** uses it through the hub's `.github/actions/sweep-report@v0`. The same
-  pattern: one Zod schema → the JSON Schema `run-agent` passes to `--json-schema` → re-check +
-  refinement (no overlapping comments) → runner-observed checks (every comment in the swept file,
-  the comments cover the base baseline's count, lines shed match `git diff --numstat`) → leak pass
-  (verbatim `comment`/`quote`/`sketch` fields are exempt; they render as code) → the PR body. An
-  invalid report pushes nothing and opens no PR.
+  pattern: one Zod schema → the JSON Schema `run-agent` passes to `--json-schema` → re-check
+  (no overlapping comments) → checks against the branch (every comment in the swept file, the comments
+  cover the base baseline's count, every ADR named is there) → leak pass (verbatim fields are exempt;
+  they render as code) → the PR body, with the lines shed counted by git. Without a rendered body,
+  nothing is pushed and no PR opens.
 - **`poll`** → `poll.ts` — the **unified local orchestrator loop** (grill-bot T7 #56 → #70;
-  supersedes the explore-only `poll-explore.mjs`). Outbound `gh` poll (no inbound exposure; not a
+  supersedes the explore-only `poll-explore.mjs`). `poll.ts` only wires `runPoller`
+  (`use-cases/poll/`, reached through `interface.ts`). Outbound GitHub poll (no inbound exposure; not a
   webhook / self-hosted runner), foreground, Ctrl-C to stop. Each tick builds **one priority-ordered
   candidate list** across the three stages and runs **one unit of work**, re-polling immediately
   while work remains (drain) and sleeping `--interval` (60s) only when idle:
@@ -180,15 +185,18 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
 
   Oldest first within a stage. An **in-memory attempted-set** is a second guard, so a failed or
   unparseable run can't re-fire every tick (restart to retry). Explore/implement issues with open
-  dependency blockers (ADR-0004) are **skipped silently** and self-heal once blockers close; review
-  PRs have no blocker pre-check. Every tick prints a **heartbeat**
+  dependency blockers (ADR-0004) are **skipped**, saying so, and self-heal once blockers close; review
+  PRs have no blocker pre-check. When GitHub can't be read, blockers included, the tick **starts nothing**, prints
+  the error and tries again after the interval. Every tick prints a **heartbeat**
   (`[poll 14:03:07] 0 PRs to review · 0 to implement · 0 to explore`) so idle ≠ silent.
   **Authority boundary (ADR-0008):** the loop itself applies **no labels** and **never merges**. Two
   hops advance on their own: explore→implement (the explore runner stamps `agent:implement` on an
   `easy-call` ticket that touches no protected path) and implement→review (the implement runner stamps `agent:review` on its draft
-  PR). The human gates are **entry** (you apply `sf:local` + `agent:explore`) and **merge**. `--once` = one tick (at most one unit); `--dry-run` queries and prints the ordered plan
-  plus the unit it **would** run, never starting a runner (read-only — safe against a live repo).
-  Selection logic is unit-tested: `npm test` in this dir (built-in `node:test`, no deps).
+  PR). The human gates are **entry** (you apply `sf:local` + `agent:explore`) and **merge**. `--once` = one tick (at most one unit), failing when
+  that unit fails; `--dry-run` queries and prints the ordered plan plus the unit it **would** run, then ends, never
+  starting a runner (read-only — safe against a live repo). Without `--repo` it watches the repo of the
+  checkout's `origin`. A bad
+  argument, an unknown repo, or not exactly one Claude credential is **refused**. Exit codes: 0 finished, 1 failed, 2 refused.
 
 ## End-to-end QA
 
@@ -228,6 +236,7 @@ them as it migrates:
 - **The interface offers one operation per use case**, for local runs, and one per **step** the cloud calls. Each is
   something a caller would name (stage, post), never a helper exposed for a test.
 - **Operations take typed requests**, never raw arguments (`argv`, unparsed text, loose strings).
+  One exception: `runPoller` takes the command line and refuses a bad one itself (#310 "Poll is tested through its interface").
 - **Parsing is its own operation, and it can refuse.** An input that makes no sense is refused there,
   never passed on.
 - **Dependency types are exported, and name only what the operation uses.**
@@ -238,12 +247,24 @@ them as it migrates:
 - **`common/` holds only what every use case needs**, configuration included.
 - **A use case never talks to a technology directly.** It calls an **adapter**, one per technology and shared by the
   use cases, which takes and returns typed values, makes no decisions and never calls another adapter.
-- **`adapters/github.ts` reads its token again for each request**: `GH_TOKEN` when set, otherwise `gh auth token`.
+- **`adapters/github/` reads its token again for each request**: `GH_TOKEN` when set, otherwise `gh auth token`.
 
-Review enforces this until an automated check does.
+`check-engine-interfaces` enforces what a check can read in the imports and the interface files. It fails when:
 
-The layout the migrations move towards. Today `interface.ts`, `adapters/github.ts`, `tests/` and the migrated parts
-of explore and retro are in place. Each task still has its own `run-*.ts` and `*-cli.ts`, `claude-settings/` and
+- a composition root, a test or any other file outside `use-cases/`, `adapters/` and `common/` imports from them
+  directly, instead of from `interface.ts`;
+- a use case imports another one, an adapter imports a use case or another adapter, or `common/` imports a use
+  case. Importing the engine's own `interface.ts` from any of them counts, because it leads to every use case;
+- code outside `claude-settings/` or `task-skills/`, or a test or DSL inside one, imports past that folder's own
+  `interface.ts`;
+- anything but test code imports from `tests/fakes/`;
+- an `interface.ts` holds anything but imports and re-exports (types included), or has no code behind it.
+
+The files not migrated yet, at the root, are exempt: they may import each other, and any file may import them.
+Review enforces the other rules above.
+
+The layout the migrations move towards. Today `interface.ts`, `adapters/github/`, `tests/`, run retention, the
+sweep report and the migrated parts of explore, retro and poll are in place. Each task still has its own `run-*.ts` and `*-cli.ts`, `claude-settings/` and
 `task-skills/` still have their own interface, DSL and tests, and the files not migrated yet sit at the root:
 
 ```
@@ -254,45 +275,39 @@ cloud.ts                    runs one step, for GitHub Actions: cloud.ts retro st
 use-cases/
 └ retro/
   ├ retro.ts                the use case: chains the steps
+  ├ request.ts              reads a developer's arguments
+  ├ local-setup.ts          a local run's settings and Claude credential
+  ├ proposals.ts            how proposals and missing runs read
   ├ stage.ts, file.ts       the steps, one file each
+  ├ runs.ts                 which runs belong to the cycle, and which are missing
+  ├ cycle-files.ts          how the staged PR, ticket and list of runs read
+  ├ tickets.ts              how the retro ticket and its sub-issues read
   └ report.ts               the step that checks the report, and rules that touch no technology
 adapters/
-└ github.ts                 one file per technology (GitHub through Octokit)
+└ github/                   one file or folder per technology (GitHub through Octokit)
 common/                     only what every use case needs
 tests/
 ├ retro/
-│ ├ dsl.ts                  given / when / outcome (or several: <part>-dsl.ts)
+│ ├ dsl.ts                  optional helpers, in older tests (or several: <part>-dsl.ts)
 │ └ <scenarios>.test.ts     one or more files, named for what they cover
 └ fakes/
-  └ github.ts               one fake per technology, imported only by DSLs
+  └ github.ts               one fake per technology, imported only by tests
 ```
 
-A DSL exports `given`, `when` and `outcome`, never `then`: oxlint rejects a module that exports
-`then` (`unicorn/no-thenable`), because `await import()` would treat it as a promise. Tests rename it:
+Every engine test is a **scenario**: it drives the engine through its interface and checks what went outside or what
+was stored. Beyond that, write it however you like: any name, plain `node:assert`, helpers or none. Fake only the
+technologies the engine uses (GitHub's API, `gh`, the `claude` CLI, `git`, the SDK), never our own code. A fake
+answers from what it is asked, and fails on a request it doesn't know. Nothing behind the interface has tests of its
+own, adapters included: the scenarios cover it. A composition root has none either.
 
-```ts
-import { given, when, outcome as then } from "./dsl.ts";
-```
+`check-engine-test-conventions` checks every engine test file:
 
-Every engine test is a **scenario** that drives the engine through its interface: **given** preconditions
-inside the system, **when** an external action through the interface, **then**
-assertions. **when → then** may repeat to assert an intermediate state. The DSL fakes only
-external dependencies (GitHub's API, `gh`, the `claude` CLI, `git`, the SDK), never our own code, and a scenario
-records two things:
+- it lives in its use case's folder, `tests/<use case>/`, and is named `*.test.ts`, so Node runs it;
+- it imports only Node's own modules, the fakes, its use case's DSL and the engine's `interface.ts`, which must exist.
 
-- **World**: everything that went outside (calls to `gh`, messages, stdout, exit code).
-- **State**: what the system stored (files and data).
-
-Each `then` helper reads only one of them; review enforces that split. Nothing behind the
-interface has tests of its own, adapters included: the scenarios cover it. A composition root has none either.
-
-`check-engine-test-conventions` enforces the mechanical rules on every engine test file:
-
-- it lives in its use case's folder, `tests/<use case>/`, and is named `*.test.ts`;
-- each test name is a literal starting with `when `;
-- each test uses `given.`, `when.` and `then.`, with no `assert` and no mock assertion
-  (`.mock.calls`, `.mock.callCount()`) in its body;
-- it imports only `node:test`, its use case's DSL and the engine's `interface.ts`, which must exist.
+Older tests are written in given/when/then, with helpers in a `dsl.ts` (or `<part>-dsl.ts`). They stay as they are. A
+DSL exports `outcome`, never `then`: oxlint rejects a module that exports `then` (`unicorn/no-thenable`), because
+`await import()` would treat it as a promise.
 
 Until they migrate, `claude-settings/` and `task-skills/` keep their tests in their own `tests/` folder, which
 import their own DSL and `interface.ts` instead. The check names those two; no other folder may do the same.
@@ -304,17 +319,19 @@ shrink. When you migrate or delete a listed file, remove its entry in the same c
 
 The engine is TypeScript that Node ≥ 24 runs through its built-in type stripping, with no build
 step. So the code uses only erasable syntax (no `enum`, `namespace` or parameter properties),
-and relative imports name the `.ts` file. Strict `tsc` (`tsconfig.json`, no emit) and the
-engine tests run as hub pre-commit hooks and in the hub's CI. TypeScript, `@types/node`
-and StrykerJS (the engine's half of `uv run mutation-run`) are dev dependencies: `bootstrap.ts`
-installs with `npm ci --omit=dev`, so no run ships them. Run `npm ci` in `sandcastle/` before
-any hub commit: the hooks need `tsc`, and the hub's Python tests run StrykerJS. The `overrides` in
-`package.json` move StrykerJS's `glob` and `minimatch` to versions without known vulnerabilities;
-drop them once StrykerJS depends on fixed ones.
+and relative imports name the `.ts` file. Strict `tsc` (`tsconfig.json`, no emit)
+runs on every hub commit and in the hub's CI. The engine tests don't run on commit: they run in CI
+and in the full run before you finish (see the hub's [`CLAUDE.md`](../CLAUDE.md)). TypeScript,
+`@types/node` and StrykerJS (the engine's half of `uv run mutation-run`) are dev dependencies:
+`bootstrap.ts` installs with `npm ci --omit=dev`, so no run ships them. Run `npm ci` in
+`sandcastle/` before any hub commit, because the hooks need `tsc`. The full run needs it too: the
+hub's Python tests run StrykerJS. The `overrides` in `package.json` move StrykerJS's
+`glob` and `minimatch` to versions without known vulnerabilities; drop them once StrykerJS depends on fixed ones.
 
 The engine tests also measure line coverage, and `check-engine-coverage` compares it with
-`coverage-baseline.json`, which may only rise: the hook raises it when coverage improves, and a run
-below it fails. Each check uses up `coverage.lcov`, so run the tests again before checking by hand.
+`coverage-baseline.json`, which may only rise: a local full run that improves coverage raises it
+and fails once, so commit the new number and run again. A run below it fails. Each
+check uses up `coverage.lcov`, so run the tests again before checking by hand.
 Files no test loads count as uncovered; test files, `tests/` folders (fakes included) and DSL files
 (`dsl.ts`, `*-dsl.ts`) don't count at all. When an entry point becomes a **composition root**, add
 its path to `composition_roots` there to leave it out; one that still holds logic stays counted.
@@ -338,7 +355,7 @@ reviewed, tagged ref.
 Each runner mirrors its child-repo cloud workflow, changing only *where* it runs. Both read the task's
 model, permission mode, allowed and denied tools and turn limit from
 [`claude-settings/settings.json`](claude-settings/settings.json): the local runners through
-`local-agent.ts`, the cloud's `run-agent` through `claude-settings-cli.ts`. Where the two runs differ
+`local-agent.ts` (retro through `use-cases/retro/local-setup.ts`), the cloud's `run-agent` through `claude-settings-cli.ts`. Where the two runs differ
 on purpose, a task's `model` names one for `local` and one for `cloud`. Missing or invalid settings stop
 the run before Claude starts.
 
@@ -365,7 +382,7 @@ the run before Claude starts.
 - **review** ← `.github/workflows/agent-review.yml`: runs the hub's `review` task skill, with a stronger model locally (same
   subscription-economics divergence as implement), hub skills via `--add-dir`, inputs `.factory/diff.patch`
   (PR diff vs `main`) + `.factory/spec.md` (the linked issue/spec, via `closingIssuesReferences`)
-  + `.factory/base.sha` (the `code-review` fixed point),
+  + `.factory/base.sha` (the `code-review` fixed point) + `.factory/pr-body.md` (whose reasons for test gaps it judges),
   commit author `software-factory <…>`, output = the validated review report rendered as a PR comment, the PR
   marked **ready**, or labelled `review:changes-required` and kept draft when the verdict is `changes-required`. Same deliberate **divergences** as implement (ADR-0008): brakes **inside** the
   sandbox via the `core.hooksPath` hook; push/comment/ready with the **dev's `gh` auth** (vs
@@ -373,9 +390,13 @@ the run before Claude starts.
   pushes fixes **only if the agent made any** (the `HEAD != HEAD_SHA` guard). It stops at a **ready
   PR** — never auto-merge.
 - **retro** ← `.github/workflows/agent-retro.yml`: runs the hub's `retro` task skill over a closed
-  factory PR's cycle. Both stage the same inputs in `.factory/retro/` through `retro-stage.ts`
-  (`retro-report-cli.ts stage` in the cloud) and file through `retro-post.ts`. Locally it is a dry run
-  unless `--post`; the cloud always files. The cloud has no `.sandcastle/logs/`, so the cycle's local
+  factory PR's cycle. Both stage the same inputs in `.factory/retro/` through `stageRetro`
+  (`retro-report-cli.ts stage` in the cloud) and file through `fileRetroReport`, both in `interface.ts`. Locally
+  `runRetro` chains the whole retro and `run-retro.ts` only wires it to the real GitHub, sandbox and terminal. It is
+  a dry run unless `--post`; the cloud always files. Bad arguments or settings, no Claude credential or two of them
+  are refused before GitHub is contacted. Every refusal, a cycle that can't be retroed included, exits with 2. A crash, 10 silent minutes and the turn limit all end as
+  one failure that files nothing, isn't retried and is explained in the run summary. A run that files stops before the agent when an open retro ticket
+  already names the PR: close that ticket to file another. The cloud has no `.sandcastle/logs/`, so the cycle's local
   runs show as missing there.
 
 Isolation (all four): a fresh named-branch git worktree (under the target repo's

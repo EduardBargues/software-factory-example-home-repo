@@ -1,0 +1,27 @@
+name: test-scores
+description: Score the tests of the checked-out commit against its parent, as percentages. Runs the repo's own code, so call it from a job that can only read. A score that can't be measured is empty. Needs the parent commit and uv.
+
+outputs:
+  coverage:
+    description: The coverage of the whole repo.
+    value: ${{ steps.score.outputs.coverage }}
+  mutation_score:
+    description: The mutation score of the whole repo. Also empty when nothing in it can be broken.
+    value: ${{ steps.score.outputs.mutation_score }}
+  changed_mutation_score:
+    description: The mutation score of the lines the commit changed. Also empty when it changed no code that can be broken.
+    value: ${{ steps.score.outputs.changed_mutation_score }}
+
+runs:
+  using: composite
+  steps:
+    - name: Score the tests
+      id: score
+      shell: bash
+      env:
+        HUB_DIR: ${{ github.action_path }}/../../..
+      run: |
+        set -euo pipefail
+        uv sync --locked || echo "::warning::The repo's packages could not be installed."
+        timeout 40m uv tool run --from "$HUB_DIR" test-scores HEAD^ | tee -a "$GITHUB_OUTPUT" ||
+          echo "::warning::Some scores could not be measured, so the ticket record leaves them blank."

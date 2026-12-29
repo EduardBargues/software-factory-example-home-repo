@@ -11,11 +11,17 @@
   language: python
   types: [text]
 - id: check-test-conventions
-  name: test conventions (given/when/then, assert via then, public imports only)
+  name: test imports (public names, modules only through their interface)
   entry: check-test-conventions
   language: python
   types: [python]
   files: ^tests/
+- id: check-interfaces
+  name: interfaces (enter a deep module through interface.py)
+  entry: check-interfaces
+  language: python
+  pass_filenames: false
+  always_run: true
 - id: bump-coverage-baseline
   name: coverage baseline (ratchet fail_under up)
   entry: bump-coverage-baseline

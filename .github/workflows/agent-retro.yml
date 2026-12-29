@@ -30,6 +30,7 @@ permissions:
 
 jobs:
   retro:
+    name: "retro #${{ github.event.pull_request.number }}"
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -84,13 +85,42 @@ jobs:
         if: always()
         uses: EduardBargues/software-factory-example-home-repo/.github/actions/keep-run@v0
         with:
-          outcome: ${{ steps.post.outputs.ticket-url != '' && 'report' || 'failure' }}
-          detail: ${{ steps.post.outputs.ticket-url || 'no retro ticket filed' }}
-          posted: ${{ steps.post.outcome == 'success' }}
+          outcome: ${{ steps.post.outputs.outcome || 'failure' }}
+          detail: ${{ steps.post.outputs.detail || 'no retro ticket filed' }}
+          posted: ${{ steps.post.outputs.posted == 'true' }}
           job-status: ${{ job.status }}
 
+  score:
+    if: github.event.pull_request.merged
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    permissions:
+      contents: read
+    env:
+      PIP_CONFIG_FILE: ${{ github.workspace }}/.config/pip/pip.conf
+    outputs:
+      coverage: ${{ steps.score.outputs.coverage }}
+      mutation_score: ${{ steps.score.outputs.mutation_score }}
+      changed_mutation_score: ${{ steps.score.outputs.changed_mutation_score }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          python-version: "3.12"
+          enable-cache: false
+
+      - name: Score the merged code's tests
+        id: score
+        uses: EduardBargues/software-factory-example-home-repo/.github/actions/test-scores@v0
+
   record:
-    needs: retro
+    needs: [retro, score]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -102,4 +132,5 @@ jobs:
         uses: EduardBargues/software-factory-example-home-repo/.github/actions/ticket-record@v0
         with:
           pr: ${{ github.event.pull_request.number }}
+          scores: ${{ toJSON(needs.score.outputs) }}
           github-token: ${{ github.token }}

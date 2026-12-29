@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { pageOf } from "./answers.ts";
 
 type FakePull = {
   number: number;
@@ -6,23 +7,50 @@ type FakePull = {
   state: "open" | "closed";
   closedAt: string | null;
   merged: boolean;
+  body?: string;
+  title?: string;
+  draft?: boolean;
+  labels?: string[];
 };
 
 type FakeArtifact = { id: number; name: string; runId: number; expired: boolean };
 
+type Conclusion = "success" | "failure" | "cancelled" | "timed_out" | "skipped" | null;
+
+type FakeJob = {
+  name: string;
+  attempt: number;
+  conclusion: Conclusion;
+  startedAt: string;
+  steps: { name: string; conclusion: Conclusion }[];
+};
+
+type FakeWorkflowRun = {
+  id: number;
+  workflow: string;
+  branch?: string;
+  commit?: string;
+  createdAt: string;
+  conclusion: Conclusion;
+  jobs: FakeJob[];
+};
+
 type Files = Record<string, string>;
 
 export type FakeRepo = {
+  name?: string;
   pulls: FakePull[];
   artifacts: FakeArtifact[];
+  workflows: string[];
+  workflowRuns: FakeWorkflowRun[];
   branches: Record<string, Files>;
   onceContentsAreRead?: () => void;
 };
 
-type Request = { method: string; query: URLSearchParams; sent: any };
+type Request = { method: string; url: string; sent: any };
 
 export const REPO_PATH =
-  /^\/repos\/([^/]+\/[^/]+)\/(pulls|actions\/artifacts|contents|git\/trees|git\/commits|git\/refs)(?:\/(.+))?$/;
+  /^\/repos\/([^/]+\/[^/]+)\/(pulls|actions\/artifacts|actions\/workflows|actions\/runs|contents|git\/trees|git\/commits|git\/refs)(?:\/(.+))?$/;
 
 const MAX_SENT_BYTES = 1024 * 1024;
 
@@ -30,33 +58,89 @@ const error = (status: number, message: string): Response => Response.json({ mes
 
 const shaOf = (text: string): string => `sha-of-${Buffer.from(text).toString("base64url")}`;
 
+const pullAnswer = (pull: FakePull): object => ({
+  number: pull.number,
+  title: pull.title ?? "",
+  body: pull.body ?? null,
+  state: pull.state,
+  draft: pull.draft ?? false,
+  labels: (pull.labels ?? []).map((name) => ({ name })),
+  closed_at: pull.closedAt,
+  merged_at: pull.merged ? pull.closedAt : null,
+  head: { ref: pull.branch },
+});
+
 export function repoAnswers(repo: FakeRepo): typeof answer {
   const trees: Files[] = [];
   const commits: Files[] = [];
 
-  function answer(kind: string, rest: string, { method, query, sent }: Request): Response {
+  function answer(kind: string, rest: string, { method, url, sent }: Request): Response {
+    const query = new URL(url).searchParams;
     switch (`${method} ${kind}`) {
       case "GET pulls": {
+        if (!rest) {
+          const listed = repo.pulls.filter(({ state }) => state === (query.get("state") ?? "open"));
+          const { shown, headers } = pageOf(listed, url);
+          return Response.json(shown.map(pullAnswer), { headers });
+        }
         const pull = repo.pulls.find(({ number }) => number === Number(rest));
         if (!pull) return error(404, "Not Found");
-        return Response.json({
-          number: pull.number,
-          state: pull.state,
-          closed_at: pull.closedAt,
-          merged_at: pull.merged ? pull.closedAt : null,
-          head: { ref: pull.branch },
-        });
+        return Response.json(pullAnswer(pull));
       }
-      case "GET actions/artifacts":
-        return Response.json({
-          total_count: repo.artifacts.length,
-          artifacts: repo.artifacts.map(({ id, name, runId, expired }) => ({
+      case "GET actions/artifacts": {
+        const { shown, headers } = pageOf(repo.artifacts, url);
+        const artifacts = shown.map(({ id, name, runId, expired }) => ({
+          id,
+          name,
+          expired,
+          workflow_run: { id: runId },
+        }));
+        return Response.json({ total_count: repo.artifacts.length, artifacts }, { headers });
+      }
+      case "GET actions/workflows": {
+        const workflow = rest.replace(/\/runs$/, "");
+        if (!repo.workflows.includes(workflow)) return error(404, "Not Found");
+        const asked = query.get("branch");
+        const runs = repo.workflowRuns
+          .filter((run) => run.workflow === workflow)
+          .filter(({ branch }) => asked === null || branch === asked)
+          .toSorted((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+        const { shown, headers } = pageOf(runs, url);
+        const workflow_runs = shown.map(({ id, createdAt, conclusion, jobs }) => ({
+          id,
+          created_at: createdAt,
+          run_attempt: Math.max(1, ...jobs.map(({ attempt }) => attempt)),
+          status: conclusion === null ? "in_progress" : "completed",
+          conclusion,
+        }));
+        return Response.json({ total_count: runs.length, workflow_runs }, { headers });
+      }
+      case "GET actions/runs": {
+        if (!rest) {
+          const asked = query.get("head_sha");
+          const runs = repo.workflowRuns.filter(({ commit }) => asked === null || commit === asked);
+          const { shown, headers } = pageOf(runs, url);
+          const workflow_runs = shown.map(({ id, workflow, conclusion }) => ({
             id,
+            path: `.github/workflows/${workflow}`,
+            status: conclusion === null ? "in_progress" : "completed",
+          }));
+          return Response.json({ total_count: runs.length, workflow_runs }, { headers });
+        }
+        const run = repo.workflowRuns.find(({ id }) => `${id}/jobs` === rest);
+        if (!run) return error(404, "Not Found");
+        const latest = Math.max(...run.jobs.map(({ attempt }) => attempt));
+        const jobs = run.jobs
+          .filter(({ attempt }) => query.get("filter") === "all" || attempt === latest)
+          .map(({ name, attempt, conclusion, startedAt, steps }) => ({
             name,
-            expired,
-            workflow_run: { id: runId },
-          })),
-        });
+            run_attempt: attempt,
+            conclusion,
+            started_at: startedAt,
+            steps,
+          }));
+        return Response.json({ total_count: jobs.length, jobs });
+      }
       case "GET contents": {
         const ref = query.get("ref") ?? "main";
         const files = repo.branches[ref];

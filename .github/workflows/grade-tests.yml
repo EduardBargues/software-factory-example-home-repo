@@ -1,0 +1,62 @@
+name: grade-tests
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  grade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      grading: ${{ steps.grade.outputs.grading }}
+    env:
+      PIP_CONFIG_FILE: ${{ github.workspace }}/.config/pip/pip.conf
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          python-version: "3.12"
+          enable-cache: false
+
+      - name: Install Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v5
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      - name: Grade the tests of the changed lines
+        id: grade
+        uses: EduardBargues/software-factory-example-home-repo/.github/actions/grade-tests@v0
+        with:
+          base: ${{ github.event.pull_request.base.ref }}
+          reuse: ${{ github.event.action == 'edited' }}
+          github-token: ${{ github.token }}
+
+  gaps:
+    needs: grade
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Check the gaps against the PR body
+        uses: EduardBargues/software-factory-example-home-repo/.github/actions/check-test-gaps@v0
+        with:
+          pr: ${{ github.event.pull_request.number }}
+          commit: ${{ github.event.pull_request.head.sha }}
+          grading: ${{ needs.grade.outputs.grading }}
+          github-token: ${{ github.token }}

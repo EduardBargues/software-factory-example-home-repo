@@ -12,9 +12,13 @@ dependencies = [
 check-comments = "checks.common.check_comments.interface:main"
 check-file-size = "checks.common.check_file_size.interface:main"
 check-test-conventions = "checks.python.check_test_conventions.interface:main"
+check-interfaces = "checks.python.check_interfaces.interface:main"
 bump-coverage-baseline = "checks.python.bump_coverage_baseline.interface:main"
 mutation-run = "checks.python.mutation_run.interface:main"
+test-scores = "checks.python.test_scores.interface:main"
+grade-tests = "checks.python.grade_tests.interface:main"
 check-engine-coverage = "checks.typescript.check_engine_coverage.interface:main"
+check-engine-interfaces = "checks.typescript.check_engine_interfaces.interface:main"
 check-engine-test-conventions = "checks.typescript.check_engine_test_conventions.interface:main"
 
 [dependency-groups]
@@ -23,8 +27,10 @@ dev = [
     "mypy>=2.4.1",
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
+    "diff-cover>=11",
     "pre-commit>=4.7.0",
     "types-pygments==2.21.0.20261122",
+    "pytest-xdist>=3.9.0",
 ]
 
 [[tool.uv.index]]
@@ -51,7 +57,7 @@ max-complexity = 10
 
 [tool.ruff.lint.per-file-ignores]
 "checks/*" = ["T201"]
-"tests/*" = ["ANN"]
+"tests/*" = ["ANN", "C901", "PLR", "TID251"]
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "unittest.mock".msg = "Create mocks with the pytest-mock `mocker` fixture; type hints via pytest_mock.MockType."
@@ -71,6 +77,7 @@ addopts = "--cov=checks --cov-report=term-missing --cov-report=xml"
 
 [tool.coverage.run]
 branch = true
+omit = ["checks/**/__main__.py"]
 
 [tool.coverage.report]
 show_missing = true

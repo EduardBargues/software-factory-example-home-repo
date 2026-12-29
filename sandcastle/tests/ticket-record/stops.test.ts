@@ -26,6 +26,15 @@ test("when both explore and review stopped, the record adds them up", async (t) 
   then.the_record_said(scenario, { stops: 2 });
 });
 
+test("when tasks stopped, the record counts the stops of each", async (t) => {
+  const scenario = given.a_merged_pr(t);
+  given.a_kept_run(scenario, "explore", { ending: "needs-a-human" });
+  given.a_kept_run(scenario, "explore", { ending: "needs-a-human" });
+  given.a_kept_run(scenario, "review", { ending: "changes-required" });
+  await when.the_ticket_is_recorded(scenario);
+  then.the_tasks_stopped(scenario, { explore: 2, implement: 0, review: 1, retro: 0 });
+});
+
 test("when a ticket went straight through, the record has no stops", async (t) => {
   const scenario = given.a_merged_pr(t);
   given.a_kept_run(scenario, "explore", { ending: "easy-call" });

@@ -1,6 +1,15 @@
 import { z } from "zod";
-import { inline, leakErrors, parseJson, repoPath, text, zodErrors } from "./report-core.ts";
+import {
+  inline,
+  leakErrors,
+  parseJson,
+  plainLine,
+  repoPath,
+  text,
+  zodErrors,
+} from "./report-core.ts";
 import type { CheckerOptions } from "./report-core.ts";
+import type { TestGrading } from "./interface.ts";
 
 export const REVIEW_VERDICTS = ["good-as-is", "fixed", "changes-required"] as const;
 
@@ -12,7 +21,10 @@ const shape = z
       .array(
         z.strictObject({
           path: repoPath.describe("A repo-relative file, optionally with a line range."),
-          note: text(300, "What you changed and committed."),
+          note: text(
+            300,
+            "What you changed and committed. For a security finding, start with Security: and say what an attacker needed and what they gained. For an impact finding, start with Impact: and say what the change broke.",
+          ),
         }),
       )
       .max(10)
@@ -23,9 +35,9 @@ const shape = z
       .array(
         z.strictObject({
           kind: z
-            .enum(["blocking", "judgment", "risk"])
+            .enum(["blocking", "security", "impact", "judgment", "risk"])
             .describe(
-              "blocking: a CODING_STANDARDS.md violation you did not fix (BLOCK). judgment: a human call you left unchanged (LEAVE), never a CODING_STANDARDS.md violation. risk: a remaining risk no change on this branch can remove; a missing test is never a risk (write it).",
+              "blocking: a CODING_STANDARDS.md violation you did not fix (BLOCK). security: a security finding you did not fix (BLOCK); name what an attacker needs and what they gain. impact: something outside the diff that this change breaks and you did not fix (BLOCK); name what breaks and the evidence. judgment: a human call you left unchanged (LEAVE), never a CODING_STANDARDS.md violation, a security finding or an impact finding. risk: a remaining risk no change on this branch can remove, or a child-repo use the Impact report names without a breakage; never a security or impact finding; a missing test is never a risk (write it).",
             ),
           path: repoPath
             .nullable()
@@ -59,16 +71,29 @@ const shape = z
       .strictObject({
         reason: text(
           300,
-          "Why; for changes-required (a blocking finding or an unmet criterion), name what must change.",
+          "Why; for changes-required (a blocking, security or impact finding, or an unmet criterion), name what must change.",
         ),
       })
       .describe(
-        "The review outcome. You write only its reason; the runner derives it from your findings: changes-required when there is a blocking finding or an unmet criterion, else fixed when fixed is non-empty, else good-as-is.",
+        "The review outcome. You write only its reason; the runner derives it from your findings: changes-required when there is a blocking, security or impact finding or an unmet criterion, else fixed when fixed is non-empty, else good-as-is.",
       ),
   })
   .describe("The review report. The runner validates it and renders the PR comment from it.");
 
-export const reviewReportSchema = shape.superRefine((r, ctx) => {
+const testGrading = z.discriminatedUnion(
+  "result",
+  [
+    z.strictObject({ result: z.literal("graded"), score: z.number() }),
+    z.strictObject({ result: z.literal("nothing-to-grade") }),
+    z.strictObject({
+      result: z.literal("skipped"),
+      reason: z.string().regex(/\S/, "required non-empty string"),
+    }),
+  ],
+  { error: "required" },
+);
+
+export const reviewReportSchema = shape.extend({ grading: testGrading }).superRefine((r, ctx) => {
   r.left.forEach((l, i) => {
     const j = r.fixed.findIndex((f) => f.path === l.path && f.note === l.note);
     if (j >= 0) {
@@ -81,24 +106,36 @@ export const reviewReportSchema = shape.superRefine((r, ctx) => {
   });
 });
 
+export type AgentReport = z.infer<typeof shape>;
+
 export type ReviewReport = z.infer<typeof reviewReportSchema>;
 
-export function reviewVerdictOf(r: ReviewReport): ReviewVerdict {
-  if (r.left.some((f) => f.kind === "blocking") || r.spec.criteria.some((k) => !k.met)) {
+const CHANGES_REQUIRED_KINDS: readonly AgentReport["left"][number]["kind"][] = [
+  "blocking",
+  "security",
+  "impact",
+];
+
+export function reviewVerdictOf(r: AgentReport): ReviewVerdict {
+  const requiresChanges = r.left.some((f) => CHANGES_REQUIRED_KINDS.includes(f.kind));
+  if (requiresChanges || r.spec.criteria.some((k) => !k.met)) {
     return "changes-required";
   }
   return r.fixed.length > 0 ? "fixed" : "good-as-is";
 }
 
-export type ReviewOptions = CheckerOptions & { fixesMade?: boolean | undefined };
+export type ReviewOptions = CheckerOptions & {
+  fixesMade?: boolean | undefined;
+  grading: TestGrading | undefined;
+};
 
 export type ReviewResult =
-  | { ok: true; body: string; verdict: ReviewVerdict }
+  | { ok: true; body: string; verdict: ReviewVerdict; grading: TestGrading }
   | { ok: false; errors: string[] };
 
 export const reviewJsonSchema = JSON.stringify(shape.toJSONSchema({ target: "draft-07" }));
 
-function observedFixesErrors(r: ReviewReport, fixesMade: boolean | undefined): string[] {
+function observedFixesErrors(r: AgentReport, fixesMade: boolean | undefined): string[] {
   const hasFixes = r.fixed.length > 0;
   if (typeof fixesMade !== "boolean" || fixesMade === hasFixes) return [];
   return [
@@ -110,7 +147,14 @@ function observedFixesErrors(r: ReviewReport, fixesMade: boolean | undefined): s
 
 const where = (path: string | null): string => (path ? `\`${path}\` — ` : "");
 
-export function renderReviewReport(r: ReviewReport): string {
+function gradingText(grading: TestGrading, opts: CheckerOptions): string {
+  if (grading.result === "graded") return `graded, mutation score ${grading.score}%`;
+  if (grading.result === "nothing-to-grade") return "nothing to grade";
+  const reason = inline(plainLine(grading.reason));
+  return `skipped, ${leakErrors(reason, opts).length > 0 ? "its reason names a local path" : reason}`;
+}
+
+export function renderReviewReport(r: ReviewReport, opts: CheckerOptions = {}): string {
   return [
     "## Fixed",
     r.fixed.length
@@ -127,26 +171,35 @@ export function renderReviewReport(r: ReviewReport): string {
       .map((k) => `- ${k.met ? "✅" : "❌"} ${inline(k.criterion)} — ${inline(k.evidence)}`)
       .join("\n"),
     "",
+    `**Test grading:** ${gradingText(r.grading, opts)}`,
+    "",
     `**Verdict: ${reviewVerdictOf(r)}** — ${inline(r.verdict.reason)}`,
   ].join("\n");
 }
 
+const withGrading = (report: unknown, ciGrading: TestGrading | undefined): unknown =>
+  report !== null && typeof report === "object" && !Array.isArray(report)
+    ? { ...report, grading: ciGrading }
+    : report;
+
 export function buildReviewReport(
   stdout: string,
-  { fixesMade, ...opts }: ReviewOptions = {},
+  { fixesMade, grading: ciGrading, ...opts }: ReviewOptions,
 ): ReviewResult {
   const parsed = parseJson(stdout);
   if (parsed.error) return { ok: false, errors: [parsed.error] };
-  const checked = reviewReportSchema.safeParse(parsed.data);
+  const checked = reviewReportSchema.safeParse(withGrading(parsed.data, ciGrading));
   if (!checked.success) return { ok: false, errors: zodErrors(checked.error) };
+  const { grading: checkedGrading, ...agentReport } = checked.data;
   const errors = [
     ...observedFixesErrors(checked.data, fixesMade),
-    ...leakErrors(checked.data, opts),
+    ...leakErrors(agentReport, opts),
   ];
   if (errors.length) return { ok: false, errors };
   return {
     ok: true,
-    body: renderReviewReport(checked.data),
+    body: renderReviewReport(checked.data, opts),
     verdict: reviewVerdictOf(checked.data),
+    grading: checkedGrading,
   };
 }

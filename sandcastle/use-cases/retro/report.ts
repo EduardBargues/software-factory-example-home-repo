@@ -9,7 +9,7 @@ import {
   text,
   zodErrors,
 } from "../../report-core.ts";
-import { EFFORT_SIZES, FACTORY_ASPECTS, IMPACT_LEVELS } from "../../retro-report.ts";
+import { EFFORT_SIZES, FACTORY_ASPECTS, IMPACT_LEVELS } from "./proposals.ts";
 
 export type RetroCheckRequest = { output: string; repo: string };
 

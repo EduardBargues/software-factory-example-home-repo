@@ -2,7 +2,7 @@
 
 ## Good Tests
 
-**Integration-style**: Test through real interfaces, not mocks of internal parts.
+Test through the interface, with our own code running for real.
 
 ```typescript
 // GOOD: Tests observable behavior
@@ -19,8 +19,7 @@ Characteristics:
 - Tests behavior users/callers care about
 - Uses public API only
 - Survives internal refactors
-- Describes WHAT, not HOW
-- One logical assertion per test
+- Checks WHAT happens, not HOW
 
 ## Bad Tests
 
@@ -28,20 +27,19 @@ Characteristics:
 
 ```typescript
 // BAD: Tests implementation details
-test("checkout calls paymentService.process", async () => {
-  const mockPayment = jest.mock(paymentService);
-  await checkout(cart, payment);
-  expect(mockPayment.process).toHaveBeenCalledWith(cart.total);
+test("checkout calls calculateTotal", async () => {
+  const calculateTotal = jest.spyOn(cartModule, "calculateTotal");
+  await checkout(cart, paymentMethod);
+  expect(calculateTotal).toHaveBeenCalled();
 });
 ```
 
 Red flags:
 
-- Mocking internal collaborators
+- Mocking our own code, adapters included
 - Testing private methods
-- Asserting on call counts/order
+- Asserting on calls between our own modules (what goes out to a technology is behaviour, so check that)
 - Test breaks when refactoring without behavior change
-- Test name describes HOW not WHAT
 - Verifying through external means instead of interface
 
 ```typescript

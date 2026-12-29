@@ -31,8 +31,8 @@ gh repo create <owner>/<name> --public --source=. --remote=origin --push
 
 ## 1. Branch protection (match the other repos)
 
-Require the `brakes` status check (**strict**), PRs before merge, **enforce admins**,
-no force-push, no deletions. (A CI-free repo like this home repo omits the required check.)
+Require the `brakes` and `tests / gaps` status checks (**strict**), PRs before merge, **enforce admins**,
+no force-push, no deletions.
 
 ## 2. Factory labels — REQUIRED
 
@@ -126,6 +126,8 @@ Parked with the Terraform child ([ADR-0013](../adr/0013-terraform-child-parked.m
 
 Add a one-line pointer to the new repo in this home repo's [`CLAUDE.md`](../../CLAUDE.md),
 and add it to [`GLOSSARY-MAP.md`](../../GLOSSARY-MAP.md) if it has its own vocabulary.
+
+Add it to [`site/child-repos.ts`](../../site/child-repos.ts), so the ticket records page shows it. The page only reads public repos.
 
 ## 7. Smoke test
 

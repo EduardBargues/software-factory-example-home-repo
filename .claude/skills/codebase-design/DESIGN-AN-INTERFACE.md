@@ -1,8 +1,8 @@
 # Design an Interface
 
-A session that ends in a draft PR: types, and scenarios marked as expected to fail. Uses the vocabulary and testing rules in [SKILL.md](SKILL.md).
+A session that ends in an approved design: the interface's types, a table of its fields and a table of its scenarios. Uses the vocabulary and testing rules in [SKILL.md](SKILL.md).
 
-Design what the **consumer** (the code that calls the module) sees: what it asks for, what it passes and what feedback it gets. The scenarios you agree here are the tests.
+Design what the **consumer** (the code that calls the module) sees: what it asks for, what it passes and what feedback it gets. The scenarios you agree here become the tests.
 
 The interface hides the technical details: authentication, retries, timeouts, the order of the calls. A consumer learns **that** something failed and what to do about it; **how** the module copes stays inside.
 
@@ -57,46 +57,37 @@ Derive the output type from the scenarios:
 
 *Explore ends as `explored` (carry on), `refused` (someone must fix something first) or `failed` (running it again may help).*
 
-With a person, show the final types and the scenario table, and continue once they confirm both.
-
 Done when every scenario maps to one result, and every result has a scenario.
 
-## 6. Open a draft PR
+## 6. Name and explain every field
 
-On a new branch, commit:
+The human judges the types by their names and the field table, so both have to say what each field is **for**.
 
-- the interface file with its types, and its operations declared but not implemented;
-- every scenario, written out in given/when/then and marked as expected to fail;
-- the helpers those scenarios name: `when` calls the real operation, `given` and `then` are declared but not implemented.
+**Names**: say what the value is, without its type or its parent. A longer name is fine, as long as it isn't a sentence.
 
-In the engine, declare each missing piece on one line, so the coverage baseline holds:
+- Good: `localRunsFolder`, `missingRuns`
+- Bad: `logsDir` (which logs?), `missing` (missing what?), `runsArray` (repeats its type), `run.runStatus` (repeats its parent)
 
-```ts
-const notImplemented = (): never => fail("not implemented");
+**The field table**: one row per field of the inputs, the dependencies and the outputs, nested fields included. The example is a situation in which the field matters, not only a sample value:
 
-export const checkReport: (output: string) => CheckedReport = notImplemented;
-```
+| Field | What it is for | Example |
+|---|---|---|
+| `localRunsFolder` | Where a developer's machine keeps its runs, so that retro can include them | Ada ran explore on her laptop. Retro finds that run here and stages it with the cloud ones |
+| `missingRuns[].reason` | Why a task has no run to read, so that nobody takes a gap for "nothing happened" | The PR closed before its review finished, so review is listed as `still-running` |
 
-The marker keeps the commit hook green now, and turns the test red once the code works, until someone removes it:
+The table lives in what the human is shown and in the ticket. The code gets the names only, with no comments (ADR-0011).
 
-```ts
-test("when a report has no proposals, it is valid", { expectFailure: /not implemented/ }, (t) => {
-```
+Done when every field in the types has a row, and no name leaves the reader asking "which?" or "of what?".
 
-```python
-@pytest.mark.xfail(strict=True, raises=NotImplementedError)
-def test_when_a_report_has_no_proposals(scenario: Scenario) -> None:
-```
+## 7. Get it approved
 
-`main` only gets working code, so the PR waits while any marker is left. How the code gets there depends on size:
+Creating or changing a **deep module**'s interface is a **one-way door**, because later code builds on it: a human approves it before it is built. They approve the types, the field table and the "when / feedback" table, and nothing else. They don't review the tests, the code or the PR.
 
-- **One PR's worth of work**: the PR stays a **draft**, and the implementation continues on this branch with the `tdd` skill. An implement run that designed the interface alone does this in the same run.
-- **One ticket's worth, as a PR stack** (the "pr" skill decides): this PR holds only the interface and its scenarios. It is ready for review with its markers on, and merges together with the PR above, which implements it and removes them.
-- **More than one ticket**: the draft is only the agreed design. Split the work into tickets, each carrying its own types and scenarios, and each merged as its own small, working PR. Close the draft once every scenario has moved to a ticket.
+- **With a person**: call the Skill tool with "show-me" and follow its "Approving a one-way door", which shows why the change is worth making and where the interface sits before the types and the tables. Ask for a yes, a no or feedback. After feedback, show what changed and ask again.
+- **Alone**: when the ticket records the design as approved, build that one. Otherwise the design is not approved: say so in the PR body, which then waits for a human.
 
-Under the PR's Merge Danger, the door follows from the interface:
+Record an approved design in the ticket, with its types, both tables and both diagrams as Mermaid blocks, which GitHub draws, so that a later run builds the same thing. When it is more than one ticket's worth of work, split it: each ticket carries its own types and rows.
 
-- **A deep module's interface, created or changed**: a **one-way door**, because later code builds on it. The PR adds or edits the scenarios that back it.
-- **Any other interface**: a two-way door, unless it breaks a consumer outside the repo. List it under `## Interface choices`.
+Any other interface is a two-way door, unless it breaks a consumer outside the repo. It needs no approval: list your choices under `## Interface choices` in the PR body.
 
-Done when the PR is open and the ticket links to it.
+Done when the design is approved and recorded in the ticket, or marked as not approved. The implementation follows with the `tdd` skill, one test per row of the "when / feedback" table.

@@ -38,7 +38,6 @@ def pull(number: int, head: str, base: str, repo: str = REPO) -> dict[str, Json]
         "number": number,
         "head": {"ref": head, "repo": {"full_name": repo}},
         "base": {"ref": base, "repo": {"full_name": REPO}},
-        "stack": None,
     }
 
 
@@ -119,15 +118,6 @@ class _Given:
 
     def a_pr_from_a_fork(self, project: Project, number: int) -> None:
         project.pulls.insert(0, pull(number, "main", "main", repo="someone/app"))
-
-    def a_stack(self, project: Project, *prs: tuple[int, str, dict[str, str]]) -> None:
-        base = "main"
-        for position, (number, branch, files) in enumerate(prs, start=1):
-            project.commit(branch, files, start=base)
-            stacked = pull(number, branch, base)
-            stacked["stack"] = {"number": 90, "position": position, "size": len(prs)}
-            project.pulls.insert(0, stacked)
-            base = branch
 
     def a_commit(self, project: Project, branch: str, files: dict[str, str]) -> None:
         project.commit(branch, files)
