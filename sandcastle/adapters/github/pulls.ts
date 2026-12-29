@@ -1,5 +1,7 @@
 import {
   GithubError,
+  nameOf,
+  octokitReading,
   octokitThrowingGithubErrors,
   ownerAndName,
   readUntilAnswered,
@@ -27,6 +29,35 @@ export async function readPull(
     closedAt: closed_at,
     body: body ?? "",
   };
+}
+
+export type OpenPull = {
+  number: number;
+  title: string;
+  branch: string;
+  draft: boolean;
+  labels: string[];
+};
+
+export async function openPullsOf(
+  repo: string,
+  fetch: typeof globalThis.fetch,
+): Promise<OpenPull[]> {
+  const octokit = octokitReading(fetch);
+  const listed = await readUntilAnswered(() =>
+    octokit.paginate(octokit.rest.pulls.list, {
+      ...ownerAndName(repo),
+      state: "open",
+      per_page: 100,
+    }),
+  );
+  return listed.map(({ number, title, head, draft, labels }) => ({
+    number,
+    title,
+    branch: head.ref,
+    draft: draft === true,
+    labels: labels.map(nameOf),
+  }));
 }
 
 export type PullDiff = { kind: "read"; text: string } | { kind: "too-large" };

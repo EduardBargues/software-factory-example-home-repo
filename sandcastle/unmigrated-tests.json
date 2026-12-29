@@ -4,7 +4,6 @@
     "explore-report.test.ts",
     "gh.test.ts",
     "node-version.test.ts",
-    "poll.test.ts",
     "protected-paths.test.ts",
     "review-report.test.ts",
     "run-summary.test.ts",
