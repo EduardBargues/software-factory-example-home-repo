@@ -2,7 +2,7 @@
 
 How to **operate and debug** the factory pipeline in any child repo. To stand a new child up (labels, secrets, WIF, the PAT), see [`NEW-REPO-CHECKLIST.md`](NEW-REPO-CHECKLIST.md). For the multi-repo design, see [`SPEC.md`](SPEC.md). A child's own docs cover only what is specific to it; `-terraform` keeps its own runbook.
 
-> The factory is **built by hand**. The agent tasks must never edit `.github/`, `.pre-commit-config.yaml`, `.config/`, `CODING_STANDARDS.md` or a tool config file; implement and review runs enforce this with the hub's `protected-paths` check before pushing. So every change in this runbook is a hand-authored PR through branch protection.
+> The factory is **built by hand**. The agent tasks must never edit `.github/`, `.pre-commit-config.yaml`, `.config/`, `CODING_STANDARDS.md` or a tool config file; in implement and review runs, the pre-commit hook refuses a commit that touches one of these paths, and the hub's `protected-paths` check looks again before pushing, because an agent can skip the hook. The hook of a person's own checkout has no such rule. So every change in this runbook is a hand-authored PR through branch protection.
 >
 > A **tool config file** is protected because it can override or weaken a brake:
 >
@@ -121,7 +121,7 @@ Use the full path. A line starts with its locations, and a push that moves a gap
 | `easy-call` verdict doesn't auto-advance | its next-step comment names a protected path; or the explore run could not apply `agent:implement` (its **Hand off the easy-call** step failed, usually an expired `FACTORY_PAT`), or the ticket already carried the label | for a protected path, build the ticket by hand; otherwise rotate `FACTORY_PAT` if it expired, then remove `agent:implement` if present and add it by hand |
 | `pip` / `pip-audit` / pre-commit install 401 | a token-gated private index in the machine's pip config | `PIP_CONFIG_FILE` points at public PyPI (`.config/pip/pip.conf`) |
 | a stage silently didn't run | `GITHUB_TOKEN` applied the label instead of `FACTORY_PAT` | apply triggering labels with `FACTORY_PAT` |
-| implement or review fails with "touch the factory's protected paths" | the agent's commits changed a protected path (listed at the top of this runbook); nothing was pushed | make that change by hand in its own PR, then re-run the stage |
+| implement or review fails with "touch the factory's protected paths" | the agent's commits changed a protected path (listed at the top of this runbook) without the pre-commit hook refusing them, for example with `--no-verify`; nothing was pushed | make that change by hand in its own PR, then re-run the stage |
 | implement or review fails with "change brake settings in pyproject.toml" | the agent's commits added, changed or removed the settings it names, or lowered the coverage floor; nothing was pushed | if the change is right, make it by hand in its own PR, then re-run the stage |
 | implement or review fails with "the brake settings check could not run" | the comparison itself failed, usually because `pyproject.toml` on the base commit is not valid TOML or `uv` failed; nothing was pushed | read the error in the run log, fix it, then re-run the stage |
 | a stage silently didn't run on a ticket | the ticket carries `sf:local` | the local factory owns it; remove `sf:local` to hand it to the cloud |
