@@ -30,7 +30,7 @@ outputs:
     description: The filed retro ticket's URL, when `report` is set and valid and the ticket was created, even if filing then stopped part-way and the action failed.
     value: ${{ steps.post.outputs.ticket-url }}
   outcome:
-    description: The filing's outcome for keep-run's `outcome` input, report or failure. Empty when the arguments were refused.
+    description: The filing's outcome for keep-run's `outcome` input, report or failure. Empty when the action stopped before the filing step could report, or that step was skipped.
     value: ${{ steps.post.outputs.outcome }}
   detail:
     description: What was filed, or why filing stopped and what may have been created, for keep-run's `detail` input.
