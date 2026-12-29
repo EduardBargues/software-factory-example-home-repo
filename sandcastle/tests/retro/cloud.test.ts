@@ -69,7 +69,7 @@ function runner(t: TestContext, change: (cycle: Cycle) => void = () => {}): Runn
           return github.fetch(input, init);
         },
         print: (line) => printed.push(line),
-        checkout: root,
+        checkout: "/srv/work/shop",
         home: "/srv/dev",
         stagedFilesFolder,
         localRunsFolder,
@@ -188,6 +188,19 @@ test("an invalid report files nothing, and its detail names each error on one li
     },
   });
   assert.deepEqual(printed, [`invalid report: ${errors.join("; ")}`]);
+  assert.equal(requests, 0);
+});
+
+test("a report that names the checkout or the home folder files nothing", async (t) => {
+  const evidence = ["/srv/work/shop/app.py", "/srv/dev/notes"].map((path) => ({
+    cites: "review run 1",
+    happened: `it read ${path}`,
+  }));
+  const { end, requests } = await post(t, { report: reporting("Paths.", { ...LINT, evidence }) });
+  const errors = [0, 1].map(
+    (index) => `proposals[0].evidence[${index}].happened: contains a local/absolute path`,
+  );
+  assert.equal(end.outputs.detail, `invalid report: ${errors.join("; ")}`);
   assert.equal(requests, 0);
 });
 
