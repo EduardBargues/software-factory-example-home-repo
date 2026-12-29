@@ -9,7 +9,7 @@ import {
   text,
   zodErrors,
 } from "../../report-core.ts";
-import { EFFORT_SIZES, FACTORY_ASPECTS, IMPACT_LEVELS } from "../../retro-report.ts";
+import { EFFORT_SIZES, FACTORY_ASPECTS, IMPACT_LEVELS } from "./proposals.ts";
 
 export type RetroCheckRequest = { output: string; repo: string };
 
@@ -29,7 +29,7 @@ const RETRO_LAYERS = [
   "tooling",
 ] as const;
 
-export const REPO_RE = new RegExp(`^${OWNER_REPO}$`);
+const REPO_RE = new RegExp(`^${OWNER_REPO}$`);
 
 const proposalShape = z.strictObject({
   title: text(120, "The proposal as a ticket title."),

@@ -7,8 +7,8 @@ import {
   renderEvidence,
   renderProposalBody,
   splitByWorth,
-} from "../../retro-report.ts";
-import type { GoalSize } from "../../retro-report.ts";
+} from "./proposals.ts";
+import type { GoalSize } from "./proposals.ts";
 import type { RetroProposal } from "./report.ts";
 import type { StagedRetroCycle } from "./stage.ts";
 

@@ -114,8 +114,8 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   **renders the comment itself** from one fixed template (Request → Where → Blast radius → Door →
   Size → Readiness → Risks → one `VERDICT:` line). An **invalid report
   posts nothing and applies no label** (fail closed); the errors are logged — retry with `explore <n> --post` or by restarting the loop.
-- Every runner but retro calls `gh` through `gh.ts`; retro reaches GitHub through `adapters/github/`. Both make
-  a bounded retry (2s/5s/10s) on transient network
+- The explore, implement and review runners call `gh` through `gh.ts`; retro and the poller reach GitHub through
+  `adapters/github/`. Both make a bounded retry (2s/5s/10s) on transient network
   failures. Creates (`issue comment`, `pr comment`, `pr create`) retry **only** when the request
   never reached GitHub (DNS/connect/TLS handshake), so a retry can never post twice.
 - **`implement`** → `run-implement.ts`. Builds a ticket in **write mode** and opens a **draft PR**,
@@ -277,6 +277,7 @@ use-cases/
   ├ retro.ts                the use case: chains the steps
   ├ request.ts              reads a developer's arguments
   ├ local-setup.ts          a local run's settings and Claude credential
+  ├ proposals.ts            how proposals and missing runs read
   ├ stage.ts, file.ts       the steps, one file each
   ├ runs.ts                 which runs belong to the cycle, and which are missing
   ├ cycle-files.ts          how the staged PR, ticket and list of runs read
@@ -393,7 +394,7 @@ the run before Claude starts.
   (`retro-report-cli.ts stage` in the cloud) and file through `fileRetroReport`, both in `interface.ts`. Locally
   `runRetro` chains the whole retro and `run-retro.ts` only wires it to the real GitHub, sandbox and terminal. It is
   a dry run unless `--post`; the cloud always files. Bad arguments or settings, no Claude credential or two of them
-  are refused before GitHub is contacted, with exit code 2. A crash, 10 silent minutes and the turn limit all end as
+  are refused before GitHub is contacted. Every refusal, a cycle that can't be retroed included, exits with 2. A crash, 10 silent minutes and the turn limit all end as
   one failure that files nothing, isn't retried and is explained in the run summary. A run that files stops before the agent when an open retro ticket
   already names the PR: close that ticket to file another. The cloud has no `.sandcastle/logs/`, so the cycle's local
   runs show as missing there.

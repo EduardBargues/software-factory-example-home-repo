@@ -5,10 +5,10 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { join } from "node:path";
 import { runRetro } from "../../interface.ts";
 import type {
+  AcceptedRetroRequest,
   RetroAgentAnswer,
   RetroAgentRequest,
   RetroProposal,
-  RetroRequest,
   RetroRun,
 } from "../../interface.ts";
 import type { FakeGithub } from "../fakes/github.ts";
@@ -43,7 +43,7 @@ export const SESSION = `${JSON.stringify({
 })}\n`;
 
 type Setup = {
-  request?: Exclude<RetroRequest, { kind: "refused" }>;
+  request?: AcceptedRetroRequest;
   shell?: Record<string, string>;
   settingsFile?: string;
   isGithubTokenInFile?: boolean;
@@ -112,7 +112,7 @@ export async function retro(
   if (settingsFile !== undefined) writeFileSync(settings, settingsFile);
   if (isGithubTokenInFile) {
     writeFileSync(settings, `GH_TOKEN=${process.env.GH_TOKEN}\n`);
-    delete process.env.GH_TOKEN;
+    process.env.GH_TOKEN = "";
   }
   if (isSettingsFileUnreadable) mkdirSync(settings);
   const session = join(root, "session.jsonl");

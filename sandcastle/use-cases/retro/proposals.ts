@@ -1,5 +1,6 @@
-import { codeList, inline } from "./report-core.ts";
-import type { RetroProposal, StagedRetroCycle } from "./interface.ts";
+import { codeList, inline } from "../../report-core.ts";
+import type { RetroProposal } from "./report.ts";
+import type { StagedRetroCycle } from "./stage.ts";
 
 export const IMPACT_LEVELS = ["low", "medium", "high"] as const;
 export const EFFORT_SIZES = ["S", "M", "L"] as const;

@@ -27,6 +27,8 @@ for (const [args, reason] of [
   [["9", "--repo", ""], "--repo needs an owner/name"],
   [["9", "--repo", "shop"], "--repo needs an owner/name, not shop"],
   [["9", "--repo", "--post"], "--repo needs an owner/name, not --post"],
+  [["9", "--repo", "acme/.."], "--repo needs an owner/name, not acme/.."],
+  [["9", "--repo", "./shop"], "--repo needs an owner/name, not ./shop"],
   [["9", "--repo", "acme/shop/pull"], "--repo needs an owner/name, not acme/shop/pull"],
   [
     ["9", "--repo", "acme/shop", "--repo", "acme/docs"],

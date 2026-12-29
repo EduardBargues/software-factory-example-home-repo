@@ -18,6 +18,7 @@ const NO_CREDENTIAL = [
 ].join("\n");
 
 const SETTINGS = [
+  "GH_TOKEN",
   "CLAUDE_CODE_OAUTH_TOKEN",
   "ANTHROPIC_API_KEY",
   "SANDCASTLE_RETRO_MODEL",

@@ -1,9 +1,10 @@
-import { z } from "zod";
+import { claudeResultIn } from "../../adapters/claude.ts";
+import type { ClaudeResult } from "../../adapters/claude.ts";
 import { originRepoOf } from "../../adapters/git.ts";
 import type { ClaudeSettings } from "../../claude-settings/interface.ts";
 import { messageOf } from "../../errors.ts";
 import { plainLine } from "../../report-core.ts";
-import { describeMissing, renderRetroReport } from "../../retro-report.ts";
+import { describeMissing, renderRetroReport } from "./proposals.ts";
 import { recordRun } from "../../run-summary.ts";
 import type { RunRecorder } from "../../run-summary.ts";
 import { fileRetroReport } from "./file.ts";
@@ -50,41 +51,24 @@ type ReadyRun = {
 
 type AgentAnswer = ({ kind: "answered" } & RetroAgentAnswer) | { kind: "failed"; reason: string };
 
-const claudeResult = z.union([
-  z
-    .object({ type: z.literal("result"), errors: z.array(z.string()).min(1) })
-    .transform(({ errors }) => ({ kind: "failed" as const, reason: errors.join("; ") })),
-  z
-    .object({ type: z.literal("result"), is_error: z.boolean(), result: z.string() })
-    .transform(({ is_error, result }) =>
-      is_error
-        ? { kind: "failed" as const, reason: result }
-        : { kind: "answered" as const, output: result, sessionFile: null },
-    ),
-]);
-
-function resultIn(line: string): AgentAnswer | undefined {
-  try {
-    return claudeResult.safeParse(JSON.parse(line)).data;
-  } catch {
-    return undefined;
-  }
-}
-
 async function ask(
   claude: RetroRunDependencies["claude"],
   request: Omit<RetroAgentRequest, "onOutputLine">,
 ): Promise<AgentAnswer> {
-  let result: AgentAnswer | undefined;
+  let result: ClaudeResult | undefined;
   const onOutputLine = (line: string): void => {
-    result = resultIn(line) ?? result;
+    result = claudeResultIn(line) ?? result;
   };
+  const failed = (reason: string): AgentAnswer => ({
+    kind: "failed",
+    reason: `the agent failed: ${plainLine(reason)}`,
+  });
   try {
-    return { kind: "answered", ...(await claude({ ...request, onOutputLine })) };
+    const answer = await claude({ ...request, onOutputLine });
+    return result?.kind === "failed" ? failed(result.reason) : { kind: "answered", ...answer };
   } catch (error) {
-    if (result?.kind === "answered") return result;
-    const reason = plainLine(result?.reason ?? messageOf(error));
-    return { kind: "failed", reason: `the agent failed: ${reason}` };
+    if (result?.kind === "answered") return { ...result, sessionFile: null };
+    return failed(result?.reason ?? messageOf(error));
   }
 }
 
@@ -180,13 +164,13 @@ export async function runRetro(
     if (file) console.error(`[retro] run summary: ${file}`);
   };
   process.once("exit", write);
-  let threw = true;
+  let codeIfUnexplained = 1;
   try {
     const run = await retroOver({ request, repo, settings, credential }, record, dependencies);
-    threw = false;
+    codeIfUnexplained = 0;
     return run;
   } finally {
     process.off("exit", write);
-    write(threw ? 1 : 0);
+    write(codeIfUnexplained);
   }
 }

@@ -1,8 +1,8 @@
-import { REPO_RE } from "./report.ts";
-
 export type RetroRequest =
   | { kind: "dry-run" | "post"; pr: number; repo: string | null }
   | { kind: "refused"; reason: string };
+
+const REPO = /^[\w-]+\/(?!\.{1,2}$)[\w.-]+$/;
 
 const isPrNumber = (digits: string): boolean =>
   !digits.startsWith("0") && Number.isSafeInteger(Number(digits));
@@ -19,7 +19,7 @@ export function readRetroRequest(args: readonly string[]): RetroRequest {
     else if (arg === "--repo") {
       const repo = left.next().value;
       if (!repo) return refused("--repo needs an owner/name");
-      if (!REPO_RE.test(repo)) return refused(`--repo needs an owner/name, not ${repo}`);
+      if (!REPO.test(repo)) return refused(`--repo needs an owner/name, not ${repo}`);
       repos.push(repo);
     } else if (!/^\d+$/.test(arg)) return refused(`unknown argument: ${arg}`);
     else if (!isPrNumber(arg)) return refused(`${arg} is not a PR number`);

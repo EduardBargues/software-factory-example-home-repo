@@ -118,6 +118,7 @@ test("a post prints the report and files it", async (t) => {
     recurred: [],
   });
   assert.equal(printed.length, 1);
+  assert.ok(printed[0]?.includes(`One catch.\n\n## Worth building\n\n### ${LINT.title}\n`));
   assert.deepEqual(
     github.issues.map(({ title }) => title),
     ['Retro: #7 "Poll skips closed issues"', "Lint bans bare except"],
@@ -128,6 +129,15 @@ test("a post prints the report and files it", async (t) => {
     detail: `filed ${RETRO_TICKET.url} with 1 sub-issues, 0 seen before`,
     posted: true,
   });
+});
+
+test("a dry run goes ahead when the PR already has an open retro ticket", async (t) => {
+  const { run } = await retro(t, {
+    change: (cycle) => {
+      cycle.issues = [retroTicketOf(9)];
+    },
+  });
+  assert.deepEqual(run, { kind: "printed" });
 });
 
 test("the agent runs on the staged cycle with retro's settings and the report schema", async (t) => {
@@ -226,7 +236,8 @@ test("a GitHub token in the settings file is the one GitHub gets", async (t) => 
 
 test("a settings file that can't be read is refused", async (t) => {
   const { run, requests } = await retro(t, { isSettingsFileUnreadable: true });
-  assert.equal(run.kind, "refused");
+  assert.ok(run.kind === "refused", JSON.stringify(run));
+  assert.match(run.reason, /should be a valid string|illegal operation on a directory/);
   assert.equal(requests, 0);
 });
 
@@ -312,7 +323,9 @@ for (const [how, lines, error, reason] of [
   ],
   [
     "reports several errors",
-    ['{"type":"result","subtype":"error_during_execution","errors":["overloaded","gave up"]}'],
+    [
+      '{"type":"result","subtype":"error_during_execution","is_error":true,"errors":["overloaded","gave up"]}',
+    ],
     EXITED,
     "overloaded; gave up",
   ],
@@ -403,12 +416,26 @@ test("a finished report is kept when the sandbox then fails to save the session"
   });
   assert.deepEqual(run, { kind: "printed" });
   assert.equal(printed.length, 1);
+  assert.ok(printed[0]?.includes("Nothing.\n\n## Worth building\nNone worth building."));
   assert.partialDeepStrictEqual(summary, { outcome: "report", detail: "0 proposals" });
   assert.equal(transcript, undefined);
 });
 
+test("an agent that stops with an error is a failure even when the sandbox carries on", async (t) => {
+  const { run } = await retro(t, {
+    agentAnswers: (_session, say) => {
+      say(
+        '{"type":"result","subtype":"error_max_turns","is_error":true,"errors":["Reached maximum number of turns (80)"]}',
+      );
+      return { output: "", sessionFile: null };
+    },
+  });
+  const reason = "the agent failed: Reached maximum number of turns (80)";
+  assert.deepEqual(run, { kind: "failed", reason });
+});
+
 test("a filing that stops part-way fails the run, and its summary says it posted", async (t) => {
-  const { run, summary } = await retro(t, {
+  const { run, printed, summary } = await retro(t, {
     request: POST,
     githubFails: (github) => {
       github.failures = [null, null, "refused"];
@@ -418,11 +445,12 @@ test("a filing that stops part-way fails the run, and its summary says it posted
     `filing stopped part-way through ${RETRO_TICKET.url}: can't file "Lint bans bare except": ` +
     `403 Resource not accessible by personal access token; already posted: ${RETRO_TICKET.url}`;
   assert.deepEqual(run, { kind: "failed", reason });
+  assert.equal(printed.length, 1);
   assert.partialDeepStrictEqual(summary, { outcome: "failure", detail: reason, posted: true });
 });
 
 test("a filing that never starts fails the run, and its summary says nothing was posted", async (t) => {
-  const { run, summary } = await retro(t, {
+  const { run, printed, summary } = await retro(t, {
     request: POST,
     githubFails: (github) => {
       github.failures = [null, "refused"];
@@ -430,6 +458,7 @@ test("a filing that never starts fails the run, and its summary says nothing was
   });
   const reason = "filing failed: 403 Resource not accessible by personal access token";
   assert.deepEqual(run, { kind: "failed", reason });
+  assert.equal(printed.length, 1);
   assert.partialDeepStrictEqual(summary, { outcome: "failure", detail: reason, posted: false });
 });
 
