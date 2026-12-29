@@ -127,7 +127,7 @@ export function prepare(
   const stagedFilesFolder = join(root, ".factory", "retro");
   const localRunsFolder = join(root, ".sandcastle", "logs");
   if (localRuns) write(localRunsFolder, localRuns);
-  return { github, gh, root, stagedFilesFolder, localRunsFolder };
+  return { github, root, stagedFilesFolder, localRunsFolder };
 }
 
 export async function stage(

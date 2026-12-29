@@ -1,6 +1,5 @@
 import { z } from "zod";
-import { GithubError } from "../../adapters/github/client.ts";
-import { repoOfCheckout } from "../../adapters/github/repos.ts";
+import { originRepoOf } from "../../adapters/git.ts";
 import type { ClaudeSettings } from "../../claude-settings/interface.ts";
 import { messageOf } from "../../errors.ts";
 import { plainLine } from "../../report-core.ts";
@@ -161,12 +160,11 @@ export async function runRetro(
   const setup = readLocalSetup(dependencies.settingsFile);
   if (setup.kind === "refused") return setup;
   const { settings, credential } = setup;
-  let repo: string;
-  try {
-    repo = request.repo ?? (await repoOfCheckout(dependencies.checkout));
-  } catch (error) {
-    if (!(error instanceof GithubError)) throw error;
-    return { kind: "failed", reason: `can't read the checkout's repo: ${error.failure.reason}` };
+  const { checkout } = dependencies;
+  const repo = request.repo ?? (await originRepoOf(checkout));
+  if (!repo) {
+    const reason = `the origin of ${checkout} is not a GitHub repo: name the PR's repo with --repo owner/name`;
+    return { kind: "refused", reason };
   }
 
   const record = recordRun({

@@ -8,6 +8,9 @@ type FakePull = {
   closedAt: string | null;
   merged: boolean;
   body?: string;
+  title?: string;
+  draft?: boolean;
+  labels?: string[];
 };
 
 type FakeArtifact = { id: number; name: string; runId: number; expired: boolean };
@@ -55,6 +58,18 @@ const error = (status: number, message: string): Response => Response.json({ mes
 
 const shaOf = (text: string): string => `sha-of-${Buffer.from(text).toString("base64url")}`;
 
+const pullAnswer = (pull: FakePull): object => ({
+  number: pull.number,
+  title: pull.title ?? "",
+  body: pull.body ?? null,
+  state: pull.state,
+  draft: pull.draft ?? false,
+  labels: (pull.labels ?? []).map((name) => ({ name })),
+  closed_at: pull.closedAt,
+  merged_at: pull.merged ? pull.closedAt : null,
+  head: { ref: pull.branch },
+});
+
 export function repoAnswers(repo: FakeRepo): typeof answer {
   const trees: Files[] = [];
   const commits: Files[] = [];
@@ -63,16 +78,14 @@ export function repoAnswers(repo: FakeRepo): typeof answer {
     const query = new URL(url).searchParams;
     switch (`${method} ${kind}`) {
       case "GET pulls": {
+        if (!rest) {
+          const listed = repo.pulls.filter(({ state }) => state === (query.get("state") ?? "open"));
+          const { shown, headers } = pageOf(listed, url);
+          return Response.json(shown.map(pullAnswer), { headers });
+        }
         const pull = repo.pulls.find(({ number }) => number === Number(rest));
         if (!pull) return error(404, "Not Found");
-        return Response.json({
-          number: pull.number,
-          body: pull.body ?? null,
-          state: pull.state,
-          closed_at: pull.closedAt,
-          merged_at: pull.merged ? pull.closedAt : null,
-          head: { ref: pull.branch },
-        });
+        return Response.json(pullAnswer(pull));
       }
       case "GET actions/artifacts": {
         const { shown, headers } = pageOf(repo.artifacts, url);

@@ -1,5 +1,6 @@
 import type { TestContext } from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { runRetro } from "../../interface.ts";
@@ -48,7 +49,6 @@ type Setup = {
   isGithubTokenInFile?: boolean;
   isSettingsFileUnreadable?: boolean;
   isClone?: boolean;
-  repoLookupFails?: string;
   change?: (cycle: Cycle) => void;
   githubFails?: (github: FakeGithub) => void;
   agentAnswers?: (session: string, say: (line: string) => void) => RetroAgentAnswer;
@@ -57,6 +57,7 @@ type Setup = {
 type Asked = Omit<RetroAgentRequest, "onOutputLine">;
 
 type Ran = {
+  root: string;
   run: RetroRun;
   github: FakeGithub;
   requests: number;
@@ -85,7 +86,6 @@ export async function retro(
     isGithubTokenInFile = false,
     isSettingsFileUnreadable = false,
     isClone = false,
-    repoLookupFails,
     change = () => {},
     githubFails = () => {},
     agentAnswers = (sessionFile) => ({ output: reporting("One catch.", LINT), sessionFile }),
@@ -93,15 +93,18 @@ export async function retro(
 ): Promise<Ran> {
   const cycle = newStagedCycle();
   change(cycle);
-  const { github, gh, root, stagedFilesFolder, localRunsFolder } = prepare(t, cycle, [
+  const { github, root, stagedFilesFolder, localRunsFolder } = prepare(t, cycle, [
     "GET issues",
     "POST issues",
     "PATCH issue",
     "POST issue/comments",
     "POST issue/sub_issues",
   ]);
-  if (isClone) gh.cloneInto(root);
-  if (repoLookupFails) gh.failNext(repoLookupFails);
+  if (isClone) {
+    const git = (...args: string[]) => execFileSync("git", ["-C", root, ...args]);
+    git("init", "-q");
+    git("remote", "add", "origin", "https://github.com/acme/shop.git");
+  }
   for (const name of LOCAL_SETTINGS) delete process.env[name];
   Object.assign(process.env, shell);
   mkdirSync(join(root, ".sandcastle"), { recursive: true });
@@ -150,6 +153,7 @@ export async function retro(
   const summary = read(".json");
   return {
     run,
+    root,
     github,
     requests,
     asked,

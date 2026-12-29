@@ -153,15 +153,6 @@ test("a request without a repo is about the checkout's own", async (t) => {
   assert.equal(summary?.repo, "acme/shop");
 });
 
-test("the checkout's repo is read again after a network failure", async (t) => {
-  const { run } = await retro(t, {
-    request: { ...DRY_RUN, repo: null },
-    isClone: true,
-    repoLookupFails: "error connecting to api.github.com",
-  });
-  assert.deepEqual(run, { kind: "printed" });
-});
-
 test("a run is named after its own PR", async (t) => {
   const { asked, summary } = await retro(t, {
     request: { ...DRY_RUN, pr: 12 },
@@ -173,15 +164,13 @@ test("a run is named after its own PR", async (t) => {
   assert.deepEqual(summary?.target, { kind: "pr", number: 12 });
 });
 
-test("a request without a repo fails when the checkout has none", async (t) => {
-  const { run, requests, summary } = await retro(t, { request: { ...DRY_RUN, repo: null } });
-  assert.deepEqual(run, {
-    kind: "failed",
-    reason:
-      "can't read the checkout's repo: failed to run git: fatal: not a git repository (or any of the parent directories): .git",
+test("a request without a repo is refused when the checkout has no GitHub origin", async (t) => {
+  const { run, root, requests, summary } = await retro(t, {
+    request: { ...DRY_RUN, repo: null },
   });
-  assert.equal(requests, 0);
-  assert.equal(summary, undefined);
+  const reason = `the origin of ${root} is not a GitHub repo: name the PR's repo with --repo owner/name`;
+  assert.deepEqual(run, { kind: "refused", reason });
+  assert.deepEqual([requests, summary], [0, undefined]);
 });
 
 test("settings in the file count", async (t) => {
@@ -239,11 +228,6 @@ test("a settings file that can't be read is refused", async (t) => {
   const { run, requests } = await retro(t, { isSettingsFileUnreadable: true });
   assert.equal(run.kind, "refused");
   assert.equal(requests, 0);
-});
-
-test("a refused setup never asks gh for the checkout's repo", async (t) => {
-  const { run } = await retro(t, { request: { ...DRY_RUN, repo: null }, shell: {} });
-  assert.equal(run.kind, "refused");
 });
 
 for (const limit of ["0", "-1", "2.5", "lots"]) {

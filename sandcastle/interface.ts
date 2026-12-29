@@ -8,6 +8,14 @@ export type {
   ExploreRefusal,
   TicketRef,
 } from "./use-cases/explore/explore.ts";
+export { runPoller } from "./use-cases/poll/poll.ts";
+export type {
+  PolledTask,
+  PollerDependencies,
+  PollerEnd,
+  RunPoller,
+  TaskStart,
+} from "./use-cases/poll/poll.ts";
 export { fileRetroReport } from "./use-cases/retro/file.ts";
 export type {
   FiledRetroIssue,
@@ -41,6 +49,26 @@ export type {
   StagedRetroCycle,
 } from "./use-cases/retro/stage.ts";
 export type { RetroFilingRequest } from "./use-cases/retro/tickets.ts";
+export { keepRun } from "./use-cases/run-retention/keep.ts";
+export type {
+  CloudRunEnd,
+  KeepRun,
+  RunOutcome,
+  RunRetention,
+  RunRetentionDependencies,
+  RunRetentionFailure,
+  RunRetentionRefusal,
+} from "./use-cases/run-retention/keep.ts";
+export type { SecretKind } from "./use-cases/run-retention/redaction.ts";
+export { renderSweepPrBody } from "./use-cases/sweep-report/render.ts";
+export type {
+  RenderSweepPrBody,
+  SweepDependencies,
+  SweepRefusal,
+  SweepRendering,
+  SweepRequest,
+} from "./use-cases/sweep-report/render.ts";
+export { sweepJsonSchema } from "./use-cases/sweep-report/report.ts";
 export { checkTestGaps } from "./use-cases/test-gaps/check.ts";
 export type {
   CheckTestGaps,
