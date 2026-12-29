@@ -22,14 +22,25 @@ test("a PR is prepared with its own changes, base, body and ticket", async (t) =
   );
 });
 
-test("every ticket the PR closes is given, each from its own repo", async (t) => {
+test("a ticket in another repo is named without its text", async (t) => {
   const other = { repo: "acme/docs", number: 3, title: "Explain polling", body: "Say how." };
   const shop = aShopWithAPr(t, { closes: [TICKET, other] });
   await prepared(shop);
   assert.equal(
     shop.staged("spec.md"),
     "# Spec — issue acme/shop#7\n\n## Poll each repo once\n\nOnce.\n\n" +
-      "# Spec — issue acme/docs#3\n\n## Explain polling\n\nSay how.\n",
+      "# Spec — issue acme/docs#3\n\n_In another repo, so its text is left out: it may be private._\n",
+  );
+});
+
+test("every ticket the PR closes in its own repo is given", async (t) => {
+  const second = { repo: "Acme/Shop", number: 8, title: "Log each poll", body: "One line." };
+  const shop = aShopWithAPr(t, { closes: [TICKET, second] });
+  await prepared(shop);
+  assert.equal(
+    shop.staged("spec.md"),
+    "# Spec — issue acme/shop#7\n\n## Poll each repo once\n\nOnce.\n\n" +
+      "# Spec — issue Acme/Shop#8\n\n## Log each poll\n\nOne line.\n",
   );
 });
 

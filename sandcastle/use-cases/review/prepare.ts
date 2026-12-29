@@ -27,19 +27,22 @@ const NO_TICKET =
 
 const refused = (reason: string): ReviewStop => ({ result: "refused", reason });
 
-const specOf = (tickets: ClosedTicket[]): string =>
+const sameRepo = (one: string, other: string): boolean => one.toLowerCase() === other.toLowerCase();
+
+const specOf = (tickets: ClosedTicket[], prRepo: string): string =>
   tickets.length === 0
     ? NO_TICKET
     : tickets
-        .map(
-          ({ repo, number, title, body }) =>
-            `# Spec — issue ${repo}#${number}\n\n## ${title}\n\n${body}\n`,
+        .map(({ repo, number, title, body }) =>
+          sameRepo(repo, prRepo)
+            ? `# Spec — issue ${repo}#${number}\n\n## ${title}\n\n${body}\n`
+            : `# Spec — issue ${repo}#${number}\n\n_In another repo, so its text is left out: it may be private._\n`,
         )
         .join("\n");
 
 function refusalOf({ repo, number }: ReviewedPr, pull: Pull): ReviewStop | undefined {
   if (!pull.open) return refused(`PR #${number} is ${pull.merged ? "merged" : "closed"}`);
-  if (pull.headRepo?.toLowerCase() !== repo.toLowerCase()) {
+  if (!sameRepo(pull.headRepo ?? "", repo)) {
     return refused(`PR #${number} comes from a fork, so its fixes couldn't be pushed`);
   }
   return undefined;
@@ -72,7 +75,7 @@ export async function stageReview(
       "diff.patch": await changesBetween(checkout, base, head),
       "base.sha": `${base}\n`,
       "pr-body.md": pull.body,
-      "spec.md": specOf(tickets),
+      "spec.md": specOf(tickets, pr.repo),
     };
     const folder = join(checkout, ".factory");
     mkdirSync(folder, { recursive: true });
