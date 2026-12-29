@@ -1,5 +1,5 @@
 name: ticket-index
-description: Stage the repo's other tickets (open, and closed in the last 90 days) as data in .factory/tickets.md, for explore's duplicate search (sandcastle/ticket-index.ts).
+description: Stage the repo's other tickets (open, and closed in the last 90 days) as data in .factory/tickets.md, for explore's duplicate search (sandcastle/cloud.ts explore stage).
 
 inputs:
   issue-number:
@@ -28,8 +28,4 @@ runs:
         ISSUE_NUMBER: ${{ inputs.issue-number }}
       run: |
         set -euo pipefail
-        read -r fields limit < <(node "$ENGINE_DIR/ticket-index-cli.ts" fields)
-        list="$(mktemp)"
-        gh issue list --repo "$GITHUB_REPOSITORY" --state all --limit "$limit" --json "$fields" > "$list"
-        mkdir -p .factory
-        node "$ENGINE_DIR/ticket-index-cli.ts" render "$ISSUE_NUMBER" "$list" .factory/tickets.md
+        node "$ENGINE_DIR/cloud.ts" explore stage "$ISSUE_NUMBER" "$GITHUB_REPOSITORY"

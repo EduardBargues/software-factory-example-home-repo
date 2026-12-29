@@ -1,12 +1,10 @@
 {
   "files": [
     "credential.test.ts",
-    "explore-report.test.ts",
     "gh.test.ts",
     "node-version.test.ts",
     "protected-paths.test.ts",
     "run-summary.test.ts",
-    "sandbox-provisioning.test.ts",
-    "ticket-index.test.ts"
+    "sandbox-provisioning.test.ts"
   ]
 }

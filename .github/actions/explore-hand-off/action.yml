@@ -1,0 +1,42 @@
+name: explore-hand-off
+description: Hand an easy-call to implement (sandcastle/cloud.ts explore hand-off). Applies `agent:implement`, unless the report names a protected path, and comments the next step. Run it after explore-report has posted the same report.
+
+inputs:
+  report:
+    description: The agent's explore report as JSON.
+    required: true
+  issue-number:
+    description: The explored ticket.
+    required: true
+  token:
+    description: The token that labels the ticket. It has to be one whose labels start workflows, so not `github.token`.
+    required: true
+
+outputs:
+  detail:
+    description: Why the hand-off stopped and what was already done. Empty when it worked.
+    value: ${{ steps.hand-off.outputs.detail }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install the report engine
+      shell: bash
+      env:
+        ENGINE_DIR: ${{ github.action_path }}/../../../sandcastle
+      run: |
+        set -euo pipefail
+        [ -d "$ENGINE_DIR/node_modules/zod" ] || npm ci --prefix "$ENGINE_DIR" --omit=dev --ignore-scripts --no-audit --no-fund
+
+    - id: hand-off
+      shell: bash
+      env:
+        ENGINE_DIR: ${{ github.action_path }}/../../../sandcastle
+        GH_TOKEN: ${{ inputs.token }}
+        ISSUE_NUMBER: ${{ inputs.issue-number }}
+        REPORT: ${{ inputs.report }}
+      run: |
+        set -euo pipefail
+        report="$(mktemp)"
+        printf '%s' "$REPORT" > "$report"
+        node "$ENGINE_DIR/cloud.ts" explore hand-off "$ISSUE_NUMBER" "$GITHUB_REPOSITORY" "$report" >> "$GITHUB_OUTPUT"

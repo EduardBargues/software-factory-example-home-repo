@@ -1,26 +1,52 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { readRetroStep, runRetroStep } from "./interface.ts";
+import { readExploreStep, readRetroStep, runExploreStep, runRetroStep } from "./interface.ts";
 
-const [task, ...args] = process.argv.slice(2);
-if (task !== "retro") {
-  console.error(`usage: cloud.ts retro <step> [args]\nunknown task: ${task ?? "none given"}`);
-  process.exit(2);
-}
+type StepEnd = { result: "done" | "failed"; outputs: Record<string, string | boolean> };
 
-const step = readRetroStep(args);
-if (step.kind === "refused") {
-  console.error(step.reason);
-  process.exit(2);
-}
-
-const { result, outputs } = await runRetroStep(step, {
+const SHARED = {
   github: fetch,
   print: console.error,
   checkout: process.cwd(),
   home: homedir(),
-  stagedFilesFolder: join(".factory", "retro"),
-  localRunsFolder: join(".sandcastle", "logs"),
-});
+};
+
+function refuse(reason: string): never {
+  console.error(reason);
+  process.exit(2);
+}
+
+async function explore(args: string[]): Promise<StepEnd> {
+  const step = readExploreStep(args);
+  if (step.kind === "refused") return refuse(step.reason);
+  return runExploreStep(step, {
+    ...SHARED,
+    now: () => new Date(),
+    stagedFilesFolder: ".factory",
+  });
+}
+
+async function retro(args: string[]): Promise<StepEnd> {
+  const step = readRetroStep(args);
+  if (step.kind === "refused") return refuse(step.reason);
+  return runRetroStep(step, {
+    ...SHARED,
+    stagedFilesFolder: join(".factory", "retro"),
+    localRunsFolder: join(".sandcastle", "logs"),
+  });
+}
+
+const TASKS = new Map([
+  ["explore", explore],
+  ["retro", retro],
+]);
+
+const [task = "", ...args] = process.argv.slice(2);
+const run =
+  TASKS.get(task) ??
+  refuse(
+    `usage: cloud.ts <${[...TASKS.keys()].join("|")}> <step> [args]\nunknown task: ${task || "none given"}`,
+  );
+const { result, outputs } = await run(args);
 for (const [name, value] of Object.entries(outputs)) process.stdout.write(`${name}=${value}\n`);
 if (result === "failed") process.exitCode = 1;

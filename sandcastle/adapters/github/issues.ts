@@ -35,6 +35,7 @@ export type Issue = {
   body: string;
   open: boolean;
   labels: string[];
+  isPullRequest: boolean;
   createdAt: string;
 };
 
@@ -43,7 +44,7 @@ export type ListedIssue = {
   title: string;
   state: "OPEN" | "CLOSED";
   closedAt: string | null;
-  body: string | null;
+  body: string;
 };
 
 async function listIssues(
@@ -135,8 +136,10 @@ export async function readIssue(
   issue: IssueRef,
   fetch: typeof globalThis.fetch,
 ): Promise<Issue | undefined> {
-  const { rest } = octokitThrowingGithubErrors(fetch);
-  const found = await rest.issues.get(at(issue)).catch(undefinedWhenNotFound);
+  const { rest } = octokitReading(fetch);
+  const found = await readUntilAnswered(() => rest.issues.get(at(issue))).catch(
+    undefinedWhenNotFound,
+  );
   if (!found) return undefined;
   const { title, body, state, labels, created_at: createdAt } = found.data;
   return {
@@ -144,6 +147,7 @@ export async function readIssue(
     body: body ?? "",
     open: state === "open",
     labels: labels.map(nameOf),
+    isPullRequest: found.data.pull_request !== undefined,
     createdAt,
   };
 }
@@ -184,16 +188,16 @@ export async function issuesOf(
   { closedSince }: { closedSince: Date },
   fetch: typeof globalThis.fetch,
 ): Promise<ListedIssue[]> {
-  const octokit = octokitThrowingGithubErrors(fetch);
+  const octokit = octokitReading(fetch);
   const listed = async (query: { state: "open" | "closed"; since?: string }) => {
-    const issues = await listIssues(octokit, repo, query);
+    const issues = await readUntilAnswered(() => listIssues(octokit, repo, query));
     return issues.map(
       (issue): ListedIssue => ({
         number: issue.number,
         title: issue.title,
         state: query.state === "open" ? "OPEN" : "CLOSED",
         closedAt: issue.closed_at,
-        body: issue.body ?? null,
+        body: issue.body ?? "",
       }),
     );
   };
