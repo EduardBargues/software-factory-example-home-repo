@@ -141,6 +141,7 @@ test("the cycle that the stage step keeps is the one the post step files", async
   const staged = await run({ kind: "stage", pr: 9, repo: "acme/shop", cycleFile });
   assert.deepEqual(staged.end, { result: "done", outputs: { "origin-file": cycleFile } });
   assert.ok(filesIn(stagedFilesFolder)?.["pr.md"]?.includes("Skip closed issues"));
+  assert.deepEqual(staged.printed, []);
   assert.deepEqual(github.writes, []);
 
   writeFileSync(reportFile, REPORT);
@@ -224,6 +225,11 @@ for (const [name, cycle, reason] of [
     /^the cycle file is malformed: repo: must be owner\/name$/,
   ],
   [
+    "names half a ticket",
+    { ...CYCLE, ticket: { ...CYCLE.ticket, number: 7.5 } },
+    /^the cycle file is malformed: ticket\.number: /,
+  ],
+  [
     "names no real PR or missing run",
     {
       ...CYCLE,
@@ -244,6 +250,21 @@ for (const [name, cycle, reason] of [
     assert.equal(requests, 0);
   });
 }
+
+test("every outcome, missing run and diff that a stage step can keep is filed", async (t) => {
+  const closed: StagedRetroCycle = {
+    ...CYCLE,
+    pr: { ...CYCLE.pr, outcome: "closed" },
+    missingRuns: [
+      { task: "explore", reason: "none-kept" },
+      { task: "implement", reason: "expired" },
+      { task: "review", reason: "still-running" },
+    ],
+    prDiff: "too-large",
+  };
+  const { end } = await post(t, { cycle: JSON.stringify(closed) });
+  assert.equal(end.result, "done", JSON.stringify(end));
+});
 
 for (const missing of ["cycle", "report"] as const) {
   test(`nothing is filed when the ${missing} file can't be read`, async (t) => {
