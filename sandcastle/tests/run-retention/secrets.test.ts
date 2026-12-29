@@ -69,11 +69,13 @@ test("part of a private key in the outcome detail means nothing is kept", (t) =>
   assertRefused(run, retention, "unsafe-outcome-detail", "a private key with no end marker");
 });
 
-test("HTML in the outcome detail means nothing is kept", (t) => {
-  const run = finishedExploreRun(t);
-  const retention = run.keep({ outcomeDetail: "<b>easy-call</b>" });
-  assertRefused(run, retention, "unsafe-outcome-detail", "HTML");
-});
+for (const html of ["<b>", "</b>", '<img src="x">', "<!-- x -->"]) {
+  test(`HTML in the outcome detail means nothing is kept: ${html}`, (t) => {
+    const run = finishedExploreRun(t);
+    const retention = run.keep({ outcomeDetail: `easy-call ${html}` });
+    assertRefused(run, retention, "unsafe-outcome-detail", "HTML");
+  });
+}
 
 for (const path of [
   "/home/runner/x.py",

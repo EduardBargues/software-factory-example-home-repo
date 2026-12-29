@@ -19,7 +19,12 @@ test("the tokens and cost claude reports at the end are in the summary", (t) => 
     cache_read_input_tokens: 5,
     cache_creation_input_tokens: 7,
   };
-  run.recordTranscript(answer("m1", 4), result({ input_tokens: 1 }, 0.5), result(final, 0.01));
+  run.recordTranscript(
+    answer("m1", 4),
+    result({ input_tokens: 1 }, 0.5),
+    result(final, 0.01),
+    toolResult("a late event"),
+  );
   assert.equal(run.keep().result, "kept");
   assert.deepEqual(run.keptSummary().tokens, {
     input: 3,
@@ -94,4 +99,44 @@ test("a transcript line cut off mid-way is kept as it is", (t) => {
   run.recordTranscript(toolResult("a file"), '{"type":"assis');
   assert.equal(run.keep().result, "kept");
   assert.equal(run.keptTranscript(), `${toolResult("a file")}\n{"type":"assis`);
+});
+
+test("a run that used and cost nothing says so", (t) => {
+  const run = finishedExploreRun(t);
+  run.recordTranscript(result({ input_tokens: 0, output_tokens: null }, 0));
+  assert.equal(run.keep().result, "kept");
+  assert.deepEqual(run.keptSummary().tokens, {
+    input: 0,
+    output: 0,
+    cache_read: 0,
+    cache_creation: 0,
+  });
+  assert.equal(run.keptSummary().cost_usd, 0);
+});
+
+test("only claude's own messages count as tokens", (t) => {
+  const run = finishedExploreRun(t);
+  const usage = { input_tokens: 100 };
+  run.recordTranscript(
+    JSON.stringify({ type: "user", message: { id: "u1", usage } }),
+    JSON.stringify({ type: "assistant", message: { id: "m0" } }),
+    JSON.stringify({ type: "assistant" }),
+    answer("m1", 4),
+  );
+  assert.equal(run.keep().result, "kept");
+  assert.deepEqual(run.keptSummary().tokens, {
+    input: 3,
+    output: 4,
+    cache_read: 5,
+    cache_creation: 0,
+  });
+});
+
+test("transcript content of an unexpected shape is kept as it is", (t) => {
+  const run = finishedExploreRun(t);
+  const content = ["plain", null, { type: "tool_use", signature: "part of the call" }];
+  const lines = ["null", JSON.stringify({ type: "assistant", message: { content } })];
+  run.recordTranscript(...lines);
+  assert.equal(run.keep().result, "kept");
+  assert.equal(run.keptTranscript(), lines.join("\n"));
 });

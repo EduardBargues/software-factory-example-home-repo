@@ -104,3 +104,24 @@ test("a recorded transcript that is there but can't be read is not kept", (t) =>
   assert.equal(retention.failure.reason, "unreadable-recorded-run");
   assert.deepEqual(readdirSync(run.artifactFolder), []);
 });
+
+test("a repo that is more than owner/name is refused", (t) => {
+  for (const repo of ["https://github.com/acme/shop", "acme/shop issue"]) {
+    const run = finishedExploreRun(t);
+    assertRefused(run, run.keep({ repo }), "invalid-run-end", "repo");
+  }
+});
+
+test("an agent record that is not an object is refused", (t) => {
+  const run = finishedExploreRun(t);
+  run.recordAgentAs("[]");
+  assertRefused(run, run.keep(), "invalid-agent-record", "record: ");
+});
+
+test("a run whose artifact folder is gone is not kept", (t) => {
+  const run = finishedExploreRun(t);
+  rmSync(run.artifactFolder, { recursive: true });
+  const retention = run.keep();
+  assert.ok(retention.result === "failed", JSON.stringify(retention));
+  assert.equal(retention.failure.reason, "unwritable-artifact");
+});
