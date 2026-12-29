@@ -1,7 +1,6 @@
 {
   "files": [
     "credential.test.ts",
-    "gh.test.ts",
     "node-version.test.ts",
     "protected-paths.test.ts",
     "run-summary.test.ts",

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { pageOf } from "./answers.ts";
 
-type FakePull = {
+export type FakePull = {
   number: number;
   branch: string;
   state: "open" | "closed";
@@ -50,6 +50,7 @@ export type FakeRepo = {
   workflowRuns: FakeWorkflowRun[];
   branches: Record<string, Files>;
   onceContentsAreRead?: () => void;
+  afterOpening?: (pull: FakePull) => void;
 };
 
 type Request = { method: string; url: string; sent: any };
@@ -62,6 +63,11 @@ const MAX_SENT_BYTES = 1024 * 1024;
 const error = (status: number, message: string): Response => Response.json({ message }, { status });
 
 const shaOf = (text: string): string => `sha-of-${Buffer.from(text).toString("base64url")}`;
+
+const FIRST_OPENED_PULL = 30;
+
+const headOf = ({ headRepo, branch }: FakePull): string =>
+  `${(headRepo ?? "acme/shop").split("/")[0]}:${branch}`;
 
 const nodeIdOf = ({ number }: FakePull): string => `PR_${number}`;
 
@@ -126,7 +132,10 @@ export function repoAnswers(repo: FakeRepo): typeof answer {
     switch (`${method} ${kind}`) {
       case "GET pulls": {
         if (!rest) {
-          const listed = repo.pulls.filter(({ state }) => state === (query.get("state") ?? "open"));
+          const head = query.get("head");
+          const listed = repo.pulls
+            .filter(({ state }) => state === (query.get("state") ?? "open"))
+            .filter((pull) => head === null || head === headOf(pull));
           const { shown, headers } = pageOf(listed, url);
           return Response.json(
             shown.map((pull) => pullAnswer(pull, repo.renamedTo)),
@@ -136,6 +145,26 @@ export function repoAnswers(repo: FakeRepo): typeof answer {
         const pull = repo.pulls.find(({ number }) => number === Number(rest));
         if (!pull) return error(404, "Not Found");
         return Response.json(pullAnswer(pull, repo.renamedTo));
+      }
+      case "POST pulls": {
+        const { title, body, head, base, draft } = sent;
+        const opened: FakePull = {
+          number: FIRST_OPENED_PULL + repo.pulls.length,
+          branch: head,
+          baseBranch: base,
+          state: "open",
+          closedAt: null,
+          merged: false,
+          title,
+          body,
+          draft,
+        };
+        if (repo.pulls.some((pull) => pull.state === "open" && headOf(pull) === headOf(opened))) {
+          return error(422, "Validation Failed");
+        }
+        repo.pulls.push(opened);
+        repo.afterOpening?.(opened);
+        return Response.json(pullAnswer(opened, repo.renamedTo), { status: 201 });
       }
       case "GET actions/artifacts": {
         const { shown, headers } = pageOf(repo.artifacts, url);

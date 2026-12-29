@@ -143,7 +143,17 @@ export async function pushTo(
   checkoutFolder: string,
   branch: string,
   commit: string,
+  remote = "origin",
 ): Promise<void> {
   const refspec = `${commit}:refs/heads/${branch}`;
-  await gitLoggedIn(checkoutFolder, ["push", "--quiet", "origin", refspec]);
+  await gitLoggedIn(checkoutFolder, ["push", "--quiet", remote, refspec]);
+}
+
+export async function replaceOnOrigin(
+  checkoutFolder: string,
+  branch: string,
+  commit: string,
+): Promise<void> {
+  const refspec = `${commit}:refs/heads/${branch}`;
+  await gitLoggedIn(checkoutFolder, ["push", "--quiet", "--force-with-lease", "origin", refspec]);
 }

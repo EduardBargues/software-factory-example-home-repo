@@ -1,0 +1,70 @@
+name: implement-publish
+description: Implement's steps after its agent (sandcastle/cloud.ts implement). Checks the agent's work in a step without the token (everything committed, no protected path or brake setting changed), then pushes the branch, opens a draft PR or reuses the open one, and hands it to review with `agent:review`.
+
+inputs:
+  base:
+    description: The commit the agent started from. Take it from a step output, which the agent can't change.
+    required: true
+  summary:
+    description: The agent's final message, the PR's body.
+    required: true
+  issue-number:
+    description: The implemented ticket.
+    required: true
+  issue-title:
+    description: The ticket's title, for the PR's title.
+    required: true
+  token:
+    description: The token that pushes the branch, opens the PR and labels it. It has to be one whose labels start workflows, so not `github.token`.
+    required: true
+
+outputs:
+  note:
+    description: One line for the ticket, the PR's link or why there is none. Empty when a step could not report.
+    value: ${{ steps.publish.outputs.note || steps.check.outputs.note }}
+  outcome:
+    description: The run's outcome for keep-run's `outcome` input, pr-opened or failure.
+    value: ${{ steps.publish.outputs.outcome || steps.check.outputs.outcome }}
+  detail:
+    description: The PR's URL, or why the run stopped and what was already done, for keep-run's `detail` input.
+    value: ${{ steps.publish.outputs.detail || steps.check.outputs.detail }}
+  posted:
+    description: Whether anything was pushed (true or false), for keep-run's `posted` input.
+    value: ${{ steps.publish.outputs.posted || steps.check.outputs.posted }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install the engine
+      shell: bash
+      env:
+        ENGINE_DIR: ${{ github.action_path }}/../../../sandcastle
+      run: |
+        set -euo pipefail
+        [ -d "$ENGINE_DIR/node_modules/zod" ] || npm ci --prefix "$ENGINE_DIR" --omit=dev --ignore-scripts --no-audit --no-fund
+
+    - name: Check the agent's work, without the token
+      id: check
+      shell: bash
+      env:
+        ENGINE_DIR: ${{ github.action_path }}/../../../sandcastle
+        BASE: ${{ inputs.base }}
+      run: |
+        set -euo pipefail
+        node "$ENGINE_DIR/cloud.ts" implement check "$BASE" >> "$GITHUB_OUTPUT"
+
+    - name: Push the branch, open the draft PR and start review
+      id: publish
+      shell: bash
+      env:
+        ENGINE_DIR: ${{ github.action_path }}/../../../sandcastle
+        GH_TOKEN: ${{ inputs.token }}
+        HEAD: ${{ steps.check.outputs.head }}
+        ISSUE_NUMBER: ${{ inputs.issue-number }}
+        ISSUE_TITLE: ${{ inputs.issue-title }}
+        SUMMARY: ${{ inputs.summary }}
+      run: |
+        set -euo pipefail
+        summary="$(mktemp)"
+        printf '%s' "$SUMMARY" > "$summary"
+        node "$ENGINE_DIR/cloud.ts" implement publish "$ISSUE_NUMBER" "$GITHUB_REPOSITORY" "$HEAD" "$ISSUE_TITLE" "$summary" >> "$GITHUB_OUTPUT"

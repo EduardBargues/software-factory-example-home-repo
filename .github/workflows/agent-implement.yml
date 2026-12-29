@@ -82,7 +82,6 @@ jobs:
       issues: write
     env:
       PIP_CONFIG_FILE: ${{ github.workspace }}/.config/pip/pip.conf
-      BRANCH: agent/implement/issue-${{ github.event.issue.number }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -90,10 +89,13 @@ jobs:
           persist-credentials: false
 
       - name: Prepare the work branch
+        id: branch
+        env:
+          BRANCH: agent/implement/issue-${{ github.event.issue.number }}
         run: |
           git config user.name "software-factory"
           git config user.email "software-factory@users.noreply.github.com"
-          echo "BASE_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          echo "base=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           git switch -c "$BRANCH"
 
       - uses: EduardBargues/software-factory-example-home-repo/.github/actions/load-shared-skills@v0
@@ -154,103 +156,34 @@ jobs:
           task: implement
           stack: ${{ inputs.stack }}
 
-      - name: Verify a clean, committed result
-        run: |
-          if [ -n "$(git status --porcelain)" ]; then
-            echo "::error::working tree is not clean — the agent left uncommitted changes"
-            git status --short
-            exit 1
-          fi
-          if [ "$(git rev-parse HEAD)" = "$BASE_SHA" ]; then
-            echo "::error::no commits — the agent produced no change"
-            exit 1
-          fi
-
-      - name: Refuse changes to protected paths
-        id: protected
-        uses: EduardBargues/software-factory-example-home-repo/.github/actions/protected-paths@v0
+      - name: Check the work, open a draft PR and start review
+        id: publish
+        uses: EduardBargues/software-factory-example-home-repo/.github/actions/implement-publish@v0
         with:
-          base: ${{ env.BASE_SHA }}
-
-      - name: Refuse changes to brake settings
-        id: settings
-        if: ${{ !cancelled() && steps.protected.outcome != 'skipped' }}
-        uses: EduardBargues/software-factory-example-home-repo/.github/actions/brake-settings@v0
-        with:
-          base: ${{ env.BASE_SHA }}
-
-      - name: Push the branch
-        env:
-          FACTORY_PAT: ${{ secrets.FACTORY_PAT }}
-        run: |
-          git push "https://x-access-token:${FACTORY_PAT}@github.com/${{ github.repository }}.git" "HEAD:refs/heads/${BRANCH}"
-
-      - name: Open a draft PR
-        id: pr
-        env:
-          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
-          ISSUE_NUMBER: ${{ github.event.issue.number }}
-          ISSUE_TITLE: ${{ github.event.issue.title }}
-          SUMMARY: ${{ steps.implement.outputs.response }}
-        run: |
-          printf '%s\n' \
-            "Closes #${ISSUE_NUMBER} (implemented via an agent:implement run)." "" \
-            "${SUMMARY}" "" \
-            "---" \
-            "Draft — the commits went through the pre-commit brakes. Review before marking ready." \
-            > /tmp/pr_body.md
-          existing="$(gh pr list --head "$BRANCH" --state open --json url --jq '.[0].url' 2>/dev/null || true)"
-          if [ -n "$existing" ]; then
-            url="$existing"
-            echo "Reusing existing PR: $url"
-          else
-            url="$(gh pr create --draft --base main --head "$BRANCH" \
-              --title "Implement #${ISSUE_NUMBER}: ${ISSUE_TITLE}" --body-file /tmp/pr_body.md)"
-          fi
-          echo "pr_url=${url}" >> "$GITHUB_OUTPUT"
-
-      - name: Advance to review
-        if: steps.pr.outputs.pr_url != ''
-        env:
-          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
-          PR_URL: ${{ steps.pr.outputs.pr_url }}
-        run: gh pr edit "$PR_URL" --add-label "agent:review"
+          base: ${{ steps.branch.outputs.base }}
+          summary: ${{ steps.implement.outputs.response }}
+          issue-number: ${{ github.event.issue.number }}
+          issue-title: ${{ github.event.issue.title }}
+          token: ${{ secrets.FACTORY_PAT }}
 
       - name: Comment the PR link on the issue
         if: always()
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         env:
-          PR_URL: ${{ steps.pr.outputs.pr_url }}
-          PROTECTED_PATHS_FILE: ${{ steps.protected.outputs.paths-file }}
-          BRAKE_SETTINGS_FILE: ${{ steps.settings.outputs.settings-file }}
+          NOTE: ${{ steps.publish.outputs.note }}
         with:
           script: |
-            const fs = require("fs");
-            const url = process.env.PR_URL;
-            const refusal = (did, file) => {
-              const named = file && fs.existsSync(file)
-                ? fs.readFileSync(file, "utf8").split("\n").filter(Boolean)
-                : [];
-              return named.length
-                ? ` It refused to push because the agent's commits ${did}: ${named.map((n) => `\`${n}\``).join(", ")}.`
-                : "";
-            };
-            const refused =
-              refusal("touch the factory's protected paths", process.env.PROTECTED_PATHS_FILE) +
-              refusal("change brake settings in `pyproject.toml`", process.env.BRAKE_SETTINGS_FILE);
-            const body = url
-              ? `Opened a draft PR: ${url}`
-              : `_The implement run did not open a PR.${refused} See this run's Actions logs._`;
             await github.rest.issues.createComment({
               owner: context.repo.owner, repo: context.repo.repo,
-              issue_number: context.issue.number, body,
+              issue_number: context.issue.number,
+              body: process.env.NOTE || "_The implement run did not open a PR. See this run's Actions logs._",
             });
 
       - name: Keep the run
         if: always()
         uses: EduardBargues/software-factory-example-home-repo/.github/actions/keep-run@v0
         with:
-          outcome: ${{ steps.pr.outputs.pr_url != '' && 'pr-opened' || 'failure' }}
-          detail: ${{ steps.pr.outputs.pr_url || 'no PR opened' }}
-          posted: ${{ steps.pr.outputs.pr_url != '' }}
+          outcome: ${{ steps.publish.outputs.outcome || 'failure' }}
+          detail: ${{ steps.publish.outputs.detail || 'no PR opened' }}
+          posted: ${{ steps.publish.outputs.posted == 'true' }}
           job-status: ${{ job.status }}

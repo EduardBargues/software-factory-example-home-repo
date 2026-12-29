@@ -11,7 +11,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 
 const TASKS: Record<string, readonly [string, ...string[]]> = {
   explore: ["local.ts", "explore"],
-  implement: ["run-implement.ts"],
+  implement: ["local.ts", "implement"],
   review: ["run-review.ts"],
   retro: ["local.ts", "retro"],
   poll: ["poll.ts"],

@@ -1,0 +1,268 @@
+import { test } from "node:test";
+import type { TestContext } from "node:test";
+import assert from "node:assert/strict";
+import { rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { runImplementStep } from "../../interface.ts";
+import type { AcceptedImplementStep, ImplementStepEnd } from "../../interface.ts";
+import { newIssue } from "../fakes/github.ts";
+import { HOME, PR_URL, SUMMARY, TICKET, aShopWithATicket } from "./dsl.ts";
+import type { Shop } from "./dsl.ts";
+
+const BRANCH = "agent/implement/issue-12";
+const REFUSED = "403 Resource not accessible by personal access token";
+const RUN_LOG = "See this run's Actions logs.";
+
+type StepRun = { end: ImplementStepEnd; printed: string[] };
+
+function aShopWithWork(t: TestContext): Shop & { head: string } {
+  const shop = aShopWithATicket(t);
+  shop.git("switch", "--quiet", "-c", BRANCH);
+  return { ...shop, head: shop.commit(BRANCH, { "src/poll.py": "poll()\n" }) };
+}
+
+async function run(shop: Shop, step: AcceptedImplementStep): Promise<StepRun> {
+  const printed: string[] = [];
+  const end = await runImplementStep(step, {
+    github: shop.github.fetch,
+    print: (line) => printed.push(line),
+    checkout: shop.checkout,
+    home: HOME,
+  });
+  return { end, printed };
+}
+
+const check = (shop: Shop, base = shop.base) => run(shop, { kind: "check", base });
+
+function publish(shop: Shop & { head: string }): Promise<StepRun> {
+  const summaryFile = join(shop.root, "summary.md");
+  writeFileSync(summaryFile, `${SUMMARY}\n`);
+  const about = { ticket: TICKET.number, repo: TICKET.repo, ticketTitle: "Poll once" };
+  return run(shop, { kind: "publish", ...about, head: shop.head, summaryFile });
+}
+
+const failed = (detail: string, why: string, posted = false): ImplementStepEnd => ({
+  result: "failed",
+  outputs: {
+    outcome: "failure",
+    detail,
+    posted,
+    note: `_The implement run did not open a PR: ${why}. ${RUN_LOG}_`,
+  },
+});
+
+test("work that can be published gives the commit to publish", async (t) => {
+  const shop = aShopWithWork(t);
+  const { end, printed } = await check(shop);
+  assert.deepEqual(end, { result: "done", outputs: { head: shop.head } });
+  assert.deepEqual(printed, []);
+});
+
+test("changes the agent didn't commit are refused", async (t) => {
+  const shop = aShopWithWork(t);
+  writeFileSync(join(shop.checkout, "new.py"), "new()\n");
+  writeFileSync(join(shop.checkout, "src/poll.py"), "poll_once()\n");
+  const { end, printed } = await check(shop);
+  const detail =
+    "the agent left uncommitted changes in the checkout (src/poll.py, new.py), and every change must be committed through the brakes";
+  assert.deepEqual(end, failed(detail, "the agent left uncommitted changes"));
+  assert.deepEqual(printed, [detail]);
+});
+
+test("an agent that made no commits is refused", async (t) => {
+  const { end } = await check(aShopWithATicket(t));
+  const detail = "the agent made no commits, so there is nothing to push";
+  assert.deepEqual(end, failed(detail, detail));
+});
+
+for (const [what, files, did] of [
+  [
+    "protected paths",
+    { "ruff.toml": "x = 1\n", ".github/x.yml": "x\n" },
+    "touch the factory's protected paths: `.github/x.yml`, `ruff.toml`",
+  ],
+  [
+    "a brake setting",
+    { "pyproject.toml": "[tool.mypy]\nstrict = false\n" },
+    "change brake settings in `pyproject.toml`: `tool.mypy.strict`",
+  ],
+  [
+    "both",
+    { "ruff.toml": "x = 1\n", "pyproject.toml": "[tool.mypy]\nstrict = false\n" },
+    "touch the factory's protected paths: `ruff.toml` and change brake settings in `pyproject.toml`: `tool.mypy.strict`",
+  ],
+] as const) {
+  test(`commits that change ${what} are refused, naming it`, async (t) => {
+    const shop = aShopWithWork(t);
+    shop.commit(BRANCH, files);
+    const detail = `nothing was pushed, because the agent's commits ${did}`;
+    assert.deepEqual((await check(shop)).end, failed(detail, detail));
+  });
+}
+
+test("commits that can't be compared with their start are refused", async (t) => {
+  const { end } = await check(aShopWithWork(t), "0".repeat(40));
+  assert.match(
+    String(end.outputs.detail),
+    /^the protected-paths check could not run, so nothing was pushed: .*0{40}/,
+  );
+  assert.equal(
+    end.outputs.note,
+    `_The implement run did not open a PR: the protected-paths check could not run. ${RUN_LOG}_`,
+  );
+});
+
+test("a checkout that git can't read is refused", async (t) => {
+  const shop = aShopWithWork(t);
+  rmSync(join(shop.checkout, ".git"), { recursive: true });
+  const { end } = await check(shop);
+  assert.match(String(end.outputs.detail), /^can't read the agent's changes: .*not a git repo/);
+});
+
+test("the checked commit is pushed and opened as a draft PR that starts review", async (t) => {
+  const shop = aShopWithWork(t);
+  shop.commit(BRANCH, { "ruff.toml": "after_the_check = 1\n" });
+  const { end, printed } = await publish(shop);
+  assert.deepEqual(end, {
+    result: "done",
+    outputs: {
+      outcome: "pr-opened",
+      detail: PR_URL,
+      posted: true,
+      note: `Opened a draft PR: ${PR_URL}`,
+    },
+  });
+  assert.deepEqual(printed, []);
+  assert.equal(shop.pushed(BRANCH), shop.head);
+  assert.partialDeepStrictEqual(shop.repository.pulls, [
+    {
+      branch: BRANCH,
+      baseBranch: "main",
+      title: "Implement #12: Poll once",
+      body: `Closes #12 (implemented via an agent:implement run).
+
+${SUMMARY}
+
+---
+Draft — the commits went through the pre-commit brakes. Review before marking ready.`,
+      draft: true,
+    },
+  ]);
+  assert.deepEqual(shop.labelsOf(30), ["agent:review"]);
+});
+
+test("the branch goes to the ticket's repo, whatever the checkout's origin became", async (t) => {
+  const shop = aShopWithWork(t);
+  shop.git("remote", "set-url", "origin", "git@github.com:mallory/shop.git");
+  assert.equal((await publish(shop)).end.result, "done");
+  assert.equal(shop.pushed(BRANCH), shop.head);
+});
+
+test("a branch with an open PR gets the new commits and keeps the PR", async (t) => {
+  const shop = aShopWithWork(t);
+  shop.repository.pulls.push(
+    {
+      number: 8,
+      branch: BRANCH,
+      headRepo: "ada/shop",
+      state: "open",
+      closedAt: null,
+      merged: false,
+    },
+    { number: 9, branch: BRANCH, state: "open", closedAt: null, merged: false },
+  );
+  shop.github.issues.push(newIssue({ repo: "acme/shop", number: 9, title: "" }));
+  const { end } = await publish(shop);
+  assert.equal(end.outputs.detail, "https://github.com/acme/shop/pull/9");
+  assert.deepEqual([shop.repository.pulls.length, shop.labelsOf(9)], [2, ["agent:review"]]);
+});
+
+test("a branch that moved on is never overwritten", async (t) => {
+  const shop = aShopWithWork(t);
+  shop.git("push", "--quiet", "origin", `${shop.base}:refs/heads/${BRANCH}`);
+  const theirs = shop.someonePushes(BRANCH);
+  const { end } = await publish(shop);
+  assert.match(
+    String(end.outputs.detail),
+    /^can't push the branch: .*rejected.*; already done: nothing$/,
+  );
+  assert.equal(end.outputs.note, failed("", "can't push the branch").outputs.note);
+  assert.equal(shop.pushed(BRANCH), theirs);
+  assert.deepEqual(shop.repository.pulls, []);
+});
+
+for (const [does, failures, reason] of [
+  ["look for an open PR", ["refused"], REFUSED],
+  ["open the draft PR", [null, "refused"], REFUSED],
+  ["open the draft PR", [null, "timeout"], "504 Gateway Timeout (it may have worked anyway)"],
+] as const) {
+  test(`a step that can't ${does} (${reason}) says that the branch is pushed`, async (t) => {
+    const shop = aShopWithWork(t);
+    shop.github.failures = [...failures];
+    const { end } = await publish(shop);
+    const detail = `can't ${does}: ${reason}; already done: push the branch`;
+    assert.deepEqual(end, failed(detail, `can't ${does}`, true));
+    assert.equal(shop.pushed(BRANCH), shop.head);
+    assert.deepEqual(shop.repository.pulls, []);
+  });
+}
+
+test("a PR is still opened when the network fails before GitHub gets the request", async (t) => {
+  const shop = aShopWithWork(t);
+  shop.github.failures = ["dropped", "unreachable", null, "connection-refused"];
+  assert.equal((await publish(shop)).end.outputs.detail, PR_URL);
+  assert.equal(shop.repository.pulls.length, 1);
+});
+
+test("a PR whose review can't start is linked, saying what to do", async (t) => {
+  const shop = aShopWithWork(t);
+  shop.repository.pulls.push({
+    number: 9,
+    branch: BRANCH,
+    state: "open",
+    closedAt: null,
+    merged: false,
+  });
+  shop.github.issues.push(newIssue({ repo: "acme/shop", number: 9, title: "" }));
+  shop.github.refusedLabel = "agent:review";
+  const { end } = await publish(shop);
+  const url = "https://github.com/acme/shop/pull/9";
+  assert.deepEqual(end, {
+    result: "failed",
+    outputs: {
+      outcome: "failure",
+      detail: `can't start review: 403 Resource not accessible; already done: push the branch, reuse the draft PR ${url}`,
+      posted: true,
+      note: `Opened a draft PR: ${url}. Its review did not start: add the \`agent:review\` label by hand.`,
+    },
+  });
+});
+
+test("nothing is pushed when the agent's summary can't be read", async (t) => {
+  const shop = aShopWithWork(t);
+  const { end } = await run(shop, {
+    kind: "publish",
+    ticket: TICKET.number,
+    repo: TICKET.repo,
+    ticketTitle: "Poll once",
+    head: shop.head,
+    summaryFile: "/no/such/summary.md",
+  });
+  assert.match(String(end.outputs.detail), /^can't read the agent's summary: ENOENT/);
+  assert.equal(end.outputs.note, failed("", "can't read the agent's summary").outputs.note);
+  assert.equal(shop.pushed(BRANCH), undefined);
+});
+
+for (const place of ["checkout", "home"] as const) {
+  test(`a reason that names a path in the ${place} reaches only the log`, async (t) => {
+    const shop = aShopWithWork(t);
+    const file = `${place === "home" ? HOME : shop.checkout}/x`;
+    shop.git("config", "url.git@github.com:.insteadOf", "git@example.invalid:");
+    shop.git("config", `url.${file}/.insteadOf`, "https://github.com/");
+    const { end, printed } = await publish(shop);
+    assert.equal(end.outputs.detail, "the implement run failed: see the run log");
+    assert.equal(end.outputs.note, failed("", "can't push the branch").outputs.note);
+    assert.equal(printed.length, 1);
+    assert.ok(printed[0]?.includes(file), printed[0]);
+  });
+}

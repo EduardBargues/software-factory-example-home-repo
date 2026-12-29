@@ -11,7 +11,7 @@ const REPO_ROOT = resolve(process.env.SANDCASTLE_TARGET_REPO ?? process.cwd());
 const CONFIG_DIR = resolve(process.env.SANDCASTLE_CONFIG_DIR ?? join(REPO_ROOT, ".sandcastle"));
 const TASK_COMMANDS = {
   review: ["run-review.ts"],
-  implement: ["run-implement.ts"],
+  implement: ["local.ts", "implement"],
   explore: ["local.ts", "explore"],
 } as const satisfies Record<PolledTask, readonly [string, ...string[]]>;
 const EXIT_CODES = { finished: 0, failed: 1, refused: 2 };

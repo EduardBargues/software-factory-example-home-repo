@@ -17,6 +17,26 @@ export type {
   ExploreRequest,
   ExploreStepRequest,
 } from "./use-cases/explore/request.ts";
+export { runImplementStep } from "./use-cases/implement/cloud.ts";
+export type {
+  ImplementStepDependencies,
+  ImplementStepEnd,
+} from "./use-cases/implement/cloud.ts";
+export { runImplement } from "./use-cases/implement/implement.ts";
+export type {
+  AcceptedImplementRequest,
+  ImplementAgentAnswer,
+  ImplementAgentRequest,
+  ImplementRun,
+  ImplementRunDependencies,
+} from "./use-cases/implement/implement.ts";
+export type { ImplementCredential } from "./use-cases/implement/local-setup.ts";
+export { readImplementRequest, readImplementStep } from "./use-cases/implement/request.ts";
+export type {
+  AcceptedImplementStep,
+  ImplementRequest,
+  ImplementStepRequest,
+} from "./use-cases/implement/request.ts";
 export { runPoller } from "./use-cases/poll/poll.ts";
 export type {
   PolledTask,

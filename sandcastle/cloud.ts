@@ -1,6 +1,13 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { readExploreStep, readRetroStep, runExploreStep, runRetroStep } from "./interface.ts";
+import {
+  readExploreStep,
+  readImplementStep,
+  readRetroStep,
+  runExploreStep,
+  runImplementStep,
+  runRetroStep,
+} from "./interface.ts";
 
 type StepEnd = { result: "done" | "failed"; outputs: Record<string, string | boolean> };
 
@@ -26,6 +33,12 @@ async function explore(args: string[]): Promise<StepEnd> {
   });
 }
 
+async function implement(args: string[]): Promise<StepEnd> {
+  const step = readImplementStep(args);
+  if (step.kind === "refused") return refuse(step.reason);
+  return runImplementStep(step, SHARED);
+}
+
 async function retro(args: string[]): Promise<StepEnd> {
   const step = readRetroStep(args);
   if (step.kind === "refused") return refuse(step.reason);
@@ -38,6 +51,7 @@ async function retro(args: string[]): Promise<StepEnd> {
 
 const TASKS = new Map([
   ["explore", explore],
+  ["implement", implement],
   ["retro", retro],
 ]);
 
