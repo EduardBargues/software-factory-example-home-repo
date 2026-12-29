@@ -181,6 +181,18 @@ test("a report whose labels are refused is still posted, and the step says so", 
   assert.equal(ticket.comments.length, 1);
 });
 
+test("an old verdict that can't be removed fails the step, which says what is set", async (t) => {
+  const { end, ticket } = await runWithReport(t, "post", reporting(), (workspace) => {
+    workspace.ticket.labels.push("verdict:blocked");
+    workspace.github.failures = [null, null, "refused"];
+  });
+  assert.equal(
+    end.outputs.detail,
+    "can't remove the old verdict: 403 Resource not accessible by personal access token; already done: post the report, set the labels",
+  );
+  assert.ok(ticket.labels.includes("verdict:easy-call"));
+});
+
 test("a comment that times out is not sent twice, and the step says it may be there", async (t) => {
   const { end, requests } = await runWithReport(t, "post", reporting(), ({ github }) => {
     github.failures = ["timeout"];

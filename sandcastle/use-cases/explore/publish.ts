@@ -31,17 +31,27 @@ async function sendInOrder(parts: readonly Part[]): Promise<void> {
   }
 }
 
-async function setLabels(
-  ticket: IssueRef,
-  owner: Owner,
-  value: Verdict,
-  github: typeof fetch,
-): Promise<void> {
+function setLabels(ticket: IssueRef, owner: Owner, value: Verdict, github: typeof fetch): Part[] {
   const verdict = `verdict:${value}`;
-  const labels = await addLabels(ticket, [owner, verdict], github);
-  for (const label of labels) {
-    if (label.startsWith("verdict:") && label !== verdict) await removeLabel(ticket, label, github);
-  }
+  let labels: string[] = [];
+  return [
+    {
+      does: "set the labels",
+      send: async () => {
+        labels = await addLabels(ticket, [owner, verdict], github);
+      },
+    },
+    {
+      does: "remove the old verdict",
+      send: async () => {
+        for (const label of labels) {
+          if (label.startsWith("verdict:") && label !== verdict) {
+            await removeLabel(ticket, label, github);
+          }
+        }
+      },
+    },
+  ];
 }
 
 const comment = (does: string, ticket: IssueRef, body: string, github: typeof fetch): Part => ({
@@ -65,10 +75,7 @@ const reportAndLabels = (
   github: typeof fetch,
 ): Part[] => [
   comment("post the report", ticket, [renderReport(report), ...below].join("\n\n"), github),
-  {
-    does: "set the labels",
-    send: () => setLabels(ticket, owner, report.verdict.value, github),
-  },
+  ...setLabels(ticket, owner, report.verdict.value, github),
 ];
 
 export async function publishLocally(

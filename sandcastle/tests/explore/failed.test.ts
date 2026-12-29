@@ -38,7 +38,7 @@ test("when GitHub refuses to start implement", async (t) => {
   await when.the_ticket_is_explored(scenario);
   then.it_failed(
     scenario,
-    "can't start implement: 403 Resource not accessible; already done: post the report, set the labels",
+    "can't start implement: 403 Resource not accessible; already done: post the report, set the labels, remove the old verdict",
   );
   then.the_ticket_carries_only(scenario, "agent:explore", "sf:local", "verdict:easy-call");
 });
