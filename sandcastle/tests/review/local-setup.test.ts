@@ -43,7 +43,8 @@ test("a GitHub token in the settings file is the one GitHub gets", async (t) => 
 
 test("a settings file that can't be read is refused", async (t) => {
   const { run, requests } = await review(t, { isSettingsFileUnreadable: true });
-  assert.equal(run.result, "refused");
+  assert.ok(run.result === "refused", JSON.stringify(run));
+  assert.match(run.reason, /\.sandcastle\/\.env/);
   assert.equal(requests, 0);
 });
 

@@ -74,22 +74,23 @@ const NAMES: Record<PublishedPart, string> = {
   label: "the label",
 };
 
-function noteAfter(published: readonly PublishedPart[]): string {
+function noteAfter(published: readonly PublishedPart[], what: string): string {
   if (published.includes("comment")) {
     return "The review is posted above, but setting the PR's label or draft/ready state failed, so check them by hand.";
   }
   if (published.includes("fixes")) {
     return "The review's fixes are pushed, but posting the review failed, so the PR has no review.";
   }
-  return notPosted("GitHub failed and nothing was published");
+  return notPosted(`${what} failed and nothing was published`);
 }
 
 export function failureOf(error: unknown, published: readonly PublishedPart[]): ReviewFailure {
   if (error instanceof ReviewStopped) return { reason: error.message, note: error.note };
   if (!(error instanceof GithubError || error instanceof GitError)) throw error;
+  const what = error instanceof GitError ? "git" : "GitHub";
   const names = published.map((part) => NAMES[part]).join(", ");
   return {
-    reason: `GitHub failed: ${error.message}; already published: ${names || "nothing"}`,
-    note: noteAfter(published),
+    reason: `${what} failed: ${error.message}; already published: ${names || "nothing"}`,
+    note: noteAfter(published, what),
   };
 }

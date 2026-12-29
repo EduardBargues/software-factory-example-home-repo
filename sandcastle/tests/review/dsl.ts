@@ -7,6 +7,7 @@ import { prepareReview, publishReview } from "../../interface.ts";
 import type { PreparedReview, ReviewAgentRun, ReviewEnd } from "../../interface.ts";
 import { fakeGh } from "../fakes/gh.ts";
 import type { FakeGh } from "../fakes/gh.ts";
+import { gitServerAskingForALogin } from "../fakes/git-server.ts";
 import { fakeGithub, newIssue } from "../fakes/github.ts";
 import type { FakeGithub } from "../fakes/github.ts";
 import type { FakeRepo } from "../fakes/github-repo.ts";
@@ -53,10 +54,12 @@ export type Shop = {
   head: string;
   git: (...args: string[]) => string;
   commit: (branch: string, files: Files) => string;
-  pushed: () => string;
-  someonePushes: () => void;
+  pushed: (branch?: string) => string;
+  someonePushes: (branch?: string) => void;
+  askForALogin: () => Promise<void>;
   refusePushes: () => void;
   refuse: (request: RegExp) => void;
+  dropOnce: (request: RegExp) => void;
   staged: (file: string) => string;
 };
 
@@ -105,6 +108,7 @@ export function aShopWithAPr(t: TestContext, change: Partial<Pull> = {}): Shop {
     GIT_SSH_VARIANT: "simple",
     GIT_CONFIG_GLOBAL: "/dev/null",
     GIT_CONFIG_NOSYSTEM: "1",
+    GIT_TERMINAL_PROMPT: "0",
   });
 
   const origin = join(root, "acme", "shop.git");
@@ -142,6 +146,7 @@ export function aShopWithAPr(t: TestContext, change: Partial<Pull> = {}): Shop {
   });
 
   const refused: RegExp[] = [];
+  const dropped: RegExp[] = [];
   return {
     github,
     gh,
@@ -161,24 +166,38 @@ export function aShopWithAPr(t: TestContext, change: Partial<Pull> = {}): Shop {
       git("worktree", "remove", "--force", worktree);
       return made;
     },
-    pushed: () => gitIn(origin, "rev-parse", `refs/heads/${pull.branch}`),
-    someonePushes() {
-      const theirs = join(root, "theirs");
-      gitIn(root, "clone", "--quiet", "--branch", pull.branch, origin, theirs);
+    pushed: (branch = pull.branch) => gitIn(origin, "rev-parse", `refs/heads/${branch}`),
+    someonePushes(branch = pull.branch) {
+      const theirs = mkdtempSync(join(root, "theirs-"));
+      gitIn(root, "clone", "--quiet", "--branch", branch, origin, theirs);
       gitIn(theirs, "config", "user.name", "someone");
       gitIn(theirs, "config", "user.email", "someone@example.invalid");
       commitIn(theirs, { "src/theirs.py": "theirs()\n" });
       gitIn(theirs, "push", "--quiet");
+    },
+    async askForALogin() {
+      const server = await gitServerAskingForALogin(t, root);
+      git("config", "remote.origin.url", `${server}/acme/shop.git`);
     },
     refusePushes() {
       const hook = "#!/bin/sh\necho 'protected branch' >&2\nexit 1\n";
       writeFileSync(join(origin, "hooks", "pre-receive"), hook, { mode: 0o755 });
     },
     refuse: (request) => refused.push(request),
+    dropOnce: (request) => dropped.push(request),
     async fetch(input, init) {
       const sent = `${init?.method} ${new URL(String(input)).pathname} ${init?.body ?? ""}`;
+      const drop = dropped.findIndex((request) => request.test(sent));
+      if (drop !== -1) {
+        dropped.splice(drop, 1);
+        const cause = Object.assign(new Error("other side closed"), { code: "UND_ERR_SOCKET" });
+        throw new TypeError("fetch failed", { cause });
+      }
       if (!refused.some((request) => request.test(sent))) return github.fetch(input, init);
-      const answer = Response.json({ message: "Resource not accessible" }, { status: 403 });
+      const message = "Resource not accessible";
+      const answer = sent.includes("/graphql")
+        ? Response.json({ data: null, errors: [{ type: "FORBIDDEN", message }] })
+        : Response.json({ message }, { status: 403 });
       return Object.defineProperty(answer, "url", { value: String(input) });
     },
     staged: (file) => readFileSync(join(checkout, ".factory", file), "utf8"),

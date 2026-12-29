@@ -121,6 +121,13 @@ test("the agent runs on the PR's own branch and staged files with review's setti
   assert.match(shop.staged("diff.patch"), /^\+poll\(\)$/m);
 });
 
+test("commits pushed since the checkout last fetched are reviewed too", async (t) => {
+  const { shop, run, startedAt } = await review(t, { change: (shop) => shop.someonePushes() });
+  assert.equal(run.result, "reviewed");
+  assert.notEqual(shop.pushed(), shop.head);
+  assert.equal(startedAt, shop.pushed());
+});
+
 test("fixes left on the local branch by an earlier dry run don't count", async (t) => {
   const { shop, run, startedAt } = await review(t, {
     change: (shop) => {
@@ -279,8 +286,7 @@ test("a post that stops part-way says so in the run summary", async (t) => {
     request: POST,
     change: (shop) => shop.refuse(/graphql.*mutation/),
   });
-  const reason =
-    "GitHub failed: 403 Resource not accessible; already published: the review comment";
+  const reason = "GitHub failed: Resource not accessible; already published: the review comment";
   assert.deepEqual(run, { result: "failed", reason });
   assert.partialDeepStrictEqual(summary, { outcome: "failure", detail: reason, posted: true });
 });

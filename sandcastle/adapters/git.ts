@@ -78,18 +78,18 @@ export async function linesChangedSince(
 
 const GITHUB_REPO = /^[^/]*(?:\/\/[^/]*)?github[^/]*[:/]([^/]+\/[^/]+?)(?:\.git)?\/?$/i;
 
-export async function originRepoOf(checkoutFolder: string): Promise<string | undefined> {
-  const args = ["-C", checkoutFolder, "remote", "get-url", "origin"];
-  const url = await run("git", args).then(
+const originUrl = (checkoutFolder: string): Promise<string> =>
+  run("git", ["-C", checkoutFolder, "remote", "get-url", "origin"]).then(
     ({ stdout }) => stdout.trim(),
     () => "",
   );
-  return GITHUB_REPO.exec(url)?.[1];
-}
+
+export const originRepoOf = async (checkoutFolder: string): Promise<string | undefined> =>
+  GITHUB_REPO.exec(await originUrl(checkoutFolder))?.[1];
 
 export async function originIs(checkoutFolder: string, repo: string): Promise<boolean> {
-  const url = await gitOrNo(checkoutFolder, ["config", "--get", "remote.origin.url"]);
-  const [name = "", owner] = (url ?? "").trim().replace(/\/$/, "").split(/[/:]/).reverse();
+  const url = await originUrl(checkoutFolder);
+  const [name = "", owner] = url.replace(/\/$/, "").split(/[/:]/).reverse();
   return `${owner}/${name.replace(/\.git$/, "")}`.toLowerCase() === repo.toLowerCase();
 }
 

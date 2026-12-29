@@ -312,9 +312,14 @@ export function fakeGithub(
           }
           target.labels = [...new Set([...target.labels, ...sent.labels])];
           return Response.json(labelsOf(target));
-        case "DELETE issue/labels":
-          target.labels = target.labels.filter((name) => name !== decodeURIComponent(label));
+        case "DELETE issue/labels": {
+          const removed = decodeURIComponent(label);
+          if (!target.labels.includes(removed)) {
+            return Response.json({ message: "Label does not exist" }, { status: 404 });
+          }
+          target.labels = target.labels.filter((name) => name !== removed);
           return Response.json(labelsOf(target));
+        }
         case "POST issue/sub_issues": {
           const child = github.issues.find((i) => idOf(i.number) === sent.sub_issue_id);
           assert.ok(child, `GitHub's fake can't link ${sent.sub_issue_id} at ${pathname}`);

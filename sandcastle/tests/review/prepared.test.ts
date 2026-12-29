@@ -64,6 +64,26 @@ test("a PR on top of another PR's branch is compared with that branch", async (t
   assert.equal(shop.staged("base.sha"), `${below}\n`);
 });
 
+test("a base that moved since the checkout is compared as it is now", async (t) => {
+  const shop = aShopWithAPr(t);
+  shop.someonePushes("main");
+  assert.equal((await prepared(shop)).result, "prepared");
+  assert.equal(shop.staged("base.sha"), `${shop.pushed("main")}\n`);
+});
+
+test("a repo that asks for a login gets the gh one", async (t) => {
+  const shop = aShopWithAPr(t);
+  await shop.askForALogin();
+  assert.equal((await prepared(shop)).result, "prepared");
+});
+
+test("a checkout whose origin uses a git alias belongs to the repo it stands for", async (t) => {
+  const shop = aShopWithAPr(t);
+  shop.git("config", "url.git@github.com:acme/.insteadOf", "work:");
+  shop.git("config", "remote.origin.url", "work:shop");
+  assert.equal((await prepared(shop)).result, "prepared");
+});
+
 test("the diff ignores the developer's own git settings", async (t) => {
   const shop = aShopWithAPr(t);
   shop.git("config", "color.ui", "always");
@@ -126,7 +146,10 @@ test("a repo the checkout doesn't belong to is refused before GitHub is contacte
     reason,
   });
   shop.git("remote", "remove", "origin");
-  assert.equal((await prepared(shop)).result, "refused");
+  assert.deepEqual(await prepared(shop), {
+    result: "refused",
+    reason: `${shop.checkout} is not a checkout of acme/shop`,
+  });
 });
 
 for (const url of [
@@ -150,7 +173,7 @@ test("a ticket that can't be looked up stops the review", async (t) => {
   shop.refuse(/graphql/);
   assert.deepEqual(await prepared(shop), {
     result: "failed",
-    reason: "can't read PR #9: 403 Resource not accessible",
+    reason: "can't read PR #9: Resource not accessible",
   });
 });
 

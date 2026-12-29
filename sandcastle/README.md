@@ -69,6 +69,7 @@ the one-time **Claude credential** (it asks: a subscription token from `claude s
 default, or an Anthropic API key; only the chosen one is written to `.sandcastle/.env` `chmod 600`),
 and the "apply these labels" hint — then dispatches the task. Idempotent — safe to re-run.
 `--setup` re-asks the credential and stops after onboarding; `--once` / `--interval` / `--repo` pass through to `poll`.
+`poll --repo` must name the checkout's own repo: a review of any other repo's PR is refused.
 
 The seed reads two env vars of its own. Override them only to test a hub ref before it is released to `@v0`:
 

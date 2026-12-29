@@ -36,7 +36,7 @@ No fixes were needed. Marking ready for human review.
   assert.equal(shop.pushed(), shop.head);
 });
 
-test("the agent's fixes are pushed before the review is posted", async (t) => {
+test("the agent's fixes are pushed and the review names them", async (t) => {
   const shop = aShopWithAPr(t);
   const fix = shop.commit(BRANCH, { "src/poll.py": "poll_once()\n" });
   const { end } = await published(shop, report({ fixed: [FIX] }));
@@ -96,3 +96,36 @@ test("a fix may change what is no brake setting in pyproject.toml", async (t) =>
   assert.equal((await published(shop, report({ fixed: [FIX] }))).end.detail, "fixed");
   assert.equal(shop.pushed(), fix);
 });
+
+test("fixes reach a repo that asks for a login with the gh one", async (t) => {
+  const shop = aShopWithAPr(t);
+  const fix = shop.commit(BRANCH, { "src/poll.py": "poll_once()\n" });
+  await shop.askForALogin();
+  assert.deepEqual((await published(shop, report({ fixed: [FIX] }))).end.detail, "fixed");
+  assert.equal(shop.pushed(), fix);
+});
+
+test("a label that someone removed meanwhile doesn't stop the review", async (t) => {
+  const shop = aShopWithAPr(t, { labels: ["review:changes-required"] });
+  const { fetch } = shop;
+  shop.fetch = (input, init) => {
+    if (init?.method === "DELETE") shop.labels().pop();
+    return fetch(input, init);
+  };
+  assert.deepEqual((await published(shop)).end, { ...READY, detail: "good-as-is" });
+  assert.equal(shop.pull.draft, false);
+});
+
+for (const [what, request, labels, left] of [
+  ["adding the label", /^POST .*labels/, [], [BLOCKING]],
+  ["removing the label", /^DELETE .*labels/, ["review:changes-required"], []],
+  ["changing the draft state", /graphql/, [], []],
+] as const) {
+  test(`one dropped request while ${what} doesn't stop the review`, async (t) => {
+    const shop = aShopWithAPr(t, { labels: [...labels] });
+    shop.dropOnce(request);
+    const { end } = await published(shop, report({ left: [...left] }));
+    assert.notEqual(end.outcome, "failure", end.detail);
+    assert.equal(shop.comments.length, 1);
+  });
+}

@@ -95,9 +95,15 @@ export function repoQueryAnswer(repo: FakeRepo, { query, variables }: any): Resp
     return Response.json({ data: { [change]: { pullRequest: { isDraft: pull.draft } } } });
   }
   assert.match(query, /closingIssuesReferences\(first:50\)\{nodes\{number title body repository/);
-  const pull = repo.pulls.find(({ number }) => number === variables.number);
+  const { owner, name, number } = variables;
+  if (repo.name !== undefined && `${owner}/${name}` !== repo.name) {
+    const message = `Could not resolve to a Repository with the name '${owner}/${name}'.`;
+    const errors = [{ type: "NOT_FOUND", path: ["repository"], message }];
+    return Response.json({ data: { repository: null }, errors });
+  }
+  const pull = repo.pulls.find((each) => each.number === number);
   if (!pull) {
-    const message = `Could not resolve to a PullRequest with the number of ${variables.number}.`;
+    const message = `Could not resolve to a PullRequest with the number of ${number}.`;
     const errors = [{ type: "NOT_FOUND", path: ["repository", "pullRequest"], message }];
     return Response.json({ data: { repository: { pullRequest: null } }, errors });
   }
