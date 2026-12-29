@@ -3,7 +3,7 @@ import { promisify } from "node:util";
 
 const run = promisify(execFile);
 
-const GITHUB_REPO = /github[^/]*[:/]([^/]+\/[^/]+?)(?:\.git)?\/?$/i;
+const GITHUB_REPO = /^[^/]*(?:\/\/[^/]*)?github[^/]*[:/]([^/]+\/[^/]+?)(?:\.git)?\/?$/i;
 
 export async function originRepoOf(checkoutFolder: string): Promise<string | undefined> {
   const args = ["-C", checkoutFolder, "remote", "get-url", "origin"];

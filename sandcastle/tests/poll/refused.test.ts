@@ -26,7 +26,11 @@ for (const origin of [
   });
 }
 
-for (const origin of [undefined, "https://gitlab.com/acme/shop.git"]) {
+for (const origin of [
+  undefined,
+  "https://gitlab.com/acme/shop.git",
+  "https://gitlab.com/github-mirror/acme/shop",
+]) {
   test(`a checkout whose origin is ${origin} is refused, asking for --repo`, async (t) => {
     const poller = aPoller(t);
     poller.dependencies.checkoutFolder = aCheckoutOf(t, origin);
