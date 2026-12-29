@@ -194,16 +194,30 @@ function runWithSession(session: string): { files: string[]; dir: string; said: 
 
 test("a local run keeps its trimmed, redacted transcript beside its summary", () => {
   const github = `ghp_${"F".repeat(36)}`;
-  const message = { content: [{ type: "tool_result", content: `token ${github}` }] };
+  const secrets = `sk-ant-oat01-FAKEFAKE xoxb-0000000000-FAKEfakeFAKE ${github}`;
+  const message = {
+    content: [
+      { type: "tool_result", content: secrets },
+      { type: "thinking", thinking: "", signature: "EqQBCkYIBxgCKkB" },
+    ],
+  };
   const { files, dir, said } = runWithSession(
-    JSON.stringify({ type: "user", message, toolUseResult: { stdout: `token ${github}` } }),
+    JSON.stringify({ type: "user", message, toolUseResult: { stdout: secrets } }),
   );
   const [summary = "", transcript = ""] = files;
   assert.equal(files.length, 2);
   assert.equal(transcript, summary.replace(/\.json$/, ".jsonl"));
   assert.deepEqual(JSON.parse(readFileSync(join(dir, transcript), "utf8")), {
     type: "user",
-    message: { content: [{ type: "tool_result", content: "token <redacted:github>" }] },
+    message: {
+      content: [
+        {
+          type: "tool_result",
+          content: "<redacted:anthropic> <redacted:slack> <redacted:github>",
+        },
+        { type: "thinking", thinking: "" },
+      ],
+    },
   });
   assert.deepEqual(said, []);
 });

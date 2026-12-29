@@ -1,10 +1,11 @@
 {
-  "line_percent": 80.96,
+  "line_percent": 81.69,
   "composition_roots": [
     "check-test-gaps-cli.ts",
     "claude-settings-cli.ts",
     "poll.ts",
     "retro-report-cli.ts",
+    "run-retention-cli.ts",
     "run-retro.ts",
     "sweep-report-cli.ts",
     "task-skills-cli.ts",

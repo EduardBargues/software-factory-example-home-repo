@@ -6,7 +6,6 @@
     "node-version.test.ts",
     "protected-paths.test.ts",
     "review-report.test.ts",
-    "run-retention.test.ts",
     "run-summary.test.ts",
     "sandbox-provisioning.test.ts",
     "ticket-index.test.ts"

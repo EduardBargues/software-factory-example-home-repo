@@ -39,6 +39,17 @@ export type {
 } from "./use-cases/retro/stage.ts";
 export type { RetroFilingRequest } from "./use-cases/retro/tickets.ts";
 export { renderRetroReport } from "./retro-report.ts";
+export { keepRun } from "./use-cases/run-retention/keep.ts";
+export type {
+  CloudRunEnd,
+  KeepRun,
+  RunOutcome,
+  RunRetention,
+  RunRetentionDependencies,
+  RunRetentionFailure,
+  RunRetentionRefusal,
+} from "./use-cases/run-retention/keep.ts";
+export type { SecretKind } from "./use-cases/run-retention/redaction.ts";
 export { renderSweepPrBody } from "./use-cases/sweep-report/render.ts";
 export type {
   RenderSweepPrBody,
