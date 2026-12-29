@@ -116,8 +116,11 @@ export const changesBetween = (
 ): Promise<string> =>
   git(checkoutFolder, ["diff", "--no-color", "--no-ext-diff", `${base}...${head}`]);
 
-export const hasUncommittedChanges = async (checkoutFolder: string): Promise<boolean> =>
-  (await git(checkoutFolder, ["status", "--porcelain"])) !== "";
+export const uncommittedFiles = async (checkoutFolder: string): Promise<string[]> =>
+  (await git(checkoutFolder, ["status", "--porcelain"]))
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => line.slice(3));
 
 export async function moveLocalBranch(
   checkoutFolder: string,

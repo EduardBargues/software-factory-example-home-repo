@@ -1,4 +1,4 @@
-import { commitAt, hasUncommittedChanges, pushTo } from "../../adapters/git.ts";
+import { commitAt, pushTo, uncommittedFiles } from "../../adapters/git.ts";
 import { GithubError } from "../../adapters/github/client.ts";
 import { commentOn } from "../../adapters/github/comments.ts";
 import { addLabels, removeLabel } from "../../adapters/github/issues.ts";
@@ -187,7 +187,8 @@ export async function publishReview(
   const { checkout, home, print } = dependencies;
   const work = async (): Promise<AgentWork> => {
     if (agent.result === "failed") throw agentFailed(agent.error);
-    if (await hasUncommittedChanges(checkout)) throw leftUncommitted("the checkout");
+    const files = await uncommittedFiles(checkout);
+    if (files.length > 0) throw leftUncommitted(`the checkout (${files.join(", ")})`);
     return { answer: agent.answer, head: await commitAt(checkout, "HEAD") };
   };
   const finished = await finishReview(

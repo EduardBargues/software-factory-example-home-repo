@@ -37,8 +37,14 @@ test("an agent that fails leaves a note and publishes nothing", async (t) => {
 test("changes the agent didn't commit stop the review", async (t) => {
   const shop = aShopWithAPr(t);
   writeFileSync(join(shop.checkout, "src/new.py"), "new()\n");
+  writeFileSync(join(shop.checkout, "src/poll.py"), "poll_once()\n");
   const { end } = await published(shop);
-  assert.match(end.detail, /^the agent left uncommitted changes in the checkout, /);
+  assert.deepEqual(
+    end,
+    failure(
+      "the agent left uncommitted changes in the checkout (src/poll.py, src/new.py), and every fix must be committed through the brakes",
+    ),
+  );
   assertUntouched(
     shop,
     "The review run failed before posting a review: the agent left uncommitted changes. The PR was left as it is.",
@@ -183,6 +189,14 @@ test("a note that can't be posted either doesn't hide why the review failed", as
 const BY_HAND = `_The review is posted above, but setting the PR's label or draft/ready state failed, so check them by hand. ${RUN_LOG}_`;
 
 for (const [what, request, refusal, change, answer, parts] of [
+  [
+    "label removal",
+    /^DELETE .*labels/,
+    REFUSED,
+    { labels: ["review:changes-required"] },
+    report(),
+    "the review comment",
+  ],
   ["label", /issues\/9\/labels/, REFUSED, {}, BLOCKED, "the review comment"],
   [
     "draft state",

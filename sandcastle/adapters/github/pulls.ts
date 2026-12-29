@@ -15,6 +15,7 @@ export type PullRef = { repo: string; number: number };
 
 export type Pull = {
   id: string;
+  repo: string;
   title: string;
   body: string;
   url: string;
@@ -41,6 +42,7 @@ export async function readPull(
   const { data } = found;
   return {
     id: data.node_id,
+    repo: data.base.repo.full_name,
     title: data.title,
     body: data.body ?? "",
     url: data.html_url,

@@ -187,6 +187,64 @@ test("a PR that can't be reviewed stops before the agent, and the run summary sa
   assert.partialDeepStrictEqual(summary, { outcome: "failure", detail: "PR #9 is closed" });
 });
 
+test("a PR from a fork is refused before the agent", async (t) => {
+  const { run, asked } = await review(t, {
+    change: (shop) => {
+      shop.pull.headRepo = "ada/shop";
+    },
+  });
+  const reason = "PR #9 comes from a fork, so its fixes couldn't be pushed";
+  assert.deepEqual(run, { result: "refused", reason });
+  assert.deepEqual(asked, []);
+});
+
+test("a PR on top of another PR's branch is compared with that branch", async (t) => {
+  const { shop } = await review(t, {
+    change: (shop) => {
+      shop.git("push", "--quiet", "origin", `${shop.head}:refs/heads/below`);
+      shop.pull.baseBranch = "below";
+      shop.someonePushes();
+    },
+  });
+  assert.deepEqual(shop.staged("diff.patch").match(/^diff --git .*/gm), [
+    "diff --git a/src/theirs.py b/src/theirs.py",
+  ]);
+});
+
+test("a worktree whose folder is gone doesn't hold the PR's branch", async (t) => {
+  const { run } = await review(t, {
+    change: (shop) => {
+      const folder = join(shop.checkout, "..", "gone");
+      shop.git("branch", BRANCH, `origin/${BRANCH}`);
+      shop.git("worktree", "add", "--quiet", folder, BRANCH);
+      rmSync(folder, { recursive: true });
+    },
+  });
+  assert.equal(run.result, "reviewed");
+});
+
+for (const request of [DRY_RUN, POST]) {
+  test(`fixes to a protected path are refused in a ${request.kind}`, async (t) => {
+    const { shop, run } = await review(t, {
+      request,
+      agent: ({ shop, answer }) => {
+        shop.commit(BRANCH, { "ruff.toml": "x = 1\n" });
+        return answer(FIXED);
+      },
+    });
+    const reason = "the agent's commits touch protected paths: ruff.toml";
+    assert.deepEqual(run, { result: "failed", reason });
+    assert.equal(shop.pushed(), shop.head);
+  });
+}
+
+test("a dry run also refuses changes the agent didn't commit", async (t) => {
+  const { run } = await review(t, {
+    agent: ({ answer }) => ({ ...answer(report()), uncommittedWorktree: "/srv/worktree" }),
+  });
+  assert.equal(run.result, "failed");
+});
+
 test("a PR that can't be read fails before the agent", async (t) => {
   const { run, asked } = await review(t, { change: (shop) => shop.refuse(/pulls/) });
   const reason = "can't read PR #9: 403 Resource not accessible";

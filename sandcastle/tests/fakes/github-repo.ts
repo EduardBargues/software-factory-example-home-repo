@@ -43,6 +43,7 @@ type Files = Record<string, string>;
 
 export type FakeRepo = {
   name?: string;
+  renamedTo?: string;
   pulls: FakePull[];
   artifacts: FakeArtifact[];
   workflows: string[];
@@ -64,7 +65,7 @@ const shaOf = (text: string): string => `sha-of-${Buffer.from(text).toString("ba
 
 const nodeIdOf = ({ number }: FakePull): string => `PR_${number}`;
 
-const pullAnswer = (pull: FakePull): object => ({
+const pullAnswer = (pull: FakePull, repo = "acme/shop"): object => ({
   number: pull.number,
   node_id: nodeIdOf(pull),
   html_url: `https://github.com/acme/shop/pull/${pull.number}`,
@@ -75,11 +76,11 @@ const pullAnswer = (pull: FakePull): object => ({
   labels: (pull.labels ?? []).map((name) => ({ name })),
   closed_at: pull.closedAt,
   merged_at: pull.merged ? pull.closedAt : null,
-  base: { ref: pull.baseBranch ?? "main" },
+  base: { ref: pull.baseBranch ?? "main", repo: { full_name: repo } },
   head: {
     ref: pull.branch,
     sha: pull.headCommit ?? "",
-    repo: pull.headRepo === null ? null : { full_name: pull.headRepo ?? "acme/shop" },
+    repo: pull.headRepo === null ? null : { full_name: pull.headRepo ?? repo },
   },
 });
 
@@ -127,11 +128,14 @@ export function repoAnswers(repo: FakeRepo): typeof answer {
         if (!rest) {
           const listed = repo.pulls.filter(({ state }) => state === (query.get("state") ?? "open"));
           const { shown, headers } = pageOf(listed, url);
-          return Response.json(shown.map(pullAnswer), { headers });
+          return Response.json(
+            shown.map((pull) => pullAnswer(pull, repo.renamedTo)),
+            { headers },
+          );
         }
         const pull = repo.pulls.find(({ number }) => number === Number(rest));
         if (!pull) return error(404, "Not Found");
-        return Response.json(pullAnswer(pull));
+        return Response.json(pullAnswer(pull, repo.renamedTo));
       }
       case "GET actions/artifacts": {
         const { shown, headers } = pageOf(repo.artifacts, url);

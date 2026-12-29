@@ -40,9 +40,9 @@ const specOf = (tickets: ClosedTicket[], prRepo: string): string =>
         )
         .join("\n");
 
-function refusalOf({ repo, number }: ReviewedPr, pull: Pull): ReviewStop | undefined {
+function refusalOf({ number }: ReviewedPr, pull: Pull): ReviewStop | undefined {
   if (!pull.open) return refused(`PR #${number} is ${pull.merged ? "merged" : "closed"}`);
-  if (!sameRepo(pull.headRepo ?? "", repo)) {
+  if (!sameRepo(pull.headRepo ?? "", pull.repo)) {
     return refused(`PR #${number} comes from a fork, so its fixes couldn't be pushed`);
   }
   return undefined;
@@ -75,7 +75,7 @@ export async function stageReview(
       "diff.patch": await changesBetween(checkout, base, head),
       "base.sha": `${base}\n`,
       "pr-body.md": pull.body,
-      "spec.md": specOf(tickets, pr.repo),
+      "spec.md": specOf(tickets, pull.repo),
     };
     const folder = join(checkout, ".factory");
     mkdirSync(folder, { recursive: true });

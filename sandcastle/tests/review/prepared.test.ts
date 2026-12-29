@@ -84,6 +84,22 @@ test("a checkout whose origin uses a git alias belongs to the repo it stands for
   assert.equal((await prepared(shop)).result, "prepared");
 });
 
+test("commits pushed after the checkout was made are left for another review", async (t) => {
+  const shop = aShopWithAPr(t);
+  shop.someonePushes();
+  const preparation = await prepared(shop);
+  assert.ok(preparation.result === "prepared");
+  assert.equal(preparation.review.head, shop.head);
+  assert.doesNotMatch(shop.staged("diff.patch"), /theirs/);
+});
+
+test("a PR read through its repo's old name isn't taken for a fork's", async (t) => {
+  const shop = aShopWithAPr(t, { closes: [{ ...TICKET, repo: "acme/store" }] });
+  shop.repository.renamedTo = "acme/store";
+  assert.equal((await prepared(shop)).result, "prepared");
+  assert.match(shop.staged("spec.md"), /## Poll each repo once/);
+});
+
 test("the diff ignores the developer's own git settings", async (t) => {
   const shop = aShopWithAPr(t);
   shop.git("config", "color.ui", "always");

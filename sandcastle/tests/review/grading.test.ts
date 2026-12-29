@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import type { TestContext } from "node:test";
 import assert from "node:assert/strict";
-import { aShopWithAPr, published } from "./dsl.ts";
+import { BRANCH, FIX, aShopWithAPr, published, report } from "./dsl.ts";
 
 type CiRun = {
   commit?: string;
@@ -52,6 +52,22 @@ test("the review shows CI's mutation score, rounded down", async (t) => {
   const ci = ciOf(t);
   ci.ran({ grading: ci.graded(5, GAP) });
   assert.equal(await ci.shown(), "graded, mutation score 83%");
+});
+
+test("a review with fixes shows the grading of the commit it reviewed", async (t) => {
+  const ci = ciOf(t);
+  ci.ran({ grading: ci.graded(8) });
+  const { shop } = ci;
+  shop.commit(BRANCH, { "src/poll.py": "poll_once()\n" });
+  assert.equal((await published(shop, report({ fixed: [FIX] }))).end.detail, "fixed");
+  assert.match(shop.comments[0] ?? "", /^\*\*Test grading:\*\* graded, mutation score 100%$/m);
+});
+
+test("a grading behind a hundred other runs of the commit is found", async (t) => {
+  const ci = ciOf(t);
+  for (let each = 0; each < 100; each++) ci.ran({ workflow: "ci.yml" });
+  ci.ran({ grading: ci.graded(8) });
+  assert.equal(await ci.shown(), "graded, mutation score 100%");
 });
 
 test("the hub's own grading counts too", async (t) => {
