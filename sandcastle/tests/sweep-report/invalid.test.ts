@@ -43,7 +43,7 @@ test("a value outside what the schema allows is named", async (t) => {
   const merge_danger = { door: "maybe", blast_radius: "none", note: "x".repeat(301) };
   const comments = [
     { ...tautology, location: SWEPT },
-    { ...rationale, comment: " " },
+    { ...rationale, location: `${SWEPT}:3-4 and 6`, comment: " " },
     { ...excuse, issue: { ...excuse.issue, number: 0 } },
   ];
   const lines_shed = { deleted: 4, added: 0, adr_added: 0 };
@@ -54,6 +54,7 @@ test("a value outside what the schema allows is named", async (t) => {
       "merge_danger.door",
       "merge_danger.note",
       "comments[0].location",
+      "comments[1].location",
       "comments[1].comment",
       "comments[2].issue.number",
       "(report)",
@@ -93,7 +94,7 @@ test("a report that covers too few or too many lines is invalid", async (t) => {
 
 test("a local path or HTML in the agent's own words is invalid", async (t) => {
   const evidence = { before: `failed in ${HOME}/shop`, after: "see ~/shop/log.txt" };
-  const merge_danger = { door: "two-way", blast_radius: "none", note: "<details>x</details>" };
+  const merge_danger = { door: "two-way", blast_radius: "none", note: "see <img src=x>" };
   assert.deepEqual(await errorsOf(t, report({ evidence, merge_danger })), [
     "evidence.before: contains a local/absolute path",
     "evidence.after: contains a local/absolute path",
@@ -136,8 +137,15 @@ test("a Rationale moved to an ADR the branch doesn't have is invalid", async (t)
     `comments[0].destination.ref: the branch has no ADR ${first}`,
     `comments[1].destination.ref: the branch has no ADR ${second}`,
   ]);
-  for (const ref of ["docs/guide.md", "docs/adr/notes.txt", "docs/adr/../guide.md"]) {
-    const branch = aSweptBranch(t, { before: { "docs/guide.md": "x", "docs/adr/notes.txt": "x" } });
+  for (const ref of [
+    "docs/guide.md",
+    "docs/adr/a.md.txt",
+    "old/docs/adr/a.md",
+    "docs/adr/../guide.md",
+  ]) {
+    const branch = aSweptBranch(t, {
+      before: { "docs/guide.md": "x", "docs/adr/a.md.txt": "x", "old/docs/adr/a.md": "x" },
+    });
     assert.deepEqual(await branch.render(report({ comments: [tautology, movedTo(ref), excuse] })), {
       result: "invalid",
       reportErrors: [

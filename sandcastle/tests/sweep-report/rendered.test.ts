@@ -68,6 +68,7 @@ test("a sweep without Rationale or Excuses leaves out their sections", async (t)
     "## Classification",
     "## Lines shed",
   ]);
+  assert.ok(body.includes("| Tautology |\n\n## Lines shed\n"), body);
 });
 
 test("lines the sweep adds count against the lines it sheds", async (t) => {
@@ -77,6 +78,29 @@ test("lines the sweep adds count against the lines it sheds", async (t) => {
   assert.ok(body.includes(`\`${SWEPT}\`: 3 lines shed (4 deleted, 1 added).`), body);
   assert.ok(body.includes("**Door:** one-way\n\n**Blast Radius:** all\n\n"), body);
   assert.ok(body.includes("Ask @\u200bada first."), body);
+});
+
+test("comments that share their line with code can be swept", async (t) => {
+  const code = Array.from({ length: 9 }, (_, i) => `echo ${i}\n`).join("");
+  const step = "step # was @@ -1 +1 @@\n";
+  const branch = aSweptBranch(t, {
+    before: { [SWEPT]: code + step.repeat(12) },
+    baseline: JSON.stringify({ files: { [SWEPT]: 12 } }),
+    after: { [SWEPT]: code + "step\n".repeat(12) },
+  });
+  const comments = [{ ...tautology, location: `${SWEPT}:10-21` }];
+  const body = bodyOf(await branch.render(report({ comments })));
+  assert.ok(body.includes(`\`${SWEPT}\`: 0 lines shed (12 deleted, 12 added).`), body);
+});
+
+test("Excuses of different issues get a line each", async (t) => {
+  const issue = { number: 151, title: "Deploy has no health check", action: "filed" };
+  const comments = [{ ...excuse, location: `${SWEPT}:2`, issue }, rationale, excuse];
+  const body = bodyOf(await aSweptBranch(t).render(report({ comments })));
+  assert.deepEqual(body.match(/^- #.+$/gm), [
+    `- #151 "Deploy has no health check": filed, with locations \`${SWEPT}:2\``,
+    `- #150 "Deploy sleeps instead of checking the cache": filed, with locations \`${SWEPT}:6\``,
+  ]);
 });
 
 test("lines count although git treats the file as binary", async (t) => {
@@ -97,7 +121,7 @@ test("a Rationale moved to the code or deleted says so", async (t) => {
   ];
   const body = bodyOf(await aSweptBranch(t).render(report({ comments })));
   assert.ok(body.includes(`| \`${SWEPT}:2\` | retry \\| wait |`), body);
-  assert.ok(body.includes(`| \`${SWEPT}:3-4\` | deleted |`), body);
+  assert.ok(body.includes(`| \`${SWEPT}:3-4\` | deleted |\n\n## Excuses\n`), body);
   assert.ok(body.includes("extended, with locations"), body);
 });
 
@@ -110,13 +134,15 @@ test("Excuses of the same issue share one line", async (t) => {
 });
 
 test("a quoted comment shows as code, whatever it holds", async (t) => {
+  const sketch = "-# ~/.factory\n\n";
   const quote = "Cached in ~/.factory/<ref>/\n```";
   const comments = [
-    { ...tautology, comment: "use `a | b` here" },
+    { ...tautology, comment: " use  `a | b`\n here" },
     { ...rationale, comment: "Cached in ~/.factory/<ref>/", destination: { kind: "pr", quote } },
     excuse,
   ];
-  const body = bodyOf(await aSweptBranch(t).render(report({ comments })));
+  const body = bodyOf(await aSweptBranch(t).render(report({ comments, sketch })));
+  assert.ok(body.includes("```diff\n-# ~/.factory\n```\n"), body);
   assert.ok(body.includes("| `` use `a \\| b` here `` | Tautology |"), body);
   assert.ok(body.includes("| `Cached in ~/.factory/<ref>/` | Rationale |"), body);
   assert.ok(body.includes(`\n\`\`\`\`text\n${quote}\n\`\`\`\`\n`), body);
@@ -134,9 +160,9 @@ test("a Rationale moved to an ADR names it and counts its lines", async (t) => {
 });
 
 test("a swept file may have any name", async (t) => {
-  const sweptFile = "app/[id]/my page.sh";
+  const sweptFile = "app/[id]/<my> page.sh";
   const comments = [{ ...tautology, location: `${sweptFile}:1-4` }];
-  const after = { [sweptFile]: AFTER, "app/i/my page.sh": "echo hi\n" };
+  const after = { [sweptFile]: AFTER, "app/i/<my> page.sh": "echo hi\n" };
   const body = bodyOf(await aSweptBranch(t, { sweptFile, after }).render(report({ comments })));
   assert.ok(body.includes(`| \`${sweptFile}:1-4\` | \`Deploys the app.\` | Tautology |`), body);
   assert.ok(body.includes(`\`${sweptFile}\`: 4 lines shed (4 deleted, 0 added).`), body);
@@ -145,6 +171,7 @@ test("a swept file may have any name", async (t) => {
 test("the schema tells the agent every category and what each one needs", () => {
   const schema = JSON.parse(sweepJsonSchema);
   const { items, description } = schema.properties.comments;
+  assert.equal(schema.$schema, "http://json-schema.org/draft-07/schema#");
   assert.equal(schema.additionalProperties, false);
   assert.match(description, /First match wins/);
   type Variant = { properties: { category: { const: string } }; required: string[] };
