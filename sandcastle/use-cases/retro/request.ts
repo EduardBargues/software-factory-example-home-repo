@@ -13,12 +13,6 @@ export type AcceptedRetroStep = Exclude<RetroStepRequest, { kind: "refused" }>;
 const STEP_USAGE =
   "usage: cloud.ts retro schema | stage <pr> <owner/name> <cycle-file> | post <report-file> <cycle-file>";
 
-const STEP_ARGUMENTS = new Map([
-  ["schema", 0],
-  ["stage", 3],
-  ["post", 2],
-]);
-
 export const REPO = /^[\w-]+\/(?!\.{1,2}$)[\w.-]+$/;
 
 const isPrNumber = (text: string): boolean =>
@@ -53,21 +47,46 @@ export function readRetroRequest(args: readonly string[]): RetroRequest {
   return { kind: flags.has("--post") ? "post" : "dry-run", pr: Number(pr), repo: repos[0] ?? null };
 }
 
-export function readRetroStep([step = "", ...args]: readonly string[]): RetroStepRequest {
-  const refusedWithUsage = (reason: string) => refused(`${reason}\n${STEP_USAGE}`);
-  if (!step) return refusedWithUsage("no step given");
-  const expected = STEP_ARGUMENTS.get(step);
-  if (expected === undefined) return refusedWithUsage(`unknown step: ${step}`);
-  if (args.length !== expected) {
-    return refusedWithUsage(`${step} takes ${expected} arguments, not ${args.length}`);
+type StepReader = { takes: number; read: (args: string[]) => RetroStepRequest };
+
+const STEP_READERS = new Map<string, StepReader>([
+  ["schema", { takes: 0, read: () => ({ kind: "schema" }) }],
+  [
+    "stage",
+    {
+      takes: 3,
+      read(args) {
+        const [pr, repo, cycleFile] = args as [string, string, string];
+        if (!isPrNumber(pr)) return refused(`${pr} is not a PR number`);
+        if (!REPO.test(repo)) return refused(`${repo} is not an owner/name`);
+        return { kind: "stage", pr: Number(pr), repo, cycleFile };
+      },
+    },
+  ],
+  [
+    "post",
+    {
+      takes: 2,
+      read(args) {
+        const [reportFile, cycleFile] = args as [string, string];
+        return { kind: "post", reportFile, cycleFile };
+      },
+    },
+  ],
+]);
+
+function readStep([step, ...args]: readonly string[]): RetroStepRequest {
+  if (!step) return refused("no step given");
+  const reader = STEP_READERS.get(step);
+  if (!reader) return refused(`unknown step: ${step}`);
+  if (args.length !== reader.takes) {
+    return refused(`${step} takes ${reader.takes} arguments, not ${args.length}`);
   }
-  if (args.some((arg) => !arg.trim())) {
-    return refusedWithUsage(`${step} was given an empty argument`);
-  }
-  const [first, second, third] = args as [string, string, string];
-  if (step === "schema") return { kind: "schema" };
-  if (step === "post") return { kind: "post", reportFile: first, cycleFile: second };
-  if (!isPrNumber(first)) return refusedWithUsage(`${first} is not a PR number`);
-  if (!REPO.test(second)) return refusedWithUsage(`${second} is not an owner/name`);
-  return { kind: "stage", pr: Number(first), repo: second, cycleFile: third };
+  if (args.some((arg) => !arg.trim())) return refused(`${step} was given an empty argument`);
+  return reader.read(args);
+}
+
+export function readRetroStep(args: readonly string[]): RetroStepRequest {
+  const step = readStep(args);
+  return step.kind === "refused" ? refused(`${step.reason}\n${STEP_USAGE}`) : step;
 }
