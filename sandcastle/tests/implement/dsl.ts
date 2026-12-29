@@ -1,16 +1,10 @@
 import type { TestContext } from "node:test";
 import { execFileSync } from "node:child_process";
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { runImplementStep } from "../../interface.ts";
+import type { AcceptedImplementStep, ImplementStepEnd } from "../../interface.ts";
 import { fakeGh } from "../fakes/gh.ts";
 import { gitServerAskingForALogin } from "../fakes/git-server.ts";
 import { fakeGithub, newIssue } from "../fakes/github.ts";
@@ -20,6 +14,7 @@ import type { FakeRepo } from "../fakes/github-repo.ts";
 export const TICKET = { repo: "acme/shop", number: 12 };
 export const HOME = "/srv/dev";
 export const PR_URL = "https://github.com/acme/shop/pull/30";
+export const CLOUD_BRANCH = "agent/implement/issue-12";
 export const SUMMARY = "## Summary\n\nPolls each repo once.";
 
 type Files = Record<string, string>;
@@ -36,7 +31,6 @@ export type Shop = {
   pushed: (branch: string) => string | undefined;
   someonePushes: (branch: string) => string;
   askForALogin: () => Promise<void>;
-  refusePushes: () => void;
   labelsOf: (pr: number) => string[] | undefined;
 };
 
@@ -157,14 +151,43 @@ export function aShopWithATicket(t: TestContext): Shop {
       git("config", "--remove-section", "url.git@github.com:");
       git("config", `url.${server}/.insteadOf`, "https://github.com/");
     },
-    refusePushes() {
-      mkdirSync(join(origin, "hooks"));
-      const hook = "#!/bin/sh\necho 'protected branch' >&2\nexit 1\n";
-      writeFileSync(join(origin, "hooks", "pre-receive"), hook, { mode: 0o755 });
-    },
     labelsOf: (pr) => github.issues.find(({ number }) => number === pr)?.labels,
   };
 }
 
-export const contentsOf = (file: string): string | undefined =>
-  existsSync(file) ? readFileSync(file, "utf8") : undefined;
+export type ShopWithWork = Shop & { head: string };
+
+export function aShopWithWork(t: TestContext): ShopWithWork {
+  const shop = aShopWithATicket(t);
+  shop.git("switch", "--quiet", "-c", CLOUD_BRANCH);
+  return { ...shop, head: shop.commit(CLOUD_BRANCH, { "src/poll.py": "poll()\n" }) };
+}
+
+export type StepRun = { end: ImplementStepEnd; printed: string[] };
+
+export async function runStep(shop: Shop, step: AcceptedImplementStep): Promise<StepRun> {
+  const printed: string[] = [];
+  const end = await runImplementStep(step, {
+    github: shop.github.fetch,
+    print: (line) => printed.push(line),
+    checkout: shop.checkout,
+    home: HOME,
+  });
+  return { end, printed };
+}
+
+export const check = (shop: Shop, base = shop.base): Promise<StepRun> =>
+  runStep(shop, { kind: "check", base });
+
+export function publish(shop: ShopWithWork, summaryFile?: string): Promise<StepRun> {
+  const written = join(shop.root, "summary.md");
+  writeFileSync(written, `${SUMMARY}\n`);
+  return runStep(shop, {
+    kind: "publish",
+    ticket: TICKET.number,
+    repo: TICKET.repo,
+    ticketTitle: "Poll once",
+    head: shop.head,
+    summaryFile: summaryFile ?? written,
+  });
+}

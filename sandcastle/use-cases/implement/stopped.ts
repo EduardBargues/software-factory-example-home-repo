@@ -5,20 +5,20 @@ type Published = { posted: boolean; pullRequest: string | null };
 
 export class ImplementStopped extends Error {
   readonly result: "refused" | "failed";
-  readonly summary: string;
+  readonly publicReason: string;
   readonly published: Published;
 
   constructor(
     result: "refused" | "failed",
     reason: string,
     {
-      summary = reason,
+      publicReason = reason,
       published = { posted: false, pullRequest: null },
-    }: { summary?: string; published?: Published } = {},
+    }: { publicReason?: string; published?: Published } = {},
   ) {
     super(reason);
     this.result = result;
-    this.summary = summary;
+    this.publicReason = publicReason;
     this.published = published;
   }
 }
@@ -36,8 +36,8 @@ export async function reading<T>(what: string, answer: Promise<T>): Promise<T> {
   } catch (error) {
     if (!(error instanceof GithubError || error instanceof GitError)) throw error;
     const reason = error instanceof GithubError ? error.failure.reason : error.message;
-    const summary = `can't read ${what}`;
-    throw new ImplementStopped("failed", `${summary}: ${reason}`, { summary });
+    const publicReason = `can't read ${what}`;
+    throw new ImplementStopped("failed", `${publicReason}: ${reason}`, { publicReason });
   }
 }
 
@@ -51,11 +51,11 @@ export async function publishing<T>(
   } catch (error) {
     const reason = reasonOf(error);
     if (reason === undefined) throw error;
-    const summary = `can't ${does}`;
+    const publicReason = `can't ${does}`;
     throw new ImplementStopped(
       "failed",
-      `${summary}: ${reason}; already done: ${done.join(", ") || "nothing"}`,
-      { summary, published: { posted: done.length > 0, pullRequest } },
+      `${publicReason}: ${reason}; already done: ${done.join(", ") || "nothing"}`,
+      { publicReason, published: { posted: done.length > 0, pullRequest } },
     );
   }
 }

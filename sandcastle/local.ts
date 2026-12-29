@@ -54,7 +54,7 @@ const readOnly = (): Toolchain => ({});
 
 function committingThroughTheBrakes(): Toolchain {
   const { env, mounts, hubCommit } = provisionSandbox(REPO_ROOT, HERE);
-  console.error(`hub hooks ${hubCommit.slice(0, 12)}`);
+  console.error(`[implement] hub hooks ${hubCommit.slice(0, 12)}`);
   return {
     env: { ...COMMITTER, ...env },
     mounts,

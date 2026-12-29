@@ -34,8 +34,8 @@ function summaryIn(file: string): string {
   try {
     return readFileSync(file, "utf8");
   } catch (error) {
-    const summary = "can't read the agent's summary";
-    throw new ImplementStopped("failed", `${summary}: ${messageOf(error)}`, { summary });
+    const publicReason = "can't read the agent's summary";
+    throw new ImplementStopped("failed", `${publicReason}: ${messageOf(error)}`, { publicReason });
   }
 }
 
@@ -62,10 +62,10 @@ async function publishStep(
   return { outcome: "pr-opened", detail: url, posted: true, note: `Opened a draft PR: ${url}` };
 }
 
-const noteOn = ({ summary, published: { pullRequest } }: ImplementStopped): string =>
+const noteOn = ({ publicReason, published: { pullRequest } }: ImplementStopped): string =>
   pullRequest
     ? `Opened a draft PR: ${pullRequest}. Its review did not start: add the \`agent:review\` label by hand.`
-    : `_The implement run did not open a PR: ${plainLine(summary)}. See this run's Actions logs._`;
+    : `_The implement run did not open a PR: ${plainLine(publicReason)}. See this run's Actions logs._`;
 
 export async function runImplementStep(
   step: AcceptedImplementStep,

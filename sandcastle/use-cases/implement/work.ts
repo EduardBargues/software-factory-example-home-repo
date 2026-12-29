@@ -9,15 +9,15 @@ export const leftUncommitted = (place: string): ImplementStopped =>
   new ImplementStopped(
     "failed",
     `the agent left uncommitted changes in ${place}, and every change must be committed through the brakes`,
-    { summary: "the agent left uncommitted changes" },
+    { publicReason: "the agent left uncommitted changes" },
   );
 
 async function refusedBy(check: PushCheck, checkout: string, commits: Commits): Promise<string[]> {
   const checked = await checkPush(check, checkout, commits);
   if (checked.kind === "checked") return checked.refused;
-  const summary = `the ${check} check could not run`;
-  throw new ImplementStopped("failed", `${summary}, so nothing was pushed: ${checked.error}`, {
-    summary,
+  const publicReason = `the ${check} check could not run`;
+  throw new ImplementStopped("failed", `${publicReason}, so nothing was pushed: ${checked.error}`, {
+    publicReason,
   });
 }
 

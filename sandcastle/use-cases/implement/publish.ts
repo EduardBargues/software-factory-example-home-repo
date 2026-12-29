@@ -2,9 +2,9 @@ import { addLabels } from "../../adapters/github/issues.ts";
 import { createDraftPull, openPullFrom } from "../../adapters/github/pulls.ts";
 import { publishing } from "./stopped.ts";
 
-export type PullRequestText = { title: string; body: string };
+type PullRequestText = { title: string; body: string };
 
-export type Publication = PullRequestText & {
+type Publication = PullRequestText & {
   repo: string;
   branch: string;
   labels: string[];

@@ -347,15 +347,17 @@ test("an agent that fails without partial work only says why", async (t) => {
 });
 
 test("the run fails when the sandbox carries on after an agent error", async (t) => {
-  const { run } = await implement(t, {
+  const { run, transcript } = await implement(t, {
     agent: ({ shop, say, answer }) => {
       build(shop);
       say('{"type":"result","is_error":true,"result":"API Error: 529 Overloaded"}');
-      return answer();
+      return { ...answer(), uncommittedWorktree: "/srv/worktree" };
     },
   });
-  const reason = "the agent failed: API Error: 529 Overloaded";
+  const reason =
+    "the agent failed: API Error: 529 Overloaded (its partial work is in /srv/worktree)";
   assert.deepEqual(run, { result: "failed", reason });
+  assert.equal(transcript, SESSION);
 });
 
 test("a post that stops part-way says what was already done", async (t) => {

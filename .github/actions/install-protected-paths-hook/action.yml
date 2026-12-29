@@ -1,5 +1,5 @@
 name: install-protected-paths-hook
-description: Make the caller repo's installed pre-commit hook refuse a commit that touches the factory's protected paths (the list in the protected-paths action's check.sh), before it runs the brakes. Run it after `pre-commit install` and before the agent.
+description: Make the caller repo's installed pre-commit hook refuse a commit that touches the factory's protected paths (the list in actions/protected-paths/check.sh), before it runs the brakes. Run it after `pre-commit install` and before the agent.
 
 runs:
   using: composite

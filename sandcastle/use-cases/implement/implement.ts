@@ -69,21 +69,24 @@ const WORDING = {
 async function ask(
   claude: ImplementRunDependencies["claude"],
   request: Omit<ImplementAgentRequest, "onOutputLine">,
+  record: RunRecorder,
 ): Promise<ImplementAgentAnswer> {
   let result: ClaudeResult | undefined;
   const onOutputLine = (line: string): void => {
     result = claudeResultIn(line) ?? result;
   };
   const failure = (): string | undefined => (result?.kind === "failed" ? result.reason : undefined);
-  const agentFailed = (reason: string) =>
-    new ImplementStopped("failed", `the agent failed: ${reason}`);
-  const answer = await claude({ ...request, onOutputLine }).catch((error: unknown) => {
-    const worktree = preservedWorktreeOf(error);
+  const agentFailed = (reason: string, worktree: string | null | undefined) => {
     const partialWork = worktree ? ` (its partial work is in ${worktree})` : "";
-    throw agentFailed(`${failure() ?? messageOf(error)}${partialWork}`);
+    return new ImplementStopped("failed", `the agent failed: ${reason}${partialWork}`);
+  };
+  const answer = await claude({ ...request, onOutputLine }).catch((error: unknown) => {
+    throw agentFailed(failure() ?? messageOf(error), preservedWorktreeOf(error));
   });
+  const { sessionFile, uncommittedWorktree } = answer;
+  record.session({ iterations: sessionFile ? [{ sessionFilePath: sessionFile }] : [] });
   const reason = failure();
-  if (reason !== undefined) throw agentFailed(reason);
+  if (reason !== undefined) throw agentFailed(reason, uncommittedWorktree);
   return answer;
 }
 
@@ -112,12 +115,8 @@ async function implementTicket(
   const { title } = await stageTicket(ticket, { github, checkout });
   const branch = `sandcastle-implement/issue-${ticket.number}`;
   const base = await startBranch(checkout, branch);
-  const { output, sessionFile, uncommittedWorktree } = await ask(claude, {
-    ...settings,
-    credential,
-    branch,
-  });
-  record.session({ iterations: sessionFile ? [{ sessionFilePath: sessionFile }] : [] });
+  const asked = { ...settings, credential, branch };
+  const { output, uncommittedWorktree } = await ask(claude, asked, record);
   if (uncommittedWorktree) throw leftUncommitted(uncommittedWorktree);
   const head = await reading("the agent's commits", commitAt(checkout, `refs/heads/${branch}`));
   await refuseUnpublishable(checkout, { base, head });

@@ -1,45 +1,22 @@
 import { test } from "node:test";
-import type { TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { runImplementStep } from "../../interface.ts";
-import type { AcceptedImplementStep, ImplementStepEnd } from "../../interface.ts";
+import type { ImplementStepEnd } from "../../interface.ts";
 import { newIssue } from "../fakes/github.ts";
-import { HOME, PR_URL, SUMMARY, TICKET, aShopWithATicket } from "./dsl.ts";
-import type { Shop } from "./dsl.ts";
+import {
+  CLOUD_BRANCH,
+  HOME,
+  PR_URL,
+  SUMMARY,
+  aShopWithATicket,
+  aShopWithWork,
+  check,
+  publish,
+} from "./dsl.ts";
 
-const BRANCH = "agent/implement/issue-12";
 const REFUSED = "403 Resource not accessible by personal access token";
 const RUN_LOG = "See this run's Actions logs.";
-
-type StepRun = { end: ImplementStepEnd; printed: string[] };
-
-function aShopWithWork(t: TestContext): Shop & { head: string } {
-  const shop = aShopWithATicket(t);
-  shop.git("switch", "--quiet", "-c", BRANCH);
-  return { ...shop, head: shop.commit(BRANCH, { "src/poll.py": "poll()\n" }) };
-}
-
-async function run(shop: Shop, step: AcceptedImplementStep): Promise<StepRun> {
-  const printed: string[] = [];
-  const end = await runImplementStep(step, {
-    github: shop.github.fetch,
-    print: (line) => printed.push(line),
-    checkout: shop.checkout,
-    home: HOME,
-  });
-  return { end, printed };
-}
-
-const check = (shop: Shop, base = shop.base) => run(shop, { kind: "check", base });
-
-function publish(shop: Shop & { head: string }): Promise<StepRun> {
-  const summaryFile = join(shop.root, "summary.md");
-  writeFileSync(summaryFile, `${SUMMARY}\n`);
-  const about = { ticket: TICKET.number, repo: TICKET.repo, ticketTitle: "Poll once" };
-  return run(shop, { kind: "publish", ...about, head: shop.head, summaryFile });
-}
 
 const failed = (detail: string, why: string, posted = false): ImplementStepEnd => ({
   result: "failed",
@@ -94,7 +71,7 @@ for (const [what, files, did] of [
 ] as const) {
   test(`commits that change ${what} are refused, naming it`, async (t) => {
     const shop = aShopWithWork(t);
-    shop.commit(BRANCH, files);
+    shop.commit(CLOUD_BRANCH, files);
     const detail = `nothing was pushed, because the agent's commits ${did}`;
     assert.deepEqual((await check(shop)).end, failed(detail, detail));
   });
@@ -112,6 +89,15 @@ test("commits that can't be compared with their start are refused", async (t) =>
   );
 });
 
+test("brake settings that can't be compared are refused", async (t) => {
+  const shop = aShopWithWork(t);
+  const broken = shop.commit(CLOUD_BRANCH, { "pyproject.toml": "[tool.mypy\n" });
+  shop.commit(CLOUD_BRANCH, { "src/poll.py": "poll_once()\n" });
+  const { end } = await check(shop, broken);
+  const why = "the brake-settings check could not run";
+  assert.equal(end.outputs.note, failed("", why).outputs.note);
+});
+
 test("a checkout that git can't read is refused", async (t) => {
   const shop = aShopWithWork(t);
   rmSync(join(shop.checkout, ".git"), { recursive: true });
@@ -121,7 +107,7 @@ test("a checkout that git can't read is refused", async (t) => {
 
 test("the checked commit is pushed and opened as a draft PR that starts review", async (t) => {
   const shop = aShopWithWork(t);
-  shop.commit(BRANCH, { "ruff.toml": "after_the_check = 1\n" });
+  shop.commit(CLOUD_BRANCH, { "ruff.toml": "after_the_check = 1\n" });
   const { end, printed } = await publish(shop);
   assert.deepEqual(end, {
     result: "done",
@@ -133,10 +119,10 @@ test("the checked commit is pushed and opened as a draft PR that starts review",
     },
   });
   assert.deepEqual(printed, []);
-  assert.equal(shop.pushed(BRANCH), shop.head);
+  assert.equal(shop.pushed(CLOUD_BRANCH), shop.head);
   assert.partialDeepStrictEqual(shop.repository.pulls, [
     {
-      branch: BRANCH,
+      branch: CLOUD_BRANCH,
       baseBranch: "main",
       title: "Implement #12: Poll once",
       body: `Closes #12 (implemented via an agent:implement run).
@@ -155,7 +141,7 @@ test("the branch goes to the ticket's repo, whatever the checkout's origin becam
   const shop = aShopWithWork(t);
   shop.git("remote", "set-url", "origin", "git@github.com:mallory/shop.git");
   assert.equal((await publish(shop)).end.result, "done");
-  assert.equal(shop.pushed(BRANCH), shop.head);
+  assert.equal(shop.pushed(CLOUD_BRANCH), shop.head);
 });
 
 test("a branch with an open PR gets the new commits and keeps the PR", async (t) => {
@@ -163,13 +149,13 @@ test("a branch with an open PR gets the new commits and keeps the PR", async (t)
   shop.repository.pulls.push(
     {
       number: 8,
-      branch: BRANCH,
+      branch: CLOUD_BRANCH,
       headRepo: "ada/shop",
       state: "open",
       closedAt: null,
       merged: false,
     },
-    { number: 9, branch: BRANCH, state: "open", closedAt: null, merged: false },
+    { number: 9, branch: CLOUD_BRANCH, state: "open", closedAt: null, merged: false },
   );
   shop.github.issues.push(newIssue({ repo: "acme/shop", number: 9, title: "" }));
   const { end } = await publish(shop);
@@ -179,15 +165,15 @@ test("a branch with an open PR gets the new commits and keeps the PR", async (t)
 
 test("a branch that moved on is never overwritten", async (t) => {
   const shop = aShopWithWork(t);
-  shop.git("push", "--quiet", "origin", `${shop.base}:refs/heads/${BRANCH}`);
-  const theirs = shop.someonePushes(BRANCH);
+  shop.git("push", "--quiet", "origin", `${shop.base}:refs/heads/${CLOUD_BRANCH}`);
+  const theirs = shop.someonePushes(CLOUD_BRANCH);
   const { end } = await publish(shop);
   assert.match(
     String(end.outputs.detail),
     /^can't push the branch: .*rejected.*; already done: nothing$/,
   );
   assert.equal(end.outputs.note, failed("", "can't push the branch").outputs.note);
-  assert.equal(shop.pushed(BRANCH), theirs);
+  assert.equal(shop.pushed(CLOUD_BRANCH), theirs);
   assert.deepEqual(shop.repository.pulls, []);
 });
 
@@ -202,7 +188,7 @@ for (const [does, failures, reason] of [
     const { end } = await publish(shop);
     const detail = `can't ${does}: ${reason}; already done: push the branch`;
     assert.deepEqual(end, failed(detail, `can't ${does}`, true));
-    assert.equal(shop.pushed(BRANCH), shop.head);
+    assert.equal(shop.pushed(CLOUD_BRANCH), shop.head);
     assert.deepEqual(shop.repository.pulls, []);
   });
 }
@@ -218,7 +204,7 @@ test("a PR whose review can't start is linked, saying what to do", async (t) => 
   const shop = aShopWithWork(t);
   shop.repository.pulls.push({
     number: 9,
-    branch: BRANCH,
+    branch: CLOUD_BRANCH,
     state: "open",
     closedAt: null,
     merged: false,
@@ -240,17 +226,10 @@ test("a PR whose review can't start is linked, saying what to do", async (t) => 
 
 test("nothing is pushed when the agent's summary can't be read", async (t) => {
   const shop = aShopWithWork(t);
-  const { end } = await run(shop, {
-    kind: "publish",
-    ticket: TICKET.number,
-    repo: TICKET.repo,
-    ticketTitle: "Poll once",
-    head: shop.head,
-    summaryFile: "/no/such/summary.md",
-  });
+  const { end } = await publish(shop, "/no/such/summary.md");
   assert.match(String(end.outputs.detail), /^can't read the agent's summary: ENOENT/);
   assert.equal(end.outputs.note, failed("", "can't read the agent's summary").outputs.note);
-  assert.equal(shop.pushed(BRANCH), undefined);
+  assert.equal(shop.pushed(CLOUD_BRANCH), undefined);
 });
 
 for (const place of ["checkout", "home"] as const) {
