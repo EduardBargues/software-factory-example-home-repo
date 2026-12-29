@@ -1,0 +1,159 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { reviewJsonSchema } from "../../interface.ts";
+import { BRANCH, PR, TICKET, aShopWithAPr, prepared } from "./dsl.ts";
+
+test("a PR is prepared with its own changes, base, body and ticket", async (t) => {
+  const shop = aShopWithAPr(t);
+  assert.deepEqual(await prepared(shop), {
+    result: "prepared",
+    review: { pr: PR, head: shop.head },
+    jsonSchema: reviewJsonSchema,
+  });
+  assert.deepEqual(shop.staged("diff.patch").match(/^diff --git .*/gm), [
+    "diff --git a/src/poll.py b/src/poll.py",
+  ]);
+  assert.match(shop.staged("diff.patch"), /^\+poll\(\)$/m);
+  assert.equal(shop.staged("base.sha"), `${shop.git("rev-parse", "origin/main")}\n`);
+  assert.equal(shop.staged("pr-body.md"), "The poll skips repeats.");
+  assert.equal(
+    shop.staged("spec.md"),
+    "# Spec — issue acme/shop#7\n\n## Poll each repo once\n\nOnce.\n",
+  );
+});
+
+test("every ticket the PR closes is given, each from its own repo", async (t) => {
+  const other = { repo: "acme/docs", number: 3, title: "Explain polling", body: "Say how." };
+  const shop = aShopWithAPr(t, { closes: [TICKET, other] });
+  await prepared(shop);
+  assert.equal(
+    shop.staged("spec.md"),
+    "# Spec — issue acme/shop#7\n\n## Poll each repo once\n\nOnce.\n\n" +
+      "# Spec — issue acme/docs#3\n\n## Explain polling\n\nSay how.\n",
+  );
+});
+
+test("a PR that closes no ticket says so to the agent", async (t) => {
+  const shop = aShopWithAPr(t, { closes: [] });
+  assert.equal((await prepared(shop)).result, "prepared");
+  assert.match(shop.staged("spec.md"), /^# Spec\n\n_No linked issue found\. Judge the Spec axis/);
+});
+
+test("a PR on top of another PR's branch is compared with that branch", async (t) => {
+  const shop = aShopWithAPr(t, { baseBranch: "below" });
+  shop.git("checkout", "--quiet", "-b", "below", "main");
+  const below = shop.commit("below", { "src/orders.py": "orders()\n" });
+  shop.git("checkout", "--quiet", BRANCH);
+  shop.git("merge", "--quiet", "--no-edit", "below");
+  shop.git("push", "--quiet", "origin", "below", BRANCH);
+  assert.equal((await prepared(shop)).result, "prepared");
+  assert.deepEqual(shop.staged("diff.patch").match(/^diff --git .*/gm), [
+    "diff --git a/src/poll.py b/src/poll.py",
+  ]);
+  assert.equal(shop.staged("base.sha"), `${below}\n`);
+});
+
+test("the diff ignores the developer's own git settings", async (t) => {
+  const shop = aShopWithAPr(t);
+  shop.git("config", "color.ui", "always");
+  shop.git("config", "diff.external", "false");
+  assert.equal((await prepared(shop)).result, "prepared");
+  assert.match(shop.staged("diff.patch"), /^\+poll\(\)$/m);
+});
+
+test("a ready PR can be reviewed", async (t) => {
+  assert.equal((await prepared(aShopWithAPr(t, { draft: false }))).result, "prepared");
+});
+
+for (const [what, change, reason] of [
+  ["closed", { state: "closed", closedAt: "2026-12-29T10:00:00Z" }, "PR #9 is closed"],
+  [
+    "merged",
+    { state: "closed", closedAt: "2026-12-29T10:00:00Z", merged: true },
+    "PR #9 is merged",
+  ],
+  [
+    "from a fork",
+    { headRepo: "ada/shop" },
+    "PR #9 comes from a fork, so its fixes couldn't be pushed",
+  ],
+  [
+    "from a deleted fork",
+    { headRepo: null },
+    "PR #9 comes from a fork, so its fixes couldn't be pushed",
+  ],
+  [
+    "owned by the local factory",
+    { labels: ["sf:local"] },
+    "PR #9 carries sf:local, so the local factory reviews it",
+  ],
+] as const) {
+  test(`a PR that is ${what} is refused`, async (t) => {
+    const shop = aShopWithAPr(t, {
+      ...change,
+      labels: [...("labels" in change ? change.labels : [])],
+    });
+    assert.deepEqual(await prepared(shop), { result: "refused", reason });
+    assert.throws(() => shop.staged("diff.patch"));
+  });
+}
+
+test("a PR that doesn't exist is refused", async (t) => {
+  const reason = "acme/shop has no PR #12, or you have no access to it";
+  assert.deepEqual(await prepared(aShopWithAPr(t), { ...PR, number: 12 }), {
+    result: "refused",
+    reason,
+  });
+});
+
+test("a repo the checkout doesn't belong to is refused before GitHub is contacted", async (t) => {
+  const shop = aShopWithAPr(t);
+  shop.refuse(/./);
+  const reason = `${shop.checkout} is not a checkout of acme/docs`;
+  assert.deepEqual(await prepared(shop, { ...PR, repo: "acme/docs" }), {
+    result: "refused",
+    reason,
+  });
+  shop.git("remote", "remove", "origin");
+  assert.equal((await prepared(shop)).result, "refused");
+});
+
+for (const url of [
+  "https://github.com/Acme/Shop",
+  "work:acme/shop.git",
+  "ssh://git@h/acme/shop/",
+]) {
+  test(`a checkout whose origin is ${url} belongs to acme/shop`, async (t) => {
+    const shop = aShopWithAPr(t);
+    shop.refuse(/pulls/);
+    shop.git("config", "remote.origin.url", url);
+    assert.deepEqual(await prepared(shop), {
+      result: "failed",
+      reason: "can't read PR #9: 403 Resource not accessible",
+    });
+  });
+}
+
+test("a ticket that can't be looked up stops the review", async (t) => {
+  const shop = aShopWithAPr(t);
+  shop.refuse(/graphql/);
+  assert.deepEqual(await prepared(shop), {
+    result: "failed",
+    reason: "can't read PR #9: 403 Resource not accessible",
+  });
+});
+
+test("a branch that can't be fetched stops the review", async (t) => {
+  const preparation = await prepared(aShopWithAPr(t, { baseBranch: "gone" }));
+  assert.equal(preparation.result, "failed");
+  assert.match(
+    preparation.result === "failed" ? preparation.reason : "",
+    /^can't read PR #9: .*couldn't find remote ref refs\/heads\/gone/,
+  );
+});
+
+test("one dropped request doesn't stop the review", async (t) => {
+  const shop = aShopWithAPr(t);
+  shop.github.failures = ["dropped"];
+  assert.equal((await prepared(shop)).result, "prepared");
+});

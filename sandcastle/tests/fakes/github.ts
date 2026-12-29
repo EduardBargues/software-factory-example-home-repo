@@ -6,7 +6,7 @@ import { delimiter, join } from "node:path";
 import { cutOff, pageOf, timedOut } from "./answers.ts";
 import { brokenAnswerOr, cycleAnswer } from "./github-cycle.ts";
 import type { FakeCycle } from "./github-cycle.ts";
-import { REPO_PATH, repoAnswers } from "./github-repo.ts";
+import { REPO_PATH, repoAnswers, repoQueryAnswer } from "./github-repo.ts";
 import type { FakeRepo } from "./github-repo.ts";
 
 type Failure =
@@ -212,6 +212,10 @@ export function fakeGithub(
       const accept = new Headers(init?.headers).get("accept");
       const answered = cycle && cycleAnswer(cycle, { url: String(input), sent, accept });
       if (answered) return Object.defineProperty(answered, "url", { value: String(input) });
+      if (repository && pathname === "/graphql") {
+        const answer = repoQueryAnswer(repository, sent);
+        return Object.defineProperty(answer, "url", { value: String(input) });
+      }
       if (kind && answerForRepo) {
         if (repository.name !== undefined && askedRepo !== repository.name) {
           return Response.json({ message: "Not Found" }, { status: 404 });

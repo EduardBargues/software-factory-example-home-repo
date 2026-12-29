@@ -49,6 +49,34 @@ export type {
   StagedRetroCycle,
 } from "./use-cases/retro/stage.ts";
 export type { RetroFilingRequest } from "./use-cases/retro/tickets.ts";
+export { prepareReview } from "./use-cases/review/prepare.ts";
+export type {
+  PreparedReview,
+  ReviewPreparation,
+  ReviewPreparationDependencies,
+  ReviewStop,
+  ReviewedPr,
+} from "./use-cases/review/prepare.ts";
+export { publishReview } from "./use-cases/review/publish.ts";
+export type {
+  ReviewAgentRun,
+  ReviewEnd,
+  ReviewPublicationDependencies,
+  ReviewPublicationRequest,
+} from "./use-cases/review/publish.ts";
+export { reviewJsonSchema } from "./use-cases/review/report.ts";
+export type { ReviewVerdict } from "./use-cases/review/report.ts";
+export { readReviewRequest } from "./use-cases/review/request.ts";
+export type { ReviewRequest } from "./use-cases/review/request.ts";
+export type { ReviewCredential } from "./use-cases/review/local-setup.ts";
+export { runReview } from "./use-cases/review/review.ts";
+export type {
+  AcceptedReviewRequest,
+  ReviewAgentAnswer,
+  ReviewAgentRequest,
+  ReviewRun,
+  ReviewRunDependencies,
+} from "./use-cases/review/review.ts";
 export { keepRun } from "./use-cases/run-retention/keep.ts";
 export type {
   CloudRunEnd,
@@ -77,13 +105,6 @@ export type {
   TestGapsCheck,
   TestGapsDependencies,
 } from "./use-cases/test-gaps/check.ts";
-export { readTestGrading } from "./use-cases/test-gaps/read.ts";
-export type {
-  GradedCommit,
-  ReadTestGrading,
-  TestGrading,
-  TestGradingDependencies,
-} from "./use-cases/test-gaps/read.ts";
 export { recordTicket } from "./use-cases/ticket-record/ticket-record.ts";
 export type {
   FinishedPr,

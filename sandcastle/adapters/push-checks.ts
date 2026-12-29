@@ -1,0 +1,34 @@
+import { execFile } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+
+export type PushCheck = "protected-paths" | "brake-settings";
+
+export type PushChecked =
+  | { kind: "checked"; refused: string[] }
+  | { kind: "broken"; error: string };
+
+const run = promisify(execFile);
+
+const REFUSED = 1;
+
+const scriptOf = (check: PushCheck): string =>
+  fileURLToPath(new URL(`../../.github/actions/${check}/check.sh`, import.meta.url));
+
+export async function checkPush(
+  check: PushCheck,
+  checkoutFolder: string,
+  { base, head }: { base: string; head: string },
+): Promise<PushChecked> {
+  try {
+    await run("bash", [scriptOf(check), base, head], { cwd: checkoutFolder });
+    return { kind: "checked", refused: [] };
+  } catch (error) {
+    if (!(error instanceof Error && "stdout" in error && "stderr" in error)) throw error;
+    const refused = String(error.stdout).split("\n").filter(Boolean);
+    if ("code" in error && error.code === REFUSED && refused.length > 0) {
+      return { kind: "checked", refused };
+    }
+    return { kind: "broken", error: String(error.stderr).trim() || error.message };
+  }
+}

@@ -5,8 +5,10 @@
     "claude-settings-cli.ts",
     "poll.ts",
     "retro-report-cli.ts",
+    "review-report-cli.ts",
     "run-retention-cli.ts",
     "run-retro.ts",
+    "run-review.ts",
     "sweep-report-cli.ts",
     "task-skills-cli.ts",
     "ticket-record-cli.ts"

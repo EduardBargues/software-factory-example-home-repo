@@ -11,6 +11,10 @@ type FakePull = {
   title?: string;
   draft?: boolean;
   labels?: string[];
+  baseBranch?: string;
+  headCommit?: string;
+  headRepo?: string | null;
+  closes?: { repo: string; number: number; title: string; body: string }[];
 };
 
 type FakeArtifact = { id: number; name: string; runId: number; expired: boolean };
@@ -58,8 +62,12 @@ const error = (status: number, message: string): Response => Response.json({ mes
 
 const shaOf = (text: string): string => `sha-of-${Buffer.from(text).toString("base64url")}`;
 
+const nodeIdOf = ({ number }: FakePull): string => `PR_${number}`;
+
 const pullAnswer = (pull: FakePull): object => ({
   number: pull.number,
+  node_id: nodeIdOf(pull),
+  html_url: `https://github.com/acme/shop/pull/${pull.number}`,
   title: pull.title ?? "",
   body: pull.body ?? null,
   state: pull.state,
@@ -67,8 +75,40 @@ const pullAnswer = (pull: FakePull): object => ({
   labels: (pull.labels ?? []).map((name) => ({ name })),
   closed_at: pull.closedAt,
   merged_at: pull.merged ? pull.closedAt : null,
-  head: { ref: pull.branch },
+  base: { ref: pull.baseBranch ?? "main" },
+  head: {
+    ref: pull.branch,
+    sha: pull.headCommit ?? "",
+    repo: pull.headRepo === null ? null : { full_name: pull.headRepo ?? "acme/shop" },
+  },
 });
+
+const DRAFT_CHANGE =
+  /^mutation\(\$id:ID!\)\{(convertPullRequestToDraft|markPullRequestReadyForReview)\(input:\{pullRequestId:\$id\}\)/;
+
+export function repoQueryAnswer(repo: FakeRepo, { query, variables }: any): Response {
+  const [, change] = DRAFT_CHANGE.exec(query) ?? [];
+  if (change) {
+    const pull = repo.pulls.find((each) => nodeIdOf(each) === variables.id);
+    assert.ok(pull, `GitHub's fake has no PR ${variables.id}`);
+    pull.draft = change === "convertPullRequestToDraft";
+    return Response.json({ data: { [change]: { pullRequest: { isDraft: pull.draft } } } });
+  }
+  assert.match(query, /closingIssuesReferences\(first:50\)\{nodes\{number title body repository/);
+  const pull = repo.pulls.find(({ number }) => number === variables.number);
+  if (!pull) {
+    const message = `Could not resolve to a PullRequest with the number of ${variables.number}.`;
+    const errors = [{ type: "NOT_FOUND", path: ["repository", "pullRequest"], message }];
+    return Response.json({ data: { repository: { pullRequest: null } }, errors });
+  }
+  const nodes = (pull.closes ?? []).map(({ repo: nameWithOwner, ...ticket }) => ({
+    ...ticket,
+    repository: { nameWithOwner },
+  }));
+  return Response.json({
+    data: { repository: { pullRequest: { closingIssuesReferences: { nodes } } } },
+  });
+}
 
 export function repoAnswers(repo: FakeRepo): typeof answer {
   const trees: Files[] = [];

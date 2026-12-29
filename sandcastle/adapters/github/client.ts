@@ -116,6 +116,19 @@ export function parsed<T>(shape: z.ZodType<T>, answer: unknown): T {
   throw new GithubError(undefined, `${UNREADABLE} at ${place}`);
 }
 
+export const queryAnswer = z.object({
+  data: z.unknown(),
+  errors: z
+    .array(
+      z.object({
+        type: z.string().optional(),
+        path: z.array(z.union([z.string(), z.number()])).optional(),
+        message: z.string(),
+      }),
+    )
+    .optional(),
+});
+
 export const undefinedWhenNotFound = (error: unknown): undefined => {
   if (error instanceof GithubError && error.status === 404) return undefined;
   throw error;

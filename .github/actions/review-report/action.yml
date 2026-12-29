@@ -1,38 +1,43 @@
 name: review-report
-description: The review report contract (sandcastle/review-report.ts). Outputs its JSON Schema; given a report, validates it against the branch and adds CI's grading of the tests, and renders the review body and the verdict.
+description: Review's steps around its agent (sandcastle/review-report-cli.ts). Given a PR, stages what the agent reads in .factory/ and outputs the report's JSON Schema. Given the prepared review and the agent's report, validates the report against the branch, pushes the fixes, posts the review and sets the PR's label and draft state, or leaves a note saying why there is no review.
 
 inputs:
+  pr:
+    description: The PR to prepare, checked out at its head. Leave empty to skip preparing.
+    required: false
+    default: ""
+  review:
+    description: The preparing call's `review` output. Leave empty to skip publishing.
+    required: false
+    default: ""
   report:
-    description: The agent's review report as JSON. Leave empty to only output the schema.
+    description: The agent's review report as JSON. Used with `review`.
     required: false
     default: ""
-  fixes-made:
-    description: Whether the agent committed fixes on the branch (true or false). Required with `report`.
-    required: false
-    default: ""
-
-  commit:
-    description: The commit under review, whose grading CI made. Required with `report`.
+  agent-outcome:
+    description: The agent step's outcome (`steps.<id>.outcome`); anything but success means there is no report. Required with `review`.
     required: false
     default: ""
   github-token:
-    description: A token that can read the repo's Actions artifacts. Required with `report`.
-    required: false
-    default: ""
+    description: The token that reads the PR, its tickets and CI's grading, pushes the fixes and posts the review.
+    required: true
 
 outputs:
   json-schema:
-    description: The review report's JSON Schema, for run-agent's `json-schema` input.
-    value: ${{ steps.schema.outputs.json-schema }}
-  body-file:
-    description: The rendered review body, when `report` is set and valid.
-    value: ${{ steps.render.outputs.body-file }}
-  verdict:
-    description: The validated verdict (good-as-is, fixed or changes-required), when `report` is set and valid.
-    value: ${{ steps.render.outputs.verdict }}
-  grading:
-    description: Whether CI graded the tests of `commit` (graded, nothing-to-grade or skipped), when `report` is set and valid.
-    value: ${{ steps.render.outputs.grading }}
+    description: The review report's JSON Schema, for run-agent's `json-schema` input, when `pr` is set.
+    value: ${{ steps.prepare.outputs.json-schema }}
+  review:
+    description: The prepared review, when `pr` is set, for the publishing call's `review` input.
+    value: ${{ steps.prepare.outputs.review }}
+  outcome:
+    description: The review's outcome for keep-run's `outcome` input, review-ready, review-blocked or failure.
+    value: ${{ steps.publish.outputs.outcome }}
+  detail:
+    description: The verdict, or why the review failed, for keep-run's `detail` input.
+    value: ${{ steps.publish.outputs.detail }}
+  posted:
+    description: Whether anything of the review was published (true or false), for keep-run's `posted` input.
+    value: ${{ steps.publish.outputs.posted }}
 
 runs:
   using: composite
@@ -45,27 +50,35 @@ runs:
         set -euo pipefail
         [ -d "$ENGINE_DIR/node_modules/zod" ] || npm ci --prefix "$ENGINE_DIR" --omit=dev --ignore-scripts --no-audit --no-fund
 
-    - id: schema
+    - name: Stage the PR as data
+      id: prepare
+      if: inputs.pr != ''
       shell: bash
       env:
         ENGINE_DIR: ${{ github.action_path }}/../../../sandcastle
-      run: |
-        set -euo pipefail
-        echo "json-schema=$(node "$ENGINE_DIR/review-report-cli.ts" schema)" >> "$GITHUB_OUTPUT"
-
-    - id: render
-      if: inputs.report != ''
-      shell: bash
-      env:
-        ENGINE_DIR: ${{ github.action_path }}/../../../sandcastle
-        REPORT: ${{ inputs.report }}
-        FIXES_MADE: ${{ inputs.fixes-made }}
-        COMMIT: ${{ inputs.commit }}
         GH_TOKEN: ${{ inputs.github-token }}
+        PR: ${{ inputs.pr }}
       run: |
         set -euo pipefail
-        report="$(mktemp)"; body="$(mktemp)"
-        printf '%s' "$REPORT" > "$report"
-        outputs="$(node "$ENGINE_DIR/review-report-cli.ts" render "$report" "$FIXES_MADE" "$body" "$GITHUB_REPOSITORY" "$COMMIT")"
-        echo "body-file=$body" >> "$GITHUB_OUTPUT"
+        outputs="$(node "$ENGINE_DIR/review-report-cli.ts" prepare "$GITHUB_REPOSITORY" "$PR")"
         echo "$outputs" >> "$GITHUB_OUTPUT"
+
+    - name: Validate and publish the review
+      id: publish
+      if: inputs.review != ''
+      shell: bash
+      env:
+        ENGINE_DIR: ${{ github.action_path }}/../../../sandcastle
+        GH_TOKEN: ${{ inputs.github-token }}
+        REVIEW: ${{ inputs.review }}
+        REPORT: ${{ inputs.report }}
+        AGENT_OUTCOME: ${{ inputs.agent-outcome }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      run: |
+        set -euo pipefail
+        outputs="$(mktemp)"
+        status=0
+        node "$ENGINE_DIR/review-report-cli.ts" publish > "$outputs" || status=$?
+        cat "$outputs" >> "$GITHUB_OUTPUT"
+        sed -n 's/^detail=/Review: /p' "$outputs" >> "$GITHUB_STEP_SUMMARY"
+        exit "$status"
