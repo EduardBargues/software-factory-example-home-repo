@@ -53,7 +53,7 @@ Everything goes through the one seed; it passes your arguments to the engine:
   `easy-call` it also applies `agent:implement`, so the poller goes on to implement, unless the
   change touches a protected path: a human builds that.
 - The **poller** reacts to a human applying `sf:local` + `agent:explore` (route a ticket here
-  by applying `sf:local`); dedup is the `verdict:*` label; blocked tickets are skipped silently.
+  by applying `sf:local`); dedup is the `verdict:*` label; blocked tickets are skipped until their blockers close.
 
 ## Auth — a token in the environment, not your Keychain
 

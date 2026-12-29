@@ -11,6 +11,7 @@ import { firstLineOf, messageOf, preservedWorktreeOf } from "./errors.ts";
 import { gh } from "./gh.ts";
 import { readTestGrading } from "./interface.ts";
 import { localAgent, settingsOrExit } from "./local-agent.ts";
+import { remoteOf } from "./push-remote.ts";
 import { recordRunOnExit, repoOf } from "./run-summary.ts";
 import {
   HUB_HOOKS_REF,
@@ -84,7 +85,7 @@ function gitTry(args: string[]): string | null {
 
 const { pr, post, repo } = parseArgs(process.argv.slice(2));
 const repoArgs = repo ? ["--repo", repo] : [];
-const remote = repo ? `https://github.com/${repo}.git` : "origin";
+const remote = remoteOf(REPO_ROOT, repo);
 
 type PrMeta = {
   number: number;

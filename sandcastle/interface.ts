@@ -8,6 +8,14 @@ export type {
   ExploreRefusal,
   TicketRef,
 } from "./use-cases/explore/explore.ts";
+export { runPoller } from "./use-cases/poll/poll.ts";
+export type {
+  PolledTask,
+  PollerDependencies,
+  PollerEnd,
+  RunPoller,
+  TaskStart,
+} from "./use-cases/poll/poll.ts";
 export { fileRetroReport } from "./use-cases/retro/file.ts";
 export type {
   FiledRetroIssue,
