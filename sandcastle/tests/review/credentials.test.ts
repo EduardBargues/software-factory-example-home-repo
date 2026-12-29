@@ -14,6 +14,12 @@ const SECRETS = {
   FACTORY_PAT: "fake-secret-2",
   ACTIONS_ID_TOKEN_REQUEST_TOKEN: "fake-secret-3",
   ANTHROPIC_API_KEY: "fake-secret-4",
+  CLIENT_SECRET: "fake-secret-5",
+  UV_INDEX_PASSWORD: "fake-secret-6",
+  GITHUB_OUTPUT: "fake-secret-file-1",
+  GITHUB_ENV: "fake-secret-file-2",
+  GITHUB_PATH: "fake-secret-file-3",
+  GITHUB_STATE: "fake-secret-file-4",
 };
 const FIXED = report({ fixed: [FIX] });
 const WITH_LOGIN =
@@ -95,4 +101,35 @@ test("a git setting the agent planted runs in the checks without any credential"
   assert.equal((await checkReviewWork(review, shop)).result, "accepted");
   assert.ok(existsSync(seen));
   assert.doesNotMatch(readFileSync(seen, "utf8"), /fake-(token|secret)/);
+});
+
+test("a planted replacement doesn't hide a commit that touches a protected path", async (t) => {
+  const shop = aShopWithAPr(t);
+  const clean = shop.commit(BRANCH, { "src/poll.py": "poll_once()\n" });
+  shop.git("reset", "--quiet", "--hard", shop.head);
+  const touching = shop.commit(BRANCH, { ".github/x.yml": "x\n" });
+  shop.git("replace", touching, clean);
+  shop.git("reset", "--quiet", "--hard");
+  const work = await checkReviewWork({ pr: PR, head: shop.head }, shop);
+  assert.ok(work.result === "stopped");
+  assert.equal(work.reason, "the agent's commits touch protected paths: .github/x.yml");
+});
+
+const inGithub = (path: string): string =>
+  readFileSync(new URL(`../../../.github/${path}`, import.meta.url), "utf8");
+
+test("the cloud checks the agent's work in a step without the token", () => {
+  const steps = inGithub("actions/review-report/action.yml").split("\n    - name: ");
+  const check = steps.findIndex((step) => step.includes('review-report-cli.ts" check'));
+  const publish = steps.findIndex((step) => step.includes('review-report-cli.ts" publish'));
+  assert.ok(check > 0 && check < publish);
+  assert.doesNotMatch(steps[check] ?? "", /token\s*\}\}|GH_TOKEN|secrets\./);
+  assert.match(steps[publish] ?? "", /WORK: \$\{\{ steps\.check\.outputs\.work \}\}/);
+});
+
+test("the cloud reads the PR before it runs any of the PR's code", () => {
+  const workflow = inGithub("workflows/agent-review.yml");
+  const prepare = workflow.indexOf("pr: ${{ env.PR_NUMBER }}");
+  assert.ok(prepare > 0 && prepare < workflow.indexOf("npm ci"));
+  assert.ok(prepare < workflow.indexOf("uv sync"));
 });

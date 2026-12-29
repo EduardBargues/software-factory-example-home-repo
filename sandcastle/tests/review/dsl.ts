@@ -1,6 +1,6 @@
 import type { TestContext } from "node:test";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { checkReviewWork, prepareReview, publishReview } from "../../interface.ts";
@@ -63,6 +63,8 @@ export type Shop = {
   staged: (file: string) => string;
 };
 
+let builtRepos: { folder: string; head: string } | undefined;
+
 export function aShopWithAPr(t: TestContext, change: Partial<Pull> = {}): Shop {
   const root = mkdtempSync(join(tmpdir(), "review-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -113,17 +115,12 @@ export function aShopWithAPr(t: TestContext, change: Partial<Pull> = {}): Shop {
 
   const origin = join(root, "acme", "shop.git");
   const checkout = join(root, "shop");
-  mkdirSync(origin, { recursive: true });
   const { PATH } = process.env;
   const gitIn = (folder: string, ...args: string[]): string => {
     const env = { ...process.env, PATH };
     return execFileSync("git", args, { cwd: folder, encoding: "utf8", stdio: "pipe", env }).trim();
   };
-  gitIn(origin, "init", "--quiet", "--bare", "--initial-branch", "main");
-  gitIn(root, "clone", "--quiet", "git@github.com:acme/shop.git", checkout);
   const git = (...args: string[]) => gitIn(checkout, ...args);
-  git("config", "user.name", "t");
-  git("config", "user.email", "t@example.invalid");
   const commitIn = (folder: string, files: Files): string => {
     for (const [name, text] of Object.entries(files)) {
       mkdirSync(dirname(join(folder, name)), { recursive: true });
@@ -133,17 +130,35 @@ export function aShopWithAPr(t: TestContext, change: Partial<Pull> = {}): Shop {
     gitIn(folder, "commit", "--quiet", "--message", "change");
     return gitIn(folder, "rev-parse", "HEAD");
   };
-  git("checkout", "--quiet", "-B", "main");
-  commitIn(checkout, {
-    ".gitignore": ".factory/\n.sandcastle/\n",
-    "pyproject.toml": "[tool.mypy]\nstrict = true\n",
-  });
-  git("checkout", "--quiet", "-b", pull.branch);
-  const head = commitIn(checkout, { "src/poll.py": "poll()\n" });
-  git("checkout", "--quiet", "main");
-  commitIn(checkout, { "src/later.py": "later()\n" });
-  git("push", "--quiet", "origin", "main", pull.branch);
-  git("checkout", "--quiet", pull.branch);
+  const buildRepos = (): string => {
+    mkdirSync(origin, { recursive: true });
+    gitIn(origin, "init", "--quiet", "--bare", "--template=", "--initial-branch", "main");
+    gitIn(root, "clone", "--quiet", "--template=", "git@github.com:acme/shop.git", checkout);
+    git("config", "user.name", "t");
+    git("config", "user.email", "t@example.invalid");
+    git("checkout", "--quiet", "-B", "main");
+    commitIn(checkout, {
+      ".gitignore": ".factory/\n.sandcastle/\n",
+      "pyproject.toml": "[tool.mypy]\nstrict = true\n",
+    });
+    git("checkout", "--quiet", "-b", BRANCH);
+    const made = commitIn(checkout, { "src/poll.py": "poll()\n" });
+    git("checkout", "--quiet", "main");
+    commitIn(checkout, { "src/later.py": "later()\n" });
+    git("push", "--quiet", "origin", "main", BRANCH);
+    git("checkout", "--quiet", BRANCH);
+    return made;
+  };
+  if (builtRepos) {
+    cpSync(builtRepos.folder, root, { recursive: true });
+  } else {
+    const made = buildRepos();
+    const folder = mkdtempSync(join(tmpdir(), "review-built-"));
+    process.once("exit", () => rmSync(folder, { recursive: true, force: true }));
+    cpSync(root, folder, { recursive: true, filter: (path) => path !== ssh });
+    builtRepos = { folder, head: made };
+  }
+  const { head } = builtRepos;
   Object.defineProperty(pull, "headCommit", {
     get: () => gitIn(origin, "rev-parse", `refs/heads/${pull.branch}`),
   });
@@ -183,6 +198,7 @@ export function aShopWithAPr(t: TestContext, change: Partial<Pull> = {}): Shop {
       git("config", "remote.origin.url", `${server}/acme/shop.git`);
     },
     refusePushes() {
+      mkdirSync(join(origin, "hooks"));
       const hook = "#!/bin/sh\necho 'protected branch' >&2\nexit 1\n";
       writeFileSync(join(origin, "hooks", "pre-receive"), hook, { mode: 0o755 });
     },
