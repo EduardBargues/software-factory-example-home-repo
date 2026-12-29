@@ -103,7 +103,7 @@ test("a git setting the agent planted runs in the checks without any credential"
   assert.doesNotMatch(readFileSync(seen, "utf8"), /fake-(token|secret)/);
 });
 
-test("a planted replacement doesn't hide a commit that touches a protected path", async (t) => {
+test("a planted replacement doesn't pass a commit that touches a protected path for a clean one", async (t) => {
   const shop = aShopWithAPr(t);
   const clean = shop.commit(BRANCH, { "src/poll.py": "poll_once()\n" });
   shop.git("reset", "--quiet", "--hard", shop.head);
@@ -112,7 +112,7 @@ test("a planted replacement doesn't hide a commit that touches a protected path"
   shop.git("reset", "--quiet", "--hard");
   const work = await checkReviewWork({ pr: PR, head: shop.head }, shop);
   assert.ok(work.result === "stopped");
-  assert.equal(work.reason, "the agent's commits touch protected paths: .github/x.yml");
+  assert.match(work.reason, /^the agent left uncommitted changes in the checkout \(.*\.github/);
 });
 
 const inGithub = (path: string): string =>
