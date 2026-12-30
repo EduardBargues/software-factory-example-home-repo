@@ -125,6 +125,8 @@ test("--setup replaces the stored credential, keeps the other settings and insta
     "",
     "ANTHROPIC_API_KEY=old-key",
     "MY_ANTHROPIC_API_KEY=mine",
+    "",
+    "",
   ].join("\n");
   const machine = aMachine(t, { settings, answers: ["2", "new-key"] });
   assertReady(await machine.setUp(SET_UP_ONLY));
