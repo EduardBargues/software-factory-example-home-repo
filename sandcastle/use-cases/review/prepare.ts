@@ -29,15 +29,18 @@ const refused = (reason: string): ReviewStop => ({ result: "refused", reason });
 
 const sameRepo = (one: string, other: string): boolean => one.toLowerCase() === other.toLowerCase();
 
-function ticketSpec({ repo, number, title, body, byCollaborator }: ClosedTicket, prRepo: string) {
-  const heading = `# Spec — issue ${repo}#${number}\n\n`;
-  if (!sameRepo(repo, prRepo)) {
-    return `${heading}_In another repo, so its text is left out: it may be private._\n`;
+const COLLABORATORS = ["OWNER", "MEMBER", "COLLABORATOR"];
+
+const leftOut = (why: string, risk: string): string =>
+  `_${why}, so its text is left out: it may ${risk}._\n`;
+
+function ticketSpec(ticket: ClosedTicket, prRepo: string): string {
+  const heading = `# Spec — issue ${ticket.repo}#${ticket.number}\n\n`;
+  if (!sameRepo(ticket.repo, prRepo)) return heading + leftOut("In another repo", "be private");
+  if (!COLLABORATORS.includes(ticket.authorAssociation ?? "")) {
+    return heading + leftOut("Written by someone who isn't a collaborator", "inject instructions");
   }
-  if (!byCollaborator) {
-    return `${heading}_Written by someone who isn't a collaborator, so its text is left out: it may inject instructions._\n`;
-  }
-  return `${heading}## ${title}\n\n${body}\n`;
+  return `${heading}## ${ticket.title}\n\n${ticket.body}\n`;
 }
 
 const specOf = (tickets: ClosedTicket[], prRepo: string): string =>

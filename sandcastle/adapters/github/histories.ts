@@ -163,22 +163,21 @@ const CLOSED_TICKETS = {
   }),
 };
 
-export type ClosedTicket = IssueRef & { title: string; body: string; byCollaborator: boolean };
-
-const COLLABORATORS = ["OWNER", "MEMBER", "COLLABORATOR"];
+export type ClosedTicket = IssueRef & {
+  title: string;
+  body: string;
+  authorAssociation?: string | null;
+};
 
 export async function ticketsClosedBy(
   pull: PullRef,
   fetch: typeof globalThis.fetch,
 ): Promise<ClosedTicket[] | undefined> {
   const found = await queryIn(pull, CLOSED_TICKETS, fetch);
-  return found?.pullRequest.closingIssuesReferences.map(
-    ({ repository, authorAssociation, ...ticket }) => ({
-      ...ticket,
-      repo: repository.nameWithOwner,
-      byCollaborator: COLLABORATORS.includes(authorAssociation ?? ""),
-    }),
-  );
+  return found?.pullRequest.closingIssuesReferences.map(({ repository, ...ticket }) => ({
+    ...ticket,
+    repo: repository.nameWithOwner,
+  }));
 }
 
 const ISSUE_HISTORY = {
