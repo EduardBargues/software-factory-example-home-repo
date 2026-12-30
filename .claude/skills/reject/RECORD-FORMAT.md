@@ -1,10 +1,10 @@
 # Out-of-scope record format
 
-The shape of an **out-of-scope record** (see `GLOSSARY.md`).
+An **out-of-scope record** keeps one rejected idea: the decision, the reason and every request for it.
 
 ## Where it lives
 
-One Markdown file per rejected idea, in `docs/out-of-scope/` of the repo the idea would have changed. Name it after the idea in kebab-case (`docs/out-of-scope/slack-reactions-as-votes.md`), never after a ticket number: later requests for the same idea land in the same file.
+One Markdown file per rejected idea, in `docs/out-of-scope/` of the target repo: the one the idea would have changed. Name it after the idea in kebab-case (`docs/out-of-scope/slack-reactions-as-votes.md`), never after a ticket number: later requests for the same idea land in the same file.
 
 ## The file
 
@@ -26,4 +26,4 @@ One Markdown file per rejected idea, in `docs/out-of-scope/` of the repo the ide
 ```
 
 - **Decision** and **Reason** describe the idea, not one request. Rewrite them only when the owner restates the decision.
-- **Requests** grows by one line per rejection, oldest first. Each line names the ticket, or the retro ticket and the proposal, by number and title, with the date it was rejected. A proposal from a retro report filed nowhere names the PR or session it audited instead.
+- **Requests** grows by one line per rejection, oldest first. Each line names the ticket, or the retro ticket and the proposal, by number and title, with the date it was rejected. A request from another repo is `owner/repo#<number>`. A proposal from a retro report filed nowhere names the PR or session it audited instead.

@@ -130,7 +130,6 @@ The explore task can't read this file at run time, so the `explore` skill carrie
 ## Rejected ideas — an out-of-scope record
 
 When the owner rejects an idea that could come back, the ticket is closed as "not planned" and the
-idea is kept as an **out-of-scope record** in `docs/out-of-scope/` of that repo
-([ADR-0020](../adr/0020-no-triage-labels.md)). The [`reject`](../../.claude/skills/reject/SKILL.md)
+idea is kept as an **out-of-scope record** ([ADR-0020](../adr/0020-no-triage-labels.md)). The [`reject`](../../.claude/skills/reject/SKILL.md)
 skill writes it; its directory and format are in
 [`RECORD-FORMAT.md`](../../.claude/skills/reject/RECORD-FORMAT.md).
