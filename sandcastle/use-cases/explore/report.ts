@@ -165,7 +165,7 @@ export const exploreJsonSchema = JSON.stringify({
 const escapedLine = (s: string): string =>
   inline(s)
     .split(/((?<!`)`[^`]+`(?!`))/)
-    .map((part, i) => (i % 2 ? part : part.replace(/[<>]/g, "\\$&")))
+    .map((part, i) => (i % 2 ? part : part.replaceAll("<", "&lt;").replaceAll(">", "&gt;")))
     .join("");
 
 export function renderReport(r: ExploreReport): string {

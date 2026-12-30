@@ -88,7 +88,7 @@ test("a quoted Slack link passes and shows as text, not markup", async (t) => {
   );
   assert.ok(
     report.includes(
-      "## Request\nrender \\<https://example.com|text\\> and `<https://x.io|y>` as links\n",
+      "## Request\nrender &lt;https://example.com|text&gt; and `<https://x.io|y>` as links\n",
     ),
     report,
   );
@@ -96,7 +96,7 @@ test("a quoted Slack link passes and shows as text, not markup", async (t) => {
 
 test("a Slack link in an unclosed code span still shows as text", async (t) => {
   const report = await reportOf(t, reporting({ request: "see `<https://a.com|b>`` here" }));
-  assert.ok(report.includes("see `\\<https://a.com|b\\>`` here"), report);
+  assert.ok(report.includes("see `&lt;https://a.com|b&gt;`` here"), report);
 });
 
 test("a local path right after a Slack link still fails", async (t) => {
