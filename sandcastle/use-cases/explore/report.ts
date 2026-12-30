@@ -162,38 +162,44 @@ export const exploreJsonSchema = JSON.stringify({
   ),
 });
 
+const plain = (s: string): string =>
+  inline(s)
+    .split(/(`[^`]*`)/)
+    .map((part, i) => (i % 2 ? part : part.replace(/[<>]/g, "\\$&")))
+    .join("");
+
 export function renderReport(r: ExploreReport): string {
   return [
     "## Request",
-    inline(r.request),
+    plain(r.request),
     "",
     ...(r.duplicates.length
       ? [
           "## Possible duplicates",
-          r.duplicates.map((d) => `- ${d.ticket} — ${inline(d.reason)}`).join("\n"),
+          r.duplicates.map((d) => `- ${d.ticket} — ${plain(d.reason)}`).join("\n"),
           "",
         ]
       : []),
     "## Where",
-    r.where.map((w) => `- \`${w.path}\` — ${inline(w.note)}`).join("\n"),
+    r.where.map((w) => `- \`${w.path}\` — ${plain(w.note)}`).join("\n"),
     "",
     "## Blast radius",
-    `**${r.blast_radius.level}** — ${inline(r.blast_radius.note)}`,
+    `**${r.blast_radius.level}** — ${plain(r.blast_radius.note)}`,
     "",
     "## Door",
-    `**${r.door.type}** — ${inline(r.door.note)}`,
+    `**${r.door.type}** — ${plain(r.door.note)}`,
     "",
     "## Size",
-    `**${r.size.prs} PR${r.size.prs === 1 ? "" : "s"}** — ${inline(r.size.note)}`,
+    `**${r.size.prs} PR${r.size.prs === 1 ? "" : "s"}** — ${plain(r.size.note)}`,
     "",
     "## Readiness",
     r.readiness.ready ? "**Ready**" : "**Not ready**",
-    ...(r.readiness.gaps.length ? [bullets(r.readiness.gaps)] : []),
+    ...(r.readiness.gaps.length ? [bullets(r.readiness.gaps.map(plain))] : []),
     "",
     "## Risks / open questions",
-    bullets(r.risks),
+    bullets(r.risks.map(plain)),
     "",
-    `VERDICT: ${r.verdict.value} — ${inline(r.verdict.reason)}`,
+    `VERDICT: ${r.verdict.value} — ${plain(r.verdict.reason)}`,
   ].join("\n");
 }
 
@@ -205,6 +211,6 @@ export function checkExploreReport(
   if (parsed.error) return { kind: "invalid", errors: [parsed.error] };
   const { data: report, error } = exploreReportSchema.safeParse(parsed.data);
   if (error) return { kind: "invalid", errors: zodErrors(error) };
-  const errors = leakErrors(report, { repoRoot: checkout, home });
+  const errors = leakErrors(report, { repoRoot: checkout, home, slackLinks: true });
   return errors.length ? { kind: "invalid", errors } : { kind: "valid", report };
 }

@@ -81,6 +81,27 @@ test("the agent's text can't add a heading or mention a person", async (t) => {
   assert.ok(report.includes("@\u200bsomeone") && report.includes("@\u200bteam-x"));
 });
 
+test("a quoted Slack link passes and shows as text, not markup", async (t) => {
+  const report = await reportOf(
+    t,
+    reporting({ request: "render <https://example.com|text> and `<https://x.io|y>` as links" }),
+  );
+  assert.ok(
+    report.includes(
+      "## Request\nrender \\<https://example.com|text\\> and `<https://x.io|y>` as links\n",
+    ),
+    report,
+  );
+});
+
+for (const tag of ["<b>", '<a href="https://example.com">x</a>', "<https://example.com|x><br>"]) {
+  test(`a report with the HTML ${tag} is invalid`, async (t) => {
+    assert.deepEqual(await errorsOf(t, reporting({ request: tag })), [
+      "request: HTML/tags are not allowed",
+    ]);
+  });
+}
+
 for (const [name, output] of [
   ["empty", ""],
   ["prose", "## Request\nVERDICT: easy-call"],

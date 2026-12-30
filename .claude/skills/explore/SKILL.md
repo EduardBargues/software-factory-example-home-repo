@@ -56,7 +56,7 @@ Each part below is a field of the explore report schema; use these names exactly
 
   `verdict.reason` says why; for `blocked`, what is needed.
 
-Each text value is one plain line under 300 characters (`request` under 500): no headings, no HTML, no absolute or `~` paths, nothing secret.
+Each text value is one plain line under 300 characters (`request` under 500): no headings, no HTML, nothing secret. A Slack link the ticket quotes (`<https://example.com|text>`) is not HTML. A path in any field, `risks` included, is repo-relative (`src/x.py`), never absolute or `~`.
 
 Done when every field above has a value and the verdict agrees with readiness, size and risks.
 
