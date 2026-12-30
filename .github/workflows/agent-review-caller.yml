@@ -7,10 +7,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: agent-review-${{ github.event.pull_request.number }}
-  cancel-in-progress: false
-
 jobs:
   review:
     if: >-
@@ -18,6 +14,9 @@ jobs:
       ((github.event.action == 'opened' &&
       !contains(github.event.pull_request.labels.*.name, 'agent:review')) ||
       (github.event.action == 'labeled' && github.event.label.name == 'agent:review'))
+    concurrency:
+      group: agent-review-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
     permissions:
       contents: read
       id-token: write
