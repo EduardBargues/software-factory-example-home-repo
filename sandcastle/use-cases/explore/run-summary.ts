@@ -5,72 +5,30 @@ import { firstLineOf } from "./errors.ts";
 import { zodErrors } from "./report-core.ts";
 import { cleanTranscript } from "./transcript.ts";
 
-export const TASKS = ["explore", "implement", "review", "retro"] as const;
-
-export const TARGET_KIND = {
-  explore: "issue",
-  implement: "issue",
-  review: "pr",
-  retro: "pr",
-} as const satisfies Record<(typeof TASKS)[number], "issue" | "pr">;
-
-const OUTCOMES = {
-  explore: ["verdict"],
-  implement: ["committed", "pr-opened"],
-  review: ["review-ready", "review-blocked"],
-  retro: ["report"],
-} as const;
-
 const count = z.int().min(0);
 
-export const runSummarySchema = z
-  .strictObject({
-    schema_version: z.literal(1),
-    task: z.enum(TASKS),
-    runner: z.enum(["local", "cloud"]),
-    repo: z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/, "must be owner/name"),
-    target: z.strictObject({ kind: z.enum(["issue", "pr"]), number: z.int().min(1) }),
-    model: z.string().min(1),
-    started_at: z.iso.datetime(),
-    duration_ms: count,
-    outcome: z.enum([
-      "verdict",
-      "committed",
-      "pr-opened",
-      "review-ready",
-      "review-blocked",
-      "report",
-      "failure",
-    ]),
-    detail: z.string().max(300),
-    posted: z.boolean(),
-    tokens: z
-      .strictObject({ input: count, output: count, cache_read: count, cache_creation: count })
-      .optional(),
-    cost_usd: z.number().min(0).optional(),
-  })
-  .superRefine((s, ctx) => {
-    const allowed: readonly string[] = OUTCOMES[s.task];
-    if (s.outcome !== "failure" && !allowed.includes(s.outcome)) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["outcome"],
-        message: `a ${s.task} run ends in ${[...allowed, "failure"].join(", ")}`,
-      });
-    }
-    if (s.target.kind !== TARGET_KIND[s.task]) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["target", "kind"],
-        message: `wrong kind for ${s.task}`,
-      });
-    }
-  });
+const runSummarySchema = z.strictObject({
+  schema_version: z.literal(1),
+  task: z.literal("explore"),
+  runner: z.enum(["local", "cloud"]),
+  repo: z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/, "must be owner/name"),
+  target: z.strictObject({ kind: z.literal("issue"), number: z.int().min(1) }),
+  model: z.string().min(1),
+  started_at: z.iso.datetime(),
+  duration_ms: count,
+  outcome: z.enum(["verdict", "failure"]),
+  detail: z.string().max(300),
+  posted: z.boolean(),
+  tokens: z
+    .strictObject({ input: count, output: count, cache_read: count, cache_creation: count })
+    .optional(),
+  cost_usd: z.number().min(0).optional(),
+});
 
-export type RunSummary = z.infer<typeof runSummarySchema>;
-export type Tokens = NonNullable<RunSummary["tokens"]>;
+type RunSummary = z.infer<typeof runSummarySchema>;
+type Tokens = NonNullable<RunSummary["tokens"]>;
 
-export function checkRunSummary(v: unknown): string[] {
+function checkRunSummary(v: unknown): string[] {
   const r = runSummarySchema.safeParse(v);
   return r.success ? [] : zodErrors(r.error);
 }
@@ -78,7 +36,7 @@ export function checkRunSummary(v: unknown): string[] {
 const isObj = (v: unknown): v is Record<string, unknown> =>
   v !== null && typeof v === "object" && !Array.isArray(v);
 
-export function usageFromSession(jsonl: string): { tokens?: Tokens; cost_usd?: number } {
+function usageFromSession(jsonl: string): { tokens?: Tokens; cost_usd?: number } {
   const byMessage = new Map<string, Record<string, unknown>>();
   let cost: number | undefined;
   let total: number | undefined;
@@ -133,8 +91,7 @@ export type RunRecorder = {
   write(exitCode: number): string | null;
 };
 
-export const transcriptOf = (summaryFile: string): string =>
-  summaryFile.replace(/\.json$/, ".jsonl");
+const transcriptOf = (summaryFile: string): string => summaryFile.replace(/\.json$/, ".jsonl");
 
 function writeTranscript(file: string, session: string): string | null {
   const { text, unredactable } = cleanTranscript(session);

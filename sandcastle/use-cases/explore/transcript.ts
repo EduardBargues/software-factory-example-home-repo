@@ -16,7 +16,7 @@ const UNREDACTABLE: readonly (readonly [string, RegExp])[] = [
   ["a private key with no start marker", new RegExp(KEY_END)],
 ];
 
-export type Redaction = { text: string; unredactable: string[] };
+type Redaction = { text: string; unredactable: string[] };
 
 const isObj = (v: unknown): v is Record<string, unknown> =>
   v !== null && typeof v === "object" && !Array.isArray(v);

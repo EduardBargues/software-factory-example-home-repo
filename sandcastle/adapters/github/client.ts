@@ -2,8 +2,25 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { Octokit } from "@octokit/rest";
 import { z } from "zod";
-import { firstLineOf } from "../../errors.ts";
-import { DEFAULT_DELAYS_MS } from "../../gh.ts";
+
+const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+
+export const firstLineOf = (e: unknown): string => messageOf(e).split("\n")[0] ?? "";
+
+const TRANSIENT_RE =
+  /TLS handshake timeout|error connecting to|dial tcp|no such host|connection refused|network is unreachable|could not resolve host|HTTP 5\d\d|\bEOF\b|i\/o timeout|connection reset|timeout awaiting response headers|context deadline exceeded/i;
+
+const DEFAULT_DELAYS_MS = [2000, 5000, 10000];
+
+const field = (e: unknown, key: "stderr" | "message"): string => {
+  if (e === null || typeof e !== "object" || !(key in e)) return "";
+  const v: unknown = (e as Record<string, unknown>)[key];
+  return v === null || v === undefined ? "" : String(v);
+};
+
+const errText = (e: unknown): string => `${field(e, "stderr")}\n${field(e, "message")}`;
+
+export const isRetryable = (err: unknown): boolean => TRANSIENT_RE.test(errText(err));
 
 export type IssueRef = { repo: string; number: number };
 

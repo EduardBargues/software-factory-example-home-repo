@@ -105,18 +105,21 @@ test("a review that requires changes is recorded as blocked", async (t) => {
 
 test("the agent runs on the PR's own branch and staged files with review's settings", async (t) => {
   const { shop, asked, startedAt } = await review(t);
-  assert.deepEqual(asked, [
-    {
-      model: "claude-opus-5-6",
-      permissionMode: "acceptEdits",
-      allowedTools: ["Read", "Grep", "Glob", "Edit", "Write", "Bash", "Skill", "Agent"],
-      deniedTools: ["WebFetch", "WebSearch"],
-      maxTurns: 250,
-      credential: { kind: "subscription-token", token: "shell-token" },
-      jsonSchema: reviewJsonSchema,
-      branch: BRANCH,
-    },
-  ]);
+  assert.deepEqual(
+    asked.map(({ sandbox: _sandbox, skillsFolder: _skills, ...settings }) => settings),
+    [
+      {
+        model: "claude-opus-5-6",
+        permissionMode: "acceptEdits",
+        allowedTools: ["Read", "Grep", "Glob", "Edit", "Write", "Bash", "Skill", "Agent"],
+        deniedTools: ["WebFetch", "WebSearch"],
+        maxTurns: 250,
+        credential: { kind: "subscription-token", token: "shell-token" },
+        jsonSchema: reviewJsonSchema,
+        branch: BRANCH,
+      },
+    ],
+  );
   assert.equal(startedAt, shop.head);
   assert.match(shop.staged("diff.patch"), /^\+poll\(\)$/m);
 });

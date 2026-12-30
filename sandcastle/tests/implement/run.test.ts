@@ -81,17 +81,20 @@ test("a post pushes the commits, opens a draft PR and hands it to the local revi
 
 test("the agent gets the ticket, implement's settings and a branch that starts at main", async (t) => {
   const { shop, asked, startedAt, staged } = await implement(t);
-  assert.deepEqual(asked, [
-    {
-      model: "claude-opus-5-6",
-      permissionMode: "acceptEdits",
-      allowedTools: ["Read", "Grep", "Glob", "Edit", "Write", "Bash", "Skill"],
-      deniedTools: ["WebFetch", "WebSearch"],
-      maxTurns: 250,
-      credential: { kind: "subscription-token", token: "shell-token" },
-      branch: BRANCH,
-    },
-  ]);
+  assert.deepEqual(
+    asked.map(({ sandbox: _sandbox, skillsFolder: _skills, ...settings }) => settings),
+    [
+      {
+        model: "claude-opus-5-6",
+        permissionMode: "acceptEdits",
+        allowedTools: ["Read", "Grep", "Glob", "Edit", "Write", "Bash", "Skill"],
+        deniedTools: ["WebFetch", "WebSearch"],
+        maxTurns: 250,
+        credential: { kind: "subscription-token", token: "shell-token" },
+        branch: BRANCH,
+      },
+    ],
+  );
   assert.equal(startedAt, shop.base);
   assert.equal(staged, "# Ticket #12\n\n## Title\nPoll once\n\n## Body\nSkip the repeats.\n");
 });

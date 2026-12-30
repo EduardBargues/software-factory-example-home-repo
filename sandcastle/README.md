@@ -134,7 +134,11 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   `sf:local` label on the PR is what makes the cloud `agent-review` gate skip it (T11 #66). The work starts at the latest `main` of
   `origin`, whatever the checkout is on. A ticket that doesn't exist, is closed, has open blockers, is really a PR or
   belongs to another repo than the checkout's is **refused** before the agent runs. Uncommitted changes, no commits, or
-  a changed protected path or brake setting fail the run, and nothing is pushed.
+  a changed protected path or brake setting fail the run, and nothing is pushed. Before its agent starts, implement
+  prepares its own sandbox, and review its own copy of the same (ADR-0012): the caches sandboxes share under
+  `~/.factory`, a pre-commit cache keyed by the commit the hub's `v0` points at (one unused for more than 24 hours is
+  deleted), the hub clone mounted read-only and the command that installs the brakes. A hub with no `v0`, or one that
+  can't be reached, fails the run before the agent starts. Explore and retro only mount the hub clone read-only.
   Exit codes: 0 implemented, 1 failed, 2 refused.
 - **`review`** → `run-review.ts`, which only wires `runReview` (`use-cases/review/`, reached through `interface.ts`) to
   the real GitHub, sandbox and terminal. Reviews an **existing PR** (argument is a **PR number**, not an
@@ -161,14 +165,14 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   report, uncommitted changes, a protected path or brake setting changed, or a PR that got new commits meanwhile
   publishes nothing (fail closed). A failed `--post` leaves a note on the PR, which also says what was already published when GitHub fails part-way.
   Exit codes: 0 reviewed, 1 failed, 2 refused.
-- **Run summary** → `run-summary.ts`. Every explore, implement and review run, dry or `--post`,
+- **Run summary** → `run-summary.ts` in each of explore, implement, review and retro, which each keep their own copy. Every explore, implement, review and retro run, dry or `--post`,
   writes one JSON summary to `.sandcastle/logs/run-<task>-<n>-<started>.json` when it exits: task,
   repo, ticket or PR, model, start time, duration, outcome (`verdict`, `committed`, `pr-opened`,
   `review-ready`, `review-blocked` or `failure`) with its detail, whether it posted, and the token
   figures summed from the session transcript (and cost when the transcript reports it). A run that
   exits non-zero, or dies before it ends, records `failure`. A retro whose filing stops part-way records
   `failure` too, but says it posted and links the retro ticket. The session transcript goes beside it as
-  `run-<task>-<n>-<started>.jsonl`, trimmed and redacted by `transcript.ts`. A
+  `run-<task>-<n>-<started>.jsonl`, trimmed and redacted by the use case's own `transcript.ts`. A
   transcript that holds part of a private key is not written, and the run says so. Cloud runs write the same schema
   (`runner: "cloud"`) through `keepRun` in `interface.ts` (`run-retention-cli.ts` calls it), used by the hub's
   `.github/actions/keep-run@v0`: it redacts secrets from the summary and the transcript `run-agent`
@@ -274,12 +278,13 @@ them as it migrates:
 - anything but test code imports from `tests/fakes/`;
 - an `interface.ts` holds anything but imports and re-exports (types included), or has no code behind it.
 
-The files not migrated yet, at the root, are exempt: they may import each other, and any file may import them.
 Review enforces the other rules above.
 
-The layout the migrations move towards. Today `interface.ts`, `adapters/github/`, `common/`, `tests/`, run retention, the
-sweep report, explore, implement, review, retro, local setup and the migrated part of poll are in place. `local.ts` and `cloud.ts` run explore, implement and retro: each other task still has its own `run-*.ts` and `*-cli.ts`, `claude-settings/` and
-`task-skills/` still have their own interface, DSL and tests, and the files not migrated yet sit at the root:
+Every piece of engine code lives in the use case that needs it. What several need, such as the run summary, the
+transcript's redaction, the leak pass and the protected paths, is copied into each, and a fix to one copy has to be
+made in the others. Nothing yet is needed by every use case, so `common/` doesn't exist yet; the tree below shows where it goes. `local.ts` and `cloud.ts` run explore,
+implement and retro: each other task still has its own `run-*.ts` and `*-cli.ts`, and `claude-settings/` and
+`task-skills/` still have their own interface, DSL and tests:
 
 ```
 interface.ts                all that code outside the engine may import
@@ -331,8 +336,9 @@ DSL exports `outcome`, never `then`: oxlint rejects a module that exports `then`
 Until they migrate, `claude-settings/` and `task-skills/` keep their tests in their own `tests/` folder, which
 import their own DSL and `interface.ts` instead. The check names those two; no other folder may do the same.
 
-`unmigrated-tests.json` is the ratchet list: the check skips the test files on it, and it may only
-shrink. When you migrate or delete a listed file, remove its entry in the same commit.
+Each use case that keeps local paths out of what it publishes, redacts secrets or checks protected paths has a
+scenario for it. The protected-paths scenarios of explore and retro read the lists in
+`.github/actions/protected-paths/check.sh`, so their copies can't drift from the check that guards them.
 
 ## TypeScript, run by Node directly
 
@@ -421,7 +427,7 @@ the run before Claude starts.
   bundle with the report (`hand-off-work`); the `publish` job fetches the bundle without checking it out
   (`receive-work`) and runs `checkReviewWork` on the named commit again before it pushes; work whose check failed in
   the agent's job is not pushed. Git and the checks get no
-  credential at all, except for the fetch and the push (`common/child-environment.ts`). The prepared review travels as
+  credential at all, except for the fetch and the push (the `git` and push-check adapters). The prepared review travels as
   a job output, not a file, so that the agent can't change which commit its fixes are checked against. Only the cloud refuses a PR labelled `sf:local`.
 - **retro** ← `.github/workflows/agent-retro.yml`: runs the hub's `retro` task skill over a closed
   factory PR's cycle. Both stage the same inputs in `.factory/retro/` through `stageRetro`

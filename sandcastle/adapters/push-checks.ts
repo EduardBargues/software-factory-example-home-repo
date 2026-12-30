@@ -1,7 +1,20 @@
 import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { withoutCredentials } from "../common/child-environment.ts";
+
+const CREDENTIAL = /(?:TOKEN|SECRET|PASSWORD|KEY|PAT)$/i;
+const LATER_STEPS_READ = /^GITHUB_(?:OUTPUT|ENV|PATH|STATE)$/;
+
+const environmentWith = (isKept: (name: string) => boolean): NodeJS.ProcessEnv => ({
+  ...Object.fromEntries(
+    Object.entries(process.env).filter(
+      ([name]) => isKept(name) || !(CREDENTIAL.test(name) || LATER_STEPS_READ.test(name)),
+    ),
+  ),
+  GIT_NO_REPLACE_OBJECTS: "1",
+});
+
+const withoutCredentials = (): NodeJS.ProcessEnv => environmentWith(() => false);
 
 export type PushCheck = "protected-paths" | "brake-settings";
 

@@ -2,11 +2,11 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
-import { firstLineOf } from "../../errors.ts";
-import { isRetryable } from "../../gh.ts";
 import {
   GithubError,
+  firstLineOf,
   gh,
+  isRetryable,
   octokitReading,
   octokitThrowingGithubErrors,
   ownerAndName,

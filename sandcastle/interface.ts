@@ -17,6 +17,7 @@ export type {
   ExploreAgentRequest,
   ExploreRun,
   ExploreRunDependencies,
+  ExploreSandbox,
 } from "./use-cases/explore/explore.ts";
 export type { ExploreCredential } from "./use-cases/explore/local-setup.ts";
 export { exploreJsonSchema } from "./use-cases/explore/report.ts";
@@ -40,6 +41,7 @@ export type {
   ImplementRun,
   ImplementRunDependencies,
 } from "./use-cases/implement/implement.ts";
+export type { ImplementSandbox } from "./use-cases/implement/sandbox.ts";
 export type { ImplementCredential } from "./use-cases/implement/local-setup.ts";
 export { readImplementRequest, readImplementStep } from "./use-cases/implement/request.ts";
 export type {
@@ -85,6 +87,7 @@ export type {
   RetroAgentRequest,
   RetroRun,
   RetroRunDependencies,
+  RetroSandbox,
 } from "./use-cases/retro/retro.ts";
 export { stageRetro } from "./use-cases/retro/stage.ts";
 export type {
@@ -124,6 +127,7 @@ export type {
   ReviewRun,
   ReviewRunDependencies,
 } from "./use-cases/review/review.ts";
+export type { ReviewSandbox } from "./use-cases/review/sandbox.ts";
 export { keepRun } from "./use-cases/run-retention/keep.ts";
 export type {
   CloudRunEnd,

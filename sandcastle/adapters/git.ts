@@ -1,6 +1,23 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { withGithubLoginOnly, withoutCredentials } from "../common/child-environment.ts";
+
+const CREDENTIAL = /(?:TOKEN|SECRET|PASSWORD|KEY|PAT)$/i;
+const GITHUB_LOGIN = /^(?:GH|GITHUB)_(?:ENTERPRISE_)?TOKEN$/;
+const LATER_STEPS_READ = /^GITHUB_(?:OUTPUT|ENV|PATH|STATE)$/;
+
+const environmentWith = (isKept: (name: string) => boolean): NodeJS.ProcessEnv => ({
+  ...Object.fromEntries(
+    Object.entries(process.env).filter(
+      ([name]) => isKept(name) || !(CREDENTIAL.test(name) || LATER_STEPS_READ.test(name)),
+    ),
+  ),
+  GIT_NO_REPLACE_OBJECTS: "1",
+});
+
+const withoutCredentials = (): NodeJS.ProcessEnv => environmentWith(() => false);
+
+const withGithubLoginOnly = (): NodeJS.ProcessEnv =>
+  environmentWith((name) => GITHUB_LOGIN.test(name));
 
 export type ChangedLines = { deleted: number; added: number };
 
@@ -83,11 +100,24 @@ export async function linesChangedSince(
 
 const GITHUB_REPO = /^[^/]*(?:\/\/[^/]*)?github[^/]*[:/]([^/]+\/[^/]+?)(?:\.git)?\/?$/i;
 
+export const originUrlOf = (checkoutFolder: string): Promise<string> =>
+  git(checkoutFolder, ["remote", "get-url", "origin"]).then((url) => url.trim());
+
 const originUrl = (checkoutFolder: string): Promise<string> =>
-  git(checkoutFolder, ["remote", "get-url", "origin"]).then(
-    (url) => url.trim(),
-    () => "",
-  );
+  originUrlOf(checkoutFolder).catch(() => "");
+
+export async function tagOn(
+  checkoutFolder: string,
+  remote: string,
+  tag: string,
+): Promise<string | null> {
+  const wanted = `refs/tags/${tag}`;
+  for (const line of (await git(checkoutFolder, ["ls-remote", remote, wanted])).split("\n")) {
+    const [commit, name] = line.trim().split(/\s+/);
+    if (name === wanted && commit) return commit;
+  }
+  return null;
+}
 
 export const originRepoOf = async (checkoutFolder: string): Promise<string | undefined> =>
   GITHUB_REPO.exec(await originUrl(checkoutFolder))?.[1];

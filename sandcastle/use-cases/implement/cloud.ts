@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { commitAt, pushTo, uncommittedFiles } from "../../adapters/git.ts";
-import { messageOf } from "../../errors.ts";
-import { leakErrors, plainLine } from "../../report-core.ts";
+import { messageOf } from "./errors.ts";
+import { leakErrors, plainLine } from "./report-core.ts";
 import { publish, pullRequestText } from "./publish.ts";
 import type { AcceptedImplementStep } from "./request.ts";
 import { ImplementStopped, reading } from "./stopped.ts";

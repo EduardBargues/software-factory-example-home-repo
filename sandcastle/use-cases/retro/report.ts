@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { HOME_REPO } from "../../home-repo.ts";
 import {
   OWNER_REPO,
   inline,
@@ -8,8 +7,10 @@ import {
   repoPath,
   text,
   zodErrors,
-} from "../../report-core.ts";
+} from "./report-core.ts";
 import { EFFORT_SIZES, FACTORY_ASPECTS, IMPACT_LEVELS } from "./proposals.ts";
+
+const HOME_REPO = "EduardBargues/software-factory-example-home-repo";
 
 export type RetroCheckRequest = { output: string; repo: string };
 

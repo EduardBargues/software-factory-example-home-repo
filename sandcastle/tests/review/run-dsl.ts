@@ -1,7 +1,7 @@
 import type { TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { runReview } from "../../interface.ts";
 import type {
   AcceptedReviewRequest,
@@ -9,6 +9,8 @@ import type {
   ReviewAgentRequest,
   ReviewRun,
 } from "../../interface.ts";
+import { aHubClone } from "../fakes/hub.ts";
+import type { FakeHub } from "../fakes/hub.ts";
 import { HOME, aShopWithAPr, report } from "./dsl.ts";
 import type { Shop } from "./dsl.ts";
 
@@ -37,12 +39,15 @@ type Setup = {
   session?: string;
   agent?: (agent: Agent) => ReviewAgentAnswer;
   print?: (text: string) => void;
+  hub?: FakeHub;
+  hubChange?: (hub: FakeHub) => void;
 };
 
 type Asked = Omit<ReviewAgentRequest, "onOutputLine">;
 
 type Ran = {
   shop: Shop;
+  hub: FakeHub;
   run: ReviewRun;
   requests: number;
   asked: Asked[];
@@ -72,11 +77,15 @@ export async function review(
     session = SESSION,
     agent = ({ answer }) => answer(report()),
     print,
+    hub: givenHub,
+    hubChange = () => {},
   }: Setup = {},
 ): Promise<Ran> {
   const shop = aShopWithAPr(t, { labels: ["sf:local"] });
   shop.git("checkout", "--quiet", "main");
   shop.git("branch", "--quiet", "--delete", "--force", shop.pull.branch);
+  const hub = givenHub ?? aHubClone(dirname(shop.checkout));
+  hubChange(hub);
   change(shop);
   for (const name of LOCAL_SETTINGS) delete process.env[name];
   Object.assign(process.env, shell);
@@ -112,6 +121,8 @@ export async function review(
     },
     print: print ?? ((text) => printed.push(text)),
     checkout: shop.checkout,
+    hubFolder: hub.folder,
+    factoryFolder: hub.factoryFolder,
     home: HOME,
     settingsFile: settings,
     localRunsFolder,
@@ -127,6 +138,7 @@ export async function review(
   const summary = read(".json");
   return {
     shop,
+    hub,
     run,
     requests,
     asked,

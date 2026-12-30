@@ -8,7 +8,7 @@ import {
   repoPath,
   text,
   zodErrors,
-} from "../../report-core.ts";
+} from "./report-core.ts";
 
 const VERDICTS = ["easy-call", "needs-a-human", "blocked"] as const;
 

@@ -1,6 +1,6 @@
 import { GitError } from "../../adapters/git.ts";
 import { GithubError } from "../../adapters/github/client.ts";
-import { codeList } from "../../report-core.ts";
+import { codeList } from "./report-core.ts";
 
 export type PublishedPart = "fixes" | "comment" | "label";
 
@@ -20,6 +20,12 @@ const notPosted = (why: string): string =>
 
 export const agentFailed = (error: string): ReviewStopped =>
   new ReviewStopped(`the agent failed: ${error}`, notPosted("the agent failed"));
+
+export const sandboxNotPrepared = (error: string): ReviewStopped =>
+  new ReviewStopped(
+    `can't prepare the sandbox: ${error}`,
+    notPosted("the sandbox could not be prepared"),
+  );
 
 export const leftUncommitted = (place: string): ReviewStopped =>
   new ReviewStopped(

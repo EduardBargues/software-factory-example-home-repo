@@ -2,11 +2,11 @@ import { claudeResultIn } from "../../adapters/claude.ts";
 import type { ClaudeResult } from "../../adapters/claude.ts";
 import { GitError, commitAt, moveLocalBranch, originRepoOf } from "../../adapters/git.ts";
 import type { ClaudeSettings } from "../../claude-settings/interface.ts";
-import { messageOf, preservedWorktreeOf } from "../../errors.ts";
-import { plainLine } from "../../report-core.ts";
-import { recordRun } from "../../run-summary.ts";
-import type { RunRecorder } from "../../run-summary.ts";
-import { agentFailed, leftUncommitted } from "./failure.ts";
+import { messageOf, preservedWorktreeOf } from "./errors.ts";
+import { plainLine } from "./report-core.ts";
+import { recordRun } from "./run-summary.ts";
+import type { RunRecorder } from "./run-summary.ts";
+import { agentFailed, leftUncommitted, sandboxNotPrepared } from "./failure.ts";
 import { readLocalSetup } from "./local-setup.ts";
 import type { ReviewCredential } from "./local-setup.ts";
 import { stageReview } from "./prepare.ts";
@@ -16,6 +16,8 @@ import type { AgentWork, ReviewPreview, ReviewPublicationDependencies } from "./
 import { reviewJsonSchema } from "./report.ts";
 import type { ReviewVerdict } from "./report.ts";
 import type { ReviewRequest } from "./request.ts";
+import { SandboxNotPrepared, prepareSandbox } from "./sandbox.ts";
+import type { ReviewSandbox, SandboxFolders } from "./sandbox.ts";
 import { refuseProtectedChanges } from "./work.ts";
 
 export type AcceptedReviewRequest = Exclude<ReviewRequest, { kind: "refused" }>;
@@ -24,6 +26,8 @@ export type ReviewAgentRequest = ClaudeSettings & {
   credential: ReviewCredential;
   jsonSchema: string;
   branch: string;
+  sandbox: ReviewSandbox;
+  skillsFolder: string;
   onOutputLine: (line: string) => void;
 };
 
@@ -35,6 +39,8 @@ export type ReviewAgentAnswer = {
 
 export type ReviewRunDependencies = ReviewPublicationDependencies & {
   claude: (request: ReviewAgentRequest) => Promise<ReviewAgentAnswer>;
+  hubFolder: string;
+  factoryFolder: string;
   settingsFile: string;
   localRunsFolder: string;
 };
@@ -73,6 +79,15 @@ async function ask(
   return answer;
 }
 
+async function sandboxFor(folders: SandboxFolders): Promise<ReviewSandbox> {
+  try {
+    return await prepareSandbox(folders);
+  } catch (error) {
+    if (!(error instanceof SandboxNotPrepared)) throw error;
+    throw sandboxNotPrepared(error.message);
+  }
+}
+
 const previewOf = ({ pull, verdict, comment }: ReviewPreview): string =>
   [
     `\n===== REVIEW (${pull.url}) =====\n`,
@@ -102,7 +117,7 @@ async function reviewWith(
   record: RunRecorder,
   dependencies: ReviewRunDependencies,
 ): Promise<ReviewRun> {
-  const { claude, print, checkout } = dependencies;
+  const { claude, print, checkout, hubFolder } = dependencies;
   const staged = await stageReview({ repo, number: request.pr }, "local", dependencies);
   const stopped = (stop: ReviewStop): ReviewStop => {
     record.fail(plainLine(stop.reason));
@@ -113,7 +128,15 @@ async function reviewWith(
   const notFreed = await freeBranch(checkout, branch, review.head);
   if (notFreed) return stopped(notFreed);
   const work = async (): Promise<AgentWork> => {
-    const asked = { ...settings, credential, jsonSchema: reviewJsonSchema, branch };
+    const sandbox = await sandboxFor(dependencies);
+    const asked = {
+      ...settings,
+      credential,
+      jsonSchema: reviewJsonSchema,
+      branch,
+      sandbox,
+      skillsFolder: hubFolder,
+    };
     const { output, sessionFile, uncommittedWorktree } = await ask(claude, asked);
     record.session({ iterations: sessionFile ? [{ sessionFilePath: sessionFile }] : [] });
     if (uncommittedWorktree) throw leftUncommitted(uncommittedWorktree);
