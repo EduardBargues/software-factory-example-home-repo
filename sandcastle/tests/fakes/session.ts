@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-export const keyMarker = (edge: "BEGIN" | "END"): string =>
-  `-----${edge} RSA PRIVATE ${"KEY"}-----`;
+export const keyMarker = (edge: "BEGIN" | "END", kind = "RSA"): string =>
+  `-----${edge} ${kind} PRIVATE ${"KEY"}-----`;
 
 export const toolResult = (content: string): string =>
   JSON.stringify({ type: "user", message: { content: [{ type: "tool_result", content }] } });
@@ -27,16 +27,21 @@ export const SESSIONS_WITH_PART_OF_A_KEY = [
     [toolResult(START), toolResult("another event"), toolResult(END)].join("\n"),
     `${NO_END}, ${NO_START}`,
   ],
+  ["a private key with two ends", toolResult(`${START}\n${END}\n${END}`), NO_START],
   ["a private key split over two texts of one line", twoTexts, `${NO_END}, ${NO_START}`],
 ] as const;
 
-export const SESSION_WITH_A_WHOLE_KEY = [
-  toolResult(`first\n${keyMarker("BEGIN")}\n${END}\nlast`),
+const OPEN_SSH_KEY = [keyMarker("BEGIN", "OPENSSH"), KEY_TEXT, keyMarker("END", "OPENSSH")].join(
+  "\r\n",
+);
+
+export const SESSION_WITH_WHOLE_KEYS = [
+  toolResult(`first\n${START}\n${END}\nthen\n${OPEN_SSH_KEY}\nlast`),
   toolResult("another event"),
 ].join("\n");
 
-export const WHOLE_KEY_REDACTED = [
-  toolResult("first\n<redacted:private-key>\nlast"),
+export const WHOLE_KEYS_REDACTED = [
+  toolResult("first\n<redacted:private-key>\nthen\n<redacted:private-key>\nlast"),
   toolResult("another event"),
 ].join("\n");
 
