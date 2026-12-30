@@ -271,6 +271,21 @@ class _Given:
         ENGINE_PRICE.write_text(text.replace("a ||", "a &&"), encoding="utf-8")
         scenario.commit()
 
+    def a_changed_engine_line_that_starts_a_longer_expression_no_test_checks(
+        self, scenario: Scenario
+    ) -> None:
+        self.an_engine_on_a_branch(
+            scenario,
+            price=(
+                "export function total(a: boolean, b: number): boolean {\n"
+                "  return a &&\n    b > 1;\n}\n"
+            ),
+            test="total(true, 5)",
+        )
+        text = ENGINE_PRICE.read_text(encoding="utf-8")
+        ENGINE_PRICE.write_text(text.replace("a &&", "a ||"), encoding="utf-8")
+        scenario.commit()
+
     def an_untracked_link_to_nowhere(self, scenario: Scenario) -> None:
         self.an_engine_on_a_branch(scenario, test="total(100)")
         ENGINE_STOCK.symlink_to("missing.ts")
@@ -452,6 +467,10 @@ class _Then:
         diffs = "\n".join(survivor.diff for survivor in result.survivors)
         assert "+    a ||" in diffs
         assert "+    true" in diffs
+
+    def it_listed_only_the_changed_engine_line_as_a_survivor(self, result: Result) -> None:
+        assert isinstance(result, Graded), result
+        assert {(found.file, found.line) for found in result.survivors} == {(ENGINE_PRICE, 2)}
 
     def it_listed_the_untracked_engine_file_as_run_by_no_test(self, result: Result) -> None:
         self._it_listed_a_function_run_by_no_test(result, ENGINE_STOCK, first_line=1)
