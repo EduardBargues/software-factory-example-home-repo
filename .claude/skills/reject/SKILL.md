@@ -3,7 +3,7 @@ name: reject
 description: "Reject an idea and keep it as an out-of-scope record, closing its ticket as not planned. Use when the owner rejects a ticket or retro proposal and gives a reason."
 ---
 
-Keep one rejected idea as an **out-of-scope record**, in the directory and format of [`RECORD-FORMAT.md`](RECORD-FORMAT.md). You need two inputs: the ticket or retro proposal, and the owner's reason. If either is missing, ask; when nobody can answer, stop. When the owner says the idea cannot come back, skip the record: close the ticket as not planned with their reason and stop ([ADR-0020](../../../docs/adr/0020-no-triage-labels.md)).
+Keep one rejected idea as an **out-of-scope record**, in the directory and format of [`RECORD-FORMAT.md`](RECORD-FORMAT.md). You need two inputs: the ticket or retro proposal, and the owner's reason. If either is missing, ask; when nobody can answer, stop. When the owner says the idea cannot come back, skip the record: close the ticket as not planned with their reason and stop (hub ADR-0020).
 
 ## 1. Get the request
 
