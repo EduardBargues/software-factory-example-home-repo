@@ -98,7 +98,10 @@ test("a git setting the agent planted runs in the checks without any credential"
   shop.git("config", "core.fsmonitor", planted);
   Object.assign(process.env, SECRETS);
   const review = { pr: PR, head: shop.head };
-  assert.equal((await checkReviewWork(review, { ...shop, head: "HEAD" })).result, "accepted");
+  assert.equal(
+    (await checkReviewWork(review, { checkout: shop.checkout, fixes: "HEAD" })).result,
+    "accepted",
+  );
   assert.ok(existsSync(seen));
   assert.doesNotMatch(readFileSync(seen, "utf8"), /fake-(token|secret)/);
 });
@@ -110,7 +113,10 @@ test("a planted replacement doesn't pass a commit that touches a protected path 
   const touching = shop.commit(BRANCH, { ".github/x.yml": "x\n" });
   shop.git("replace", touching, clean);
   shop.git("reset", "--quiet", "--hard");
-  const work = await checkReviewWork({ pr: PR, head: shop.head }, { ...shop, head: "HEAD" });
+  const work = await checkReviewWork(
+    { pr: PR, head: shop.head },
+    { checkout: shop.checkout, fixes: "HEAD" },
+  );
   assert.ok(work.result === "stopped");
   assert.match(work.reason, /^the agent left uncommitted changes in the checkout \(.*\.github/);
 });

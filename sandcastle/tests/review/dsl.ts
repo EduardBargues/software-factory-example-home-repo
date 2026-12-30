@@ -236,7 +236,7 @@ export async function published(
 ): Promise<Published> {
   const printed: string[] = [];
   const answered = async (answer: string): Promise<ReviewAgentRun> => {
-    const work = await checkReviewWork(review, { checkout: shop.checkout, head: fixes });
+    const work = await checkReviewWork(review, { checkout: shop.checkout, fixes });
     return { result: "answered", answer, work };
   };
   const end = await publishReview(

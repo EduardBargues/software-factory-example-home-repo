@@ -25,7 +25,7 @@ export async function refuseProtectedChanges(checkout: string, commits: Commits)
 
 export async function checkReviewWork(
   { head: base }: PreparedReview,
-  { checkout, head: fixes }: { checkout: string; head: string },
+  { checkout, fixes }: { checkout: string; fixes: string },
 ): Promise<CheckedReviewWork> {
   try {
     const files = await uncommittedFiles(checkout);
