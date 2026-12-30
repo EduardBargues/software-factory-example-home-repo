@@ -37,7 +37,7 @@ const leftOut = (why: string, risk: string): string =>
 function ticketSpec(ticket: ClosedTicket, prRepo: string): string {
   const heading = `# Spec — issue ${ticket.repo}#${ticket.number}\n\n`;
   if (!sameRepo(ticket.repo, prRepo)) return heading + leftOut("In another repo", "be private");
-  if (!TRUSTED_ASSOCIATIONS.includes(ticket.authorAssociation ?? "")) {
+  if (!TRUSTED_ASSOCIATIONS.some((trusted) => trusted === ticket.authorAssociation)) {
     return (
       heading +
       leftOut(
