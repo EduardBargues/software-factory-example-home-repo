@@ -119,6 +119,14 @@ class _When:
         repo.git("mv", old, new)
         self._commit(repo)
 
+    def a_commit_is_made_behind_a_replacement_ref(
+        self, repo: Repo, files: Mapping[str, str | None]
+    ) -> None:
+        repo.stage(files)
+        stand_in = repo.git("commit-tree", repo.git("write-tree"), "-p", "HEAD", "-m", "x")
+        repo.git("replace", "HEAD", stand_in)
+        self._commit(repo)
+
     def a_commit_leaves_unstaged(
         self, repo: Repo, files: Mapping[str, str | None], unstaged: Mapping[str, str]
     ) -> None:

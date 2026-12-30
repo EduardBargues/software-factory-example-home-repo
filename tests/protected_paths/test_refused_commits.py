@@ -89,6 +89,13 @@ def test_when_the_agent_skips_the_hook_the_check_before_the_push_fails(factory_r
     then.it_failed_naming(factory_repo, "CODING_STANDARDS.md")
 
 
+def test_when_a_replacement_ref_hides_a_staged_protected_path_it_is_refused(
+    factory_repo: Repo,
+) -> None:
+    when.a_commit_is_made_behind_a_replacement_ref(factory_repo, {"CODING_STANDARDS.md": "x\n"})
+    then.the_commit_was_refused_naming(factory_repo, "CODING_STANDARDS.md")
+
+
 @pytest.mark.parametrize(
     "hide_the_last_commit",
     [given.a_replacement_ref_hides_the_last_commit, given.a_graft_hides_the_last_commit],
