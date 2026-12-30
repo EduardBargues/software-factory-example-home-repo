@@ -136,3 +136,9 @@ def test_when_a_graft_hides_a_brake_setting_change(scenario: Scenario) -> None:
     given.a_graft_hides_the_last_commit(scenario)
     when.the_check_runs(scenario, base="HEAD~1")
     then.it_refused_naming(scenario, "tool.mypy.strict")
+
+
+def test_when_the_base_is_missing_the_check_breaks(scenario: Scenario) -> None:
+    given.a_repo_without_a_pyproject(scenario)
+    when.the_check_runs_from_a_missing_base(scenario)
+    then.it_broke_naming(scenario, "missing")
