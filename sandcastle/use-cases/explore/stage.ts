@@ -1,5 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { GithubError } from "../../adapters/github/client.ts";
 import type { IssueRef } from "../../adapters/github/client.ts";
 import { issuesOf, openBlockersOf, parentOf, readIssue } from "../../adapters/github/issues.ts";
 import { ExploreStopped, reading } from "./stopped.ts";
@@ -49,7 +50,8 @@ async function parentsOf(ticket: IssueRef, github: typeof fetch): Promise<IssueR
     ) {
       parents.push(parent);
     }
-  } catch {
+  } catch (error) {
+    if (!(error instanceof GithubError)) throw error;
     return [];
   }
   return parents;
