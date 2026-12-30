@@ -31,6 +31,27 @@ def test_when_a_shebang_opens_the_file(scenario: Scenario) -> None:
     then.the_baseline_counted(scenario, counts={})
 
 
+def test_when_a_script_metadata_block_opens_the_file(scenario: Scenario) -> None:
+    given.a_repo_with(
+        scenario,
+        files={
+            "a.py": '#!/usr/bin/env python3\n# /// script\n# requires-python = ">=3.11"\n'
+            '# dependencies = ["fastembed==0.10.0"]\n# ///\nvalue = 1\n',
+        },
+    )
+    when.the_ban_is_adopted(scenario)
+    then.the_baseline_counted(scenario, counts={})
+
+
+def test_when_script_metadata_lines_appear_outside_the_block(scenario: Scenario) -> None:
+    given.a_repo_with(
+        scenario,
+        files={"a.py": 'value = 1\n# /// script\n# dependencies = ["x"]\n# ///\n'},
+    )
+    when.the_ban_is_adopted(scenario)
+    then.the_baseline_counted(scenario, counts={"a.py": 3})
+
+
 @pytest.mark.parametrize(
     "directive",
     [
