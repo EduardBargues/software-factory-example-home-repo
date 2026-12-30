@@ -1,14 +1,19 @@
 import { z } from "zod";
 
 const HOST_LEAK_RE =
-  /(?:^|[\s`'"(])(?:\/Users\/|\/home\/|\/private\/|\/var\/folders\/|~\/)|\.sandcastle\/worktrees/;
+  /(?:^|[\s`'"(<>|])(?:\/Users\/|\/home\/|\/private\/|\/var\/folders\/|~\/)|\.sandcastle\/worktrees/;
 const HTML_RE = /<\/?[A-Za-z!][^>]*>/;
+const SLACK_LINK_RE = /<https?:\/\/[^\s<>|]+(?:\|[^<>]*)?>/g;
 export const OWNER_REPO = String.raw`[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+`;
 const PATH_RE = /^(?!\/)(?!~)(?!.*(?:^|\/)\.\.(?:\/|$))[A-Za-z0-9_.\-/]+(?::\d+(?:-\d+)?)?$/;
 
 export type Parsed = { data: unknown; error?: undefined } | { data?: undefined; error: string };
 
-export type CheckerOptions = { repoRoot?: string | undefined; home?: string | undefined };
+export type CheckerOptions = {
+  repoRoot?: string | undefined;
+  home?: string | undefined;
+  slackLinks?: boolean | undefined;
+};
 
 const WHOLE_REPORT = "(report)";
 
@@ -31,9 +36,10 @@ export function parseJson(stdout: string): Parsed {
   }
 }
 
-function leakIn(v: string, { repoRoot, home }: CheckerOptions): string[] {
+function leakIn(v: string, { repoRoot, home, slackLinks }: CheckerOptions): string[] {
   const errors: string[] = [];
-  if (HTML_RE.test(v)) errors.push("HTML/tags are not allowed");
+  if (HTML_RE.test(slackLinks ? v.replace(SLACK_LINK_RE, "") : v))
+    errors.push("HTML/tags are not allowed");
   if (HOST_LEAK_RE.test(v) || [repoRoot, home].some((p) => p && v.includes(p))) {
     errors.push("contains a local/absolute path");
   }
