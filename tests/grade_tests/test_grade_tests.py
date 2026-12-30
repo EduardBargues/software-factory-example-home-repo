@@ -78,6 +78,14 @@ def test_the_coverage_is_of_the_changed_lines_only(scenario: Scenario) -> None:
     assert {(gap["line"], gap["reached"]) for gap in gaps} == {(6, False)}
 
 
+def test_the_coverage_leaves_out_moved_lines(scenario: Scenario) -> None:
+    shop_with(scenario, "assert total(100) > 100")
+    change(scenario, {str(PRICE): f"{TOTAL}\n\n{REFUND}"})
+    change(scenario, {str(PRICE): TAXED, "src/shop/stock.py": REFUND})
+
+    assert graded(scenario, "HEAD^")["coverage"] == 100.0
+
+
 def test_the_coverage_is_compared_with_the_base_that_is_named(scenario: Scenario) -> None:
     shop_with(scenario, "assert total(100) == 105")
     change(scenario, {str(PRICE): f"{TOTAL}\n\n{REFUND}"})

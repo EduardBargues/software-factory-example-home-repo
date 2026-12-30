@@ -1,0 +1,89 @@
+from pathlib import Path
+
+from checks.python.mutation_run.interface import Graded, NothingToGrade, mutation_run
+from tests.mutation_run.dsl import (
+    ENGINE_PRICE,
+    ENGINE_REFUND,
+    ENGINE_STOCK,
+    ENGINE_TOTAL,
+    PRICE,
+    STOCK,
+    TOTAL,
+    given,
+)
+from tests.workdir import Scenario
+
+FEE = "def fee(price: int, rate: int) -> int:\n    kept = price * rate\n    return kept // 100\n"
+NOTHING = NothingToGrade("no changed code that coverage counts")
+
+
+def a_shop_whose_fee_moves(scenario: Scenario, fee: str = FEE) -> None:
+    given.a_shop_on_a_branch(scenario, price=f"{TOTAL}\n\n{FEE}", test="total(100)")
+    PRICE.write_text(TOTAL, encoding="utf-8")
+    scenario.write(
+        {
+            str(STOCK): fee,
+            "tests/test_price.py": (
+                "from shop.price import *\nfrom shop.stock import *\n\n\n"
+                "def test_price() -> None:\n    total(100)\n    fee(100, 5)\n"
+            ),
+        }
+    )
+    scenario.commit()
+
+
+def survivors(result: object) -> set[tuple[Path, int, bool | None]]:
+    assert isinstance(result, Graded), result
+    return {(found.file, found.line, found.new) for found in result.survivors}
+
+
+def test_a_function_moved_unedited_into_a_new_file_leaves_nothing_to_grade(
+    scenario: Scenario,
+) -> None:
+    a_shop_whose_fee_moves(scenario)
+
+    assert mutation_run(Path.cwd(), "changes") == NOTHING
+
+
+def test_a_function_moved_with_its_indentation_changed_leaves_nothing_to_grade(
+    scenario: Scenario,
+) -> None:
+    a_shop_whose_fee_moves(scenario, FEE.replace("    ", "        "))
+
+    assert mutation_run(Path.cwd(), "changes") == NOTHING
+
+
+def test_only_the_edited_line_of_a_moved_function_is_graded(scenario: Scenario) -> None:
+    a_shop_whose_fee_moves(scenario, FEE.replace("// 100", "// 1000"))
+
+    assert survivors(mutation_run(Path.cwd(), "changes")) == {(STOCK, 3, True)}
+
+
+def test_new_code_beside_moved_code_is_graded(scenario: Scenario) -> None:
+    a_shop_whose_fee_moves(
+        scenario, f"{FEE}\n\ndef tax(price: int) -> int:\n    return price + 21\n"
+    )
+
+    assert survivors(mutation_run(Path.cwd(), "changes")) == {(STOCK, 7, True)}
+
+
+def test_gaps_on_moved_lines_of_a_touched_file_are_old(scenario: Scenario) -> None:
+    a_shop_whose_fee_moves(scenario, FEE.replace("// 100", "// 1000"))
+
+    found = survivors(mutation_run(Path.cwd(), "files"))
+
+    assert (STOCK, 3, True) in found
+    assert {new for file, line, new in found if file == STOCK and line != 3} == {False}
+
+
+def test_an_engine_function_moved_unedited_into_a_new_file_leaves_nothing_to_grade(
+    scenario: Scenario,
+) -> None:
+    given.an_engine_on_a_branch(
+        scenario, price=f"{ENGINE_TOTAL}\n{ENGINE_REFUND}", test="total(100)"
+    )
+    ENGINE_PRICE.write_text(ENGINE_TOTAL, encoding="utf-8")
+    ENGINE_STOCK.write_text(ENGINE_REFUND, encoding="utf-8")
+    scenario.commit()
+
+    assert mutation_run(Path.cwd(), "changes") == NOTHING
