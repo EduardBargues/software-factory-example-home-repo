@@ -7,9 +7,9 @@ set -uo pipefail
 [ -s "$GRADING" ] && exit 0
 
 size="$(uv tool run --from "$HUB_DIR" grading-budget "$BASE")"
-counted=$?
-[ -n "$size" ] || counted=2
-case $counted in
+status=$?
+[ -n "$size" ] || status=2
+case $status in
   0) echo "$size" ;;
   1)
     echo "::error::$size"

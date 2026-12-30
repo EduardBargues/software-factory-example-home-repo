@@ -15,12 +15,12 @@ class PrSize:
     python: int
 
     @property
-    def budgets(self) -> Fraction:
+    def times_the_budget(self) -> Fraction:
         return Fraction(self.engine, ENGINE_BUDGET) + Fraction(self.python, PYTHON_BUDGET)
 
     @property
     def fits(self) -> bool:
-        return self.budgets <= LIMIT
+        return self.times_the_budget <= LIMIT
 
     @property
     def message(self) -> str:
@@ -30,9 +30,10 @@ class PrSize:
             return f"{self.engine} engine lines, limit {LIMIT * ENGINE_BUDGET}: split this PR"
         if not self.engine:
             return f"{self.python} Python lines, limit {LIMIT * PYTHON_BUDGET}: split this PR"
+        times = round(float(self.times_the_budget), 2)
         return (
             f"{self.engine} engine lines and {self.python} Python lines, "
-            f"{round(float(self.budgets), 2)} times the budget, limit {float(LIMIT)}: split this PR"
+            f"{times} times the budget, limit {float(LIMIT)}: split this PR"
         )
 
 
