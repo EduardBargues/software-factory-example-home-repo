@@ -3,10 +3,10 @@ import type { ClaudeResult } from "../../adapters/claude.ts";
 import { originRepoOf } from "../../adapters/git.ts";
 import type { IssueRef } from "../../adapters/github/client.ts";
 import type { ClaudeSettings } from "../../claude-settings/interface.ts";
-import { messageOf } from "../../errors.ts";
-import { plainLine } from "../../report-core.ts";
-import { recordRun } from "../../run-summary.ts";
-import type { RunRecorder } from "../../run-summary.ts";
+import { messageOf } from "./errors.ts";
+import { plainLine } from "./report-core.ts";
+import { recordRun } from "./run-summary.ts";
+import type { RunRecorder } from "./run-summary.ts";
 import { readLocalSetup } from "./local-setup.ts";
 import type { ExploreCredential } from "./local-setup.ts";
 import { publishLocally } from "./publish.ts";
@@ -19,10 +19,16 @@ import { ExploreStopped } from "./stopped.ts";
 
 export type AcceptedExploreRequest = Exclude<ExploreRequest, { kind: "refused" }>;
 
+export type Mount = { hostPath: string; sandboxPath: string; readonly: boolean };
+
+export type ExploreSandbox = { mounts: Mount[] };
+
 export type ExploreAgentRequest = ClaudeSettings & {
   credential: ExploreCredential;
   jsonSchema: string;
   branch: string;
+  sandbox: ExploreSandbox;
+  skillsFolder: string;
   onOutputLine: (line: string) => void;
 };
 
@@ -32,6 +38,7 @@ export type ExploreRunDependencies = ExploreStagingDependencies & {
   claude: (request: ExploreAgentRequest) => Promise<ExploreAgentAnswer>;
   print: (report: string) => void;
   checkout: string;
+  hubFolder: string;
   home: string;
   settingsFile: string;
   localRunsFolder: string;
@@ -75,13 +82,15 @@ async function exploreTicket(
   record: RunRecorder,
   dependencies: ExploreRunDependencies,
 ): Promise<Verdict> {
-  const { github, claude, print, checkout, home } = dependencies;
+  const { github, claude, print, checkout, home, hubFolder } = dependencies;
   await stageTicket(ticket, dependencies);
   await stageOtherTickets(ticket, dependencies);
   const { output, sessionFile } = await ask(claude, {
     ...settings,
     credential,
     jsonSchema: exploreJsonSchema,
+    sandbox: { mounts: [{ hostPath: hubFolder, sandboxPath: hubFolder, readonly: true }] },
+    skillsFolder: hubFolder,
     branch: `sandcastle-explore/issue-${ticket.number}`,
   });
   record.session({ iterations: sessionFile ? [{ sessionFilePath: sessionFile }] : [] });

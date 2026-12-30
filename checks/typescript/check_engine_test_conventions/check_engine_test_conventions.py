@@ -1,9 +1,7 @@
-import json
 import posixpath
 import re
 from typing import NamedTuple
 
-from checks.common.git_base import merge_base, text_at
 from checks.typescript.engine_code import (
     Token,
     code_tokens,
@@ -21,7 +19,6 @@ from checks.typescript.engine_files import (
     engine_files,
 )
 
-RATCHET_LIST = ENGINE / "unmigrated-tests.json"
 NODE_TEST_FILE = re.compile(
     r"(^|/)test/.*\.[cm]?[jt]s$|(^|/)test-[^/]*\.[cm]?[jt]s$|(^|[/._-])test\.[cm]?[jt]s$"
 )
@@ -29,10 +26,6 @@ TESTS_FOLDER = "tests"
 FAKES_FOLDER = "fakes"
 UNMIGRATED_MODULES = ("claude-settings", "task-skills")
 NODE_MODULE = "node:"
-
-
-class InvalidRatchetListError(Exception):
-    pass
 
 
 class TestHome(NamedTuple):
@@ -90,49 +83,12 @@ def check_file(name: str) -> list[str]:
     return list(dict.fromkeys(errors))
 
 
-def ratchet_entries(text: str) -> list[str]:
-    ratchet_list: object = json.loads(text)
-    files: object = ratchet_list.get("files") if isinstance(ratchet_list, dict) else None
-    if not isinstance(files, list):
-        raise InvalidRatchetListError
-    entries = [entry for entry in files if isinstance(entry, str)]
-    if len(entries) != len(files):
-        raise InvalidRatchetListError
-    return entries
-
-
-def check_ratchet_list(entries: list[str]) -> list[str]:
-    base = merge_base()
-    previous = text_at(base, RATCHET_LIST)
-    allowed = entries if previous is None else ratchet_entries(previous)
-    present = engine_files()
-    added = [
-        f"{RATCHET_LIST}: '{entry}' is not on the list in {base}. The list may only shrink; "
-        f"put the test in {ENGINE}/{TESTS_FOLDER}/<use case>/ and import the engine only through "
-        "its interface instead."
-        for entry in entries
-        if entry not in allowed
-    ]
-    gone = [
-        f"{RATCHET_LIST}: '{entry}' is gone; remove it from the list."
-        for entry in entries
-        if entry not in present
-    ]
-    return added + gone
-
-
 def find_errors() -> list[str]:
-    if not RATCHET_LIST.is_file():
-        return [f"{RATCHET_LIST} is missing. Restore it from the default branch."]
-    try:
-        entries = ratchet_entries(RATCHET_LIST.read_text(encoding="utf-8"))
-    except InvalidRatchetListError:
-        return [f'{RATCHET_LIST} must be {{"files": [<test file>, ...]}}']
-    errors = check_ratchet_list(entries)
+    errors: list[str] = []
     for name in engine_files():
         is_helper = DSL_FILE.search(name) or FAKE_FILE.search(name)
         is_test = name.endswith(".ts") and TEST_CODE.search(name) and not is_helper
-        if (is_test or NODE_TEST_FILE.search(name)) and name not in entries:
+        if is_test or NODE_TEST_FILE.search(name):
             errors.extend(check_file(name))
     return errors
 

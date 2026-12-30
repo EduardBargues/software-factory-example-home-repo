@@ -1,9 +1,7 @@
 #!/usr/bin/env node
 
-import { run } from "@ai-hero/sandcastle";
-import type { SandboxHooks } from "@ai-hero/sandcastle";
+import { claudeCode, run } from "@ai-hero/sandcastle";
 import { seatbelt } from "@ai-hero/sandcastle/sandboxes/seatbelt";
-import type { SeatbeltOptions } from "@ai-hero/sandcastle/sandboxes/seatbelt";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,8 +21,6 @@ import type {
   RetroAgentAnswer,
   RetroAgentRequest,
 } from "./interface.ts";
-import { localAgent } from "./local-agent.ts";
-import { SETUP_COMMAND, hubSkills, provisionSandbox } from "./sandbox-provisioning.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(process.env.SANDCASTLE_TARGET_REPO ?? process.cwd());
@@ -41,7 +37,6 @@ const USAGES = {
 type Task = keyof typeof USAGES;
 type AgentRequest = ExploreAgentRequest | ImplementAgentRequest | RetroAgentRequest;
 type AgentAnswer = ExploreAgentAnswer & ImplementAgentAnswer & RetroAgentAnswer;
-type Toolchain = Pick<SeatbeltOptions, "env" | "mounts"> & { hooks?: SandboxHooks };
 
 const COMMITTER = {
   GIT_AUTHOR_NAME: "software-factory",
@@ -50,37 +45,44 @@ const COMMITTER = {
   GIT_COMMITTER_EMAIL: "software-factory@users.noreply.github.com",
 };
 
-const readOnly = (): Toolchain => ({});
-
-function committingThroughTheBrakes(): Toolchain {
-  const { env, mounts, hubCommit } = provisionSandbox(REPO_ROOT, HERE);
-  console.error(`[implement] hub hooks ${hubCommit.slice(0, 12)}`);
-  return {
-    env: { ...COMMITTER, ...env },
-    mounts,
-    hooks: { sandbox: { onSandboxReady: [{ command: SETUP_COMMAND, timeoutMs: 900_000 }] } },
-  };
-}
-
 const agentFor =
-  (task: Task, stagedFiles: string[], prepare: () => Toolchain = readOnly) =>
+  (task: Task, stagedFiles: string[]) =>
   async (request: AgentRequest): Promise<AgentAnswer> => {
-    const { credential, branch, onOutputLine } = request;
+    const { credential, branch, onOutputLine, sandbox, skillsFolder } = request;
     const schema = "jsonSchema" in request ? ["--json-schema", request.jsonSchema] : [];
-    const { env: toolchainEnv = {}, mounts = [], hooks } = prepare();
+    const isCommitting = "setupCommand" in sandbox;
+    if (isCommitting) console.error(`[${task}] hub hooks ${sandbox.hubCommit.slice(0, 12)}`);
     console.error(`[${task}] ${branch} — sandcastle Seatbelt sandbox, model ${request.model}…`);
-    const skills = hubSkills(HERE);
-    const env: Record<string, string> =
+    const login: Record<string, string> =
       credential.kind === "api-key"
         ? { ANTHROPIC_API_KEY: credential.key }
         : { CLAUDE_CODE_OAUTH_TOKEN: credential.token };
     const { stdout, iterations, preservedWorktreePath } = await run({
-      agent: localAgent(request, [...skills.args, ...schema]),
-      sandbox: seatbelt({ env: { ...env, ...toolchainEnv }, mounts: [...mounts, skills.mount] }),
+      agent: claudeCode(request.model, {
+        permissionMode: request.permissionMode,
+        maxTurns: request.maxTurns,
+        extraArgs: [
+          "--allowedTools",
+          request.allowedTools.join(" "),
+          "--disallowedTools",
+          request.deniedTools.join(" "),
+          "--add-dir",
+          skillsFolder,
+          ...schema,
+        ],
+      }),
+      sandbox: seatbelt({
+        env: isCommitting ? { ...COMMITTER, ...login, ...sandbox.env } : login,
+        mounts: sandbox.mounts,
+      }),
       cwd: REPO_ROOT,
       branchStrategy: { type: "branch", branch },
       copyToWorktree: stagedFiles,
-      ...(hooks && { hooks }),
+      ...(isCommitting && {
+        hooks: {
+          sandbox: { onSandboxReady: [{ command: sandbox.setupCommand, timeoutMs: 900_000 }] },
+        },
+      }),
       promptFile: resolve(
         process.env.SANDCASTLE_PROMPT ?? join(HERE, "..", "prompts", "python", `${task}.prompt.md`),
       ),
@@ -104,6 +106,7 @@ const SHARED = {
   github: fetch,
   print: console.log,
   checkout: REPO_ROOT,
+  hubFolder: dirname(HERE),
   home: homedir(),
   settingsFile: join(CONFIG_DIR, ".env"),
   localRunsFolder: LOGS_DIR,
@@ -143,7 +146,8 @@ async function implement(args: string[]): Promise<void> {
   const staged = [join(".factory", "ticket.md")];
   const end = await runImplement(request, {
     ...SHARED,
-    claude: agentFor("implement", staged, committingThroughTheBrakes),
+    claude: agentFor("implement", staged),
+    factoryFolder: join(homedir(), ".factory"),
   });
   switch (end.result) {
     case "committed":

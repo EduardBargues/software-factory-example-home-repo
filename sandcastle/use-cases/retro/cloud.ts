@@ -1,5 +1,5 @@
 import { writeFileSync } from "node:fs";
-import { plainLine } from "../../report-core.ts";
+import { plainLine } from "./report-core.ts";
 import { fileRetroReport } from "./file.ts";
 import type { RetroFilingResult } from "./file.ts";
 import { checkRetroReport, retroJsonSchema } from "./report.ts";

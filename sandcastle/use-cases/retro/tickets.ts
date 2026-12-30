@@ -1,6 +1,6 @@
 import type { CreatedIssue, NewIssue } from "../../adapters/github/issues.ts";
-import { protectedOf } from "../../protected-paths.ts";
-import { codeList, inline } from "../../report-core.ts";
+import { protectedOf } from "./protected-paths.ts";
+import { codeList, inline } from "./report-core.ts";
 import {
   describeMissing,
   goalSize,

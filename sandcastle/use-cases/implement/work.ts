@@ -1,6 +1,6 @@
 import { checkPush } from "../../adapters/push-checks.ts";
 import type { PushCheck } from "../../adapters/push-checks.ts";
-import { codeList } from "../../report-core.ts";
+import { codeList } from "./report-core.ts";
 import { ImplementStopped } from "./stopped.ts";
 
 type Commits = { base: string; head: string };

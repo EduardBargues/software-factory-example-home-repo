@@ -25,7 +25,7 @@ import { readPullDiff } from "../../adapters/github/pulls.ts";
 import { renderPr, renderRunsIndex, renderTicket } from "./cycle-files.ts";
 import type { Comment } from "./cycle-files.ts";
 import { describeMissing } from "./proposals.ts";
-import { transcriptOf } from "../../run-summary.ts";
+import { transcriptOf } from "./run-summary.ts";
 import { runsOfCycle } from "./runs.ts";
 import type { CycleRuns, MissingRun } from "./runs.ts";
 import { RETRO_LABEL, isRetroTicketOf } from "./tickets.ts";

@@ -140,8 +140,9 @@ test("a dry run goes ahead when the PR already has an open retro ticket", async 
   assert.deepEqual(run, { kind: "printed" });
 });
 
-test("the agent runs on the staged cycle with retro's settings and the report schema", async (t) => {
-  const { asked, staged } = await retro(t);
+test("the agent runs on the staged cycle with retro's settings, the report schema and the hub clone to read", async (t) => {
+  const { root, asked, staged } = await retro(t);
+  const hub = join(root, "hub");
   assert.deepEqual(asked, [
     {
       model: "claude-opus-5-6",
@@ -152,6 +153,8 @@ test("the agent runs on the staged cycle with retro's settings and the report sc
       credential: { kind: "subscription-token", token: "shell-token" },
       jsonSchema: retroJsonSchema,
       branch: "sandcastle-retro/pr-9",
+      sandbox: { mounts: [{ hostPath: hub, sandboxPath: hub, readonly: true }] },
+      skillsFolder: hub,
     },
   ]);
   assert.ok(staged?.["pr.md"]?.includes("# PR #9: Skip closed issues"));

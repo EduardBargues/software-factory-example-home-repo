@@ -11,11 +11,13 @@ import {
 } from "../../adapters/git.ts";
 import type { IssueRef } from "../../adapters/github/client.ts";
 import type { ClaudeSettings } from "../../claude-settings/interface.ts";
-import { messageOf, preservedWorktreeOf } from "../../errors.ts";
-import { plainLine } from "../../report-core.ts";
-import { recordRun } from "../../run-summary.ts";
-import type { RunRecorder } from "../../run-summary.ts";
+import { messageOf, preservedWorktreeOf } from "./errors.ts";
+import { plainLine } from "./report-core.ts";
+import { recordRun } from "./run-summary.ts";
+import type { RunRecorder } from "./run-summary.ts";
 import { readLocalSetup } from "./local-setup.ts";
+import { SandboxNotPrepared, prepareSandbox } from "./sandbox.ts";
+import type { ImplementSandbox, SandboxFolders } from "./sandbox.ts";
 import type { ImplementCredential } from "./local-setup.ts";
 import { publish, pullRequestText } from "./publish.ts";
 import type { ImplementRequest } from "./request.ts";
@@ -28,6 +30,8 @@ export type AcceptedImplementRequest = Exclude<ImplementRequest, { kind: "refuse
 export type ImplementAgentRequest = ClaudeSettings & {
   credential: ImplementCredential;
   branch: string;
+  sandbox: ImplementSandbox;
+  skillsFolder: string;
   onOutputLine: (line: string) => void;
 };
 
@@ -42,6 +46,8 @@ export type ImplementRunDependencies = {
   claude: (request: ImplementAgentRequest) => Promise<ImplementAgentAnswer>;
   print: (plan: string) => void;
   checkout: string;
+  hubFolder: string;
+  factoryFolder: string;
   settingsFile: string;
   localRunsFolder: string;
 };
@@ -104,18 +110,30 @@ async function startBranch(checkout: string, branch: string): Promise<string> {
   return base;
 }
 
+async function sandboxFor(folders: SandboxFolders): Promise<ImplementSandbox> {
+  try {
+    return await prepareSandbox(folders);
+  } catch (error) {
+    if (!(error instanceof SandboxNotPrepared)) throw error;
+    const publicReason = "can't prepare the sandbox";
+    throw new ImplementStopped("failed", `${publicReason}: ${error.message}`, { publicReason });
+  }
+}
+
 async function implementTicket(
   { ticket, willPost, settings, credential }: ReadyRun,
   record: RunRecorder,
-  { github, claude, print, checkout }: ImplementRunDependencies,
+  dependencies: ImplementRunDependencies,
 ): Promise<ImplementRun> {
+  const { github, claude, print, checkout, hubFolder } = dependencies;
   if (!(await originIs(checkout, ticket.repo))) {
     throw new ImplementStopped("refused", `${checkout} is not a checkout of ${ticket.repo}`);
   }
   const { title } = await stageTicket(ticket, { github, checkout });
   const branch = `sandcastle-implement/issue-${ticket.number}`;
   const base = await startBranch(checkout, branch);
-  const asked = { ...settings, credential, branch };
+  const sandbox = await sandboxFor(dependencies);
+  const asked = { ...settings, credential, branch, sandbox, skillsFolder: hubFolder };
   const { output, uncommittedWorktree } = await ask(claude, asked, record);
   if (uncommittedWorktree) throw leftUncommitted(uncommittedWorktree);
   const head = await reading("the agent's commits", commitAt(checkout, `refs/heads/${branch}`));

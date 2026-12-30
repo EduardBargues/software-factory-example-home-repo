@@ -1,5 +1,5 @@
 import type { Artifact, WorkflowRun } from "../../adapters/github/actions.ts";
-import { TARGET_KIND, TASKS } from "../../run-summary.ts";
+import { TARGET_KIND, TASKS } from "./run-summary.ts";
 
 type CycleTask = Exclude<(typeof TASKS)[number], "retro">;
 

@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { localSettings } from "../../claude-settings/interface.ts";
 import type { ClaudeSettings } from "../../claude-settings/interface.ts";
-import { messageOf } from "../../errors.ts";
+import { messageOf } from "./errors.ts";
 
 export type ExploreCredential =
   | { kind: "subscription-token"; token: string }

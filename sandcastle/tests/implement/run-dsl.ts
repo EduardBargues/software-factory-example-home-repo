@@ -9,6 +9,8 @@ import type {
   ImplementAgentRequest,
   ImplementRun,
 } from "../../interface.ts";
+import { aHubClone } from "../fakes/hub.ts";
+import type { FakeHub } from "../fakes/hub.ts";
 import { SUMMARY, aShopWithATicket } from "./dsl.ts";
 import type { Shop } from "./dsl.ts";
 
@@ -38,12 +40,15 @@ type Setup = {
   session?: string;
   agent?: (agent: Agent) => ImplementAgentAnswer;
   print?: (text: string) => void;
+  hub?: FakeHub;
+  hubChange?: (hub: FakeHub) => void;
 };
 
 type Asked = Omit<ImplementAgentRequest, "onOutputLine">;
 
 type Ran = {
   shop: Shop;
+  hub: FakeHub;
   run: ImplementRun;
   requests: number;
   asked: Asked[];
@@ -81,9 +86,13 @@ export async function implement(
     session = SESSION,
     agent = buildAndAnswer,
     print,
+    hub: givenHub,
+    hubChange = () => {},
   }: Setup = {},
 ): Promise<Ran> {
   const shop = aShopWithATicket(t);
+  const hub = givenHub ?? aHubClone(shop.root);
+  hubChange(hub);
   await change(shop);
   for (const name of LOCAL_SETTINGS) delete process.env[name];
   Object.assign(process.env, shell);
@@ -122,6 +131,8 @@ export async function implement(
     },
     print: print ?? ((text) => printed.push(text)),
     checkout: shop.checkout,
+    hubFolder: hub.folder,
+    factoryFolder: hub.factoryFolder,
     settingsFile: settings,
     localRunsFolder,
   });
@@ -137,6 +148,7 @@ export async function implement(
   const summary = read(".json");
   return {
     shop,
+    hub,
     run,
     requests,
     asked,

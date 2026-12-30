@@ -151,6 +151,7 @@ export async function exploreIn(
     now: () => new Date(now),
     print: (text) => printed.push(text),
     checkout: root,
+    hubFolder: join(root, "hub"),
     home: HOME,
     settingsFile,
     stagedFilesFolder,

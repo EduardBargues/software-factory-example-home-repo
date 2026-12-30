@@ -1,4 +1,4 @@
-import { codeList, inline } from "../../report-core.ts";
+import { codeList, inline } from "./report-core.ts";
 import type { RetroProposal } from "./report.ts";
 import type { StagedRetroCycle } from "./stage.ts";
 

@@ -90,8 +90,9 @@ test("a post prints the report, and comments it with the next step", async (t) =
   });
 });
 
-test("the agent gets the ticket, explore's settings and the report schema", async (t) => {
-  const { asked, staged } = await explore(t);
+test("the agent gets the ticket, explore's settings, the report schema and the hub clone to read", async (t) => {
+  const { root, asked, staged } = await explore(t);
+  const hub = join(root, "hub");
   assert.deepEqual(asked, [
     {
       model: "claude-haiku-5-5",
@@ -102,6 +103,8 @@ test("the agent gets the ticket, explore's settings and the report schema", asyn
       credential: { kind: "subscription-token", token: "shell-token" },
       jsonSchema: exploreJsonSchema,
       branch: "sandcastle-explore/issue-12",
+      sandbox: { mounts: [{ hostPath: hub, sandboxPath: hub, readonly: true }] },
+      skillsFolder: hub,
     },
   ]);
   assert.equal(

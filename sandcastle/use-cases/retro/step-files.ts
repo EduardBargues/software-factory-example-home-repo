@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { z } from "zod";
-import { messageOf } from "../../errors.ts";
-import { zodErrors } from "../../report-core.ts";
+import { messageOf } from "./errors.ts";
+import { zodErrors } from "./report-core.ts";
 import { REPO } from "./request.ts";
 import type { StagedRetroCycle } from "./stage.ts";
 

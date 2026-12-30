@@ -1,8 +1,17 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
-import { messageOf } from "../errors.ts";
-import { zodErrors } from "../report-core.ts";
+
+const WHOLE_REPORT = "(report)";
+
+const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+
+const issuePath = (path: readonly PropertyKey[]): string =>
+  path.map((k, i) => (typeof k === "number" ? `[${k}]` : `${i ? "." : ""}${String(k)}`)).join("") ||
+  WHOLE_REPORT;
+
+const zodErrors = (error: z.ZodError): string[] =>
+  error.issues.map((i) => `${issuePath(i.path)}: ${i.message}`);
 
 type PermissionMode = "plan" | "acceptEdits";
 

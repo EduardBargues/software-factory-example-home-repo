@@ -7,7 +7,7 @@ import {
   repoPath,
   text,
   zodErrors,
-} from "../../report-core.ts";
+} from "./report-core.ts";
 import type { TestGrading } from "./ci-grading.ts";
 
 export type ReviewVerdict = "good-as-is" | "fixed" | "changes-required";

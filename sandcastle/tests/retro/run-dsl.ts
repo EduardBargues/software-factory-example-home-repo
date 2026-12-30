@@ -141,6 +141,7 @@ export async function retro(
     },
     print: (text) => printed.push(text),
     checkout: root,
+    hubFolder: join(root, "hub"),
     home: "/srv/dev",
     settingsFile: settings,
     stagedFilesFolder,

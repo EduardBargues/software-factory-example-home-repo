@@ -1,6 +1,6 @@
 import { originRepoOf } from "../../adapters/git.ts";
 import { GithubError } from "../../adapters/github/client.ts";
-import { messageOf } from "../../errors.ts";
+import { messageOf } from "./errors.ts";
 import { commandOf } from "./command-line.ts";
 import { taskAndNumber, pickWork } from "./work.ts";
 import type { Work } from "./work.ts";

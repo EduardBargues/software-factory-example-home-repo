@@ -1,6 +1,6 @@
 import { posix } from "node:path";
 
-export const PROTECTED_AT_ROOT: readonly string[] = [
+const PROTECTED_AT_ROOT: readonly string[] = [
   ".github",
   ".pre-commit-config.yaml",
   ".config",
@@ -22,7 +22,7 @@ export const PROTECTED_AT_ROOT: readonly string[] = [
   "zizmor.yaml",
 ];
 
-export const PROTECTED_AT_ANY_DEPTH: readonly string[] = [
+const PROTECTED_AT_ANY_DEPTH: readonly string[] = [
   ".gitattributes",
   ".ruff.toml",
   "ruff.toml",
@@ -30,7 +30,7 @@ export const PROTECTED_AT_ANY_DEPTH: readonly string[] = [
   "shellcheckrc",
 ];
 
-export const PROTECTED_BELOW_ROOT: readonly string[] = ["pyproject.toml"];
+const PROTECTED_BELOW_ROOT: readonly string[] = ["pyproject.toml"];
 
 export const protectedOf = (paths: readonly string[]): string[] =>
   paths.filter((p) => {

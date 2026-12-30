@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-import { messageOf } from "../../errors.ts";
-import { plainLine } from "../../report-core.ts";
+import { messageOf } from "./errors.ts";
+import { plainLine } from "./report-core.ts";
 import { handOff, publishBeforeHandOff } from "./publish.ts";
 import { checkExploreReport, exploreJsonSchema } from "./report.ts";
 import type { ExploreReport } from "./report.ts";

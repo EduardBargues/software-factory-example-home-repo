@@ -18,7 +18,7 @@ import {
   sameTitle,
 } from "./tickets.ts";
 import type { Listed, RetroFilingRequest } from "./tickets.ts";
-import { plainLine } from "../../report-core.ts";
+import { plainLine } from "./report-core.ts";
 import type { RetroProposal } from "./report.ts";
 
 export type RetroFilingDependencies = { github: typeof fetch };

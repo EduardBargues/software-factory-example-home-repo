@@ -1,5 +1,4 @@
 import { cloudSettings } from "./claude-settings/interface.ts";
-import { messageOf } from "./errors.ts";
 
 const task = process.argv[2];
 if (!task) {
@@ -15,6 +14,6 @@ try {
   console.log(`disallowed-tools=${settings.deniedTools.join(" ")}`);
   console.log(`max-turns=${settings.maxTurns}`);
 } catch (error) {
-  console.error(messageOf(error));
+  console.error(error instanceof Error ? error.message : String(error));
   process.exit(1);
 }

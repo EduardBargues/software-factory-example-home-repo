@@ -1,14 +1,12 @@
 #!/usr/bin/env node
 
-import { run } from "@ai-hero/sandcastle";
+import { claudeCode, run } from "@ai-hero/sandcastle";
 import { seatbelt } from "@ai-hero/sandcastle/sandboxes/seatbelt";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readReviewRequest, runReview } from "./interface.ts";
 import type { ReviewAgentAnswer, ReviewAgentRequest } from "./interface.ts";
-import { localAgent } from "./local-agent.ts";
-import { SETUP_COMMAND, hubSkills, provisionSandbox } from "./sandbox-provisioning.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(process.env.SANDCASTLE_TARGET_REPO ?? process.cwd());
@@ -28,26 +26,39 @@ const COMMITTER = {
 };
 
 async function claude(request: ReviewAgentRequest): Promise<ReviewAgentAnswer> {
-  const { credential, jsonSchema, branch, onOutputLine } = request;
-  const { env, mounts, hubCommit } = provisionSandbox(REPO_ROOT, HERE);
+  const { credential, jsonSchema, branch, onOutputLine, sandbox, skillsFolder } = request;
   console.error(
-    `[review] ${branch} — sandcastle Seatbelt sandbox, model ${request.model}, hub hooks ${hubCommit.slice(0, 12)}…`,
+    `[review] ${branch} — sandcastle Seatbelt sandbox, model ${request.model}, hub hooks ${sandbox.hubCommit.slice(0, 12)}…`,
   );
-  const skills = hubSkills(HERE);
   const login: Record<string, string> =
     credential.kind === "api-key"
       ? { ANTHROPIC_API_KEY: credential.key }
       : { CLAUDE_CODE_OAUTH_TOKEN: credential.token };
   const { stdout, iterations, preservedWorktreePath } = await run({
-    agent: localAgent(request, [...skills.args, "--json-schema", jsonSchema]),
+    agent: claudeCode(request.model, {
+      permissionMode: request.permissionMode,
+      maxTurns: request.maxTurns,
+      extraArgs: [
+        "--allowedTools",
+        request.allowedTools.join(" "),
+        "--disallowedTools",
+        request.deniedTools.join(" "),
+        "--add-dir",
+        skillsFolder,
+        "--json-schema",
+        jsonSchema,
+      ],
+    }),
     sandbox: seatbelt({
-      env: { ...COMMITTER, ...login, ...env },
-      mounts: [...mounts, skills.mount],
+      env: { ...COMMITTER, ...login, ...sandbox.env },
+      mounts: sandbox.mounts,
     }),
     cwd: REPO_ROOT,
     branchStrategy: { type: "branch", branch },
     copyToWorktree: STAGED_FILES.map((name) => join(".factory", name)),
-    hooks: { sandbox: { onSandboxReady: [{ command: SETUP_COMMAND, timeoutMs: 900_000 }] } },
+    hooks: {
+      sandbox: { onSandboxReady: [{ command: sandbox.setupCommand, timeoutMs: 900_000 }] },
+    },
     promptFile: PROMPT_FILE,
     maxIterations: 1,
     logging: {
@@ -76,6 +87,8 @@ const review = await runReview(request, {
   claude,
   print: console.log,
   checkout: REPO_ROOT,
+  hubFolder: dirname(HERE),
+  factoryFolder: join(homedir(), ".factory"),
   home: homedir(),
   settingsFile: join(CONFIG_DIR, ".env"),
   localRunsFolder: LOGS_DIR,

@@ -1,6 +1,6 @@
 import { openBlockersOf, openTicketsLabelled } from "../../adapters/github/issues.ts";
 import { openPullsOf } from "../../adapters/github/pulls.ts";
-import { messageOf } from "../../errors.ts";
+import { messageOf } from "./errors.ts";
 import type { PolledTask, PollerDependencies } from "./poll.ts";
 
 export type Work = { task: PolledTask; number: number; title: string };

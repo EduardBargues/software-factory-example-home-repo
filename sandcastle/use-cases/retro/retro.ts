@@ -2,11 +2,11 @@ import { claudeResultIn } from "../../adapters/claude.ts";
 import type { ClaudeResult } from "../../adapters/claude.ts";
 import { originRepoOf } from "../../adapters/git.ts";
 import type { ClaudeSettings } from "../../claude-settings/interface.ts";
-import { messageOf } from "../../errors.ts";
-import { plainLine } from "../../report-core.ts";
+import { messageOf } from "./errors.ts";
+import { plainLine } from "./report-core.ts";
 import { describeMissing, renderRetroReport } from "./proposals.ts";
-import { recordRun } from "../../run-summary.ts";
-import type { RunRecorder } from "../../run-summary.ts";
+import { recordRun } from "./run-summary.ts";
+import type { RunRecorder } from "./run-summary.ts";
 import { fileRetroReport } from "./file.ts";
 import type { RetroFilingResult } from "./file.ts";
 import { readLocalSetup } from "./local-setup.ts";
@@ -19,10 +19,16 @@ import type { RetroStagingDependencies, StagedRetroCycle } from "./stage.ts";
 
 export type AcceptedRetroRequest = Exclude<RetroRequest, { kind: "refused" }>;
 
+export type Mount = { hostPath: string; sandboxPath: string; readonly: boolean };
+
+export type RetroSandbox = { mounts: Mount[] };
+
 export type RetroAgentRequest = ClaudeSettings & {
   credential: RetroCredential;
   jsonSchema: string;
   branch: string;
+  sandbox: RetroSandbox;
+  skillsFolder: string;
   onOutputLine: (line: string) => void;
 };
 
@@ -32,6 +38,7 @@ export type RetroRunDependencies = RetroStagingDependencies & {
   claude: (request: RetroAgentRequest) => Promise<RetroAgentAnswer>;
   print: (report: string) => void;
   checkout: string;
+  hubFolder: string;
   home: string;
   settingsFile: string;
 };
@@ -98,7 +105,7 @@ async function retroOver(
     record.fail(plainLine(reason), { posted });
     return { kind, reason };
   };
-  const { github, claude, print, checkout, home } = dependencies;
+  const { github, claude, print, checkout, home, hubFolder } = dependencies;
   const willPost = request.kind === "post";
   const staging = await stageRetro({ repo, pr: request.pr, willPost }, dependencies);
   if (staging.kind !== "staged") {
@@ -110,6 +117,8 @@ async function retroOver(
     ...settings,
     credential,
     jsonSchema: retroJsonSchema,
+    sandbox: { mounts: [{ hostPath: hubFolder, sandboxPath: hubFolder, readonly: true }] },
+    skillsFolder: hubFolder,
     branch: `sandcastle-retro/pr-${request.pr}`,
   });
   if (answer.kind === "failed") return stopped("failed", answer.reason);

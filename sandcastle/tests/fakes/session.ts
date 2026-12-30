@@ -55,3 +55,89 @@ export function assertOnlyTheSummaryIsKept(checkout: string): void {
   const kept = files.map((name) => readFileSync(join(folder, name), "utf8")).join("\n");
   assert.ok(!kept.includes(KEY_TEXT) && !kept.includes("PRIVATE"), kept);
 }
+
+const SECRETS = [
+  "sk-ant-oat01-FAKEFAKE",
+  "xoxb-0000000000-FAKEfakeFAKE",
+  `ghp_${"F".repeat(36)}`,
+  `AKIA${"F".repeat(16)}`,
+  `eyJ${"a".repeat(8)}.eyJ${"b".repeat(8)}.${"c".repeat(8)}`,
+].join(" ");
+
+const REDACTED_SECRETS =
+  "<redacted:anthropic> <redacted:slack> <redacted:github> <redacted:aws> <redacted:jwt>";
+
+const withSecrets = (secrets: string) => ({
+  content: [
+    { type: "tool_result", content: secrets },
+    { type: "thinking", thinking: "", signature: "EqQBCkYIBxgCKkB" },
+  ],
+});
+
+export const SESSION_WITH_SECRETS = [
+  JSON.stringify({
+    type: "user",
+    message: withSecrets(SECRETS),
+    toolUseResult: { stdout: SECRETS },
+  }),
+  JSON.stringify({ type: "user", tool_use_result: { stdout: SECRETS } }),
+  "not json",
+].join("\n");
+
+export const SECRETS_REDACTED = [
+  JSON.stringify({
+    type: "user",
+    message: {
+      content: [
+        { type: "tool_result", content: REDACTED_SECRETS },
+        { type: "thinking", thinking: "" },
+      ],
+    },
+  }),
+  JSON.stringify({ type: "user" }),
+  "not json",
+].join("\n");
+
+const modelMessage = (id: string, input: number, output: number): string =>
+  JSON.stringify({
+    type: "assistant",
+    message: {
+      id,
+      usage: { input_tokens: input, output_tokens: output, cache_read_input_tokens: 10 },
+    },
+  });
+
+const MODEL_MESSAGES = [
+  modelMessage("a", 5, 1),
+  modelMessage("a", 5, 7),
+  modelMessage("b", 3, 2),
+  "not json",
+  '{"type":"user"}',
+];
+
+export const USAGE_IN_SESSIONS = [
+  [
+    "each model message counted once",
+    [...MODEL_MESSAGES, '{"costUSD":0.25}', '{"costUSD":0.5}'].join("\n"),
+    { tokens: { input: 8, output: 9, cache_read: 20, cache_creation: 0 }, cost_usd: 0.75 },
+  ],
+  [
+    "the figures of its result",
+    [
+      ...MODEL_MESSAGES,
+      '{"costUSD":0.25}',
+      JSON.stringify({
+        type: "result",
+        total_cost_usd: 1.5,
+        usage: {
+          input_tokens: 100,
+          output_tokens: 50,
+          cache_read_input_tokens: 1,
+          cache_creation_input_tokens: 2,
+        },
+      }),
+    ].join("\n"),
+    { tokens: { input: 100, output: 50, cache_read: 1, cache_creation: 2 }, cost_usd: 1.5 },
+  ],
+  ["no figures", '{"type":"user"}', {}],
+] as const;
