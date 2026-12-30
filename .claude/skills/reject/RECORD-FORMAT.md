@@ -1,7 +1,5 @@
 # Out-of-scope record format
 
-An **out-of-scope record** keeps one rejected idea: the decision, the reason and every request for it.
-
 ## Where it lives
 
 One Markdown file per rejected idea, in `docs/out-of-scope/` of the target repo: the one the idea would have changed. Name it after the idea in kebab-case (`docs/out-of-scope/slack-reactions-as-votes.md`), never after a ticket number: later requests for the same idea land in the same file.
@@ -23,6 +21,7 @@ One Markdown file per rejected idea, in `docs/out-of-scope/` of the target repo:
 
 - #<number> "<title>" (<YYYY-MM-DD>)
 - #<retro number> "<retro title>" proposal "<proposal title>" (<YYYY-MM-DD>)
+- retro of #<PR number> "<PR title>" proposal "<proposal title>" (<YYYY-MM-DD>)
 ```
 
 - **Decision** and **Reason** describe the idea, not one request. Rewrite them only when the owner restates the decision.
