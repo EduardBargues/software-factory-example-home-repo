@@ -205,6 +205,11 @@ jobs:
           node-version: "24"
           package-manager-cache: false
 
+      - name: Install uv (the brake-settings check runs on it)
+        uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          python-version: "3.12"
+
       - name: Receive the agent's work
         id: work
         uses: EduardBargues/software-factory-example-home-repo/.github/actions/receive-work@v0
