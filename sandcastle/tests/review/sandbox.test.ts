@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readdirSync, realpathSync, rmSync, writeFileSync
 import { dirname, join } from "node:path";
 import { aSandboxSetUpBy, lastUsedHoursAgo } from "../fakes/hub.ts";
 import type { FakeHub } from "../fakes/hub.ts";
-import { review } from "./run-dsl.ts";
+import { POST, review } from "./run-dsl.ts";
 
 const preCommitCacheOf = (asked: { sandbox: { env: Record<string, string> } }[]): string =>
   asked[0]?.sandbox.env.PRE_COMMIT_HOME ?? "";
@@ -150,4 +150,14 @@ test("after the sandbox setup, the repo's pip config is used, a commit to a prot
     `run pre-commit install-hooks with ${pip}`,
     `run pre-commit run with ${pip}`,
   ]);
+});
+
+test("a post whose hub has no v0 leaves a note saying the sandbox could not be prepared", async (t) => {
+  const { shop, asked } = await review(t, { request: POST, hubChange: (hub) => hub.dropTag() });
+  assert.deepEqual(asked, []);
+  assert.equal(shop.comments.length, 1);
+  assert.match(
+    shop.comments[0] ?? "",
+    /failed before posting a review: the sandbox could not be prepared\./,
+  );
 });
