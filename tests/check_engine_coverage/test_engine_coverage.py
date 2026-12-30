@@ -82,7 +82,7 @@ def test_when_a_change_leaves_more_than_a_tenth_of_its_lines_uncovered(
     scenario: Scenario,
 ) -> None:
     given.an_engine(scenario, lines={"a.ts": 10}, floor=50.0)
-    given.engine_files(scenario, lines={"a.ts": 20})
+    given.a_change_that_writes(scenario, lines={"a.ts": 20})
     given.a_test_run_covering(scenario, covered={"a.ts": (18, 20)})
     when.the_check_runs(scenario)
     then.it_failed(scenario, saying=["80.00%", "changed engine lines", "90%"])
@@ -90,7 +90,7 @@ def test_when_a_change_leaves_more_than_a_tenth_of_its_lines_uncovered(
 
 def test_when_a_change_covers_nine_in_ten_of_its_lines(scenario: Scenario) -> None:
     given.an_engine(scenario, lines={"a.ts": 10}, floor=50.0)
-    given.engine_files(scenario, lines={"a.ts": 20})
+    given.a_change_that_writes(scenario, lines={"a.ts": 20})
     given.a_test_run_covering(scenario, covered={"a.ts": (19, 20)})
     when.the_check_runs(scenario)
     then.it_passed(scenario)
@@ -98,7 +98,7 @@ def test_when_a_change_covers_nine_in_ten_of_its_lines(scenario: Scenario) -> No
 
 def test_when_a_change_adds_a_file_no_test_loads(scenario: Scenario) -> None:
     given.an_engine(scenario, lines={"a.ts": 90}, floor=50.0)
-    given.engine_files(scenario, lines={"b.ts": 10})
+    given.a_change_that_writes(scenario, lines={"b.ts": 10})
     given.a_test_run_covering(scenario, covered={"a.ts": (90, 90)})
     when.the_check_runs(scenario)
     then.it_failed(scenario, saying=["0.00%", "changed engine lines"])
@@ -108,7 +108,7 @@ def test_when_a_change_adds_uncovered_composition_roots_and_test_code(
     scenario: Scenario,
 ) -> None:
     given.an_engine(scenario, lines={"a.ts": 10}, floor=50.0, composition_roots=["retro-cli.ts"])
-    given.engine_files(scenario, lines={"retro-cli.ts": 10, "tests/fakes/github.ts": 10})
+    given.a_change_that_writes(scenario, lines={"retro-cli.ts": 10, "tests/fakes/github.ts": 10})
     given.a_test_run_covering(scenario, covered={"a.ts": (10, 10)})
     when.the_check_runs(scenario)
     then.it_passed(scenario)

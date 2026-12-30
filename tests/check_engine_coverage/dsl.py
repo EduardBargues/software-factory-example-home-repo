@@ -23,11 +23,11 @@ class _Given:
         floor: float,
         composition_roots: list[str] | None = None,
     ) -> None:
-        self.engine_files(scenario, lines=lines)
+        self.a_change_that_writes(scenario, lines=lines)
         scenario.write({str(BASELINE): baseline_text(floor, composition_roots or [])})
         scenario.commit()
 
-    def engine_files(self, scenario: Scenario, *, lines: dict[str, int]) -> None:
+    def a_change_that_writes(self, scenario: Scenario, *, lines: dict[str, int]) -> None:
         scenario.write({str(ENGINE / name): "x;\n" * count for name, count in lines.items()})
 
     def a_change_that_deletes(self, scenario: Scenario, *names: str) -> None:
@@ -37,15 +37,10 @@ class _Given:
     def a_test_run_covering(
         self, scenario: Scenario, *, covered: dict[str, tuple[int, int]]
     ) -> None:
-        records = [
-            "TN:\nSF:{}\n{}LH:{}\nLF:{}\nend_of_record\n".format(
-                name,
-                "".join(f"DA:{line},{int(line <= hit)}\n" for line in range(1, total + 1)),
-                hit,
-                total,
-            )
-            for name, (hit, total) in covered.items()
-        ]
+        records = []
+        for name, (hit, total) in covered.items():
+            lines = "".join(f"DA:{line},{int(line <= hit)}\n" for line in range(1, total + 1))
+            records.append(f"TN:\nSF:{name}\n{lines}LH:{hit}\nLF:{total}\nend_of_record\n")
         scenario.write({str(REPORT): "".join(records)})
 
     def a_staged_floor(self, scenario: Scenario, *, floor: float) -> None:
@@ -55,7 +50,7 @@ class _Given:
     def an_engine_with_a_rising_baseline(
         self, scenario: Scenario, *, lines: dict[str, int]
     ) -> None:
-        self.engine_files(scenario, lines=lines)
+        self.a_change_that_writes(scenario, lines=lines)
         payload = {"line_percent": 99.95, "composition_roots": []}
         scenario.write({str(BASELINE): json.dumps(payload)})
         scenario.commit()
