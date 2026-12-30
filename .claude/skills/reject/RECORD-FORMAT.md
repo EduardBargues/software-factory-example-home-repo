@@ -22,8 +22,8 @@ One Markdown file per rejected idea, in `docs/out-of-scope/` of the repo the ide
 ## Requests
 
 - #<number> "<title>" (<YYYY-MM-DD>)
-- <retro ticket link> proposal "<proposal title>" (<YYYY-MM-DD>)
+- #<retro number> "<retro title>" proposal "<proposal title>" (<YYYY-MM-DD>)
 ```
 
 - **Decision** and **Reason** describe the idea, not one request. Rewrite them only when the owner restates the decision.
-- **Requests** grows by one line per rejection, oldest first. Each line names the ticket, or the retro ticket and the proposal's title, with its title and the date it was rejected.
+- **Requests** grows by one line per rejection, oldest first. Each line names the ticket, or the retro ticket and the proposal, by number and title, with the date it was rejected. A proposal from a retro report filed nowhere names the PR or session it audited instead.
