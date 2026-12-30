@@ -169,7 +169,7 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   exits non-zero, or dies before it ends, records `failure`. A retro whose filing stops part-way records
   `failure` too, but says it posted and links the retro ticket. The session transcript goes beside it as
   `run-<task>-<n>-<started>.jsonl`, trimmed and redacted by `transcript.ts`. A
-  transcript with a secret it cannot redact is not written, and the run says so. Cloud runs write the same schema
+  transcript that holds part of a private key is not written, and the run says so. Cloud runs write the same schema
   (`runner: "cloud"`) through `keepRun` in `interface.ts` (`run-retention-cli.ts` calls it), used by the hub's
   `.github/actions/keep-run@v0`: it redacts secrets from the summary and the transcript `run-agent`
   recorded, and uploads both as an artifact for 30 days (ADR-0015).
