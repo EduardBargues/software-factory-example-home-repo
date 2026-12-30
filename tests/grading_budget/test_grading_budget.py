@@ -104,3 +104,20 @@ def test_a_pr_that_only_moves_code_counts_no_lines(scenario: Scenario) -> None:
     scenario.run(main, ["HEAD^"])
 
     assert scenario.outcome == Outcome(0, "0 engine lines and 0 Python lines: within the budget\n")
+
+
+def test_a_pr_that_only_moves_engine_code_counts_no_lines(scenario: Scenario) -> None:
+    a_shop_on_a_branch(scenario)
+    scenario.write({"sandcastle/price.ts": f"export const tax = 21;\n{engine_lines(250)}"})
+    scenario.commit()
+    scenario.write(
+        {
+            "sandcastle/price.ts": "export const tax = 21;\n",
+            "sandcastle/stock.ts": engine_lines(250),
+        }
+    )
+    scenario.commit()
+
+    scenario.run(main, ["HEAD^"])
+
+    assert scenario.outcome == Outcome(0, "0 engine lines and 0 Python lines: within the budget\n")
