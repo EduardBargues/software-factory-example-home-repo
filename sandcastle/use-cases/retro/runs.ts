@@ -1,9 +1,14 @@
 import type { Artifact, WorkflowRun } from "../../adapters/github/actions.ts";
-import { TARGET_KIND, TASKS } from "./run-summary.ts";
 
-type CycleTask = Exclude<(typeof TASKS)[number], "retro">;
+const TARGET_KIND = {
+  explore: "issue",
+  implement: "issue",
+  review: "pr",
+} as const satisfies Record<string, "issue" | "pr">;
 
-const CYCLE_TASKS: readonly CycleTask[] = TASKS.filter((t): t is CycleTask => t !== "retro");
+type CycleTask = keyof typeof TARGET_KIND;
+
+const CYCLE_TASKS: readonly CycleTask[] = ["explore", "implement", "review"];
 
 export type MissingRun = {
   task: CycleTask;

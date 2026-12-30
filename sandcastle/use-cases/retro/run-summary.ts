@@ -5,15 +5,6 @@ import { firstLineOf } from "./errors.ts";
 import { zodErrors } from "./report-core.ts";
 import { cleanTranscript } from "./transcript.ts";
 
-export const TASKS = ["explore", "implement", "review", "retro"] as const;
-
-export const TARGET_KIND = {
-  explore: "issue",
-  implement: "issue",
-  review: "pr",
-  retro: "pr",
-} as const satisfies Record<(typeof TASKS)[number], "issue" | "pr">;
-
 const count = z.int().min(0);
 
 const runSummarySchema = z.strictObject({
