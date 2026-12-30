@@ -84,11 +84,13 @@ test("the agent's text can't add a heading or mention a person", async (t) => {
 test("a quoted Slack link passes and shows as text, not markup", async (t) => {
   const report = await reportOf(
     t,
-    reporting({ request: "render <https://example.com|text> and `<https://x.io|y>` as links" }),
+    reporting({
+      request: "render <https://example.com|text>, `<https://x.io|y>`, <https://b.io|z>",
+    }),
   );
   assert.ok(
     report.includes(
-      "## Request\nrender &lt;https://example.com|text&gt; and `<https://x.io|y>` as links\n",
+      "## Request\nrender &lt;https://example.com|text&gt;, `<https://x.io|y>`, &lt;https://b.io|z&gt;\n",
     ),
     report,
   );
@@ -97,6 +99,23 @@ test("a quoted Slack link passes and shows as text, not markup", async (t) => {
 test("a Slack link in an unclosed code span still shows as text", async (t) => {
   const report = await reportOf(t, reporting({ request: "see `<https://a.com|b>`` here" }));
   assert.ok(report.includes("see `&lt;https://a.com|b&gt;`` here"), report);
+});
+
+test("a Slack link right after a lone < is not read as a tag", async (t) => {
+  await reportOf(t, reporting({ request: "a <<https://a.com|b> >" }));
+});
+
+test("each place a change lands is its own line", async (t) => {
+  const report = await reportOf(
+    t,
+    reporting({
+      where: [
+        { path: "a.py", note: "one" },
+        { path: "b.py", note: "two" },
+      ],
+    }),
+  );
+  assert.ok(report.includes("## Where\n- `a.py` — one\n- `b.py` — two\n\n"), report);
 });
 
 test("a local path right after a Slack link still fails", async (t) => {
