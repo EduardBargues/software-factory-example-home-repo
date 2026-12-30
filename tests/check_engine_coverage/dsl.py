@@ -5,11 +5,11 @@ from checks.typescript.check_engine_coverage.interface import main
 from tests.workdir import Outcome, Scenario, ThenOutcome
 
 ENGINE = Path("sandcastle")
-BASELINE = ENGINE / "coverage-baseline.json"
+COVERAGE_FLOOR = ENGINE / "coverage-floor.json"
 REPORT = ENGINE / "coverage.lcov"
 
 
-def baseline_text(floor: float, composition_roots: list[str]) -> str:
+def floor_text(floor: float, composition_roots: list[str]) -> str:
     payload = {"floor": floor, "composition_roots": composition_roots}
     return json.dumps(payload, indent=2) + "\n"
 
@@ -24,7 +24,7 @@ class _Given:
         composition_roots: list[str] | None = None,
     ) -> None:
         self.a_change_that_writes(scenario, lines=lines)
-        scenario.write({str(BASELINE): baseline_text(floor, composition_roots or [])})
+        scenario.write({str(COVERAGE_FLOOR): floor_text(floor, composition_roots or [])})
         scenario.commit()
 
     def a_change_that_writes(self, scenario: Scenario, *, lines: dict[str, int]) -> None:
@@ -44,7 +44,7 @@ class _Given:
         scenario.write({str(REPORT): "".join(records)})
 
     def a_staged_floor(self, scenario: Scenario, *, floor: float) -> None:
-        scenario.write({str(BASELINE): baseline_text(floor, [])})
+        scenario.write({str(COVERAGE_FLOOR): floor_text(floor, [])})
         scenario.git("add", "-A")
 
     def an_engine_with_a_rising_baseline(
@@ -52,15 +52,15 @@ class _Given:
     ) -> None:
         self.a_change_that_writes(scenario, lines=lines)
         payload = {"line_percent": 99.95, "composition_roots": []}
-        scenario.write({str(BASELINE): json.dumps(payload)})
+        scenario.write({str(ENGINE / "coverage-baseline.json"): json.dumps(payload)})
         scenario.commit()
 
-    def a_deleted_baseline(self, scenario: Scenario) -> None:
-        scenario.git("rm", "-q", str(BASELINE))
+    def a_deleted_floor(self, scenario: Scenario) -> None:
+        scenario.git("rm", "-q", str(COVERAGE_FLOOR))
 
     def a_feature_branch_with_the_floor(self, scenario: Scenario, *, floor: float) -> None:
         scenario.start_feature_branch_in_a_clone()
-        scenario.write({str(BASELINE): baseline_text(floor, [])})
+        scenario.write({str(COVERAGE_FLOOR): floor_text(floor, [])})
         scenario.commit()
 
 
@@ -76,7 +76,7 @@ class _When:
 
 class _Then(ThenOutcome):
     def the_floor_was(self, scenario: Scenario, *, floor: float) -> None:
-        assert BASELINE.read_text(encoding="utf-8") == baseline_text(floor, [])
+        assert COVERAGE_FLOOR.read_text(encoding="utf-8") == floor_text(floor, [])
 
 
 given = _Given()

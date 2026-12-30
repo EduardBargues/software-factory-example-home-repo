@@ -169,12 +169,12 @@ def test_when_the_engine_tests_have_not_run_since_the_last_check(scenario: Scena
     then.it_failed(scenario, saying=["no fresh sandcastle/coverage.lcov"])
 
 
-def test_when_the_baseline_is_deleted(scenario: Scenario) -> None:
+def test_when_the_floor_is_deleted(scenario: Scenario) -> None:
     given.an_engine(scenario, lines={"a.ts": 10}, floor=80.0)
     given.a_test_run_covering(scenario, covered={"a.ts": (8, 10)})
-    given.a_deleted_baseline(scenario)
+    given.a_deleted_floor(scenario)
     when.the_check_runs(scenario)
-    then.it_failed(scenario, saying=["sandcastle/coverage-baseline.json", "Restore it"])
+    then.it_failed(scenario, saying=["sandcastle/coverage-floor.json", "Restore it"])
 
 
 def test_when_the_floor_replaces_a_rising_baseline(scenario: Scenario) -> None:

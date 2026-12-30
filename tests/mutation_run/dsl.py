@@ -353,7 +353,7 @@ class _Given:
         scenario.write(
             {
                 "sandcastle/package.json": '{"type": "module"}\n',
-                "sandcastle/coverage-baseline.json": (
+                "sandcastle/coverage-floor.json": (
                     f'{{"floor": 90, "composition_roots": ["{ENGINE_CLI.name}"]}}\n'
                 ),
                 str(ENGINE_CLI): "console.log(1 + 5);\n",

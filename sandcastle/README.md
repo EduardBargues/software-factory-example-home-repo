@@ -356,7 +356,7 @@ hub's Python tests run StrykerJS. The `overrides` in `package.json` move Stryker
 `glob` and `minimatch` to versions without known vulnerabilities; drop them once StrykerJS depends on fixed ones.
 
 The engine tests also measure line coverage, and `check-engine-coverage` follows the same rule as
-Python: line coverage below the fixed `floor` in `coverage-baseline.json` fails, and so does a
+Python: line coverage below the fixed `floor` in `coverage-floor.json` fails, and so does a
 change that leaves more than 10% of its engine lines uncovered. Deleting covered code with its
 tests passes while coverage stays above the floor. The floor can't be lowered: a branch whose floor
 is below its merge base's fails. Each check uses up `coverage.lcov`, so run the tests again before

@@ -3,7 +3,7 @@ from pathlib import Path
 
 from checks.common.git_base import merge_base, text_at
 from checks.python.mutation_run.interface import changed_lines
-from checks.typescript.engine_files import BASELINE, ENGINE, counted_files, engine_files
+from checks.typescript.engine_files import COVERAGE_FLOOR, ENGINE, counted_files, engine_files
 
 REPORT = ENGINE / "coverage.lcov"
 CHANGED_FLOOR = 90
@@ -52,26 +52,25 @@ def changed_percent(
 
 
 def base_floor(base: str) -> float | None:
-    text = text_at(base, BASELINE)
-    floor = json.loads(text).get("floor") if text is not None else None
-    return float(floor) if floor is not None else None
+    text = text_at(base, COVERAGE_FLOOR)
+    return float(json.loads(text)["floor"]) if text is not None else None
 
 
 def main() -> int:
-    if not BASELINE.is_file():
-        print(f"engine-coverage: {BASELINE} is missing. Restore it from the default branch.")
+    if not COVERAGE_FLOOR.is_file():
+        print(f"engine-coverage: {COVERAGE_FLOOR} is missing. Restore it from the default branch.")
         return 1
     if not REPORT.is_file():
         print(f"engine-coverage: no fresh {REPORT}. Run `npm --prefix {ENGINE} test` first.")
         return 1
-    committed = json.loads(BASELINE.read_text(encoding="utf-8"))
+    committed = json.loads(COVERAGE_FLOOR.read_text(encoding="utf-8"))
     floor = float(committed["floor"])
     composition_roots = set(committed["composition_roots"])
     base = merge_base()
     previous = base_floor(base)
     if previous is not None and not floor >= previous:
         print(
-            f"engine-coverage: {BASELINE} says {floor:.2f}%, but {base} has {previous:.2f}%. "
+            f"engine-coverage: {COVERAGE_FLOOR} says {floor:.2f}%, but {base} has {previous:.2f}%. "
             "The floor can't be lowered; restore it."
         )
         return 1
@@ -80,7 +79,7 @@ def main() -> int:
     if percent < floor:
         print(
             f"engine-coverage: line coverage is {percent:.2f}%, below the floor "
-            f"{floor:.2f}% in {BASELINE}. Cover the change with scenarios."
+            f"{floor:.2f}% in {COVERAGE_FLOOR}. Cover the change with scenarios."
         )
         return 1
     changed = changed_percent(covered, composition_roots, base)
