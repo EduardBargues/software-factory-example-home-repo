@@ -2,14 +2,15 @@ import json
 from pathlib import Path
 
 from checks.common.git_base import git
-from checks.typescript.engine_files import BASELINE, ENGINE, counted_files
+from checks.typescript.engine_files import COVERAGE_FLOOR, ENGINE, RISING_BASELINE, counted_files
 
 
 def engine_code(repo: Path) -> list[str]:
-    baseline = repo / BASELINE
-    if not baseline.is_file():
+    settings = (repo / COVERAGE_FLOOR, repo / RISING_BASELINE)
+    floor_file = next((file for file in settings if file.is_file()), None)
+    if floor_file is None:
         return []
-    roots = json.loads(baseline.read_text(encoding="utf-8"))["composition_roots"]
+    roots = json.loads(floor_file.read_text(encoding="utf-8"))["composition_roots"]
     listed = git(
         *("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", str(ENGINE)),
         cwd=repo,

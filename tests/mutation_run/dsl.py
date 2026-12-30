@@ -342,6 +342,16 @@ class _Given:
         scenario.start_feature_branch_in_a_clone()
         self._the_engine_packages_are_installed()
 
+    def an_engine_whose_base_has_the_rising_baseline(self, scenario: Scenario) -> None:
+        self._an_engine(scenario, test="total(100)", price=ENGINE_TOTAL)
+        scenario.git("mv", "sandcastle/coverage-floor.json", "sandcastle/coverage-baseline.json")
+        scenario.commit()
+        scenario.start_feature_branch_in_a_clone()
+        scenario.git("mv", "sandcastle/coverage-baseline.json", "sandcastle/coverage-floor.json")
+        self.tax_is_added(ENGINE_PRICE)
+        scenario.commit()
+        self._the_engine_packages_are_installed()
+
     def _an_engine(
         self,
         scenario: Scenario,
@@ -353,8 +363,8 @@ class _Given:
         scenario.write(
             {
                 "sandcastle/package.json": '{"type": "module"}\n',
-                "sandcastle/coverage-baseline.json": (
-                    f'{{"line_percent": 90, "composition_roots": ["{ENGINE_CLI.name}"]}}\n'
+                "sandcastle/coverage-floor.json": (
+                    f'{{"floor": 90, "composition_roots": ["{ENGINE_CLI.name}"]}}\n'
                 ),
                 str(ENGINE_CLI): "console.log(1 + 5);\n",
                 str(ENGINE_PRICE): price,

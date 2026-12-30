@@ -12,7 +12,7 @@ from checks.typescript.engine_code import (
     unreadable_lines,
 )
 from checks.typescript.engine_files import (
-    BASELINE,
+    COVERAGE_FLOOR,
     ENGINE,
     FAKE_FILE,
     INTERFACE_FILE,
@@ -126,7 +126,7 @@ def main() -> int:
         for name in engine_files()
         if name.endswith(".ts")
     }
-    composition_roots = json.loads(BASELINE.read_text(encoding="utf-8"))["composition_roots"]
+    composition_roots = json.loads(COVERAGE_FLOOR.read_text(encoding="utf-8"))["composition_roots"]
     errors: list[str] = []
     for name, code in files.items():
         errors.extend(unreadable_lines(f"{ENGINE}/{name}", code))

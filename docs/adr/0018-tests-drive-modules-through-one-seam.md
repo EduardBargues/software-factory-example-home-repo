@@ -29,3 +29,5 @@ The engine is one deep module that holds every **use case** (ADR-0023); each Pyt
 
 - Deleting helper tests can lose coverage, so a coverage baseline that only rises lands before the first migration, and unmigrated test files sit on a ratchet list that only shrinks.
 - Composition roots are excluded from coverage, as Python's `__main__` already is.
+
+> **Update (2026-12-30):** the last unmigrated engine test is gone, so the rising baseline is replaced by Python's rule: a fixed floor (90%) plus 90% of changed lines covered. Deleting covered code with its tests no longer forces new tests elsewhere.
