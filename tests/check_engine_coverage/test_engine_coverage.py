@@ -3,10 +3,10 @@ from tests.workdir import Scenario
 
 
 def test_when_engine_coverage_falls_below_the_floor(scenario: Scenario) -> None:
-    given.an_engine(scenario, lines={"a.ts": 10}, floor=80.0)
-    given.a_test_run_covering(scenario, covered={"a.ts": (7, 10)})
+    given.an_engine(scenario, lines={"a.ts": 100}, floor=80.0)
+    given.a_test_run_covering(scenario, covered={"a.ts": (79, 100)})
     when.the_check_runs(scenario)
-    then.it_failed(scenario, saying=["70.00%", "80.00%"])
+    then.it_failed(scenario, saying=["79.00%", "80.00%"])
 
 
 def test_when_engine_coverage_matches_the_floor(scenario: Scenario) -> None:
@@ -82,10 +82,26 @@ def test_when_a_change_leaves_more_than_a_tenth_of_its_lines_uncovered(
     scenario: Scenario,
 ) -> None:
     given.an_engine(scenario, lines={"a.ts": 10}, floor=50.0)
-    given.a_change_that_writes(scenario, lines={"a.ts": 20})
-    given.a_test_run_covering(scenario, covered={"a.ts": (18, 20)})
+    given.a_change_that_writes(scenario, lines={"a.ts": 110})
+    given.a_test_run_covering(scenario, covered={"a.ts": (99, 110)})
     when.the_check_runs(scenario)
-    then.it_failed(scenario, saying=["80.00%", "changed engine lines", "90%"])
+    then.it_failed(scenario, saying=["89.00%", "changed engine lines", "90%"])
+
+
+def test_when_ci_finds_committed_changed_lines_uncovered(scenario: Scenario) -> None:
+    given.an_engine(scenario, lines={"a.ts": 90}, floor=50.0)
+    given.a_committed_change_on_a_feature_branch(scenario, lines={"b.ts": 10})
+    given.a_test_run_covering(scenario, covered={"a.ts": (90, 90)})
+    when.the_check_runs(scenario)
+    then.it_failed(scenario, saying=["0.00%", "changed engine lines"])
+
+
+def test_when_a_change_also_writes_outside_the_engine(scenario: Scenario) -> None:
+    given.an_engine(scenario, lines={"a.ts": 10}, floor=50.0)
+    given.a_change_that_writes(scenario, lines={"a.ts": 20, "../tool.py": 10})
+    given.a_test_run_covering(scenario, covered={"a.ts": (20, 20)})
+    when.the_check_runs(scenario)
+    then.it_passed(scenario)
 
 
 def test_when_a_change_covers_nine_in_ten_of_its_lines(scenario: Scenario) -> None:

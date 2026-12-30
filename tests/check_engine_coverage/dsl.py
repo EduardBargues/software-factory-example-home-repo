@@ -30,6 +30,13 @@ class _Given:
     def a_change_that_writes(self, scenario: Scenario, *, lines: dict[str, int]) -> None:
         scenario.write({str(ENGINE / name): "x;\n" * count for name, count in lines.items()})
 
+    def a_committed_change_on_a_feature_branch(
+        self, scenario: Scenario, *, lines: dict[str, int]
+    ) -> None:
+        scenario.start_feature_branch_in_a_clone()
+        self.a_change_that_writes(scenario, lines=lines)
+        scenario.commit()
+
     def a_change_that_deletes(self, scenario: Scenario, *names: str) -> None:
         for name in names:
             scenario.git("rm", "-q", str(ENGINE / name))
