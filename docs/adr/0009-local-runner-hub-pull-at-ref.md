@@ -74,7 +74,8 @@ it with no child-side change; a breaking change cuts `v1`, adopted per child.
   that rewrites what every child pulls (ADR-0003's release discipline). Children do not pin a SHA,
   so there is no per-child bump; the trade is that the release step is the control point.
 - **The home repo stays CI-free** (ADR-0001): it only *hosts* the engine; nothing runs on the
-  hub's own events.
+  hub's own events. _(Amended by ADR-0001's 2026-12-30 note: the hub's CI and review run do run
+  on its own events, but the local factory still never does.)_
 - **Credentials never centralize** — the `.env` token stays per-dev and gitignored; only the
   engine code is shared.
 - **Clean seams, deliberately out of scope:** prompt sourcing (hub per-stack prompts at
