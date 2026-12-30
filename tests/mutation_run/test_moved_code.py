@@ -136,3 +136,23 @@ def test_new_engine_code_beside_moved_code_is_graded(scenario: Scenario) -> None
     found = survivors(mutation_run(Path.cwd(), "changes"))
 
     assert found == {(ENGINE_STOCK, 6, True), (ENGINE_STOCK, 7, True)}
+
+
+def test_moved_code_is_found_from_another_directory_before_it_is_committed(
+    scenario: Scenario,
+) -> None:
+    given.a_shop_on_a_branch(scenario, price=f"{TOTAL}\n\n{FEE}", test="total(100)")
+    PRICE.write_text(TOTAL, encoding="utf-8")
+    STOCK.write_text(FEE, encoding="utf-8")
+    repo = Path.cwd()
+    scenario.monkeypatch.chdir(scenario.tmp_path)
+
+    assert mutation_run(repo, "changes") == NOTHING
+
+
+def test_a_changed_line_in_a_file_with_an_accented_name_is_graded(scenario: Scenario) -> None:
+    given.a_shop_on_a_branch(scenario, test="total(100)")
+    scenario.write({"src/shop/café.py": TOTAL.replace("+ 5", "+ 21")})
+    scenario.commit()
+
+    assert survivors(mutation_run(Path.cwd(), "changes")) == {(Path("src/shop/café.py"), 2, True)}
