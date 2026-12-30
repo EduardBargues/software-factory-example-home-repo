@@ -13,7 +13,10 @@ class Checkout:
 
 def _git(*args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        ["git", "-C", str(REPO), *args], capture_output=True, text=True, check=False
+        ["git", "-C", str(REPO), "-c", "core.excludesFile=/dev/null", *args],
+        capture_output=True,
+        text=True,
+        check=False,
     )
 
 
@@ -24,7 +27,7 @@ class _Given:
 
 
 class _When:
-    def a_review_run_installs_every_npm_lockfile(self, checkout: Checkout) -> None:
+    def git_is_asked_about_every_npm_install(self, checkout: Checkout) -> None:
         checkout.unignored = [
             folder
             for folder in checkout.installs
