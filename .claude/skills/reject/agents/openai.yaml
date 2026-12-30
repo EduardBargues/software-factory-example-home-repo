@@ -1,0 +1,3 @@
+interface:
+  display_name: "Reject"
+  short_description: "Keep a rejected idea as an out-of-scope record"
