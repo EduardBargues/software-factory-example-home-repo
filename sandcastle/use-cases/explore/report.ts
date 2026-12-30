@@ -53,7 +53,7 @@ const shape = z
           .min(1)
           .max(5)
           .describe(
-            "How many PRs within the grading budget the ticket needs, one per module it lands in.",
+            "How many PRs within the grading budget the ticket needs: one per deep module it lands in, plus one that removes the old code.",
           ),
         note: text(
           300,

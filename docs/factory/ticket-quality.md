@@ -50,8 +50,8 @@ The parent is settled when the ticket is filed. Explore doesn't judge it.
   candidate behaviour.
 - **module** — each deep module the change lands in. Touching several layers (adapter + domain +
   entry point) for *separate* reasons is a split signal.
-- **PR** — each PR fits the **grading budget** (120 engine or 40 Python changed lines,
-  [ADR-0026](../adr/0026-a-ticket-ships-in-prs-that-fit-the-grading-budget.md)); a ticket may need
+- **PR** — each PR fits the **grading budget**
+  ([ADR-0026](../adr/0026-a-ticket-ships-in-prs-that-fit-the-grading-budget.md)); a ticket may need
   several. Explore estimates one PR per deep module the change lands in, plus one that removes the
   old code, and a module over the budget counts as several. Several PRs are not a reason to split the
   ticket: only the behaviour signals below are. When it holds a one-way door, the ticket also records
