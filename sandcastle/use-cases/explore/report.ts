@@ -40,7 +40,10 @@ const shape = z
     door: z
       .strictObject({
         type: z.enum(["two-way", "one-way"]),
-        note: text(300, "Why."),
+        note: text(
+          300,
+          "Why; each one-way door and whether the ticket records its design as approved.",
+        ),
       })
       .describe("Whether the change is reversible (two-way) or hard to reverse (one-way)."),
     size: z
@@ -142,7 +145,12 @@ export const exploreJsonSchema = JSON.stringify({
     verdictIs({ const: "needs-a-human" }),
     ifThen(
       {
-        properties: { readiness: { properties: { ready: { const: false } }, required: ["ready"] } },
+        properties: {
+          readiness: {
+            properties: { ready: { const: false } },
+            required: ["ready"],
+          },
+        },
         required: ["readiness"],
       },
       verdictIs({ not: { const: "easy-call" } }),

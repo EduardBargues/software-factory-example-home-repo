@@ -201,6 +201,7 @@ test("the schema tells Claude the shape, the limits and what each field means", 
     "blocked",
   ]);
   assert.match(schema.properties.size.properties.note.description, /ONE user-facing verb/);
+  assert.match(schema.properties.door.properties.note.description, /approved/);
 });
 
 test("the schema carries the verdict rules, so that Claude corrects them itself", () => {
