@@ -53,7 +53,7 @@ export type RetroStaging =
   | { kind: "refused"; reason: string }
   | { kind: "unreadable"; reason: string };
 
-const REVIEW_WORKFLOWS = ["agent-review.yml", "agent-review-caller.yml"];
+const REVIEW_WORKFLOW = "agent-review.yml";
 
 const NO_DIFF = "No diff: GitHub refuses to send it because it is too large.\n";
 
@@ -139,15 +139,12 @@ async function findRuns(
   { repo, branch, closedAt }: { repo: string; branch: string; closedAt: string },
   { github, localRunsFolder }: RetroStagingDependencies,
 ): Promise<CycleRuns> {
-  const branchReviewRuns = await reading(
-    "the review runs",
-    Promise.all(
-      REVIEW_WORKFLOWS.map((workflow) => workflowRunsOn({ repo, branch }, workflow, github)),
-    ),
+  const branchReviewRuns =
+    (await reading("the review runs", workflowRunsOn({ repo, branch }, REVIEW_WORKFLOW, github))) ??
+    [];
+  const reviewRuns = branchReviewRuns.filter(
+    ({ createdAt }) => Date.parse(createdAt) <= Date.parse(closedAt),
   );
-  const reviewRuns = branchReviewRuns
-    .flatMap((runs) => runs ?? [])
-    .filter(({ createdAt }) => Date.parse(createdAt) <= Date.parse(closedAt));
   const artifacts = await reading("the kept runs", artifactsOf(repo, github));
   const localRunsFolderFileNames = existsSync(localRunsFolder) ? readdirSync(localRunsFolder) : [];
   const runs = runsOfCycle({ ticket, pr }, { artifacts, reviewRuns, localRunsFolderFileNames });
