@@ -126,3 +126,11 @@ path is a **grilling**: `agent:grill-with-docs` → `grilling:active` → `grill
 produces a good ticket are one system.
 
 The explore task can't read this file at run time, so the `explore` skill carries a copy of the bar: its readiness rubric in `.claude/skills/explore/SKILL.md`, which hand runs and both the local and the cloud explore run use. Change them together. Grill-bot still inlines its own copy in its explore workflow until it moves to the hub prompt.
+
+## Rejected ideas — an out-of-scope record
+
+When the owner rejects an idea that could come back, the ticket is closed as "not planned" and the
+idea is kept as an **out-of-scope record** in `docs/out-of-scope/` of that repo
+([ADR-0020](../adr/0020-no-triage-labels.md)). The [`reject`](../../.claude/skills/reject/SKILL.md)
+skill writes it; its directory and format are in
+[`RECORD-FORMAT.md`](../../.claude/skills/reject/RECORD-FORMAT.md).
