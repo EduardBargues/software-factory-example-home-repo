@@ -25,7 +25,7 @@ jobs:
       PIP_CONFIG_FILE: ${{ github.workspace }}/.config/pip/pip.conf
       STATE_BRANCH: test-gaps-graded
     steps:
-      - name: Wait for the last PR
+      - name: Skip while a test-gaps PR is open
         id: open
         env:
           GH_TOKEN: ${{ github.token }}
@@ -82,7 +82,8 @@ jobs:
           set -euo pipefail
           graded="$RUNNER_TEMP/graded.json"
           parent=()
-          if git fetch -q origin "refs/heads/$STATE_BRANCH"; then
+          if git ls-remote --exit-code -q origin "refs/heads/$STATE_BRANCH" >/dev/null; then
+            git fetch -q origin "refs/heads/$STATE_BRANCH"
             git show FETCH_HEAD:graded.json > "$graded"
             parent=(-p FETCH_HEAD)
           fi
@@ -106,11 +107,13 @@ jobs:
         run: |
           set -euo pipefail
           mutation-run --file "$FILE" | tee "$RUNNER_TEMP/before.txt"
-          if grep -q ' no test \(caught\|runs\) this$' "$RUNNER_TEMP/before.txt"; then
+          if grep -q ' no test \(caught\|runs\) this' "$RUNNER_TEMP/before.txt"; then
             echo "survivors=true" >> "$GITHUB_OUTPUT"
           fi
           echo "BASE_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
-          git switch -q -c "test-gaps/$(tr -c 'a-zA-Z0-9\n' - <<<"$FILE")"
+          branch="test-gaps/$(tr -c 'a-zA-Z0-9\n' - <<<"$FILE")"
+          echo "BRANCH=$branch" >> "$GITHUB_ENV"
+          git switch -q -c "$branch"
 
       - name: Close the gaps
         id: close
@@ -136,10 +139,10 @@ jobs:
             "noise":{"type":"array","items":{"type":"string"},"description":"One line per survivor left as noise: its file:line and why."},
             "bugs":{"type":"array","items":{"type":"string"},"description":"One line per ticket filed for a bug a scenario exposed: its number and title."}}}
           prompt: |
-            Close the real test gaps in ${{ steps.pick.outputs.path }}. The mutation run graded the whole file; its report, with every surviving mutant, is in ${{ runner.temp }}/before.txt. Read CLAUDE.md and GLOSSARY.md, then the `tdd` skill (.claude/skills/tdd/SKILL.md), and sort every survivor as its "Grading the tests" says: a real gap or noise.
+            Write scenarios for the real gaps among the surviving mutants of ${{ steps.pick.outputs.path }}. The mutation run graded the whole file; its report, with every surviving mutant, is in ${{ runner.temp }}/before.txt. Read CLAUDE.md and GLOSSARY.md, then the `tdd` skill (.claude/skills/tdd/SKILL.md), and sort every survivor as its "Grading the tests" says: a real gap or noise.
 
             - For each real gap, add or change a scenario through the module's interface, and see it fail with the survivor's diff applied before you undo the diff. `uv run mutation-run --file ${{ steps.pick.outputs.path }}` grades the file again.
-            - Change only tests: files under `tests/` or `sandcastle/tests/`. Leave every other file as it is.
+            - Change only tests: files in a `tests/` folder, or named `*.test.ts`. Leave every other file as it is.
             - When a scenario shows the code itself is wrong, leave the code and that scenario out of the change, and file a ticket with `gh issue create --repo ${{ github.repository }}`: what goes wrong, the scenario that shows it, and the survivor.
             - Commit on the current branch through the pre-commit hook, never with `--no-verify`. When only noise is left, commit nothing.
 
@@ -150,6 +153,10 @@ jobs:
         if: steps.before.outputs.survivors == 'true'
         run: |
           set -euo pipefail
+          if [ "$(git branch --show-current)" != "$BRANCH" ]; then
+            echo "::error::the run left HEAD off $BRANCH"
+            exit 1
+          fi
           if [ -n "$(git status --porcelain)" ]; then
             echo "::error::the run left uncommitted changes"
             git status --short
@@ -159,7 +166,7 @@ jobs:
             echo "Only noise is left. No PR."
             exit 0
           fi
-          code="$(git diff --name-only "$BASE_SHA" HEAD | grep -v -e '^tests/' -e '^sandcastle/tests/' || true)"
+          code="$(git diff --name-only "$BASE_SHA" HEAD | grep -v -E '(^|/)tests/|\.test\.ts$' || true)"
           if [ -n "$code" ]; then
             echo "::error::the run changed more than tests: $code"
             exit 1
@@ -185,15 +192,19 @@ jobs:
           set -euo pipefail
           score() { sed -n 's/^Mutation score: //p' "$RUNNER_TEMP/$1.txt"; }
           lines() { jq -r --arg key "$1" '.[$key] | if length == 0 then "- none" else map("- " + .) | join("\n") end' <<<"$REPORT"; }
+          closed="$(lines closed)"
+          noise="$(lines noise)"
+          bugs="$(lines bugs)"
+          before="$(score before)"
+          after="$(score after)"
           body="$RUNNER_TEMP/body.md"
           {
-            printf '## Summary\n\nScenarios that close the real test gaps in `%s`. Only tests change.\n\n%s\n\n' "$FILE" "$(lines closed)"
-            printf '## Evidence\n\nMutation score of `%s`:\n\n- before: %s\n- after: %s\n\n' "$FILE" "$(score before)" "$(score after)"
-            printf 'Left as noise:\n\n%s\n\nBugs filed, the code left as it is:\n\n%s\n\n' "$(lines noise)" "$(lines bugs)"
+            printf '## Summary\n\nScenarios that catch the real gaps among the surviving mutants of `%s`. Only tests change.\n\n%s\n\n' "$FILE" "$closed"
+            printf '## Evidence\n\nMutation score of `%s`:\n\n- before: %s\n- after: %s\n\n' "$FILE" "$before" "$after"
+            printf 'Left as noise:\n\n%s\n\nBugs filed, the code left as it is:\n\n%s\n\n' "$noise" "$bugs"
             printf '## Merge Danger\n\nTwo-way door. Blast radius: the tests of `%s`.\n\n' "$FILE"
             printf '🤖 Generated with [Claude Code](https://claude.com/claude-code)\n'
           } > "$body"
-          branch="$(git branch --show-current)"
-          git push --force "https://x-access-token:${FACTORY_PAT}@github.com/${REPO}.git" "HEAD:refs/heads/${branch}"
-          gh pr create --repo "$REPO" --base "$DEFAULT_BRANCH" --head "$branch" \
-            --title "Close the test gaps in ${FILE}" --body-file "$body"
+          git push --force "https://x-access-token:${FACTORY_PAT}@github.com/${REPO}.git" "HEAD:refs/heads/${BRANCH}"
+          gh pr create --repo "$REPO" --base "$DEFAULT_BRANCH" --head "$BRANCH" \
+            --title "Catch the surviving mutants of ${FILE}" --body-file "$body"
