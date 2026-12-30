@@ -19,7 +19,7 @@ def take_covered_lines() -> dict[str, set[int]]:
             covered.setdefault(source, set())
         elif key == "DA":
             number, _, hits = value.partition(",")
-            if int(hits.split(",")[0]) > 0:
+            if int(hits) > 0:
                 covered[source].add(int(number))
     REPORT.unlink()
     return covered
