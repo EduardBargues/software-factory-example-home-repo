@@ -32,7 +32,7 @@ class _Given:
         files: dict[str, str],
         composition_roots: list[str] | None = None,
     ) -> None:
-        baseline = {"line_percent": 0, "composition_roots": composition_roots or []}
+        baseline = {"floor": 0, "composition_roots": composition_roots or []}
         scenario.write({str(ENGINE / "coverage-baseline.json"): json.dumps(baseline)})
         scenario.write({str(ENGINE / name): text for name, text in files.items()})
         scenario.git("add", "-A")

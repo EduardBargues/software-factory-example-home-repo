@@ -118,7 +118,7 @@ repos:
         files: ^site/.*\.(ts|json)$
         pass_filenames: false
       - id: check-engine-coverage
-        name: coverage baseline (sandcastle engine, may only rise)
+        name: coverage floor (sandcastle engine, plus 90% of changed lines)
         entry: uv run check-engine-coverage
         language: system
         stages: [manual]

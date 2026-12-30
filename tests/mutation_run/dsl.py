@@ -354,7 +354,7 @@ class _Given:
             {
                 "sandcastle/package.json": '{"type": "module"}\n',
                 "sandcastle/coverage-baseline.json": (
-                    f'{{"line_percent": 90, "composition_roots": ["{ENGINE_CLI.name}"]}}\n'
+                    f'{{"floor": 90, "composition_roots": ["{ENGINE_CLI.name}"]}}\n'
                 ),
                 str(ENGINE_CLI): "console.log(1 + 5);\n",
                 str(ENGINE_PRICE): price,

@@ -9,8 +9,8 @@ BASELINE = ENGINE / "coverage-baseline.json"
 REPORT = ENGINE / "coverage.lcov"
 
 
-def baseline_text(percent: float, composition_roots: list[str]) -> str:
-    payload = {"line_percent": percent, "composition_roots": composition_roots}
+def baseline_text(floor: float, composition_roots: list[str]) -> str:
+    payload = {"floor": floor, "composition_roots": composition_roots}
     return json.dumps(payload, indent=2) + "\n"
 
 
@@ -20,37 +20,52 @@ class _Given:
         scenario: Scenario,
         *,
         lines: dict[str, int],
-        baseline: float,
+        floor: float,
         composition_roots: list[str] | None = None,
     ) -> None:
-        scenario.write({str(ENGINE / name): "x;\n" * count for name, count in lines.items()})
-        scenario.write({str(BASELINE): baseline_text(baseline, composition_roots or [])})
+        self.engine_files(scenario, lines=lines)
+        scenario.write({str(BASELINE): baseline_text(floor, composition_roots or [])})
         scenario.commit()
+
+    def engine_files(self, scenario: Scenario, *, lines: dict[str, int]) -> None:
+        scenario.write({str(ENGINE / name): "x;\n" * count for name, count in lines.items()})
+
+    def a_change_that_deletes(self, scenario: Scenario, *names: str) -> None:
+        for name in names:
+            scenario.git("rm", "-q", str(ENGINE / name))
 
     def a_test_run_covering(
         self, scenario: Scenario, *, covered: dict[str, tuple[int, int]]
     ) -> None:
         records = [
-            f"TN:\nSF:{name}\nDA:1,1\nLH:{hit}\nLF:{total}\nend_of_record\n"
+            "TN:\nSF:{}\n{}LH:{}\nLF:{}\nend_of_record\n".format(
+                name,
+                "".join(f"DA:{line},{int(line <= hit)}\n" for line in range(1, total + 1)),
+                hit,
+                total,
+            )
             for name, (hit, total) in covered.items()
         ]
         scenario.write({str(REPORT): "".join(records)})
 
-    def a_staged_baseline(self, scenario: Scenario, *, percent: float) -> None:
-        scenario.write({str(BASELINE): baseline_text(percent, [])})
+    def a_staged_floor(self, scenario: Scenario, *, floor: float) -> None:
+        scenario.write({str(BASELINE): baseline_text(floor, [])})
         scenario.git("add", "-A")
 
-    def a_baseline_written_without_spaces(self, scenario: Scenario, *, percent: float) -> None:
-        payload = {"line_percent": percent, "composition_roots": []}
-        scenario.write({str(BASELINE): json.dumps(payload, separators=(",", ":"))})
+    def an_engine_with_a_rising_baseline(
+        self, scenario: Scenario, *, lines: dict[str, int]
+    ) -> None:
+        self.engine_files(scenario, lines=lines)
+        payload = {"line_percent": 99.95, "composition_roots": []}
+        scenario.write({str(BASELINE): json.dumps(payload)})
         scenario.commit()
 
     def a_deleted_baseline(self, scenario: Scenario) -> None:
         scenario.git("rm", "-q", str(BASELINE))
 
-    def a_feature_branch_with_the_baseline(self, scenario: Scenario, *, percent: float) -> None:
+    def a_feature_branch_with_the_floor(self, scenario: Scenario, *, floor: float) -> None:
         scenario.start_feature_branch_in_a_clone()
-        scenario.write({str(BASELINE): baseline_text(percent, [])})
+        scenario.write({str(BASELINE): baseline_text(floor, [])})
         scenario.commit()
 
 
@@ -65,14 +80,8 @@ class _When:
 
 
 class _Then(ThenOutcome):
-    def the_baseline_was(
-        self, scenario: Scenario, *, percent: float, composition_roots: list[str] | None = None
-    ) -> None:
-        text = BASELINE.read_text(encoding="utf-8")
-        assert text == baseline_text(percent, composition_roots or [])
-
-    def the_baseline_text_was(self, scenario: Scenario, text: str) -> None:
-        assert BASELINE.read_text(encoding="utf-8") == text
+    def the_floor_was(self, scenario: Scenario, *, floor: float) -> None:
+        assert BASELINE.read_text(encoding="utf-8") == baseline_text(floor, [])
 
 
 given = _Given()

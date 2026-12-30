@@ -355,10 +355,12 @@ local setup installs with `npm ci --omit=dev`, so no run ships them. Run `npm ci
 hub's Python tests run StrykerJS. The `overrides` in `package.json` move StrykerJS's
 `glob` and `minimatch` to versions without known vulnerabilities; drop them once StrykerJS depends on fixed ones.
 
-The engine tests also measure line coverage, and `check-engine-coverage` compares it with
-`coverage-baseline.json`, which may only rise: a local full run that improves coverage raises it
-and fails once, so commit the new number and run again. A run below it fails. Each
-check uses up `coverage.lcov`, so run the tests again before checking by hand.
+The engine tests also measure line coverage, and `check-engine-coverage` follows the same rule as
+Python: line coverage below the fixed `floor` in `coverage-baseline.json` fails, and so does a
+change that leaves more than 10% of its engine lines uncovered. Deleting covered code with its
+tests passes while coverage stays above the floor. The floor can't be lowered: a branch whose floor
+is below its merge base's fails. Each check uses up `coverage.lcov`, so run the tests again before
+checking by hand.
 Files no test loads count as uncovered; test files, `tests/` folders (fakes included) and DSL files
 (`dsl.ts`, `*-dsl.ts`) don't count at all. When an entry point becomes a **composition root**, add
 its path to `composition_roots` there to leave it out; one that still holds logic stays counted.

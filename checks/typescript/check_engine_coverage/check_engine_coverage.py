@@ -1,37 +1,60 @@
 import json
-import os
-import re
+from pathlib import Path
 
 from checks.common.git_base import merge_base, text_at
+from checks.python.mutation_run.interface import changed_lines
 from checks.typescript.engine_files import BASELINE, ENGINE, counted_files, engine_files
 
 REPORT = ENGINE / "coverage.lcov"
-PERCENT = re.compile(r'("line_percent"\s*:\s*)[^,\s}]+')
+CHANGED_FLOOR = 90
 
 
-def take_covered_lines() -> dict[str, int]:
-    covered: dict[str, int] = {}
+def take_covered_lines() -> dict[str, set[int]]:
+    covered: dict[str, set[int]] = {}
     source = ""
     for line in REPORT.read_text(encoding="utf-8").splitlines():
         key, _, value = line.partition(":")
         if key == "SF":
             source = value
-        elif key == "LH":
-            covered[source] = int(value)
+            covered.setdefault(source, set())
+        elif key == "DA":
+            number, _, hits = value.partition(",")
+            if int(hits.split(",")[0]) > 0:
+                covered[source].add(int(number))
     REPORT.unlink()
     return covered
 
 
-def line_percent(composition_roots: set[str]) -> float:
-    covered = take_covered_lines()
+def percent_of(hit: int, total: int) -> float:
+    return hit * 10_000 // total / 100
+
+
+def line_percent(covered: dict[str, set[int]], composition_roots: set[str]) -> float:
     files = counted_files(engine_files(), composition_roots)
     total = sum(len((ENGINE / name).read_bytes().splitlines()) for name in files)
-    return sum(covered.get(name, 0) for name in files) * 10_000 // total / 100
+    return percent_of(sum(len(covered.get(name, set())) for name in files), total)
 
 
-def base_percent(base: str) -> float | None:
+def changed_percent(
+    covered: dict[str, set[int]], composition_roots: set[str], base: str
+) -> float | None:
+    in_engine = {
+        Path(path).relative_to(ENGINE).as_posix(): lines
+        for path, lines in changed_lines(Path("."), base).items()
+        if Path(path).is_relative_to(ENGINE)
+    }
+    changed = {name: in_engine[name] for name in counted_files(in_engine, composition_roots)}
+    total = sum(len(lines) for lines in changed.values())
+    if not total:
+        return None
+    hit = sum(len(covered.get(name, set()) & set(lines)) for name, lines in changed.items())
+    return percent_of(hit, total)
+
+
+def base_floor(base: str) -> float | None:
     text = text_at(base, BASELINE)
-    return float(json.loads(text)["line_percent"]) if text is not None else None
+    floor = json.loads(text).get("floor") if text is not None else None
+    return float(floor) if floor is not None else None
 
 
 def main() -> int:
@@ -41,27 +64,30 @@ def main() -> int:
     if not REPORT.is_file():
         print(f"engine-coverage: no fresh {REPORT}. Run `npm --prefix {ENGINE} test` first.")
         return 1
-    text = BASELINE.read_text(encoding="utf-8")
-    committed = json.loads(text)
-    baseline = float(committed["line_percent"])
+    committed = json.loads(BASELINE.read_text(encoding="utf-8"))
+    floor = float(committed["floor"])
+    composition_roots = set(committed["composition_roots"])
     base = merge_base()
-    previous = base_percent(base)
-    if previous is not None and not baseline >= previous:
+    previous = base_floor(base)
+    if previous is not None and not floor >= previous:
         print(
-            f"engine-coverage: {BASELINE} says {baseline:.2f}%, but {base} has {previous:.2f}%. "
-            "The baseline may only rise; restore it."
+            f"engine-coverage: {BASELINE} says {floor:.2f}%, but {base} has {previous:.2f}%. "
+            "The floor can't be lowered; restore it."
         )
         return 1
-    percent = line_percent(set(committed["composition_roots"]))
-    if percent < baseline:
+    covered = take_covered_lines()
+    percent = line_percent(covered, composition_roots)
+    if percent < floor:
         print(
-            f"engine-coverage: line coverage is {percent:.2f}%, below the baseline "
-            f"{baseline:.2f}% in {BASELINE}. Cover the change with scenarios; "
-            "the baseline may only rise."
+            f"engine-coverage: line coverage is {percent:.2f}%, below the floor "
+            f"{floor:.2f}% in {BASELINE}. Cover the change with scenarios."
         )
         return 1
-    if percent > baseline and not os.environ.get("CI"):
-        BASELINE.write_text(PERCENT.sub(rf"\g<1>{percent}", text), encoding="utf-8")
-        print(f"engine-coverage: raised {BASELINE} {baseline:.2f}% -> {percent:.2f}%. Commit it.")
+    changed = changed_percent(covered, composition_roots, base)
+    if changed is not None and changed < CHANGED_FLOOR:
+        print(
+            f"engine-coverage: {changed:.2f}% of the changed engine lines are covered, "
+            f"below {CHANGED_FLOOR}%. Cover the change with scenarios."
+        )
         return 1
     return 0
