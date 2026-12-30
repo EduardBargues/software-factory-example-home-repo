@@ -27,14 +27,14 @@ Done when you hold either the one existing record for this idea or the certainty
 
 Commit it on a new branch and open a PR for it.
 
-Done when the record holds the request and its PR is open.
+Done when the record holds the request and its PR is merged.
 
 ## 4. Close the ticket
 
-For a ticket, close it as not planned with a link to the record on the default branch and to the PR:
+For a ticket, close it as not planned with a link to the merged record on the default branch:
 
 ```bash
-gh issue close <number> --reason "not planned" --comment "Out of scope: <record URL on the default branch> (record added in <PR URL>)."
+gh issue close <number> --reason "not planned" --comment "Out of scope: <record URL on the default branch>"
 ```
 
 A retro proposal that never became a ticket has nothing to close.
