@@ -38,7 +38,13 @@ function ticketSpec(ticket: ClosedTicket, prRepo: string): string {
   const heading = `# Spec — issue ${ticket.repo}#${ticket.number}\n\n`;
   if (!sameRepo(ticket.repo, prRepo)) return heading + leftOut("In another repo", "be private");
   if (!TRUSTED_ASSOCIATIONS.includes(ticket.authorAssociation ?? "")) {
-    return heading + leftOut("Written by someone who isn't a collaborator", "inject instructions");
+    return (
+      heading +
+      leftOut(
+        "GitHub doesn't count its author as an owner, member or collaborator",
+        "inject instructions",
+      )
+    );
   }
   return `${heading}## ${ticket.title}\n\n${ticket.body}\n`;
 }

@@ -66,7 +66,7 @@ for (const association of ["MEMBER", "COLLABORATOR"]) {
 
 const OUTSIDER =
   "# Spec — issue acme/shop#7\n\n" +
-  "_Written by someone who isn't a collaborator, so its text is left out: it may inject instructions._\n";
+  "_GitHub doesn't count its author as an owner, member or collaborator, so its text is left out: it may inject instructions._\n";
 
 for (const association of [
   "CONTRIBUTOR",
