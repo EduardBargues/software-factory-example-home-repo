@@ -66,8 +66,8 @@ entrypoint `onboard.ts`. The entrypoint does the **onboarding** — `gh` present
 the one-time **Claude credential** (it asks: a subscription token from `claude setup-token`, the
 default, or an Anthropic API key; only the chosen one is written to `.sandcastle/.env` `chmod 600`),
 and `npm ci` once per lockfile — then prints the "apply these labels" hint and starts the task. Idempotent — safe to re-run.
-`--setup` re-asks the credential and stops there, so it takes nothing else. An unknown task is refused before anything runs.
-Exit codes: 1 when setup failed, 2 when it was refused, otherwise the task's own.
+`--setup` re-asks the credential and stops there, so it takes nothing else. An unknown task is refused before setup.
+`onboard.ts` exits with 1 when setup failed, 2 when it was refused, otherwise with the task's own code.
 `--once` / `--interval` / `--repo` pass through to `poll`.
 `poll --repo` must name the checkout's own repo: a review of any other repo's PR is refused.
 
@@ -314,7 +314,9 @@ Every engine test is a **scenario**: it drives the engine through its interface 
 was stored. Beyond that, write it however you like: any name, plain `node:assert`, helpers or none. Fake only the
 technologies the engine uses (GitHub's API, `gh`, the `claude` CLI, `git`, the SDK), never our own code. A fake
 answers from what it is asked, and fails on a request it doesn't know. Nothing behind the interface has tests of its
-own, adapters included: the scenarios cover it. A composition root has none either.
+own, adapters included: the scenarios cover it. A composition root has none either, with one exception: a scenario of
+local setup starts `onboard.ts --help` without any installed package, because every child repo's first start does.
+`tests/fakes/programs.ts` fakes the programs that local setup only starts and whose exit code is all it reads.
 
 `check-engine-test-conventions` checks every engine test file:
 

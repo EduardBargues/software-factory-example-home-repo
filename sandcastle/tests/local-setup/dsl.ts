@@ -56,12 +56,17 @@ export function aMachine(t: TestContext, machine: Machine = {}) {
     messages,
     questions,
     calls: () => programs.calls().map(({ call }) => call),
+    shownCalls: () => programs.calls().flatMap(({ call, isShown }) => (isShown ? [call] : [])),
     environmentOf: (wanted: string) =>
       programs.calls().find(({ call }) => call === wanted)?.environment ??
       assert.fail(`${wanted} was not run`),
     folderOf: (wanted: string) => programs.calls().find(({ call }) => call === wanted)?.folder,
     warnings: () => messages.flatMap(({ kind, text }) => (kind === "warning" ? [text] : [])),
-    setUp: (command: LocalCommand = RUN) => setUpLocalFactory(command, dependencies),
+    async setUp(command: LocalCommand = RUN): Promise<LocalSetupEnd> {
+      const end = await setUpLocalFactory(command, dependencies);
+      programs.calls();
+      return end;
+    },
   };
 }
 

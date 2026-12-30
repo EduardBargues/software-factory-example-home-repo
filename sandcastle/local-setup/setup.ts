@@ -6,6 +6,7 @@ import { installPackages } from "./packages.ts";
 import { programsWith } from "./programs.ts";
 import { readSettingsFile } from "./settings-file.ts";
 import { SetupStop, refuse } from "./stop.ts";
+import type { StopResult } from "./stop.ts";
 import type { Terminal } from "./terminal.ts";
 
 export type LocalSetupDependencies = Terminal & {
@@ -17,7 +18,7 @@ export type LocalSetupDependencies = Terminal & {
 
 export type LocalSetupEnd =
   | { result: "ready"; taskEnvironment: NodeJS.ProcessEnv }
-  | { result: "refused" | "failed"; reason: string };
+  | { result: StopResult; reason: string };
 
 const OLDEST_NODE = 24;
 
@@ -45,9 +46,11 @@ async function setUp(
   const environment = withoutClaudeCredentials(withSettings(shell, settings));
   const programs = programsWith(environment);
   await setUpGithubCli(programs, dependencies);
-  const isAskedAgain = command.kind === "set-up-only";
-  const asked = { shell, settings, settingsFile, isAskedAgain };
-  const credential = await setUpCredential(asked, programs, dependencies);
+  const credential = await setUpCredential(
+    { shell, settings, settingsFile, isAskedAgain: command.kind === "set-up-only" },
+    programs,
+    dependencies,
+  );
   if (command.kind === "run") installPackages(engineFolder, environment, dependencies);
   return { ...environment, ...credential };
 }

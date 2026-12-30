@@ -1,7 +1,9 @@
-export class SetupStop extends Error {
-  readonly result: "refused" | "failed";
+export type StopResult = "refused" | "failed";
 
-  constructor(result: "refused" | "failed", reason: string) {
+export class SetupStop extends Error {
+  readonly result: StopResult;
+
+  constructor(result: StopResult, reason: string) {
     super(reason);
     this.result = result;
   }

@@ -22,7 +22,9 @@ export async function setUpGithubCli(programs: Programs, terminal: Terminal): Pr
     const text = "gh is not logged in, and the factory reads and labels issues with your login.";
     terminal.print({ kind: "warning", text });
     if (!programs.succeedsInTerminal("gh", "auth", "login")) {
-      fail("the gh login did not finish: run 'gh auth login', then start again");
+      fail(
+        "the gh login did not finish: run 'gh auth login', then start again. If GH_TOKEN is set in your shell or .sandcastle/.env, fix or remove it first",
+      );
     }
   }
   terminal.print({ kind: "done", text: "gh is logged in" });

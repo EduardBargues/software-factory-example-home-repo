@@ -64,12 +64,14 @@ for (const [place, machineWithBoth] of [
 
 for (const answer of ["", "1"]) {
   test(`'${answer}' picks the subscription token, mints it and stores it`, async (t) => {
-    const machine = aMachine(t, { settings: null, answers: [answer, " new-token "] });
+    const shell = { ANTHROPIC_API_KEY: " " };
+    const machine = aMachine(t, { settings: null, shell, answers: [answer, " new-token "] });
     assert.deepEqual(inTask(assertReady(await machine.setUp())), TOKEN_ONLY("new-token"));
     const stored = readFileSync(machine.settingsFile, "utf8");
     assert.equal(stored, `${HEADER}CLAUDE_CODE_OAUTH_TOKEN=new-token\n`);
     assert.equal(modeOf(machine.settingsFile), 0o600);
     assert.deepEqual(machine.calls().slice(2, 4), CLAUDE_CALLS);
+    assert.deepEqual(machine.shownCalls(), ["claude setup-token", INSTALL]);
     assert.deepEqual(machine.questions, [
       { text: "Choose [1/2]: ", isAnswerSecret: false },
       {
@@ -116,6 +118,9 @@ test("--setup replaces the stored credential, keeps the other settings and insta
     "# Sandbox credential — gitignored",
     "SANDCASTLE_EXPLORE_MODEL=opus",
     "# about ANTHROPIC_API_KEY=",
+    'NOTE="two',
+    "",
+    'lines" # Sandbox credential',
     "  export CLAUDE_CODE_OAUTH_TOKEN = old-token",
     "",
     "ANTHROPIC_API_KEY=old-key",
@@ -125,7 +130,7 @@ test("--setup replaces the stored credential, keeps the other settings and insta
   assertReady(await machine.setUp(SET_UP_ONLY));
   assert.equal(
     readFileSync(machine.settingsFile, "utf8"),
-    `${HEADER}SANDCASTLE_EXPLORE_MODEL=opus\n# about ANTHROPIC_API_KEY=\nMY_ANTHROPIC_API_KEY=mine\nANTHROPIC_API_KEY=new-key\n`,
+    `${HEADER}SANDCASTLE_EXPLORE_MODEL=opus\n# about ANTHROPIC_API_KEY=\nNOTE="two\n\nlines" # Sandbox credential\n\nMY_ANTHROPIC_API_KEY=mine\nANTHROPIC_API_KEY=new-key\n`,
   );
   assert.equal(modeOf(machine.settingsFile), 0o600);
   assert.deepEqual(machine.calls(), ["gh --version", "gh auth status"]);
@@ -163,7 +168,7 @@ for (const [answer, label] of [
 
 test("without a terminal to ask in, setup is refused and says where to run it", async (t) => {
   const end = await aMachine(t, { settings: null }).setUp();
-  assertStopped(end, "refused", "there is no terminal", "Choose [1/2]", "start.sh --setup");
+  assertStopped(end, "refused", "no answer to 'Choose [1/2]:'", "start.sh --setup");
 });
 
 test("a settings file that can't be read is refused before gh is touched", async (t) => {

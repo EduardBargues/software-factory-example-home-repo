@@ -4,13 +4,18 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 type ExitCodes = Record<string, number>;
-export type ProgramCall = { call: string; folder: string; environment: Record<string, string> };
+export type ProgramCall = {
+  call: string;
+  folder: string;
+  isShown: boolean;
+  environment: Record<string, string>;
+};
 export type FakePrograms = { folder: string; calls: () => ProgramCall[] };
 
 const UNKNOWN_CALL = 99;
 
 const script = (name: string, log: string, exitCodes: ExitCodes): string => `#!/bin/sh
-{ printf 'call %s\\n' "${name} $*"; printf 'folder %s\\n' "$(/bin/pwd -P)"; /usr/bin/env; } >> "${log}"
+{ printf 'call %s\\n' "${name} $*"; printf 'folder %s\\n' "$(/bin/pwd -P)"; [ /dev/fd/2 -ef /dev/null ]; printf 'hidden %s\\n' $?; /usr/bin/env; } >> "${log}"
 case "$*" in
 ${Object.entries(exitCodes)
   .map(
@@ -19,19 +24,24 @@ ${Object.entries(exitCodes)
   )
   .join("\n")}
 esac
-echo "the fake ${name} has no answer for $*" >&2
+echo "${name} $*" >> "${log}.unknown"
 exit ${UNKNOWN_CALL}
 `;
 
 const callIn = (block: string): ProgramCall => {
-  const [call = "", folder = "", ...variables] = block.split("\n");
+  const [call = "", folder = "", hidden, ...variables] = block.split("\n");
   const environment = Object.fromEntries(
     variables.filter(Boolean).map((line) => {
       const [name = "", ...value] = line.split("=");
       return [name, value.join("=")];
     }),
   );
-  return { call, folder: folder.replace("folder ", ""), environment };
+  return {
+    call,
+    folder: folder.replace("folder ", ""),
+    isShown: hidden === "hidden 1",
+    environment,
+  };
 };
 
 export function fakePrograms(t: TestContext, programs: Record<string, ExitCodes>): FakePrograms {
@@ -43,12 +53,16 @@ export function fakePrograms(t: TestContext, programs: Record<string, ExitCodes>
   }
   return {
     folder,
-    calls: () =>
-      existsSync(log)
-        ? readFileSync(log, "utf8")
-            .split(/^call /m)
-            .slice(1)
-            .map(callIn)
-        : [],
+    calls() {
+      if (existsSync(`${log}.unknown`)) {
+        const unknown = readFileSync(`${log}.unknown`, "utf8");
+        throw new Error(`the fake programs have no answer for: ${unknown}`);
+      }
+      const calls = existsSync(log) ? readFileSync(log, "utf8") : "";
+      return calls
+        .split(/^call /m)
+        .slice(1)
+        .map(callIn);
+    },
   };
 }

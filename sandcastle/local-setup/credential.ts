@@ -70,8 +70,9 @@ function mintSubscriptionToken(programs: Programs, { print }: Terminal): void {
 }
 
 const settingsWith = (settings: string, { variable }: Credential, secret: string): string => {
-  const kept = settings.split("\n").filter((line) => line.trim() && !OLD_LINE.test(line));
-  return `${[HEADER, ...kept, `${variable}=${secret}`].join("\n")}\n`;
+  const lines = settings.split("\n").filter((line) => !OLD_LINE.test(line));
+  const kept = lines.join("\n").trim();
+  return `${HEADER}\n${kept && `${kept}\n`}${variable}=${secret}\n`;
 };
 
 type CredentialSetup = {

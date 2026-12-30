@@ -37,6 +37,7 @@ for (const answer of ["y", " Yes "]) {
     assert.deepEqual(machine.questions, [
       { text: "gh is missing. Install it with Homebrew now? [y/N] ", isAnswerSecret: false },
     ]);
+    assert.deepEqual(machine.shownCalls(), ["brew install gh", INSTALL]);
     assert.deepEqual(machine.calls().slice(1, 4), [
       "brew --version",
       "brew install gh",
@@ -63,12 +64,19 @@ test("a logged-out gh logs in, and setup goes on", async (t) => {
   const machine = aMachine(t, { programs: { gh: { ...LOGGED_OUT, "auth login": 0 } } });
   assertReady(await machine.setUp());
   assert.deepEqual(machine.calls().slice(1, 3), ["gh auth status", "gh auth login"]);
+  assert.deepEqual(machine.shownCalls(), ["gh auth login", INSTALL]);
   assert.match(machine.warnings().join(), /gh is not logged in/);
 });
 
 test("a gh login that doesn't finish stops setup", async (t) => {
   const machine = aMachine(t, { programs: { gh: { ...LOGGED_OUT, "auth login": 1 } } });
-  assertStopped(await machine.setUp(), "failed", "gh login did not finish", "'gh auth login'");
+  assertStopped(
+    await machine.setUp(),
+    "failed",
+    "gh login did not finish",
+    "'gh auth login'",
+    "GH_TOKEN",
+  );
   assert.ok(!machine.calls().includes(INSTALL));
 });
 

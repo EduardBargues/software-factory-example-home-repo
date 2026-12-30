@@ -13,7 +13,7 @@ export async function answerTo(terminal: Terminal, question: SetupQuestion): Pro
     return (await terminal.ask(question)).trim();
   } catch {
     return refuse(
-      `there is no terminal to ask you in: '${question.text}'. Run ./.sandcastle/start.sh --setup in one`,
+      `no answer to '${question.text.trim()}': run ./.sandcastle/start.sh --setup in a terminal`,
     );
   }
 }
