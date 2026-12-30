@@ -7,7 +7,7 @@ from pathlib import Path
 HUB = Path(__file__).resolve().parents[2]
 SCRIPT = HUB / ".github" / "actions" / "protected-paths" / "check.sh"
 INSTALL_ACTION = HUB / ".github" / "actions" / "install-protected-paths-hook"
-HOME_REPO_MARK = ".github/actions/protected-paths/check.sh"
+HOME_REPO_MARK = SCRIPT.relative_to(HUB).as_posix()
 BRAKES = "#!/usr/bin/env bash\nexec touch brakes-ran\n"
 
 
