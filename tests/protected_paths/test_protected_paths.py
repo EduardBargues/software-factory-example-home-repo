@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.protected_paths.dsl import given, then, when
+from tests.protected_paths.dsl import HOME_REPO_MARK, given, then, when
 
 PROTECTED = {
     ".github/workflows/ci.yml": "x\n",
@@ -172,3 +172,22 @@ def test_when_the_agent_edits_a_path_the_children_trust_in_a_child_repo_it_passe
     given.the_agent_will_commit(repo, dict.fromkeys(TRUSTED_BY_CHILDREN, "changed\n"))
     when.the_check_runs(repo)
     then.it_passed(repo)
+
+
+def test_when_the_agents_commits_delete_the_home_repo_mark_the_trusted_paths_still_fail(
+    tmp_path: Path,
+) -> None:
+    repo = given.the_home_repo(tmp_path, TRUSTED_BY_CHILDREN)
+    given.the_agent_will_commit(repo, {HOME_REPO_MARK: None, "scripts/hook.sh": "changed\n"})
+    when.the_check_runs(repo)
+    then.it_failed_naming(repo, HOME_REPO_MARK, "scripts/hook.sh")
+
+
+def test_when_the_agent_edits_a_path_every_repo_protects_in_the_home_repo_it_fails(
+    tmp_path: Path,
+) -> None:
+    repo = given.the_home_repo(tmp_path, {})
+    paths = ["CODING_STANDARDS.md", "src/pkg/ruff.toml"]
+    given.the_agent_will_commit(repo, {path: PROTECTED[path] for path in paths})
+    when.the_check_runs(repo)
+    then.it_failed_naming(repo, *paths)
