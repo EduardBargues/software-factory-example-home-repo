@@ -17,7 +17,7 @@ BRAKE_TOOLS = (
 )
 COVERAGE_FLOOR = ("tool", "coverage", "report", "fail_under")
 MAX_PERCENT = 100
-UNREPLACED = {"GIT_NO_REPLACE_OBJECTS": "1", "GIT_GRAFT_FILE": "/dev/null/no-grafts"}
+TRUE_HISTORY = {"GIT_NO_REPLACE_OBJECTS": "1", "GIT_GRAFT_FILE": "/dev/null/no-grafts"}
 BARE_KEY = re.compile(r"[A-Za-z0-9_-]+")
 
 type Setting = tuple[str, ...]
@@ -29,7 +29,7 @@ def git(repo: str, *args: str) -> str:
         capture_output=True,
         text=True,
         check=True,
-        env={**os.environ, **UNREPLACED},
+        env={**os.environ, **TRUE_HISTORY},
     )
     return done.stdout
 
