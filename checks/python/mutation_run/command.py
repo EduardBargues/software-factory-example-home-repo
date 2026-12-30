@@ -34,12 +34,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     scope.add_argument(
         "--file",
-        dest="scope",
         type=Path,
         metavar="PATH",
         help="grade the whole of one file, whatever the branch changed",
     )
-    result = mutation_run(Path.cwd(), parser.parse_args(argv).scope)
+    args = parser.parse_args(argv)
+    result = mutation_run(Path.cwd(), args.file or args.scope)
     print(_report(result))
     return 1 if isinstance(result, Failed) else 0
 
