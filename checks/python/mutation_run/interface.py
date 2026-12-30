@@ -1,4 +1,5 @@
-from checks.python.mutation_run.broken_copy import Scope
+from checks.python.mutation_run.broken_copy import Lines, Scope
+from checks.python.mutation_run.changed_lines import changed_lines
 from checks.python.mutation_run.command import main
 from checks.python.mutation_run.file_scores import FileScore, NoEarlierScore, Score
 from checks.python.mutation_run.mutation_run import (
@@ -13,11 +14,13 @@ __all__ = [
     "Failed",
     "FileScore",
     "Graded",
+    "Lines",
     "NoEarlierScore",
     "NothingToGrade",
     "Scope",
     "Score",
     "Survivor",
+    "changed_lines",
     "main",
     "mutation_run",
 ]

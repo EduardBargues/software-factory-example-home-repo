@@ -78,6 +78,25 @@ def test_the_coverage_is_of_the_changed_lines_only(scenario: Scenario) -> None:
     assert {(gap["line"], gap["reached"]) for gap in gaps} == {(6, False)}
 
 
+def test_the_coverage_leaves_out_moved_lines(scenario: Scenario) -> None:
+    shop_with(scenario, "assert total(100) > 100")
+    change(scenario, {str(PRICE): f"{TOTAL}\n\n{REFUND}"})
+    change(scenario, {str(PRICE): TAXED, "src/shop/stock.py": REFUND})
+
+    assert graded(scenario, "HEAD^")["coverage"] == 100.0
+
+
+def test_the_coverage_counts_an_edited_line_of_moved_code(scenario: Scenario) -> None:
+    fee = (
+        "def fee(price: int, rate: int) -> int:\n    kept = price * rate\n    return kept // 100\n"
+    )
+    shop_with(scenario, "assert total(100) > 100")
+    change(scenario, {str(PRICE): f"{TOTAL}\n\n{fee}"})
+    change(scenario, {str(PRICE): TAXED, "src/shop/stock.py": fee.replace("100", "1000")})
+
+    assert graded(scenario, "HEAD^")["coverage"] == 50.0
+
+
 def test_the_coverage_is_compared_with_the_base_that_is_named(scenario: Scenario) -> None:
     shop_with(scenario, "assert total(100) == 105")
     change(scenario, {str(PRICE): f"{TOTAL}\n\n{REFUND}"})
