@@ -282,7 +282,7 @@ Review enforces the other rules above.
 
 Every piece of engine code lives in the use case that needs it. What several need, such as the run summary, the
 transcript's redaction, the leak pass and the protected paths, is copied into each, and a fix to one copy has to be
-made in the others. Nothing yet is needed by every use case, so `common/` is empty. `local.ts` and `cloud.ts` run explore,
+made in the others. Nothing yet is needed by every use case, so `common/` doesn't exist yet; the tree below shows where it goes. `local.ts` and `cloud.ts` run explore,
 implement and retro: each other task still has its own `run-*.ts` and `*-cli.ts`, and `claude-settings/` and
 `task-skills/` still have their own interface, DSL and tests:
 
