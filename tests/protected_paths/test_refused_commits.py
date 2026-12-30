@@ -90,14 +90,14 @@ def test_when_the_agent_skips_the_hook_the_check_before_the_push_fails(factory_r
 
 
 @pytest.mark.parametrize(
-    "hide",
+    "hide_the_last_commit",
     [given.a_replacement_ref_hides_the_last_commit, given.a_graft_hides_the_last_commit],
     ids=["replacement-ref", "graft"],
 )
 def test_when_a_replaced_commit_hides_a_protected_path_the_check_fails(
-    factory_repo: Repo, hide: Callable[[Repo], None]
+    factory_repo: Repo, hide_the_last_commit: Callable[[Repo], None]
 ) -> None:
     when.a_commit_is_made(factory_repo, {"CODING_STANDARDS.md": "x\n"}, skipping_the_hook=True)
-    hide(factory_repo)
+    hide_the_last_commit(factory_repo)
     when.the_check_runs(factory_repo)
     then.it_failed_naming(factory_repo, "CODING_STANDARDS.md")
