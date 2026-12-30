@@ -16,7 +16,13 @@ export const PR = { repo: "acme/shop", number: 9 };
 export const BRANCH = "agent/implement/issue-7";
 export const HOME = "/srv/dev";
 export const RUN_URL = "https://github.com/acme/shop/actions/runs/5";
-export const TICKET = { repo: "acme/shop", number: 7, title: "Poll each repo once", body: "Once." };
+export const TICKET = {
+  repo: "acme/shop",
+  number: 7,
+  title: "Poll each repo once",
+  body: "Once.",
+  authorAssociation: "OWNER",
+};
 
 type Files = Record<string, string>;
 

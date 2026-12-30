@@ -144,7 +144,9 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   the real GitHub, sandbox and terminal. Reviews an **existing PR** (argument is a **PR number**, not an
   issue): the host points a local branch at the PR's **own head branch**, for an isolated worktree, and stages the
   PR **diff** against the PR's own base branch, the originating **spec** and the **base** as files (`.factory/diff.patch`,
-  `.factory/spec.md` (every ticket the PR closes), `.factory/base.sha` and the PR's body, `.factory/pr-body.md`), so the
+  `.factory/spec.md` (every ticket the PR closes; one in another repo, or whose author GitHub doesn't count as an
+  owner, member or collaborator, is named without its text), `.factory/base.sha` and the PR's body,
+  `.factory/pr-body.md`), so the
   sandbox reads them with **no network**. A PR that is closed, from a fork or of another repo than the checkout's is
   **refused**, and a ticket that can't be read stops the review. The agent runs the hub's `review` task skill, which finds problems with `code-review`
   (the hub clone is mounted read-only and added with `--add-dir`, so Claude Code discovers its skills),

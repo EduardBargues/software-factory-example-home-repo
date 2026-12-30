@@ -147,7 +147,7 @@ export async function readPullHistory(
 const CLOSED_TICKETS = {
   query: `query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){
     pullRequest(number:$number){
-      closingIssuesReferences(first:50){nodes{number title body repository{nameWithOwner}}}}}}`,
+      closingIssuesReferences(first:50){nodes{number title body authorAssociation repository{nameWithOwner}}}}}}`,
   shape: z.object({
     pullRequest: z.object({
       closingIssuesReferences: nodesOf(
@@ -155,6 +155,7 @@ const CLOSED_TICKETS = {
           number: z.number(),
           title: z.string(),
           body: z.string(),
+          authorAssociation: z.string().nullish(),
           repository: repositoryName,
         }),
       ),
@@ -162,7 +163,11 @@ const CLOSED_TICKETS = {
   }),
 };
 
-export type ClosedTicket = IssueRef & { title: string; body: string };
+export type ClosedTicket = IssueRef & {
+  title: string;
+  body: string;
+  authorAssociation?: string | null;
+};
 
 export async function ticketsClosedBy(
   pull: PullRef,
