@@ -2,6 +2,8 @@
 
 set -euo pipefail
 
+export GIT_NO_REPLACE_OBJECTS=1 GIT_GRAFT_FILE=/dev/null/no-grafts
+
 base="${1:?usage: check.sh <base> [head] | check.sh --staged}"
 if [ "$base" = --staged ]; then
   changes=(git diff --cached --name-only --no-renames)

@@ -1,7 +1,10 @@
+import subprocess
 from pathlib import Path
 
+import pytest
+
 from checks.python.check_brake_settings.interface import main
-from tests.workdir import GivenFiles, Scenario, ThenOutcome, Workdir
+from tests.workdir import GivenFiles, Outcome, Scenario, ThenOutcome, Workdir
 
 PYPROJECT = """\
 [project]
@@ -72,16 +75,34 @@ class _Given(GivenFiles):
         Path("pyproject.toml").unlink()
         scenario.commit()
 
+    def a_replacement_ref_hides_the_last_commit(self, scenario: Scenario) -> None:
+        stand_in = scenario.git("commit-tree", "base^{tree}", "-p", "base", "-m", "x").strip()
+        scenario.git("replace", "HEAD", stand_in)
+
+    def a_graft_hides_the_last_commit(self, scenario: Scenario) -> None:
+        stand_in = scenario.git("commit-tree", "HEAD^{tree}", "-m", "x").strip()
+        head = scenario.git("rev-parse", "HEAD").strip()
+        Path(".git/info").mkdir(exist_ok=True)
+        Path(".git/info/grafts").write_text(f"{head} {stand_in}\n", encoding="utf-8")
+
 
 class _When:
-    def the_check_runs(self, scenario: Scenario) -> None:
-        scenario.run(main, [str(Path.cwd()), "base", "HEAD"])
+    def the_check_runs(self, scenario: Scenario, *, base: str = "base") -> None:
+        scenario.run(main, [str(Path.cwd()), base, "HEAD"])
+
+    def the_check_runs_from_a_missing_base(self, scenario: Scenario) -> None:
+        with pytest.raises(subprocess.CalledProcessError) as broken:
+            self.the_check_runs(scenario, base="missing")
+        scenario.outcome = Outcome(1, str(broken.value.stderr))
 
 
 class _Then(ThenOutcome):
     def it_refused_naming(self, workdir: Workdir, *settings: str) -> None:
         assert workdir.outcome.code == 1, workdir.outcome.output
         assert workdir.outcome.output.splitlines() == sorted(settings)
+
+    def it_broke_naming(self, workdir: Workdir, revision: str) -> None:
+        assert revision in workdir.outcome.output, workdir.outcome.output
 
 
 given = _Given()

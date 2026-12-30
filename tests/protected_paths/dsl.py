@@ -94,6 +94,19 @@ class _Given:
         repo.git("merge", "--quiet", "--no-ff", "--no-commit", "side")
         repo.commit(files)
 
+    def a_replacement_ref_hides_the_last_commit(self, repo: Repo) -> None:
+        stand_in = repo.git("commit-tree", f"{repo.base}^{{tree}}", "-p", repo.base, "-m", "x")
+        repo.git("replace", "HEAD", stand_in)
+
+    def a_graft_hides_the_last_commit(self, repo: Repo) -> None:
+        stand_in = repo.git("commit-tree", "HEAD^{tree}", "-m", "x")
+        grafts = repo.root / ".git" / "info" / "grafts"
+        grafts.parent.mkdir(exist_ok=True)
+        grafts.write_text(
+            f"{repo.git('rev-parse', 'HEAD')} {stand_in}\n{repo.base} {stand_in}\n",
+            encoding="utf-8",
+        )
+
 
 class _When:
     def a_commit_is_made(
@@ -104,6 +117,14 @@ class _When:
 
     def a_rename_is_committed(self, repo: Repo, old: str, new: str) -> None:
         repo.git("mv", old, new)
+        self._commit(repo)
+
+    def a_commit_is_made_behind_a_replacement_ref(
+        self, repo: Repo, files: Mapping[str, str | None]
+    ) -> None:
+        repo.stage(files)
+        stand_in = repo.git("commit-tree", repo.git("write-tree"), "-p", "HEAD", "-m", "x")
+        repo.git("replace", "HEAD", stand_in)
         self._commit(repo)
 
     def a_commit_leaves_unstaged(
