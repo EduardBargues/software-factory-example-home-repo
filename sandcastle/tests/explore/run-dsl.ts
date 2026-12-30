@@ -68,6 +68,7 @@ export function newWorkspace(t: TestContext): Workspace {
     "GET issues",
     "GET issue",
     "GET issue/dependencies/blocked_by",
+    "GET issue/parent",
     "POST issue/comments",
     "POST issue/labels",
     "DELETE issue/labels",

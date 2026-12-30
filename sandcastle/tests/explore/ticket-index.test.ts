@@ -117,3 +117,61 @@ test("only the newest 300 tickets are listed", async (t) => {
   const listed = index?.match(/^## #\d+/gm);
   assert.deepEqual([listed?.length, listed?.[0], listed?.at(-1)], [300, "## #400", "## #101"]);
 });
+
+const underGoal = (): FakeIssue[] => [
+  another(2),
+  another(3, { title: "Goal" }),
+  another(5, { title: "Milestone", parent: "acme/shop#3" }),
+  another(7, { title: "Sibling", parent: "acme/shop#5" }),
+];
+
+test("the ticket's parents are left out, and the goal's other tickets kept", async (t) => {
+  const { staged, run } = await explore(t, {
+    change: ({ github, ticket }) => {
+      ticket.parent = "acme/shop#5";
+      github.issues.push(...underGoal());
+    },
+  });
+  assert.deepEqual(staged?.others.match(/(?<=^## ).*/gm), [
+    "#7 (open) Sibling",
+    "#2 (open) Ticket 2",
+  ]);
+  assert.equal(run.result, "explored");
+});
+
+test("when the parents can't be read, every other ticket is listed", async (t) => {
+  const { staged, run } = await explore(t, {
+    change: ({ github, ticket }) => {
+      ticket.parent = "acme/shop#5";
+      github.issues.push(...underGoal());
+      github.parentAnswers.set(ticket.number, () =>
+        Response.json({ message: "Resource not accessible" }, { status: 403 }),
+      );
+    },
+  });
+  assert.deepEqual(staged?.others.match(/(?<=^## #)\d+/gm), ["7", "5", "3", "2"]);
+  assert.equal(run.result, "explored");
+});
+
+test("when the goal can't be read, the milestone is listed too", async (t) => {
+  const { staged } = await explore(t, {
+    change: ({ github, ticket }) => {
+      ticket.parent = "acme/shop#5";
+      github.issues.push(...underGoal());
+      github.parentAnswers.set(5, () =>
+        Response.json({ message: "Resource not accessible" }, { status: 403 }),
+      );
+    },
+  });
+  assert.deepEqual(staged?.others.match(/(?<=^## #)\d+/gm), ["7", "5", "3", "2"]);
+});
+
+test("a parent in another repo leaves this repo's ticket of the same number listed", async (t) => {
+  const { staged } = await explore(t, {
+    change: ({ github, ticket }) => {
+      ticket.parent = "acme/plan#5";
+      github.issues.push(...underGoal(), newIssue({ repo: "acme/plan", number: 5, title: "Goal" }));
+    },
+  });
+  assert.deepEqual(staged?.others.match(/(?<=^## #)\d+/gm), ["7", "5", "3", "2"]);
+});

@@ -3,7 +3,7 @@ description: Stage the repo's other tickets (open, and closed in the last 90 day
 
 inputs:
   issue-number:
-    description: The ticket being explored; it is left out of the index.
+    description: The ticket being explored; it and its parents (milestone, goal) are left out of the index.
     required: true
   token:
     description: A token that can read the repo's issues.

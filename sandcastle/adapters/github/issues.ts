@@ -172,6 +172,21 @@ export async function openBlockersOf(
     .map((blocker) => ({ repo: repoOf(blocker.repository_url), number: blocker.number }));
 }
 
+const PARENT = z.object({ repository_url: z.string(), number: z.number() });
+
+export async function parentOf(
+  issue: IssueRef,
+  fetch: typeof globalThis.fetch,
+): Promise<IssueRef | undefined> {
+  const { rest } = octokitReading(fetch);
+  const found = await readUntilAnswered(() => rest.issues.getParent(at(issue))).catch(
+    undefinedWhenNotFound,
+  );
+  if (!found) return undefined;
+  const parent = parsed(PARENT, found.data);
+  return { repo: repoOf(parent.repository_url), number: parent.number };
+}
+
 export type LabelledTicket = { number: number; title: string; labels: string[] };
 
 export async function openTicketsLabelled(
