@@ -17,7 +17,7 @@ from checks.python.mutation_run.broken_copy import (
 from checks.typescript.engine_files import ENGINE
 
 STRYKER = "node_modules/@stryker-mutator/core/bin/stryker.js"
-LISTER = Path(__file__).with_name("stryker_mutants.mjs")
+MUTANT_LISTER = Path(__file__).with_name("list_mutants.mjs")
 TESTS_FAILED = "There were failed tests in the initial test run"
 STATUSES = {
     "Killed": "killed",
@@ -39,11 +39,14 @@ class Location(TypedDict):
     end: Position
 
 
-class StrykerMutant(TypedDict):
+class LocatedMutant(TypedDict):
     mutatorName: str
+    location: Location
+
+
+class StrykerMutant(LocatedMutant):
     status: str
     replacement: str
-    location: Location
 
 
 class MutatedFile(TypedDict):
@@ -55,10 +58,8 @@ class StrykerReport(TypedDict):
     files: dict[str, MutatedFile]
 
 
-class ListedMutant(TypedDict):
+class ListedMutant(LocatedMutant):
     fileName: str
-    mutatorName: str
-    location: Location
 
 
 def engine_packages(repo: Path) -> Path:
@@ -113,7 +114,7 @@ def _to_mutate(engine: Path, packages: Path, lines: Lines, scope: Scope) -> list
     if scope != "changes":
         return names
     listing = subprocess.run(
-        ["node", str(LISTER), str(packages), *names],
+        ["node", str(MUTANT_LISTER), str(packages), *names],
         cwd=engine,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
@@ -124,26 +125,23 @@ def _to_mutate(engine: Path, packages: Path, lines: Lines, scope: Scope) -> list
         return Stopped("StrykerJS", listing.stdout, by_the_tests=False)
     listed: list[ListedMutant] = json.loads(listing.stdout)
     ranges = [
-        _range(mutant)
+        _mutate_range(mutant)
         for mutant in listed
-        if _breaks_a_change(
-            _span(mutant), mutant["mutatorName"], lines[str(ENGINE / mutant["fileName"])]
-        )
+        if _breaks_a_change(mutant, _changed_in(lines, mutant["fileName"]))
     ]
     return list(dict.fromkeys(ranges))
 
 
-def _span(mutant: ListedMutant) -> range:
-    location = mutant["location"]
-    return range(location["start"]["line"] + 1, location["end"]["line"] + 2)
-
-
-def _range(mutant: ListedMutant) -> str:
+def _mutate_range(mutant: ListedMutant) -> str:
     start, end = mutant["location"]["start"], mutant["location"]["end"]
     return (
-        f"{mutant['fileName']}:{start['line'] + 1}:{start['column']}"
-        f"-{end['line'] + 1}:{end['column']}"
+        f"{mutant['fileName']}:{start['line']}:{start['column'] - 1}"
+        f"-{end['line']}:{end['column'] - 1}"
     )
+
+
+def _changed_in(lines: Lines, name: str) -> list[int]:
+    return lines[str(ENGINE / name)]
 
 
 def _mutants(report: StrykerReport, lines: Lines, scope: Scope) -> list[Mutant]:
@@ -153,28 +151,24 @@ def _mutants(report: StrykerReport, lines: Lines, scope: Scope) -> list[Mutant]:
             line=mutant["location"]["start"]["line"],
             status=STATUSES[mutant["status"]],
             diff=_diff(str(ENGINE / name), mutated["source"], mutant),
-            new=any(line in lines[str(ENGINE / name)] for line in _reported_span(mutant)),
+            new=any(_changed(mutant, _changed_in(lines, name))),
         )
         for name, mutated in report["files"].items()
         for mutant in mutated["mutants"]
         if mutant["status"] in STATUSES
-        and (
-            scope != "changes"
-            or _breaks_a_change(
-                _reported_span(mutant), mutant["mutatorName"], lines[str(ENGINE / name)]
-            )
-        )
+        and (scope != "changes" or _breaks_a_change(mutant, _changed_in(lines, name)))
     ]
     return sorted(found, key=lambda mutant: (mutant.file, mutant.line, mutant.diff))
 
 
-def _reported_span(mutant: StrykerMutant) -> range:
-    return range(mutant["location"]["start"]["line"], mutant["location"]["end"]["line"] + 1)
+def _breaks_a_change(mutant: LocatedMutant, changed: list[int]) -> bool:
+    touched = _changed(mutant, changed)
+    return all(touched) if mutant["mutatorName"] in EMPTIES_A_CONTAINER else any(touched)
 
 
-def _breaks_a_change(span: range, mutator: str, changed: list[int]) -> bool:
-    touched = [line in changed for line in span]
-    return all(touched) if mutator in EMPTIES_A_CONTAINER else any(touched)
+def _changed(mutant: LocatedMutant, changed: list[int]) -> list[bool]:
+    span = range(mutant["location"]["start"]["line"], mutant["location"]["end"]["line"] + 1)
+    return [line in changed for line in span]
 
 
 def _diff(file: str, source: str, mutant: StrykerMutant) -> str:
