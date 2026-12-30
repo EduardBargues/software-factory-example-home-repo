@@ -23,8 +23,8 @@ entrypoint (`onboard.ts`).
 child repo                      the seed pulls …          shared per-ref cache
 .sandcastle/start.sh      ──  git fetch hub @v0  ──▶  ~/.factory/sandcastle/v0/
 .sandcastle/.env  (per-dev)                            ├ sandcastle/  (this dir)
-                                                       │  ├ onboard.ts      entrypoint: onboard + dispatch
-                                                       │  ├ bootstrap.ts    npm ci once
+                                                       │  ├ onboard.ts      entrypoint: set up, then start the task
+                                                       │  ├ local-setup/    gh, the Claude credential, npm ci once
                                                        │  ├ local.ts        a whole use case: explore, implement or retro (dry run; --post publishes)
                                                        │  ├ run-review.ts   the same for review
                                                        │  └ poll.ts         the unified orchestrator loop
@@ -47,7 +47,7 @@ mounts the hub clone read-only and adds it with `--add-dir`, so the agent loads 
   **un-sandboxed on the host**, so the dependency tree must come from a **reviewed, tagged
   ref**. The pin is a `HUB_REF` constant in the seed — there is **no new lockfile** to bump.
 - **Per-ref cache** at `~/.factory/sandcastle/<ref>/`: cloned + `npm ci`'d **once**
-  (`bootstrap.ts`, guarded by a lockfile-hash stamp), then reused across repos and across
+  (`local-setup/`, guarded by a lockfile-hash stamp), then reused across repos and across
   poller ticks. Different refs never clash. The stamp lives inside `node_modules/` (untracked,
   wiped with it), so it can't drift from the installed tree and survives the seed's
   `git reset --hard`.
@@ -65,8 +65,10 @@ Node ≥ 24), pulls the engine at `@v0` into the per-ref cache, and `exec`s the 
 entrypoint `onboard.ts`. The entrypoint does the **onboarding** — `gh` present + authenticated,
 the one-time **Claude credential** (it asks: a subscription token from `claude setup-token`, the
 default, or an Anthropic API key; only the chosen one is written to `.sandcastle/.env` `chmod 600`),
-and the "apply these labels" hint — then dispatches the task. Idempotent — safe to re-run.
-`--setup` re-asks the credential and stops after onboarding; `--once` / `--interval` / `--repo` pass through to `poll`.
+and `npm ci` once per lockfile — then prints the "apply these labels" hint and starts the task. Idempotent — safe to re-run.
+`--setup` re-asks the credential and stops there, so it takes nothing else. An unknown task is refused before setup.
+`onboard.ts` exits with 1 when setup failed, 2 when it was refused, otherwise with the task's own code.
+`--once` / `--interval` / `--repo` pass through to `poll`.
 `poll --repo` must name the checkout's own repo: a review of any other repo's PR is refused.
 
 The seed reads two env vars of its own. Override them only to test a hub ref before it is released to `@v0`:
@@ -86,12 +88,11 @@ The seed sets two env vars the engine reads, so the engine is repo-agnostic:
 | `SANDCASTLE_<TASK>_MODEL` | override the agent model **per task** (`SANDCASTLE_EXPLORE_MODEL`, `SANDCASTLE_IMPLEMENT_MODEL`, `SANDCASTLE_REVIEW_MODEL`, `SANDCASTLE_RETRO_MODEL`) | the task's local model in [`claude-settings/settings.json`](claude-settings/settings.json) |
 | `SANDCASTLE_<TASK>_MAX_TURNS` | cap the agent's loop for implement, review or retro (one turn = one model step + its tool round); hitting it force-stops the agent mid-feature, so implement's default is generous because it edits, runs the brakes, fixes what they flag, commits and writes the PR body. The run is also bounded by sandcastle's 10-minute idle timeout (cloud bounds it by a 30-minute wall-clock), and the cap can be swept without a code edit | the task's `max_turns` in the same file |
 
-After onboarding, `onboard.ts` delegates to the internal dispatcher `bootstrap.ts` (`npm ci`
-once per lockfile, then task → runner). A developer never calls these directly — the seed does;
-they map a task to its engine:
+After onboarding, `onboard.ts` starts the task's runner. A developer never calls it directly — the
+seed does; it maps a task to its engine:
 
 ```bash
-# via the seed:  ./.sandcastle/start.sh <task> [args]   (onboard.ts → bootstrap.ts → runner)
+# via the seed:  ./.sandcastle/start.sh <task> [args]   (onboard.ts → runner)
 explore   <issue-number> [--post] [--repo owner/name]    # → local.ts explore
 implement <issue-number> [--post] [--repo owner/name]    # → local.ts implement
 review    <pr-number>    [--post] [--repo owner/name]    # → run-review.ts
@@ -230,7 +231,7 @@ credential** to use and stores exactly one in the child's `.sandcastle/.env` (gi
 To switch, run `./.sandcastle/start.sh --setup` and pick the other one; the old one is removed.
 The credential in `.sandcastle/.env` wins: onboarding drops the other one from the run's
 environment, so a key exported in your shell can't silently shadow it. With no credential in
-`.sandcastle/.env`, one exported in your shell is used as is.
+`.sandcastle/.env`, one exported in your shell is used as is. Two in the same place are refused.
 Source it from your secret manager — **never hardcode or commit it**. Credentials are
 **per-dev**; they are never shared or pulled from the hub.
 
@@ -244,6 +245,9 @@ them as it migrates:
   handing over to the files behind it.
 - **The interface offers one operation per use case**, for local runs, and one per **step** the cloud calls. Each is
   something a caller would name (stage, post), never a helper exposed for a test.
+- **Local setup is the exception to one interface.** It installs the packages that `interface.ts` loads, so `onboard.ts`
+  enters it through `local-setup/interface.ts`. The engine's interface offers it too, for the tests. Nothing in
+  `local-setup/` may import a package, or a file outside its folder.
 - **Operations take typed requests**, never raw arguments (`argv`, unparsed text, loose strings).
   One exception: `runPoller` takes the command line and refuses a bad one itself (#310 "Poll is tested through its interface").
 - **Parsing is its own operation, and it can refuse.** An input that makes no sense is refused there,
@@ -264,7 +268,7 @@ them as it migrates:
   directly, instead of from `interface.ts`;
 - a use case imports another one, an adapter imports a use case or another adapter, or `common/` imports a use
   case. Importing the engine's own `interface.ts` from any of them counts, because it leads to every use case;
-- code outside `claude-settings/` or `task-skills/`, or a test or DSL inside one, imports past that folder's own
+- code outside `claude-settings/`, `local-setup/` or `task-skills/`, or a test or DSL inside one, imports past that folder's own
   `interface.ts`;
 - anything but test code imports from `tests/fakes/`;
 - an `interface.ts` holds anything but imports and re-exports (types included), or has no code behind it.
@@ -273,12 +277,13 @@ The files not migrated yet, at the root, are exempt: they may import each other,
 Review enforces the other rules above.
 
 The layout the migrations move towards. Today `interface.ts`, `adapters/github/`, `common/`, `tests/`, run retention, the
-sweep report, explore, implement, review, retro and the migrated part of poll are in place. `local.ts` and `cloud.ts` run explore, implement and retro: each other task still has its own `run-*.ts` and `*-cli.ts`, `claude-settings/` and
+sweep report, explore, implement, review, retro, local setup and the migrated part of poll are in place. `local.ts` and `cloud.ts` run explore, implement and retro: each other task still has its own `run-*.ts` and `*-cli.ts`, `claude-settings/` and
 `task-skills/` still have their own interface, DSL and tests, and the files not migrated yet sit at the root:
 
 ```
 interface.ts                all that code outside the engine may import
 onboard.ts                  what a child's start.sh calls: setup, install, then local.ts
+local-setup/                what onboard.ts needs before any package is installed, with its own interface.ts
 local.ts                    runs a whole use case: local.ts retro 9 --post
 cloud.ts                    runs one step, for GitHub Actions: cloud.ts retro stage 9 …
 use-cases/
@@ -309,7 +314,9 @@ Every engine test is a **scenario**: it drives the engine through its interface 
 was stored. Beyond that, write it however you like: any name, plain `node:assert`, helpers or none. Fake only the
 technologies the engine uses (GitHub's API, `gh`, the `claude` CLI, `git`, the SDK), never our own code. A fake
 answers from what it is asked, and fails on a request it doesn't know. Nothing behind the interface has tests of its
-own, adapters included: the scenarios cover it. A composition root has none either.
+own, adapters included: the scenarios cover it. A composition root has none either, with one exception: a scenario of
+local setup starts `onboard.ts --help` without any installed package, because every child repo's first start does.
+`tests/fakes/programs.ts` fakes the programs that local setup only starts and whose exit code is all it reads.
 
 `check-engine-test-conventions` checks every engine test file:
 
@@ -334,7 +341,7 @@ and relative imports name the `.ts` file. Strict `tsc` (`tsconfig.json`, no emit
 runs on every hub commit and in the hub's CI. The engine tests don't run on commit: they run in CI
 and in the full run before you finish (see the hub's [`CLAUDE.md`](../CLAUDE.md)). TypeScript,
 `@types/node` and StrykerJS (the engine's half of `uv run mutation-run`) are dev dependencies:
-`bootstrap.ts` installs with `npm ci --omit=dev`, so no run ships them. Run `npm ci` in
+local setup installs with `npm ci --omit=dev`, so no run ships them. Run `npm ci` in
 `sandcastle/` before any hub commit, because the hooks need `tsc`. The full run needs it too: the
 hub's Python tests run StrykerJS. The `overrides` in `package.json` move StrykerJS's
 `glob` and `minimatch` to versions without known vulnerabilities; drop them once StrykerJS depends on fixed ones.

@@ -1,9 +1,3 @@
 {
-  "files": [
-    "credential.test.ts",
-    "node-version.test.ts",
-    "protected-paths.test.ts",
-    "run-summary.test.ts",
-    "sandbox-provisioning.test.ts"
-  ]
+  "files": ["protected-paths.test.ts", "run-summary.test.ts", "sandbox-provisioning.test.ts"]
 }

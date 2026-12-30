@@ -1,10 +1,11 @@
 {
-  "line_percent": 95.94,
+  "line_percent": 99.69,
   "composition_roots": [
     "check-test-gaps-cli.ts",
     "claude-settings-cli.ts",
     "cloud.ts",
     "local.ts",
+    "onboard.ts",
     "poll.ts",
     "review-report-cli.ts",
     "run-retention-cli.ts",
