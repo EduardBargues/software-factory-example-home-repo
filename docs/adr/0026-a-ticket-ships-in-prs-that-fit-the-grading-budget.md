@@ -4,7 +4,7 @@ A PR's **grading** should take at most 10 minutes, so every PR stays small, and 
 
 - **One at a time.** A ticket's PRs land in order, each started from main after the previous one merges. They are never stacked, so nothing is rebased onto a squashed branch.
 - **Each PR leaves main working**, with every brake green and nothing that already works broken. A **skeleton** is allowed: an interface merged before its implementation, which answers every call with "not built yet". A new interface is still a one-way door and is approved first (ADR-0025).
-- **Explore estimates, implement plans.** Explore counts one PR per module the change lands in (each use case or adapter), plus one that removes the old code, and a module over the budget counts as several. Implement's first run writes the plan into the ticket, and each later run builds the next PR.
+- **Explore estimates, implement plans.** Explore counts one PR per **deep module** the change lands in (such as a use case, a shared adapter or a check), plus one that removes the old code, and a module over the budget counts as several. Implement's first run writes the plan into the ticket, and each later run builds the next PR.
 - **Tickets still split by behaviour.** Size decides the number of PRs, not the number of tickets.
 - **Once per PR, once per ticket.** Review runs on every PR. The retro and the **ticket record** run once, after the last PR, and only that PR closes the ticket.
 
