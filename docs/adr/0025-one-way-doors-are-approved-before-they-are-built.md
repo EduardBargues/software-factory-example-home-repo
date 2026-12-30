@@ -5,7 +5,7 @@ The human decides what is hard to undo, and a process they trust judges everythi
 - **What needs approval:** creating or changing a deep module's interface, breaking a consumer outside the repo, or anything else hard to reverse, such as data or destructive actions. A change with none of these asks nothing.
 - **How it is asked:** by hand, in the session, with the `show-me` skill: first why the change is worth making, a small diagram of what changes and how the interface is used, then the decision. Types alone don't say where an interface lives or who calls it, and a map of the whole system has too many pieces to read (2026-12-28). In the cloud, explore gives `needs-a-human` and grill-bot asks in Slack. The approved design is recorded in the ticket, and implement builds that.
 - **When the build departs from it:** a one-way door found midway, or one that has to change, needs a new yes. A factory run can't ask, so it marks the door "not approved" and the PR waits.
-- **One ticket, one PR**, whatever its door.
+- **One ticket, one PR**, whatever its door. Narrowed by ADR-0026: a ticket too big for one grading ships as several PRs, one at a time.
 - **What makes the rest trustworthy:** the brakes, a separate review run, and mutation testing (ADR-0021), whose unanswered new gaps block a PR. The factory merges a PR when all of them pass.
 - **What the human still reviews:** changes to the brakes and workflows themselves, since they are what is being trusted, and every retro report (ADR-0017).
 
