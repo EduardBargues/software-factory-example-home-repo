@@ -1,5 +1,5 @@
 name: load-shared-skills
-description: Copy the home repo's shared skills into the working tree, from this action's own ref (the v0 pin), so they match the task prompt and workflows.
+description: Copy the home repo's shared skills into the working tree, from this action's own ref (the v0 pin), so they match the task prompt and workflows. In the home repo itself it does nothing, since the skills are tracked there and the PR changes its own.
 
 runs:
   using: composite
@@ -9,8 +9,12 @@ runs:
       env:
         HUB_DIR: ${{ github.action_path }}/../../..
         HUB_REF: ${{ github.action_ref }}
+        HUB_REPO: ${{ github.action_repository }}
       run: |
         set -euo pipefail
+        if [ "${GITHUB_REPOSITORY,,}" = "${HUB_REPO,,}" ]; then
+          echo "This is the home repo: its own skills stay as the PR has them."; exit 0
+        fi
         if [ ! -d "$HUB_DIR/.claude/skills" ]; then
           echo "::error::the home repo at ${HUB_REF} has no .claude/skills"; exit 1
         fi
