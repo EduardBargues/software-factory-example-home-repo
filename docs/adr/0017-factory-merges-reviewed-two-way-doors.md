@@ -1,6 +1,6 @@
 # The factory merges two-way-door PRs whose review verdict is good-as-is or fixed
 
-Once a human applies `agent:explore`, an `easy-call` cycle runs to the end without them: implement, review, and, when the review verdict is `good-as-is` or `fixed` and explore classed the change a two-way door, the factory merges the PR itself. A `changes-required` verdict or a one-way door goes to the human. Every merge or close triggers a retro, and the human reads every retro report. Retro files the proposals it rates worth building as tickets, and the human decides which tickets to start and which other proposals to file. This reverses "auto-merge is off; a human merges every PR": the human's review moves from each diff to each retro.
+Once a human applies `agent:explore`, an `easy-call` cycle runs to the end without them: implement, review, and, when the review verdict is `good-as-is` or `fixed` and explore classed the change a two-way door, the factory merges the PR itself. A `changes-required` verdict or a one-way door goes to the human. Every merge or close triggers a retro (once per ticket, after its last PR: ADR-0026), and the human reads every retro report. Retro files the proposals it rates worth building as tickets, and the human decides which tickets to start and which other proposals to file. This reverses "auto-merge is off; a human merges every PR": the human's review moves from each diff to each retro.
 
 ## Considered options
 
