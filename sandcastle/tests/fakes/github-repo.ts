@@ -14,7 +14,13 @@ export type FakePull = {
   baseBranch?: string;
   headCommit?: string;
   headRepo?: string | null;
-  closes?: { repo: string; number: number; title: string; body: string }[];
+  closes?: {
+    repo: string;
+    number: number;
+    title: string;
+    body: string;
+    authorAssociation?: string | null;
+  }[];
 };
 
 type FakeArtifact = { id: number; name: string; runId: number; expired: boolean };
@@ -101,7 +107,10 @@ export function repoQueryAnswer(repo: FakeRepo, { query, variables }: any): Resp
     pull.draft = change === "convertPullRequestToDraft";
     return Response.json({ data: { [change]: { pullRequest: { isDraft: pull.draft } } } });
   }
-  assert.match(query, /closingIssuesReferences\(first:50\)\{nodes\{number title body repository/);
+  assert.match(
+    query,
+    /closingIssuesReferences\(first:50\)\{nodes\{number title body authorAssociation repository/,
+  );
   const { owner, name, number } = variables;
   if (repo.name !== undefined && `${owner}/${name}` !== repo.name) {
     const message = `Could not resolve to a Repository with the name '${owner}/${name}'.`;

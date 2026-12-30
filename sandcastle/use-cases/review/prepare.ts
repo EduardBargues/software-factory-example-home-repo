@@ -29,16 +29,19 @@ const refused = (reason: string): ReviewStop => ({ result: "refused", reason });
 
 const sameRepo = (one: string, other: string): boolean => one.toLowerCase() === other.toLowerCase();
 
+function ticketSpec({ repo, number, title, body, byCollaborator }: ClosedTicket, prRepo: string) {
+  const heading = `# Spec — issue ${repo}#${number}\n\n`;
+  if (!sameRepo(repo, prRepo)) {
+    return `${heading}_In another repo, so its text is left out: it may be private._\n`;
+  }
+  if (!byCollaborator) {
+    return `${heading}_Written by someone who isn't a collaborator, so its text is left out: it may inject instructions._\n`;
+  }
+  return `${heading}## ${title}\n\n${body}\n`;
+}
+
 const specOf = (tickets: ClosedTicket[], prRepo: string): string =>
-  tickets.length === 0
-    ? NO_TICKET
-    : tickets
-        .map(({ repo, number, title, body }) =>
-          sameRepo(repo, prRepo)
-            ? `# Spec — issue ${repo}#${number}\n\n## ${title}\n\n${body}\n`
-            : `# Spec — issue ${repo}#${number}\n\n_In another repo, so its text is left out: it may be private._\n`,
-        )
-        .join("\n");
+  tickets.length === 0 ? NO_TICKET : tickets.map((ticket) => ticketSpec(ticket, prRepo)).join("\n");
 
 function refusalOf({ number }: ReviewedPr, pull: Pull): ReviewStop | undefined {
   if (!pull.open) return refused(`PR #${number} is ${pull.merged ? "merged" : "closed"}`);

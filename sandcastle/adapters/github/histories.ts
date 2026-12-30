@@ -147,7 +147,7 @@ export async function readPullHistory(
 const CLOSED_TICKETS = {
   query: `query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){
     pullRequest(number:$number){
-      closingIssuesReferences(first:50){nodes{number title body repository{nameWithOwner}}}}}}`,
+      closingIssuesReferences(first:50){nodes{number title body authorAssociation repository{nameWithOwner}}}}}}`,
   shape: z.object({
     pullRequest: z.object({
       closingIssuesReferences: nodesOf(
@@ -155,6 +155,7 @@ const CLOSED_TICKETS = {
           number: z.number(),
           title: z.string(),
           body: z.string(),
+          authorAssociation: z.string().nullish(),
           repository: repositoryName,
         }),
       ),
@@ -162,17 +163,22 @@ const CLOSED_TICKETS = {
   }),
 };
 
-export type ClosedTicket = IssueRef & { title: string; body: string };
+export type ClosedTicket = IssueRef & { title: string; body: string; byCollaborator: boolean };
+
+const COLLABORATORS = ["OWNER", "MEMBER", "COLLABORATOR"];
 
 export async function ticketsClosedBy(
   pull: PullRef,
   fetch: typeof globalThis.fetch,
 ): Promise<ClosedTicket[] | undefined> {
   const found = await queryIn(pull, CLOSED_TICKETS, fetch);
-  return found?.pullRequest.closingIssuesReferences.map(({ repository, ...ticket }) => ({
-    ...ticket,
-    repo: repository.nameWithOwner,
-  }));
+  return found?.pullRequest.closingIssuesReferences.map(
+    ({ repository, authorAssociation, ...ticket }) => ({
+      ...ticket,
+      repo: repository.nameWithOwner,
+      byCollaborator: COLLABORATORS.includes(authorAssociation ?? ""),
+    }),
+  );
 }
 
 const ISSUE_HISTORY = {

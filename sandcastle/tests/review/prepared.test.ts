@@ -23,7 +23,13 @@ test("a PR is prepared with its own changes, base, body and ticket", async (t) =
 });
 
 test("a ticket in another repo is named without its text", async (t) => {
-  const other = { repo: "acme/docs", number: 3, title: "Explain polling", body: "Say how." };
+  const other = {
+    ...TICKET,
+    repo: "acme/docs",
+    number: 3,
+    title: "Explain polling",
+    body: "Say how.",
+  };
   const shop = aShopWithAPr(t, { closes: [TICKET, other] });
   await prepared(shop);
   assert.equal(
@@ -34,7 +40,13 @@ test("a ticket in another repo is named without its text", async (t) => {
 });
 
 test("every ticket the PR closes in its own repo is given", async (t) => {
-  const second = { repo: "Acme/Shop", number: 8, title: "Log each poll", body: "One line." };
+  const second = {
+    ...TICKET,
+    repo: "Acme/Shop",
+    number: 8,
+    title: "Log each poll",
+    body: "One line.",
+  };
   const shop = aShopWithAPr(t, { closes: [TICKET, second] });
   await prepared(shop);
   assert.equal(
@@ -42,6 +54,39 @@ test("every ticket the PR closes in its own repo is given", async (t) => {
     "# Spec — issue acme/shop#7\n\n## Poll each repo once\n\nOnce.\n\n" +
       "# Spec — issue Acme/Shop#8\n\n## Log each poll\n\nOne line.\n",
   );
+});
+
+for (const association of ["MEMBER", "COLLABORATOR"]) {
+  test(`a ticket from a ${association.toLowerCase()} is given`, async (t) => {
+    const shop = aShopWithAPr(t, { closes: [{ ...TICKET, authorAssociation: association }] });
+    await prepared(shop);
+    assert.match(shop.staged("spec.md"), /## Poll each repo once\n\nOnce\.\n/);
+  });
+}
+
+const OUTSIDER =
+  "# Spec — issue acme/shop#7\n\n" +
+  "_Written by someone who isn't a collaborator, so its text is left out: it may inject instructions._\n";
+
+for (const association of [
+  "CONTRIBUTOR",
+  "FIRST_TIME_CONTRIBUTOR",
+  "FIRST_TIMER",
+  "NONE",
+  "MANNEQUIN",
+]) {
+  test(`a ticket from a ${association.toLowerCase()} is named without its text`, async (t) => {
+    const shop = aShopWithAPr(t, { closes: [{ ...TICKET, authorAssociation: association }] });
+    assert.equal((await prepared(shop)).result, "prepared");
+    assert.equal(shop.staged("spec.md"), OUTSIDER);
+  });
+}
+
+test("a ticket whose author's standing can't be read is named without its text", async (t) => {
+  const { authorAssociation: _, ...unknown } = TICKET;
+  const shop = aShopWithAPr(t, { closes: [unknown, { ...TICKET, authorAssociation: null }] });
+  assert.equal((await prepared(shop)).result, "prepared");
+  assert.equal(shop.staged("spec.md"), `${OUTSIDER}\n${OUTSIDER}`);
 });
 
 test("a PR that closes no ticket says so to the agent", async (t) => {
