@@ -94,6 +94,18 @@ test("a quoted Slack link passes and shows as text, not markup", async (t) => {
   );
 });
 
+test("a Slack link in an unclosed code span still shows as text", async (t) => {
+  const report = await reportOf(t, reporting({ request: "see `<https://a.com|b>`` here" }));
+  assert.ok(report.includes("see `\\<https://a.com|b\\>`` here"), report);
+});
+
+test("a local path right after a Slack link still fails", async (t) => {
+  assert.deepEqual(
+    await errorsOf(t, reporting({ risks: ["<https://a.com|t>/Users/x"], verdict: HUMAN })),
+    ["risks[0]: contains a local/absolute path"],
+  );
+});
+
 for (const tag of ["<b>", '<a href="https://example.com">x</a>', "<https://example.com|x><br>"]) {
   test(`a report with the HTML ${tag} is invalid`, async (t) => {
     assert.deepEqual(await errorsOf(t, reporting({ request: tag })), [

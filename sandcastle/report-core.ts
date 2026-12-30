@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 const HOST_LEAK_RE =
-  /(?:^|[\s`'"(])(?:\/Users\/|\/home\/|\/private\/|\/var\/folders\/|~\/)|\.sandcastle\/worktrees/;
+  /(?:^|[\s`'"(<>|])(?:\/Users\/|\/home\/|\/private\/|\/var\/folders\/|~\/)|\.sandcastle\/worktrees/;
 const HTML_RE = /<\/?[A-Za-z!][^>]*>/;
 const SLACK_LINK_RE = /<https?:\/\/[^\s<>|]+(?:\|[^<>]*)?>/g;
 export const OWNER_REPO = String.raw`[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+`;
