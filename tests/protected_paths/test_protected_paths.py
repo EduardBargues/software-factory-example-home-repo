@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.protected_paths.dsl import given, then, when
+from tests.protected_paths.dsl import HOME_REPO_MARK, given, then, when
 
 PROTECTED = {
     ".github/workflows/ci.yml": "x\n",
@@ -36,6 +36,14 @@ PROTECTED = {
     "src/.gitattributes": "*.py -diff\n",
     "src/pyproject.toml": "[tool.ruff]\n",
     "src/pkg/pyproject.toml": "[tool.ruff]\n",
+}
+
+TRUSTED_BY_CHILDREN = {
+    "sandcastle/run.ts": "x\n",
+    "checks/common/check.py": "x = 1\n",
+    "scripts/hook.sh": "x\n",
+    "prompts/python/review.prompt.md": "x\n",
+    ".claude/skills/review/SKILL.md": "x\n",
 }
 
 
@@ -130,3 +138,56 @@ def test_when_run_from_a_subdirectory_it_still_checks_the_repo_root(tmp_path: Pa
     given.the_agent_will_commit(repo, {".github/workflows/ci.yml": "x\n"})
     when.the_check_runs(repo, cwd="src")
     then.it_failed_naming(repo, ".github/workflows/ci.yml")
+
+
+@pytest.mark.parametrize("path", list(TRUSTED_BY_CHILDREN))
+def test_when_the_agent_edits_a_path_the_children_trust_in_the_home_repo_it_fails(
+    tmp_path: Path, path: str
+) -> None:
+    repo = given.the_home_repo(tmp_path, TRUSTED_BY_CHILDREN)
+    given.the_agent_will_commit(repo, {path: "changed\n"})
+    when.the_check_runs(repo)
+    then.it_failed_naming(repo, path)
+
+
+def test_when_the_agent_touches_other_code_in_the_home_repo_it_passes(tmp_path: Path) -> None:
+    repo = given.the_home_repo(tmp_path, TRUSTED_BY_CHILDREN)
+    given.the_agent_will_commit(
+        repo,
+        {
+            "docs/factory/RUNBOOK.md": "x\n",
+            "tests/test_x.py": "x = 1\n",
+            "src/scripts/x.sh": "x\n",
+            ".claude/settings.json": "{}\n",
+        },
+    )
+    when.the_check_runs(repo)
+    then.it_passed(repo)
+
+
+def test_when_the_agent_edits_a_path_the_children_trust_in_a_child_repo_it_passes(
+    tmp_path: Path,
+) -> None:
+    repo = given.a_repo(tmp_path, TRUSTED_BY_CHILDREN)
+    given.the_agent_will_commit(repo, dict.fromkeys(TRUSTED_BY_CHILDREN, "changed\n"))
+    when.the_check_runs(repo)
+    then.it_passed(repo)
+
+
+def test_when_the_agents_commits_delete_the_home_repo_mark_the_trusted_paths_still_fail(
+    tmp_path: Path,
+) -> None:
+    repo = given.the_home_repo(tmp_path, TRUSTED_BY_CHILDREN)
+    given.the_agent_will_commit(repo, {HOME_REPO_MARK: None, "scripts/hook.sh": "changed\n"})
+    when.the_check_runs(repo)
+    then.it_failed_naming(repo, HOME_REPO_MARK, "scripts/hook.sh")
+
+
+def test_when_the_agent_edits_a_path_every_repo_protects_in_the_home_repo_it_fails(
+    tmp_path: Path,
+) -> None:
+    repo = given.the_home_repo(tmp_path, {})
+    paths = ["CODING_STANDARDS.md", "src/pkg/ruff.toml"]
+    given.the_agent_will_commit(repo, {path: PROTECTED[path] for path in paths})
+    when.the_check_runs(repo)
+    then.it_failed_naming(repo, *paths)

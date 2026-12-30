@@ -7,6 +7,7 @@ from pathlib import Path
 HUB = Path(__file__).resolve().parents[2]
 SCRIPT = HUB / ".github" / "actions" / "protected-paths" / "check.sh"
 INSTALL_ACTION = HUB / ".github" / "actions" / "install-protected-paths-hook"
+HOME_REPO_MARK = SCRIPT.relative_to(HUB).as_posix()
 BRAKES = "#!/usr/bin/env bash\nexec touch brakes-ran\n"
 
 
@@ -59,6 +60,9 @@ class _Given:
         repo.commit({"README.md": "hi\n", **files})
         repo.base = repo.git("rev-parse", "HEAD")
         return repo
+
+    def the_home_repo(self, tmp_path: Path, files: Mapping[str, str | None]) -> Repo:
+        return self.a_repo(tmp_path, {HOME_REPO_MARK: "#!/usr/bin/env bash\n", **files})
 
     def a_person_has_the_brakes(self, repo: Repo) -> None:
         hook = repo.root / ".git" / "hooks" / "pre-commit"
@@ -128,11 +132,14 @@ class _When:
         self._commit(repo)
 
     def a_commit_leaves_unstaged(
-        self, repo: Repo, files: Mapping[str, str | None], unstaged: Mapping[str, str]
+        self, repo: Repo, files: Mapping[str, str | None], unstaged: Mapping[str, str | None]
     ) -> None:
         repo.stage(files)
         for name, text in unstaged.items():
-            (repo.root / name).write_text(text, encoding="utf-8")
+            if text is None:
+                (repo.root / name).unlink()
+            else:
+                (repo.root / name).write_text(text, encoding="utf-8")
         self._commit(repo)
 
     def _commit(self, repo: Repo, *flags: str) -> None:

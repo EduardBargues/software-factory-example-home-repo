@@ -2,7 +2,7 @@
 
 How to **operate and debug** the factory pipeline in any child repo. To stand a new child up (labels, secrets, WIF, the PAT), see [`NEW-REPO-CHECKLIST.md`](NEW-REPO-CHECKLIST.md). For the multi-repo design, see [`SPEC.md`](SPEC.md). A child's own docs cover only what is specific to it; `-terraform` keeps its own runbook.
 
-> The factory is **built by hand**. The agent tasks must never edit `.github/`, `.pre-commit-config.yaml`, `.config/`, `CODING_STANDARDS.md` or a tool config file; in implement and review runs, the pre-commit hook refuses a commit that touches one of these paths, and the hub's `protected-paths` check looks again before pushing, because an agent can skip the hook. The hook of a person's own checkout has no such rule. So every change in this runbook is a hand-authored PR through branch protection.
+> The factory is **built by hand**. The agent tasks must never edit `.github/`, `.pre-commit-config.yaml`, `.config/`, `CODING_STANDARDS.md` or a tool config file; in implement and review runs, the pre-commit hook refuses a commit that touches one of these paths, and the hub's `protected-paths` check looks again before pushing, because an agent can skip the hook. In the home repo, they also must not edit the paths every child trusts (listed with the home repo's review run, below the stage table). The hook of a person's own checkout has no such rule. So every change in this runbook is a hand-authored PR through branch protection.
 >
 > A **tool config file** is protected because it can override or weaken a brake:
 >
@@ -44,7 +44,7 @@ ticket published (drafted)
 | score | the `score` job in the hub's `agent-retro.yml` | — (plain code) | the PR merged | measures the merged code's coverage and **mutation scores** in a job that can only read the repo, for the `record` job |
 | record | the `record` job in the hub's `agent-retro.yml` | — (plain code) | the retro and the scoring ended, even if they failed | writes the **ticket record** to `ticket-records.jsonl` on the child repo's `metrics` branch; it finds failed runs by the `agent-<task>.yml` file name and the `<task> #<number>` job name, so keep both |
 
-The home repo runs only the review stage, on its own PRs: `agent-review-caller.yml` calls the released `agent-review.yml` (`@v0`) when a PR opens, or when it is labelled `agent:review`; a PR from a fork gets none. Its workflow, actions and task prompt are the released ones; everything in the checkout, skills included, is the PR's own.
+The home repo runs only the review stage, on its own PRs: `agent-review-caller.yml` calls the released `agent-review.yml` (`@v0`) when a PR opens, or when it is labelled `agent:review`; a PR from a fork gets none. Its workflow, actions and task prompt are the released ones; everything in the checkout, skills included, is the PR's own. Its review run also can't commit to the paths every child trusts: `sandcastle/`, `checks/`, `scripts/`, `prompts/` and `.claude/skills/` (the `trusted_by_children` list in `.github/actions/protected-paths/check.sh`). A fix there is left for a human.
 
 To run a stage by hand, run its task skill in a Claude Code session (`/explore <ticket>`, `/implement <ticket>`, `/review <branch or PR>`, `/retro <PR or ticket>`, or `/retro` alone for the current session) from the home repo, or from a child repo with the home repo added.
 
