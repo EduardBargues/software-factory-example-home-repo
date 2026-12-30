@@ -15,7 +15,9 @@ jobs:
   review:
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository &&
-      (github.event.action == 'opened' || github.event.label.name == 'agent:review')
+      ((github.event.action == 'opened' &&
+      !contains(github.event.pull_request.labels.*.name, 'agent:review')) ||
+      (github.event.action == 'labeled' && github.event.label.name == 'agent:review'))
     permissions:
       contents: read
       id-token: write
