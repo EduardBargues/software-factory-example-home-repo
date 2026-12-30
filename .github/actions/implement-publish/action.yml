@@ -8,6 +8,9 @@ inputs:
   head:
     description: The agent's last commit, fetched into this checkout by receive-work.
     required: true
+  checked:
+    description: The outcome of the check in the agent's job (hand-off-work's `checked` output). Work that passes the check here but failed it there, such as changes left uncommitted, is not pushed.
+    required: true
   summary-file:
     description: The file holding the agent's final message, the PR's body.
     required: true
@@ -53,9 +56,19 @@ runs:
         ENGINE_DIR: ${{ github.action_path }}/../../../sandcastle
         BASE: ${{ inputs.base }}
         HEAD: ${{ inputs.head }}
+        CHECKED: ${{ inputs.checked }}
       run: |
         set -euo pipefail
         node "$ENGINE_DIR/cloud.ts" implement check "$BASE" "$HEAD" >> "$GITHUB_OUTPUT"
+        if [ "$CHECKED" != success ]; then
+          {
+            echo "outcome=failure"
+            echo "detail=the agent's work failed the check in its own job, so nothing was pushed: see that job's log"
+            echo "posted=false"
+            echo "note=_The implement run did not open a PR: the agent's work failed its check. See this run's Actions logs._"
+          } >> "$GITHUB_OUTPUT"
+          exit 1
+        fi
 
     - name: Push the branch, open the draft PR and start review
       id: publish

@@ -14,8 +14,8 @@ inputs:
     description: The file holding the agent's review report as JSON. Used with `review`.
     required: false
     default: ""
-  work:
-    description: The agent's job's check of its work (hand-off-work's `work` output). Used with `review`; only accepted work is checked again and published.
+  checked:
+    description: The outcome of the check in the agent's job (hand-off-work's `checked` output). Used with `review`. Work that passes the check here but failed it there, such as changes left uncommitted, is not pushed.
     required: false
     default: ""
   head:
@@ -78,18 +78,18 @@ runs:
       env:
         ENGINE_DIR: ${{ github.action_path }}/../../../sandcastle
         REVIEW: ${{ inputs.review }}
-        AGENT_WORK: ${{ inputs.work }}
+        CHECKED: ${{ inputs.checked }}
         HEAD: ${{ inputs.head }}
       run: |
         set -euo pipefail
-        result="$(jq -r '.result? // empty' <<< "$AGENT_WORK" 2>/dev/null || true)"
-        if [ "$result" = accepted ]; then
-          outputs="$(node "$ENGINE_DIR/review-report-cli.ts" check "$HEAD")"
-          echo "$outputs" >> "$GITHUB_OUTPUT"
-          exit 0
+        [ -n "$HEAD" ] || { echo "::error::the agent's job handed off no work"; exit 1; }
+        work="$(node "$ENGINE_DIR/review-report-cli.ts" check "$HEAD")"
+        if [ "$CHECKED" != success ] && [[ "$work" == 'work={"result":"accepted"'* ]]; then
+          reason="the agent's work failed the check in its own job, so nothing was pushed: see that job's log"
+          note="The review run failed before posting a review: the agent's work failed its check. The PR was left as it is."
+          work="work={\"result\":\"stopped\",\"reason\":\"$reason\",\"note\":\"$note\"}"
         fi
-        stopped="$(jq -c 'select(.result == "stopped") | {result, reason: (.reason | tostring), note: (.note | tostring)}' <<< "$AGENT_WORK" 2>/dev/null || true)"
-        [ -z "$stopped" ] || printf 'work=%s\n' "$stopped" >> "$GITHUB_OUTPUT"
+        echo "$work" >> "$GITHUB_OUTPUT"
 
     - name: Validate and publish the review
       id: publish

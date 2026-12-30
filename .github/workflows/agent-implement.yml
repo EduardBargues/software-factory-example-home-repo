@@ -80,9 +80,7 @@ jobs:
       contents: read
       id-token: write
     outputs:
-      note: ${{ steps.work.outputs.note }}
-      outcome: ${{ steps.work.outputs.outcome }}
-      detail: ${{ steps.work.outputs.detail }}
+      checked: ${{ steps.work.outputs.checked }}
     env:
       PIP_CONFIG_FILE: ${{ github.workspace }}/.config/pip/pip.conf
     steps:
@@ -206,11 +204,12 @@ jobs:
 
       - name: Check the work again, open a draft PR and start review
         id: publish
-        if: steps.work.outputs.received == 'true'
+        if: ${{ !cancelled() && steps.work.outputs.received == 'true' }}
         uses: EduardBargues/software-factory-example-home-repo/.github/actions/implement-publish@v0
         with:
           base: ${{ steps.work.outputs.base }}
           head: ${{ steps.work.outputs.head }}
+          checked: ${{ needs.implement.outputs.checked }}
           summary-file: ${{ steps.work.outputs.report }}
           issue-number: ${{ github.event.issue.number }}
           issue-title: ${{ github.event.issue.title }}
@@ -220,7 +219,7 @@ jobs:
         if: always()
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         env:
-          NOTE: ${{ steps.publish.outputs.note || needs.implement.outputs.note }}
+          NOTE: ${{ steps.publish.outputs.note }}
         with:
           script: |
             await github.rest.issues.createComment({
@@ -233,8 +232,8 @@ jobs:
         if: always()
         uses: EduardBargues/software-factory-example-home-repo/.github/actions/keep-run@v0
         with:
-          outcome: ${{ steps.publish.outputs.outcome || needs.implement.outputs.outcome || 'failure' }}
-          detail: ${{ steps.publish.outputs.detail || needs.implement.outputs.detail || 'no PR opened' }}
+          outcome: ${{ steps.publish.outputs.outcome || 'failure' }}
+          detail: ${{ steps.publish.outputs.detail || 'no PR opened' }}
           posted: ${{ steps.publish.outputs.posted == 'true' }}
           job-status: ${{ job.status }}
           hand-off: receive

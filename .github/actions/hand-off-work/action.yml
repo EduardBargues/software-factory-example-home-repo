@@ -1,5 +1,5 @@
 name: hand-off-work
-description: Run in the agent's job, which never gets the token that pushes. Checks the agent's work (everything committed, no protected path or brake setting changed), then uploads its commits as a git bundle and its report as the `agent-work` artifact, for receive-work in a job the agent never ran in.
+description: Run in the agent's job, which never gets the token that pushes. Checks the agent's work (everything committed, no protected path or brake setting changed), then, whatever the check found, uploads its commits as a git bundle and its report as the `agent-work` artifact, for receive-work in a job the agent never ran in.
 
 inputs:
   task:
@@ -22,21 +22,9 @@ inputs:
     default: ""
 
 outputs:
-  note:
-    description: Implement only. Why the check stopped the run, for the ticket. Empty when it passed.
-    value: ${{ steps.check.outputs.note }}
-  outcome:
-    description: Implement only. failure when the check stopped the run.
-    value: ${{ steps.check.outputs.outcome }}
-  detail:
-    description: Implement only. Why the check stopped the run, for keep-run.
-    value: ${{ steps.check.outputs.detail }}
-  posted:
-    description: Implement only. Whether anything was pushed (always false here).
-    value: ${{ steps.check.outputs.posted }}
-  work:
-    description: Review only. The checked work, review-report's `work` input.
-    value: ${{ steps.check.outputs.work }}
+  checked:
+    description: The check's outcome (success or failure), which only the runner sets. For review, success too when the agent failed and nothing was checked. The job that publishes checks the work again and takes nothing else from this job but the work itself.
+    value: ${{ steps.check.outcome }}
 
 runs:
   using: composite
@@ -51,6 +39,7 @@ runs:
 
     - name: Check the agent's work
       id: check
+      continue-on-error: true
       shell: bash
       env:
         ENGINE_DIR: ${{ github.action_path }}/../../../sandcastle
@@ -62,15 +51,18 @@ runs:
         set -euo pipefail
         head="$(git rev-parse --verify 'HEAD^{commit}')"
         case "$TASK" in
-          implement) node "$ENGINE_DIR/cloud.ts" implement check "$BASE" "$head" >> "$GITHUB_OUTPUT" ;;
+          implement) node "$ENGINE_DIR/cloud.ts" implement check "$BASE" "$head" ;;
           review)
             [ "$AGENT_OUTCOME" = success ] || exit 0
-            node "$ENGINE_DIR/review-report-cli.ts" check "$head" >> "$GITHUB_OUTPUT" ;;
+            work="$(node "$ENGINE_DIR/review-report-cli.ts" check "$head")"
+            echo "$work"
+            [[ "$work" == 'work={"result":"accepted"'* ]] ;;
           *) echo "::error::unknown task '$TASK'"; exit 1 ;;
         esac
 
     - name: Bundle the agent's commits and report
       id: bundle
+      if: ${{ !cancelled() }}
       shell: bash
       env:
         BASE: ${{ inputs.base }}
@@ -88,6 +80,7 @@ runs:
         echo "dir=$dir" >> "$GITHUB_OUTPUT"
 
     - name: Upload the agent's work
+      if: steps.bundle.outputs.dir != ''
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: agent-work

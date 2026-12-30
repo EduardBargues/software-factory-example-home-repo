@@ -94,7 +94,7 @@ jobs:
       id-token: write
     outputs:
       agent-outcome: ${{ steps.review.outcome }}
-      work: ${{ steps.work.outputs.work }}
+      checked: ${{ steps.work.outputs.checked }}
     env:
       PIP_CONFIG_FILE: ${{ github.workspace }}/.config/pip/pip.conf
       PREPARED_HEAD: ${{ fromJSON(needs.prepare.outputs.review).head }}
@@ -224,7 +224,7 @@ jobs:
           review: ${{ needs.prepare.outputs.review }}
           report-file: ${{ steps.work.outputs.report }}
           agent-outcome: ${{ needs.review.outputs.agent-outcome }}
-          work: ${{ needs.review.outputs.work }}
+          checked: ${{ needs.review.outputs.checked }}
           head: ${{ steps.work.outputs.head }}
           github-token: ${{ secrets.FACTORY_PAT }}
 

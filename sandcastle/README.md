@@ -403,7 +403,8 @@ the run before Claude starts.
   runs `cloud.ts implement check <base> <head>` (`hand-off-work`) and uploads the commits as a git bundle with the
   agent's message; a `publish` job the agent never ran in fetches the bundle without checking it out (`receive-work`),
   runs the same check again and `cloud.ts implement publish` pushes exactly the commit that was checked
-  (`implement-publish`). The cloud never overwrites a branch that is already on GitHub; a local run replaces its
+  (`implement-publish`). From the agent's job it takes only the work and the outcome of its check, which only the
+  runner sets, so a process the agent left behind can't choose what is posted. The cloud never overwrites a branch that is already on GitHub; a local run replaces its
   own when nobody else pushed to it.
 - **review** ← `.github/workflows/agent-review.yml`: runs the hub's `review` task skill, with a stronger model locally (same
   subscription-economics divergence as implement), hub skills via `--add-dir`, inputs `.factory/diff.patch`
@@ -418,7 +419,8 @@ the run before Claude starts.
   (`review-report-cli.ts`, through the `review-report` action) run in a `prepare` and a `publish` job, and the agent's
   job between them never gets `FACTORY_PAT`. That job runs `checkReviewWork` on its fixes and hands them off as a git
   bundle with the report (`hand-off-work`); the `publish` job fetches the bundle without checking it out
-  (`receive-work`) and runs `checkReviewWork` on the named commit again before it pushes. Git and the checks get no
+  (`receive-work`) and runs `checkReviewWork` on the named commit again before it pushes; work whose check failed in
+  the agent's job is not pushed. Git and the checks get no
   credential at all, except for the fetch and the push (`common/child-environment.ts`). The prepared review travels as
   a job output, not a file, so that the agent can't change which commit its fixes are checked against. Only the cloud refuses a PR labelled `sf:local`.
 - **retro** ← `.github/workflows/agent-retro.yml`: runs the hub's `retro` task skill over a closed

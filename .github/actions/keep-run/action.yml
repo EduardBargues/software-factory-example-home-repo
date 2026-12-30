@@ -36,8 +36,12 @@ runs:
     - name: Find the agent run
       id: found
       shell: bash
+      env:
+        HAND_OFF: ${{ inputs.hand-off }}
       run: |
-        if [ -f "$RUNNER_TEMP/factory-run/agent.json" ]; then
+        if [ "$HAND_OFF" = receive ] && [ ! -f "$RUNNER_TEMP/factory-run/agent.json" ]; then
+          echo "The agent's job sent no run: its Send the run step says why."
+        elif [ -f "$RUNNER_TEMP/factory-run/agent.json" ]; then
           echo "run=true" >> "$GITHUB_OUTPUT"
         else
           echo "No agent run in this job, so there is nothing to keep."

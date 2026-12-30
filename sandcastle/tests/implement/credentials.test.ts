@@ -149,4 +149,10 @@ test("the job that pushes takes the agent's work as data and runs none of its co
   assert.match(publishing, /base: \$\{\{ steps\.work\.outputs\.base \}\}/);
   assert.match(publishing, /head: \$\{\{ steps\.work\.outputs\.head \}\}/);
   assert.doesNotMatch(publishing, AGENT_CODE);
+  const fromAgentJob = [...publishing.matchAll(/needs\.implement\.outputs\.([\w-]+)/g)];
+  assert.deepEqual(new Set(fromAgentJob.map(([, name]) => name)), new Set(["checked"]));
+  assert.match(
+    inGithub("actions/hand-off-work/action.yml"),
+    /value: \$\{\{ steps\.check\.outcome \}\}/,
+  );
 });
