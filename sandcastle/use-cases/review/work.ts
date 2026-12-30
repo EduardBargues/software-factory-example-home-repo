@@ -25,12 +25,12 @@ export async function refuseProtectedChanges(checkout: string, commits: Commits)
 
 export async function checkReviewWork(
   { head: base }: PreparedReview,
-  { checkout }: { checkout: string },
+  { checkout, head: fixes }: { checkout: string; head: string },
 ): Promise<CheckedReviewWork> {
   try {
     const files = await uncommittedFiles(checkout);
     if (files.length > 0) throw leftUncommitted(`the checkout (${files.join(", ")})`);
-    const head = await commitAt(checkout, "HEAD");
+    const head = await commitAt(checkout, fixes);
     await refuseProtectedChanges(checkout, { base, head });
     return { result: "accepted", head };
   } catch (error) {

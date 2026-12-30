@@ -111,6 +111,14 @@ for (const [what, files, detail, note] of [
   });
 }
 
+test("the named fixes are checked, wherever the checkout is", async (t) => {
+  const shop = aShopWithAPr(t);
+  const touching = shop.commit(BRANCH, { "ruff.toml": "x = 1\n" });
+  shop.git("switch", "--quiet", "--detach", shop.head);
+  const { end } = await published(shop, FIXED, { pr: PR, head: shop.head }, touching);
+  assert.deepEqual(end, failure("the agent's commits touch protected paths: ruff.toml"));
+});
+
 test("a protected path changed and changed back is still refused", async (t) => {
   const shop = aShopWithAPr(t);
   shop.commit(BRANCH, { "ruff.toml": "x = 1\n" });

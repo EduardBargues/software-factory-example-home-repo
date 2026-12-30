@@ -232,10 +232,11 @@ export async function published(
   shop: Shop,
   agent: ReviewAgentRun | string = report(),
   review: PreparedReview = { pr: PR, head: shop.head },
+  fixes = "HEAD",
 ): Promise<Published> {
   const printed: string[] = [];
   const answered = async (answer: string): Promise<ReviewAgentRun> => {
-    const work = await checkReviewWork(review, { checkout: shop.checkout });
+    const work = await checkReviewWork(review, { checkout: shop.checkout, head: fixes });
     return { result: "answered", answer, work };
   };
   const end = await publishReview(

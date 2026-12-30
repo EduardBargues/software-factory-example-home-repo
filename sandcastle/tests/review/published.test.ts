@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BRANCH, FIX, aShopWithAPr, published, report } from "./dsl.ts";
+import { BRANCH, FIX, PR, aShopWithAPr, published, report } from "./dsl.ts";
 
 const BLOCKING = { kind: "blocking", path: "src/poll.py", note: "has no test" };
 const READY = { outcome: "review-ready", posted: true };
@@ -50,6 +50,15 @@ test("the agent's fixes are pushed and the review names them", async (t) => {
     ),
   );
   assert.equal(shop.pull.draft, false);
+});
+
+test("the named fixes are pushed, wherever the checkout is", async (t) => {
+  const shop = aShopWithAPr(t);
+  const fix = shop.commit(BRANCH, { "src/poll.py": "poll_once()\n" });
+  shop.git("switch", "--quiet", "--detach", shop.head);
+  const { end } = await published(shop, report({ fixed: [FIX] }), { pr: PR, head: shop.head }, fix);
+  assert.deepEqual(end, { ...READY, detail: "fixed" });
+  assert.equal(shop.pushed(), fix);
 });
 
 test("a PR that needs changes gets its fixes and a label, and stays draft", async (t) => {

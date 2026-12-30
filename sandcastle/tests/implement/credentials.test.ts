@@ -122,15 +122,31 @@ test("the cloud checks the agent's work in a step without the token, then publis
   for (const step of steps.slice(1, publishing)) {
     assert.doesNotMatch(step, /token\s*\}\}|GH_TOKEN|secrets\./);
   }
+  assert.match(steps[checking] ?? "", /HEAD: \$\{\{ inputs\.head \}\}/);
   assert.match(steps[publishing] ?? "", /HEAD: \$\{\{ steps\.check\.outputs\.head \}\}/);
 });
 
-test("only the step after the agent gets the pushing token, and the agent can't change its base", () => {
-  const [job = ""] = inGithub("workflows/agent-implement.yml").split("\n  implement:").slice(1);
-  const steps = job.split("\n      - ");
-  const withToken = steps.filter((step) => step.includes("secrets.FACTORY_PAT"));
-  assert.equal(withToken.length, 1);
-  assert.match(withToken[0] ?? "", /actions\/implement-publish@v0/);
-  assert.match(withToken[0] ?? "", /base: \$\{\{ steps\.branch\.outputs\.base \}\}/);
-  assert.doesNotMatch(job, /GITHUB_ENV/);
+const jobsIn = (workflow: string): string[] =>
+  (workflow.split("\njobs:\n")[1] ?? "").split(/\n(?= {2}[\w-]+:\n)/);
+
+const AGENT_CODE = /pre-commit|uv sync|npm ci|run-agent@|load-shared-skills@|install-[\w-]+@/;
+
+test("no job that runs the agent gets the pushing token", () => {
+  const jobs = jobsIn(inGithub("workflows/agent-implement.yml"));
+  const running = jobs.filter((job) => job.includes("actions/run-agent@v0"));
+  assert.equal(running.length, 1);
+  assert.doesNotMatch(running[0] ?? "", /FACTORY_PAT|GITHUB_ENV|issues: write|contents: write/);
+  assert.match(running[0] ?? "", /actions\/hand-off-work@v0/);
+});
+
+test("the job that pushes takes the agent's work as data and runs none of its code", () => {
+  const jobs = jobsIn(inGithub("workflows/agent-implement.yml"));
+  const [publishing = "", ...others] = jobs.filter((job) => job.includes("implement-publish@v0"));
+  assert.equal(others.length, 0);
+  assert.match(publishing, /token: \$\{\{ secrets\.FACTORY_PAT \}\}/);
+  assert.match(publishing, /persist-credentials: false/);
+  assert.match(publishing, /actions\/receive-work@v0/);
+  assert.match(publishing, /base: \$\{\{ steps\.work\.outputs\.base \}\}/);
+  assert.match(publishing, /head: \$\{\{ steps\.work\.outputs\.head \}\}/);
+  assert.doesNotMatch(publishing, AGENT_CODE);
 });

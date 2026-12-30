@@ -176,8 +176,11 @@ export async function runStep(shop: Shop, step: AcceptedImplementStep): Promise<
   return { end, printed };
 }
 
-export const check = (shop: Shop, base = shop.base): Promise<StepRun> =>
-  runStep(shop, { kind: "check", base });
+export const check = (
+  shop: Shop,
+  base = shop.base,
+  head = shop.git("rev-parse", "HEAD"),
+): Promise<StepRun> => runStep(shop, { kind: "check", base, head });
 
 export function publish(shop: ShopWithWork, summaryFile?: string): Promise<StepRun> {
   const written = join(shop.root, "summary.md");

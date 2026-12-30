@@ -1,12 +1,15 @@
 name: implement-publish
-description: Implement's steps after its agent (sandcastle/cloud.ts implement). Checks the agent's work in a step without the token (everything committed, no protected path or brake setting changed), then pushes the branch, opens a draft PR or reuses the open one, and hands it to review with `agent:review`.
+description: Implement's publishing (sandcastle/cloud.ts implement), in a job the agent never ran in, after receive-work. Checks the agent's commits again in a step without the token (no protected path or brake setting changed), then pushes the branch, opens a draft PR or reuses the open one, and hands it to review with `agent:review`.
 
 inputs:
   base:
-    description: The commit the agent started from. Take it from a step output, which the agent can't change.
+    description: The commit the agent started from. Take it from this job, which the agent can't change.
     required: true
-  summary:
-    description: The agent's final message, the PR's body.
+  head:
+    description: The agent's last commit, fetched into this checkout by receive-work.
+    required: true
+  summary-file:
+    description: The file holding the agent's final message, the PR's body.
     required: true
   issue-number:
     description: The implemented ticket.
@@ -49,9 +52,10 @@ runs:
       env:
         ENGINE_DIR: ${{ github.action_path }}/../../../sandcastle
         BASE: ${{ inputs.base }}
+        HEAD: ${{ inputs.head }}
       run: |
         set -euo pipefail
-        node "$ENGINE_DIR/cloud.ts" implement check "$BASE" >> "$GITHUB_OUTPUT"
+        node "$ENGINE_DIR/cloud.ts" implement check "$BASE" "$HEAD" >> "$GITHUB_OUTPUT"
 
     - name: Push the branch, open the draft PR and start review
       id: publish
@@ -62,9 +66,7 @@ runs:
         HEAD: ${{ steps.check.outputs.head }}
         ISSUE_NUMBER: ${{ inputs.issue-number }}
         ISSUE_TITLE: ${{ inputs.issue-title }}
-        SUMMARY: ${{ inputs.summary }}
+        SUMMARY_FILE: ${{ inputs.summary-file }}
       run: |
         set -euo pipefail
-        summary="$(mktemp)"
-        printf '%s' "$SUMMARY" > "$summary"
-        node "$ENGINE_DIR/cloud.ts" implement publish "$ISSUE_NUMBER" "$GITHUB_REPOSITORY" "$HEAD" "$ISSUE_TITLE" "$summary" >> "$GITHUB_OUTPUT"
+        node "$ENGINE_DIR/cloud.ts" implement publish "$ISSUE_NUMBER" "$GITHUB_REPOSITORY" "$HEAD" "$ISSUE_TITLE" "$SUMMARY_FILE" >> "$GITHUB_OUTPUT"

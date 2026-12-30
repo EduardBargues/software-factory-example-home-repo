@@ -35,6 +35,19 @@ test("work that can be published gives the commit to publish", async (t) => {
   assert.deepEqual(printed, []);
 });
 
+test("the named commit is checked, wherever the checkout is", async (t) => {
+  const shop = aShopWithWork(t);
+  const touching = shop.commit(CLOUD_BRANCH, { "ruff.toml": "x = 1\n" });
+  shop.git("switch", "--quiet", "--detach", shop.base);
+  const detail =
+    "nothing was pushed, because the agent's commits touch the factory's protected paths: `ruff.toml`";
+  assert.deepEqual((await check(shop, shop.base, touching)).end, failed(detail, detail));
+  assert.deepEqual((await check(shop, shop.base, shop.head)).end, {
+    result: "done",
+    outputs: { head: shop.head },
+  });
+});
+
 test("changes the agent didn't commit are refused", async (t) => {
   const shop = aShopWithWork(t);
   writeFileSync(join(shop.checkout, "new.py"), "new()\n");
@@ -101,14 +114,13 @@ test("brake settings that can't be compared are refused", async (t) => {
 test("a checkout that git can't read is refused", async (t) => {
   const shop = aShopWithWork(t);
   rmSync(join(shop.checkout, ".git"), { recursive: true });
-  const { end } = await check(shop);
+  const { end } = await check(shop, shop.base, shop.head);
   assert.match(String(end.outputs.detail), /^can't read the agent's changes: .*not a git repo/);
 });
 
-test("a checkout without commits is refused", async (t) => {
+test("a commit the checkout doesn't have is refused", async (t) => {
   const shop = aShopWithWork(t);
-  shop.git("switch", "--quiet", "--orphan", "empty");
-  const { end } = await check(shop);
+  const { end } = await check(shop, shop.base, "f".repeat(40));
   const why = "can't read the agent's commits";
   assert.ok(String(end.outputs.detail).startsWith(`${why}: `), String(end.outputs.detail));
   assert.equal(end.outputs.note, failed("", why).outputs.note);

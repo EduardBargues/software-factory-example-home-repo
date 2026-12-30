@@ -29,16 +29,16 @@ permissions:
   contents: read
 
 jobs:
-  review:
-    name: "review #${{ github.event.pull_request.number }}"
+  prepare:
+    name: "prepare #${{ github.event.pull_request.number }}"
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
     permissions:
       contents: read
-      id-token: write
-      pull-requests: write
+    outputs:
+      review: ${{ steps.contract.outputs.review }}
+      json-schema: ${{ steps.contract.outputs.json-schema }}
     env:
-      PIP_CONFIG_FILE: ${{ github.workspace }}/.config/pip/pip.conf
       PR_NUMBER: ${{ github.event.pull_request.number }}
     steps:
       - name: Authorize the labeler
@@ -61,10 +61,64 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Install Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v5
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      - name: Stage the PR and get the review report schema
+        id: contract
+        uses: EduardBargues/software-factory-example-home-repo/.github/actions/review-report@v0
+        with:
+          pr: ${{ env.PR_NUMBER }}
+          github-token: ${{ secrets.FACTORY_PAT }}
+
+      - name: Hand the staged PR to the agent's job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: review-staged
+          path: .factory/
+          include-hidden-files: true
+          retention-days: 1
+          overwrite: true
+          if-no-files-found: error
+
+  review:
+    name: "review #${{ github.event.pull_request.number }}"
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      agent-outcome: ${{ steps.review.outcome }}
+      work: ${{ steps.work.outputs.work }}
+    env:
+      PIP_CONFIG_FILE: ${{ github.workspace }}/.config/pip/pip.conf
+      PREPARED_HEAD: ${{ fromJSON(needs.prepare.outputs.review).head }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+
       - name: Prepare
         run: |
+          set -euo pipefail
           git config user.name "software-factory"
           git config user.email "software-factory@users.noreply.github.com"
+          if [ "$(git rev-parse HEAD)" != "$PREPARED_HEAD" ]; then
+            echo "::error::the PR got new commits after it was staged; label it again"; exit 1
+          fi
+
+      - name: Get the staged PR
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: review-staged
+          path: .factory
 
       - uses: EduardBargues/software-factory-example-home-repo/.github/actions/load-shared-skills@v0
 
@@ -78,13 +132,6 @@ jobs:
         with:
           node-version: "24"
           package-manager-cache: false
-
-      - name: Stage the PR and get the review report schema
-        id: contract
-        uses: EduardBargues/software-factory-example-home-repo/.github/actions/review-report@v0
-        with:
-          pr: ${{ env.PR_NUMBER }}
-          github-token: ${{ secrets.FACTORY_PAT }}
 
       - name: Install the brakes (so the agent commits fixes through pre-commit)
         run: |
@@ -117,16 +164,63 @@ jobs:
           oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           task: review
           stack: ${{ inputs.stack }}
-          json-schema: ${{ steps.contract.outputs.json-schema }}
+          json-schema: ${{ needs.prepare.outputs.json-schema }}
 
-      - name: Validate and publish the review
-        id: publish
-        if: ${{ !cancelled() && steps.contract.outcome == 'success' }}
-        uses: EduardBargues/software-factory-example-home-repo/.github/actions/review-report@v0
+      - name: Check the work and hand it off
+        id: work
+        if: ${{ !cancelled() }}
+        uses: EduardBargues/software-factory-example-home-repo/.github/actions/hand-off-work@v0
         with:
-          review: ${{ steps.contract.outputs.review }}
+          task: review
+          base: ${{ env.PREPARED_HEAD }}
+          review: ${{ needs.prepare.outputs.review }}
           report: ${{ steps.review.outputs.response }}
           agent-outcome: ${{ steps.review.outcome }}
+
+      - name: Send the run to the job that publishes
+        if: always()
+        uses: EduardBargues/software-factory-example-home-repo/.github/actions/keep-run@v0
+        with:
+          job-status: ${{ job.status }}
+          hand-off: send
+
+  publish:
+    name: "publish review #${{ github.event.pull_request.number }}"
+    needs: [prepare, review]
+    if: ${{ !cancelled() && needs.prepare.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ fromJSON(needs.prepare.outputs.review).head }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v5
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      - name: Receive the agent's work
+        id: work
+        uses: EduardBargues/software-factory-example-home-repo/.github/actions/receive-work@v0
+        with:
+          base: ${{ fromJSON(needs.prepare.outputs.review).head }}
+
+      - name: Check the work again and publish the review
+        id: publish
+        if: ${{ !cancelled() }}
+        uses: EduardBargues/software-factory-example-home-repo/.github/actions/review-report@v0
+        with:
+          review: ${{ needs.prepare.outputs.review }}
+          report-file: ${{ steps.work.outputs.report }}
+          agent-outcome: ${{ needs.review.outputs.agent-outcome }}
+          work: ${{ needs.review.outputs.work }}
+          head: ${{ steps.work.outputs.head }}
           github-token: ${{ secrets.FACTORY_PAT }}
 
       - name: Keep the run
@@ -137,3 +231,4 @@ jobs:
           detail: ${{ steps.publish.outputs.detail || 'no review published' }}
           posted: ${{ steps.publish.outputs.posted == 'true' }}
           job-status: ${{ job.status }}
+          hand-off: receive

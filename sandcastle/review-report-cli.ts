@@ -2,9 +2,10 @@ import { homedir } from "node:os";
 import { checkReviewWork, prepareReview, publishReview } from "./interface.ts";
 import type { CheckedReviewWork, PreparedReview } from "./interface.ts";
 
-const USAGE = "usage: review-report-cli.ts prepare <repo> <pr> | check | publish";
+const USAGE = "usage: review-report-cli.ts prepare <repo> <pr> | check <head> | publish";
 
 const [command, repo, pr] = process.argv.slice(2);
+const head = repo;
 const env = (name: string): string => process.env[name] ?? "";
 const prepared = (): PreparedReview => JSON.parse(env("REVIEW"));
 const checked = (): CheckedReviewWork | null => JSON.parse(env("WORK") || "null");
@@ -26,8 +27,8 @@ if (command === "prepare" && repo && pr) {
     review: JSON.stringify(preparation.review),
     "json-schema": preparation.jsonSchema,
   });
-} else if (command === "check") {
-  const work = await checkReviewWork(prepared(), { checkout: process.cwd() });
+} else if (command === "check" && head) {
+  const work = await checkReviewWork(prepared(), { checkout: process.cwd(), head });
   writeOutputs({ work: JSON.stringify(work) });
 } else if (command === "publish") {
   const end = await publishReview(
