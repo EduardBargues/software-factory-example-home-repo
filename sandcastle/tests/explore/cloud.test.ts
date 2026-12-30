@@ -59,7 +59,7 @@ test("the schema step outputs the schema that reports are checked against", asyn
   assert.equal(requests, 0);
 });
 
-test("the stage step stages the other tickets but the parents, and leaves the ticket to the workflow", async (t) => {
+test("the stage step stages the other tickets except the parents, and leaves the ticket to the workflow", async (t) => {
   const { end, stagedFilesFolder, printed } = await run(
     t,
     { kind: "stage", ...ABOUT_TICKET },
