@@ -56,35 +56,50 @@ def _paths(repo: Path, base: str, env: Mapping[str, str], *, moved: str) -> dict
 
 
 def _edited(repo: Path, base: str, env: Mapping[str, str]) -> Lines:
+    moved = _moved(repo, base, env)
     diff = git(
-        *(
-            "-c",
-            "core.quotePath=false",
-            "-c",
-            "color.diff.new=green",
-            "-c",
-            "color.diff.newMoved=blue",
-        ),
-        *("diff", "--unified=0", "--find-renames", "--relative", "--no-ext-diff"),
-        *("--color=always", "--color-moved=blocks", "--color-moved-ws=ignore-all-space"),
-        *("--ws-error-highlight=none", "--src-prefix=a/", "--dst-prefix=b/"),
+        *("-c", "core.quotePath=false", "diff", "--unified=0", "--find-renames", "--relative"),
+        *("--no-ext-diff", "--no-color", "--src-prefix=a/", "--dst-prefix=b/"),
         *(base, "--", *CODE),
         cwd=repo,
         env=env,
     )
     changed: Lines = {}
     lines: list[int] = []
+    unedited: set[int] = set()
+    for text in diff.stdout.split("\n"):
+        if file := FILE.match(text):
+            lines = changed.setdefault(file[1], [])
+            unedited = moved.get(file[1], set())
+        elif hunk := HUNK.match(text):
+            start = int(hunk[1])
+            lines.extend(n for n in range(start, start + int(hunk[2] or 1)) if n not in unedited)
+    return changed
+
+
+def _moved(repo: Path, base: str, env: Mapping[str, str]) -> dict[str, set[int]]:
+    diff = git(
+        *("-c", "core.quotePath=false", "-c", "color.diff.newMoved=blue"),
+        *("diff", "--unified=0", "--no-renames", "--relative", "--no-ext-diff"),
+        *("--color=always", "--color-moved=blocks", "--color-moved-ws=ignore-all-space"),
+        *("--ws-error-highlight=none", "--src-prefix=a/", "--dst-prefix=b/"),
+        *(base, "--", *CODE),
+        cwd=repo,
+        env=env,
+    )
+    moved: dict[str, set[int]] = {}
+    lines: set[int] = set()
     line = end = 0
     for colored in diff.stdout.split("\n"):
         text = COLOR.sub("", colored)
         if line < end:
             if text.startswith("+"):
-                if not colored.startswith(MOVED):
-                    lines.append(line)
+                if colored.startswith(MOVED):
+                    lines.add(line)
                 line += 1
         elif file := FILE.match(text):
-            lines = changed.setdefault(file[1], [])
+            lines = moved.setdefault(file[1], set())
         elif hunk := HUNK.match(text):
             line = int(hunk[1])
             end = line + int(hunk[2] or 1)
-    return changed
+    return moved

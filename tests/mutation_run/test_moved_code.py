@@ -87,3 +87,19 @@ def test_an_engine_function_moved_unedited_into_a_new_file_leaves_nothing_to_gra
     scenario.commit()
 
     assert mutation_run(Path.cwd(), "changes") == NOTHING
+
+
+def test_a_copy_of_a_file_that_moved_is_not_graded_where_unedited(scenario: Scenario) -> None:
+    given.a_shop_on_a_branch(scenario, price=f"{TOTAL}\n\n{FEE}", test="total(100)")
+    PRICE.rename(STOCK)
+    scenario.write(
+        {
+            "src/shop/copied.py": f"{FEE}\n\n{TOTAL.replace('+ 5', '+ 21')}",
+            "tests/test_price.py": (
+                "from shop.stock import *\n\n\ndef test_price() -> None:\n    total(100)\n"
+            ),
+        }
+    )
+    scenario.commit()
+
+    assert survivors(mutation_run(Path.cwd(), "changes")) == {(Path("src/shop/copied.py"), 7, True)}
