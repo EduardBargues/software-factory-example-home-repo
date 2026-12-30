@@ -38,7 +38,7 @@ ticket published (drafted)
 | explore | `agent-explore.yml` (a thin caller of the hub's `agent-explore.yml`) | `explore` | `issues: labeled` | adds `agent:implement` on `easy-call`, unless the change touches a protected path |
 | implement | `agent-implement.yml` (a thin caller of the hub's `agent-implement.yml`) | `implement` | `issues: labeled` | opens a draft PR (`Closes #N`), adds `agent:review` |
 | review | `agent-review.yml` (a thin caller of the hub's `agent-review.yml`) | `review` | `pull_request: labeled` | marks the PR ready, or labels it `review:changes-required` and keeps it draft |
-| grade | `grade-tests.yml` (a thin caller of the hub's `grade-tests.yml`) | — (plain code) | every push to a PR, and every edit of its body | its required check `tests / gaps` fails while a **test gap** is unanswered |
+| grade | `grade-tests.yml` (a thin caller of the hub's `grade-tests.yml`) | — (plain code) | every push to a PR, and every edit of its body | its required check `tests / gaps` fails while a **test gap** is unanswered, or when the PR is over the grading budget |
 | merge | — | — | human | — |
 | retro | `agent-retro.yml` (a thin caller of the hub's `agent-retro.yml`) | `retro` | `pull_request: closed` on an `agent/implement/` branch, merged or not | files the retro ticket, with a sub-issue for each proposal worth building |
 | score | the `score` job in the hub's `agent-retro.yml` | — (plain code) | the PR merged | measures the merged code's coverage and **mutation scores** in a job that can only read the repo, for the `record` job |
@@ -104,7 +104,7 @@ Two keyless or scoped token mechanisms, worth knowing when debugging a run. Sett
 - `src/bot/git.py:15`, `src/bot/git.py:20-31` equivalent values
 ```
 
-Use the full path. A line starts with its locations, and a push that moves a gap to another line means updating its location. When the comment says the grading was skipped, the PR can merge, but nothing checked its tests: read the reason, and rerun the `grade` job if the failure was temporary. The review comment shows the grading as it was when the review ended, so "CI hasn't finished grading" there is normal, and a later grading doesn't update it: read the `gaps` comment instead. When `gaps` fails without naming a gap, GitHub couldn't be read: rerun it.
+Use the full path. A line starts with its locations, and a push that moves a gap to another line means updating its location. When the comment says the grading was skipped, the PR can merge, but nothing checked its tests: read the reason, and rerun the `grade` job if the failure was temporary. The review comment shows the grading as it was when the review ended, so "CI hasn't finished grading" there is normal, and a later grading doesn't update it: read the `gaps` comment instead. When the comment says the PR is too big to grade, it is over the grading budget (ADR-0026) and nothing was graded: split it into smaller PRs. When `gaps` fails without naming a gap, GitHub couldn't be read: rerun it.
 
 ## 5. Debugging
 

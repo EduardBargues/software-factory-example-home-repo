@@ -21,6 +21,7 @@ const gradingFile = z.discriminatedUnion("result", [
   }),
   z.object({ result: z.literal("nothing-to-grade"), commit: z.string() }),
   z.object({ result: z.literal("skipped"), commit: z.string(), reason }),
+  z.object({ result: z.literal("too-big"), commit: z.string(), reason }),
 ]);
 
 type GradedCommit = { repo: string; commit: string };
@@ -28,7 +29,8 @@ type GradedCommit = { repo: string; commit: string };
 export type TestGrading =
   | { result: "graded"; score: number }
   | { result: "nothing-to-grade" }
-  | { result: "skipped"; reason: string };
+  | { result: "skipped"; reason: string }
+  | { result: "too-big"; reason: string };
 
 const skipped = (why: string): TestGrading => ({ result: "skipped", reason: why });
 
@@ -52,6 +54,7 @@ function gradingIn(text: string, commit: string): TestGrading {
   if (grading.commit !== commit) return skipped("it graded another commit");
   if (grading.result === "nothing-to-grade") return { result: "nothing-to-grade" };
   if (grading.result === "skipped") return skipped(grading.reason);
+  if (grading.result === "too-big") return { result: "too-big", reason: grading.reason };
   const { caught, gaps } = grading;
   return { result: "graded", score: Math.floor((caught * 100) / (caught + gaps.length)) };
 }

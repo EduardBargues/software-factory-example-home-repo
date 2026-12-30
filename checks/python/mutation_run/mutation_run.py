@@ -35,6 +35,12 @@ class Graded:
 
 
 @dataclass(frozen=True)
+class ChangedCode:
+    python: Lines
+    engine: Lines
+
+
+@dataclass(frozen=True)
 class NothingToGrade:
     reason: str
 
@@ -55,11 +61,11 @@ def mutation_run(
         base = known_merge_base(repo) if base is None else known_commit(base, repo)
         if base is None:
             return Failed("no base commit to compare the changes with", "")
-        changed = changed_lines(repo, base)
+        changed = changed_code(repo, base)
+        python_lines, engine_lines = changed.python, changed.engine
         if scope == "changes":
-            changed = {file: lines for file, lines in changed.items() if lines}
-        python_lines = {file: changed[file] for file in changed if settings.counts(file)}
-        engine_lines = {file: changed[file] for file in engine_lines if file in changed}
+            python_lines = {file: lines for file, lines in python_lines.items() if lines}
+            engine_lines = {file: lines for file, lines in engine_lines.items() if lines}
         if not python_lines and not engine_lines:
             return NothingToGrade("no changed code that coverage counts")
     mutants: list[Mutant] = []
@@ -72,6 +78,15 @@ def mutation_run(
         return NothingToGrade("nothing in this code can be broken")
     files = _file_scores(repo, base, mutants) if scope == "files" and base else ()
     return _graded(mutants, scope, files)
+
+
+def changed_code(repo: Path, base: str) -> ChangedCode:
+    settings = repo_settings(repo)
+    changed = changed_lines(repo, base)
+    return ChangedCode(
+        python={file: changed[file] for file in changed if settings.counts(file)},
+        engine={file: changed[file] for file in engine_code(repo) if file in changed},
+    )
 
 
 def _file_scores(repo: Path, base: str, mutants: list[Mutant]) -> tuple[FileScore, ...]:

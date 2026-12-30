@@ -18,6 +18,7 @@ export type TestGapsDependencies = { github: typeof fetch };
 export type TestGapsCheck =
   | { result: "passed"; because: "no-gaps" | "all-answered" | "nothing-to-grade" | "skipped" }
   | { result: "blocked"; unanswered: GapLocation[] }
+  | { result: "too-big"; reason: string }
   | { result: "refused"; reason: "pr-not-found" }
   | { result: "failed"; error: string };
 
@@ -33,6 +34,7 @@ export const checkTestGaps: CheckTestGaps = async (pr, { github }) => {
     const grading = gradingOf(pr.commit, pr.grading);
     if (grading.result !== "graded") {
       await showOn(pr, ungradedComment(grading), github);
+      if (grading.result === "too-big") return { result: "too-big", reason: grading.reason };
       return { result: "passed", because: grading.result };
     }
     const gaps = judged(grading.gaps, reasonsIn(pull.body));
