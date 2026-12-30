@@ -19,6 +19,7 @@ const grading = z.discriminatedUnion("result", [
   }),
   z.object({ result: z.literal("nothing-to-grade"), commit: z.string(), reason }),
   z.object({ result: z.literal("skipped"), commit: z.string(), reason }),
+  z.object({ result: z.literal("too-big"), commit: z.string(), reason }),
 ]);
 
 export type Gap = z.infer<typeof gap>;

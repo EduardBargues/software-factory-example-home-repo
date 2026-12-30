@@ -1,5 +1,5 @@
 name: grade-tests
-description: Grade the tests of the lines a PR changed and write the grading as JSON. Runs the repo's own code, so call it from a job that can only read. A grading that fails or takes too long is written as skipped, with its reason. Needs the full history, uv and Node.
+description: Grade the tests of the lines a PR changed and write the grading as JSON. A PR over the grading budget is refused without grading. Runs the repo's own code, so call it from a job that can only read. A grading that fails or takes too long is written as skipped, with its reason. Needs the full history, uv and Node.
 
 inputs:
   base:
@@ -51,6 +51,17 @@ runs:
           unzip -q "$folder/grading.zip" test-grading.json -d "$folder" &&
           jq -e '.result != "skipped"' "$folder/test-grading.json" > /dev/null ||
           rm -f "$folder/test-grading.json"
+
+    - name: Refuse a PR over the grading budget
+      shell: bash
+      env:
+        HUB_DIR: ${{ github.action_path }}/../../..
+        COMMIT: ${{ steps.earlier.outputs.commit }}
+        BASE: ${{ steps.earlier.outputs.base }}
+        GRADING: ${{ steps.earlier.outputs.file }}
+      run: |
+        set -euo pipefail
+        "$HUB_DIR/.github/actions/grade-tests/budget.sh"
 
     - name: Grade the tests
       id: grade

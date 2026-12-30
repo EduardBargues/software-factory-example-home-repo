@@ -13,8 +13,14 @@ const HOW_TO_ANSWER =
 const signed = (commit: string, ...blocks: string[]): string =>
   `${MARKER}\n${[...blocks, `<sub>Commit ${commit.slice(0, 7)}</sub>`].join("\n\n")}`;
 
+const UNGRADED = {
+  skipped: "Grading skipped",
+  "nothing-to-grade": "Nothing to grade",
+  "too-big": "Too big to grade",
+} as const;
+
 export const ungradedComment = ({ commit, result, reason }: Exclude<Grading, Graded>): string =>
-  signed(commit, `**${result === "skipped" ? "Grading skipped" : "Nothing to grade"}:** ${reason}`);
+  signed(commit, `**${UNGRADED[result]}:** ${reason}`);
 
 export function gradedComment(grading: Graded, gaps: JudgedGap[]): string {
   const whole = commentWith(grading, gaps, diffOf);
