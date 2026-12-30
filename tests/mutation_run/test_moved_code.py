@@ -14,6 +14,10 @@ from tests.mutation_run.dsl import (
 from tests.workdir import Scenario
 
 FEE = "def fee(price: int, rate: int) -> int:\n    kept = price * rate\n    return kept // 100\n"
+ENGINE_FEE = (
+    "export function fee(price: number, rate: number): number {\n"
+    "  const kept = price * rate;\n  return kept / 100;\n}\n"
+)
 NOTHING = NothingToGrade("no changed code that coverage counts")
 
 
@@ -110,3 +114,25 @@ def test_new_code_is_graded_whatever_colors_git_is_set_to_use(scenario: Scenario
     scenario.git("config", "color.diff.new", "blue")
 
     assert survivors(mutation_run(Path.cwd(), "changes")) == {(STOCK, 3, True)}
+
+
+def an_engine_whose_fee_moves(scenario: Scenario, fee: str) -> None:
+    given.an_engine_on_a_branch(scenario, price=f"{ENGINE_TOTAL}\n{ENGINE_FEE}", test="total(100)")
+    ENGINE_PRICE.write_text(ENGINE_TOTAL, encoding="utf-8")
+    ENGINE_STOCK.write_text(fee, encoding="utf-8")
+    scenario.commit()
+
+
+def test_only_the_edited_line_of_a_moved_engine_function_is_graded(scenario: Scenario) -> None:
+    an_engine_whose_fee_moves(scenario, ENGINE_FEE.replace("/ 100", "/ 1000"))
+
+    assert survivors(mutation_run(Path.cwd(), "changes")) == {(ENGINE_STOCK, 3, True)}
+
+
+def test_new_engine_code_beside_moved_code_is_graded(scenario: Scenario) -> None:
+    tax = "export function tax(price: number): number {\n  return price + 21;\n}\n"
+    an_engine_whose_fee_moves(scenario, f"{ENGINE_FEE}\n{tax}")
+
+    found = survivors(mutation_run(Path.cwd(), "changes"))
+
+    assert found == {(ENGINE_STOCK, 6, True), (ENGINE_STOCK, 7, True)}
