@@ -48,8 +48,17 @@ const shape = z
       .describe("Whether the change is reversible (two-way) or hard to reverse (one-way)."),
     size: z
       .strictObject({
-        prs: z.int().min(1).max(5).describe("How many PRs the smallest sensible split needs."),
-        note: text(300, "The behaviour as ONE user-facing verb; the split if prs > 1."),
+        prs: z
+          .int()
+          .min(1)
+          .max(5)
+          .describe(
+            "How many PRs within the grading budget the ticket needs: one per deep module it lands in, plus one that removes the old code.",
+          ),
+        note: text(
+          300,
+          "The behaviour as ONE user-facing verb; the planned PRs in order if prs > 1.",
+        ),
       })
       .describe("How big the change is."),
     readiness: z
@@ -65,7 +74,7 @@ const shape = z
       .array(text(300, "One thing a human must settle before implement."))
       .max(5)
       .describe(
-        "What a human must settle before implement; the proposed split when the change is too big. Non-empty rules out easy-call.",
+        "What a human must settle before implement; the proposed tickets when it holds several behaviours. Non-empty rules out easy-call.",
       ),
     duplicates: z
       .array(
