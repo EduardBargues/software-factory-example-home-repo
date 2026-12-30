@@ -197,12 +197,13 @@ jobs:
           bugs="$(lines bugs)"
           before="$(score before)"
           after="$(score after)"
+          code="\`$FILE\`"
           body="$RUNNER_TEMP/body.md"
           {
-            printf '## Summary\n\nScenarios that catch the real gaps among the surviving mutants of `%s`. Only tests change.\n\n%s\n\n' "$FILE" "$closed"
-            printf '## Evidence\n\nMutation score of `%s`:\n\n- before: %s\n- after: %s\n\n' "$FILE" "$before" "$after"
+            printf '## Summary\n\nScenarios that catch the real gaps among the surviving mutants of %s. Only tests change.\n\n%s\n\n' "$code" "$closed"
+            printf '## Evidence\n\nMutation score of %s:\n\n- before: %s\n- after: %s\n\n' "$code" "$before" "$after"
             printf 'Left as noise:\n\n%s\n\nBugs filed, the code left as it is:\n\n%s\n\n' "$noise" "$bugs"
-            printf '## Merge Danger\n\nTwo-way door. Blast radius: the tests of `%s`.\n\n' "$FILE"
+            printf '## Merge Danger\n\nTwo-way door. Blast radius: the tests of %s.\n\n' "$code"
             printf '🤖 Generated with [Claude Code](https://claude.com/claude-code)\n'
           } > "$body"
           git push --force "https://x-access-token:${FACTORY_PAT}@github.com/${REPO}.git" "HEAD:refs/heads/${BRANCH}"
