@@ -95,6 +95,14 @@ def test_an_engine_file_has_its_old_gaps_and_its_earlier_score(scenario: Scenari
     assert result.files == (FileScore(ENGINE_PRICE, now=Score(2, 4), before=Score(0, 4)),)
 
 
+def test_a_base_with_the_rising_baseline_still_gives_an_earlier_score(scenario: Scenario) -> None:
+    given.an_engine_whose_base_has_the_rising_baseline(scenario)
+
+    (engine,) = graded(scenario).files
+
+    assert isinstance(engine.before, Score)
+
+
 def test_an_old_engine_mutant_beside_a_changed_line_is_run(scenario: Scenario) -> None:
     given.a_changed_engine_line_beside_an_unchanged_one_that_leaves_a_trace_when_broken(scenario)
 

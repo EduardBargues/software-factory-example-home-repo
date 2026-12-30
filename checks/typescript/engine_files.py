@@ -7,6 +7,7 @@ from checks.common.git_base import git
 ENGINE = Path("sandcastle")
 INTERFACE_FILE = "interface.ts"
 COVERAGE_FLOOR = ENGINE / "coverage-floor.json"
+RISING_BASELINE = ENGINE / "coverage-baseline.json"
 DSL_FILE = re.compile(r"(^|[/-])dsl\.ts$")
 FAKE_FILE = re.compile(r"^tests/fakes/")
 TEST_CODE = re.compile(rf"(^|/)tests/|\.test\.ts$|{DSL_FILE.pattern}")
