@@ -1,6 +1,6 @@
 # A ticket ships in PRs that fit the grading budget
 
-A PR's **grading** should take at most 10 minutes, so every PR stays small, and a ticket that can't fit in one ships as several. Size is counted in **changed lines**. The budget is 120 engine lines or 40 Python lines, measured on 27 graded runs on 2026-12-30, and a PR with both counts `engine/120 + Python/40`. CI checks the size before it grades, and refuses a PR over 1.3 times the budget, about 15 minutes.
+A PR's **grading** should take at most 10 minutes, so every PR stays small, and a ticket that can't fit in one ships as several. Size is counted in **changed lines**. The budget is 120 engine lines or 40 Python lines, measured on 27 graded runs on 2026-12-30, and a PR with both counts `engine/120 + Python/40`. CI checks the size before it grades, and refuses a PR over 1.8 times the budget: 216 engine or 72 Python lines, which on the same measurements is about 15 minutes, the longest the owner accepts for one CI run. A PR with both pays both setups, so a mixed PR at the limit can run a little longer; that is accepted, since one PR usually lands in one module and so one language.
 
 This narrows ADR-0025's "One ticket, one PR". That rule came from dropping PR stacks for one-way doors, and never weighed size. It came up when PR #530 "Engine code lives in the use case that needs it (#314)" timed out at 60 minutes (#550 "Spec: a PR is graded within 10 minutes"). The size check, the planning and the once-per-ticket runs are not built yet: they arrive through #550's tickets.
 
