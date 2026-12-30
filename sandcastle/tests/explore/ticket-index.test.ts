@@ -152,3 +152,26 @@ test("when the parents can't be read, every other ticket is listed", async (t) =
   assert.deepEqual(staged?.others.match(/(?<=^## #)\d+/gm), ["7", "5", "3", "2"]);
   assert.equal(run.result, "explored");
 });
+
+test("when the goal can't be read, the milestone is listed too", async (t) => {
+  const { staged } = await explore(t, {
+    change: ({ github, ticket }) => {
+      ticket.parent = "acme/shop#5";
+      github.issues.push(...underGoal());
+      github.parentAnswers.set(5, () =>
+        Response.json({ message: "Resource not accessible" }, { status: 403 }),
+      );
+    },
+  });
+  assert.deepEqual(staged?.others.match(/(?<=^## #)\d+/gm), ["7", "5", "3", "2"]);
+});
+
+test("a parent in another repo leaves this repo's ticket of the same number listed", async (t) => {
+  const { staged } = await explore(t, {
+    change: ({ github, ticket }) => {
+      ticket.parent = "acme/plan#5";
+      github.issues.push(...underGoal(), newIssue({ repo: "acme/plan", number: 5, title: "Goal" }));
+    },
+  });
+  assert.deepEqual(staged?.others.match(/(?<=^## #)\d+/gm), ["7", "5", "3", "2"]);
+});
