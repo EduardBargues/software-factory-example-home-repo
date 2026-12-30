@@ -52,6 +52,34 @@ def test_when_script_metadata_lines_appear_outside_the_block(scenario: Scenario)
     then.the_baseline_counted(scenario, counts={"a.py": 3})
 
 
+def test_when_a_comment_follows_a_script_metadata_block_without_a_shebang(
+    scenario: Scenario,
+) -> None:
+    given.a_repo_with(
+        scenario,
+        files={"a.py": '# /// script\n# dependencies = ["x"]\n# ///\n# counted\nvalue = 1\n'},
+    )
+    when.the_ban_is_adopted(scenario)
+    then.the_baseline_counted(scenario, counts={"a.py": 1})
+
+
+@pytest.mark.parametrize(
+    ("source", "count"),
+    [
+        ("# /// scripts\n# x\n# ///\n", 3),
+        ("# /// script\nvalue = 1\n# ///\n", 2),
+        ("# /// script\n# x\n", 2),
+    ],
+    ids=["another-block-type", "code-inside", "never-closed"],
+)
+def test_when_the_opening_lines_are_not_a_script_metadata_block(
+    scenario: Scenario, source: str, count: int
+) -> None:
+    given.a_repo_with(scenario, files={"a.py": source})
+    when.the_ban_is_adopted(scenario)
+    then.the_baseline_counted(scenario, counts={"a.py": count})
+
+
 @pytest.mark.parametrize(
     "directive",
     [
