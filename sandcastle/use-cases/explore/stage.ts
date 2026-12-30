@@ -64,7 +64,7 @@ export async function stageOtherTickets(
   const closedSince = recentSince(now());
   const tickets = await reading("the other tickets", issuesOf(repo, { closedSince }, github));
   const parents = await parentsOf({ repo, number }, github);
-  const left = new Set([number, ...parents.filter((p) => p.repo === repo).map((p) => p.number)]);
-  const others = tickets.filter((ticket) => !left.has(ticket.number));
+  const leftOut = new Set([number, ...parents.filter((p) => p.repo === repo).map((p) => p.number)]);
+  const others = tickets.filter((ticket) => !leftOut.has(ticket.number));
   stageFile(stagedFilesFolder, "tickets.md", renderTicketIndex(others, closedSince));
 }
