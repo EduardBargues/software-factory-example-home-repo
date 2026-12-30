@@ -36,6 +36,7 @@ the same problem the home-repo pattern already solves for *skills and docs*.
   lands once and every child inherits it at the pinned tag. New repos become thin callers.
 - The home repo stays **CI-free in practice**: it only *hosts* `workflow_call`
   definitions; nothing runs on the home repo's own events (home ADR-0001 holds).
+  _(Amended by ADR-0001's 2026-12-30 note: the hub's CI and review run do run on its own events.)_
 
 ## Consequences
 
