@@ -108,3 +108,12 @@ def test_when_a_replaced_commit_hides_a_protected_path_the_check_fails(
     hide_the_last_commit(factory_repo)
     when.the_check_runs(factory_repo)
     then.it_failed_naming(factory_repo, "CODING_STANDARDS.md")
+
+
+def test_when_the_agent_commits_a_home_repo_only_path_in_the_home_repo_it_is_refused(
+    tmp_path: Path,
+) -> None:
+    repo = given.the_home_repo(tmp_path, FILES)
+    given.a_factory_run_has_the_brakes(repo)
+    when.a_commit_is_made(repo, {".claude/skills/review/SKILL.md": "# weaker review\n"})
+    then.the_commit_was_refused_naming(repo, ".claude/skills/review/SKILL.md")

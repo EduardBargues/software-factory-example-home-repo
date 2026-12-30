@@ -7,6 +7,7 @@ from pathlib import Path
 HUB = Path(__file__).resolve().parents[2]
 SCRIPT = HUB / ".github" / "actions" / "protected-paths" / "check.sh"
 INSTALL_ACTION = HUB / ".github" / "actions" / "install-protected-paths-hook"
+HOME_REPO_MARK = ".github/actions/protected-paths/check.sh"
 BRAKES = "#!/usr/bin/env bash\nexec touch brakes-ran\n"
 
 
@@ -59,6 +60,9 @@ class _Given:
         repo.commit({"README.md": "hi\n", **files})
         repo.base = repo.git("rev-parse", "HEAD")
         return repo
+
+    def the_home_repo(self, tmp_path: Path, files: Mapping[str, str | None]) -> Repo:
+        return self.a_repo(tmp_path, {HOME_REPO_MARK: "#!/usr/bin/env bash\n", **files})
 
     def a_person_has_the_brakes(self, repo: Repo) -> None:
         hook = repo.root / ".git" / "hooks" / "pre-commit"

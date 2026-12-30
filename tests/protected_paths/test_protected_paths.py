@@ -38,6 +38,14 @@ PROTECTED = {
     "src/pkg/pyproject.toml": "[tool.ruff]\n",
 }
 
+HOME_REPO_ONLY = {
+    "sandcastle/run.ts": "x\n",
+    "checks/common/check.py": "x = 1\n",
+    "scripts/hook.sh": "x\n",
+    "prompts/python/review.prompt.md": "x\n",
+    ".claude/skills/review/SKILL.md": "x\n",
+}
+
 
 @pytest.mark.parametrize("path", list(PROTECTED))
 def test_when_the_agent_adds_a_protected_path_it_fails_naming_it(tmp_path: Path, path: str) -> None:
@@ -130,3 +138,37 @@ def test_when_run_from_a_subdirectory_it_still_checks_the_repo_root(tmp_path: Pa
     given.the_agent_will_commit(repo, {".github/workflows/ci.yml": "x\n"})
     when.the_check_runs(repo, cwd="src")
     then.it_failed_naming(repo, ".github/workflows/ci.yml")
+
+
+@pytest.mark.parametrize("path", list(HOME_REPO_ONLY))
+def test_when_the_agent_edits_a_home_repo_only_path_in_the_home_repo_it_fails(
+    tmp_path: Path, path: str
+) -> None:
+    repo = given.the_home_repo(tmp_path, HOME_REPO_ONLY)
+    given.the_agent_will_commit(repo, {path: "changed\n"})
+    when.the_check_runs(repo)
+    then.it_failed_naming(repo, path)
+
+
+def test_when_the_agent_touches_other_code_in_the_home_repo_it_passes(tmp_path: Path) -> None:
+    repo = given.the_home_repo(tmp_path, HOME_REPO_ONLY)
+    given.the_agent_will_commit(
+        repo,
+        {
+            "docs/factory/RUNBOOK.md": "x\n",
+            "tests/test_x.py": "x = 1\n",
+            "src/scripts/x.sh": "x\n",
+            ".claude/settings.json": "{}\n",
+        },
+    )
+    when.the_check_runs(repo)
+    then.it_passed(repo)
+
+
+def test_when_the_agent_edits_a_home_repo_only_path_in_a_child_repo_it_passes(
+    tmp_path: Path,
+) -> None:
+    repo = given.a_repo(tmp_path, HOME_REPO_ONLY)
+    given.the_agent_will_commit(repo, dict.fromkeys(HOME_REPO_ONLY, "changed\n"))
+    when.the_check_runs(repo)
+    then.it_passed(repo)

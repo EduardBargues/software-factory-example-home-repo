@@ -7,6 +7,7 @@ export GIT_NO_REPLACE_OBJECTS=1 GIT_GRAFT_FILE=/dev/null/no-grafts
 base="${1:?usage: check.sh <base> [head] | check.sh --staged}"
 if [ "$base" = --staged ]; then
   changes=(git diff --cached --name-only --no-renames)
+  start=HEAD
   explain() {
     echo "commit refused: it touches the factory's protected paths, which only a human may change:"
     printf '%s\n' "$1" | sed 's/^/  - /'
@@ -15,6 +16,7 @@ if [ "$base" = --staged ]; then
   }
 else
   changes=(git log -m --format= --name-only --no-renames "$base..${2:-HEAD}")
+  start="$base"
   explain() {
     echo "the agent's commits touch the factory's protected paths: $(printf '%s' "$1" | tr '\n' ' ')"
   }
@@ -29,11 +31,16 @@ at_root=(
 )
 at_any_depth=(.gitattributes .ruff.toml ruff.toml .shellcheckrc shellcheckrc)
 below_root=(pyproject.toml)
+home_repo_only=(sandcastle checks scripts prompts .claude/skills)
+if ! git cat-file -e "$start:.github/actions/protected-paths/check.sh" 2>/dev/null; then
+  home_repo_only=()
+fi
 
 touched="$("${changes[@]}" -- \
   "${at_root[@]}" \
   "${at_any_depth[@]/#/:(glob)**/}" \
-  "${below_root[@]/#/:(glob)*/**/}" | sort -u | sed '/^$/d')"
+  "${below_root[@]/#/:(glob)*/**/}" \
+  ${home_repo_only[@]+"${home_repo_only[@]}"} | sort -u | sed '/^$/d')"
 if [ -n "$touched" ]; then
   printf '%s\n' "$touched"
   explain "$touched" >&2
