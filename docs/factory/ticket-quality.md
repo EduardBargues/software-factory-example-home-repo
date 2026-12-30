@@ -43,15 +43,19 @@ repeat the why, and its labels are optional.
 
 The parent is settled when the ticket is filed. Explore doesn't judge it.
 
-## Size — one behaviour, one module, one PR
+## Size — one behaviour, PRs that fit the grading budget
 
 - **behaviour** — one thing the system does, stateable as a **single user-facing verb**. If you can
   only describe it as a chain ("poll *and* resolve *and* open *and* register"), each link is a
   candidate behaviour.
 - **module** — one place the change lives. Touching several layers (adapter + domain + entry point)
   for *separate* reasons is a split signal.
-- **PR** — implementable and reviewable in a single pass; a handful of files, not a sprawl. One
-  ticket is one PR. When it holds a one-way door, the ticket also records the design a human approved
+- **PR** — each PR fits the **grading budget** (120 engine or 40 Python changed lines,
+  [ADR-0026](../adr/0026-a-ticket-ships-in-prs-that-fit-the-grading-budget.md)); a ticket may need
+  several. Explore estimates one PR per deep module the change lands in, plus one that removes the
+  old code, and a module over the budget counts as several. Several PRs are not a reason to split the
+  ticket: only the behaviour signals below are. When it holds a one-way door, the ticket also records
+  the design a human approved
   ([ADR-0025](../adr/0025-one-way-doors-are-approved-before-they-are-built.md)).
 
 ### Too-big signals
@@ -65,7 +69,7 @@ Split when any of these fire:
   *and* uses it. That is two tickets: build the mechanism, then the behaviour that rides it.
 - **It mixes in the robustness/scale layer** (see Simplest first, below).
 
-**Split-first, not size-last.** Don't ask "can I call this one PR?" — propose the smallest sensible
+**Split-first, not size-last.** Don't ask "can I call this one behaviour?" — propose the smallest sensible
 split *first*, then keep it one ticket only if every piece would be too trivial to stand alone.
 Default to splitting; justify *not* splitting.
 
