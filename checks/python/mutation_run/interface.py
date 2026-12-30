@@ -3,6 +3,7 @@ from checks.python.mutation_run.changed_lines import changed_lines
 from checks.python.mutation_run.command import main
 from checks.python.mutation_run.file_scores import FileScore, NoEarlierScore, Score
 from checks.python.mutation_run.mutation_run import (
+    ChangedCode,
     Failed,
     Graded,
     NothingToGrade,
@@ -12,6 +13,7 @@ from checks.python.mutation_run.mutation_run import (
 )
 
 __all__ = [
+    "ChangedCode",
     "Failed",
     "FileScore",
     "Graded",

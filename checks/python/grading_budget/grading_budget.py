@@ -38,8 +38,8 @@ class PrSize:
 
 
 def pr_size(repo: Path, base: str) -> PrSize:
-    python_lines, engine_lines = changed_code(repo, base)
+    changed = changed_code(repo, base)
     return PrSize(
-        engine=sum(len(lines) for lines in engine_lines.values()),
-        python=sum(len(lines) for lines in python_lines.values()),
+        engine=sum(len(lines) for lines in changed.engine.values()),
+        python=sum(len(lines) for lines in changed.python.values()),
     )
