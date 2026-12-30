@@ -100,14 +100,11 @@ export async function linesChangedSince(
 
 const GITHUB_REPO = /^[^/]*(?:\/\/[^/]*)?github[^/]*[:/]([^/]+\/[^/]+?)(?:\.git)?\/?$/i;
 
-const originUrl = (checkoutFolder: string): Promise<string> =>
-  git(checkoutFolder, ["remote", "get-url", "origin"]).then(
-    (url) => url.trim(),
-    () => "",
-  );
-
 export const originUrlOf = (checkoutFolder: string): Promise<string> =>
   git(checkoutFolder, ["remote", "get-url", "origin"]).then((url) => url.trim());
+
+const originUrl = (checkoutFolder: string): Promise<string> =>
+  originUrlOf(checkoutFolder).catch(() => "");
 
 export async function tagOn(
   checkoutFolder: string,
