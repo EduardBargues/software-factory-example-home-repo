@@ -7,6 +7,7 @@ from checks.python.mutation_run.mutation_run import (
     Graded,
     NothingToGrade,
     Survivor,
+    code_to_grade,
     mutation_run,
 )
 
@@ -21,6 +22,7 @@ __all__ = [
     "Score",
     "Survivor",
     "changed_lines",
+    "code_to_grade",
     "main",
     "mutation_run",
 ]

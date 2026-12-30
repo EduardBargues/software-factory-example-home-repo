@@ -32,6 +32,13 @@ def main(argv: list[str] | None = None) -> int:
         const="all",
         help="grade the whole repo, not only the lines you changed",
     )
+    scope.add_argument(
+        "--file",
+        dest="scope",
+        type=Path,
+        metavar="PATH",
+        help="grade the whole of one file, whatever the branch changed",
+    )
     result = mutation_run(Path.cwd(), parser.parse_args(argv).scope)
     print(_report(result))
     return 1 if isinstance(result, Failed) else 0
