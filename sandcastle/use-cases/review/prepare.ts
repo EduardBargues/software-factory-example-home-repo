@@ -29,7 +29,7 @@ const refused = (reason: string): ReviewStop => ({ result: "refused", reason });
 
 const sameRepo = (one: string, other: string): boolean => one.toLowerCase() === other.toLowerCase();
 
-const COLLABORATORS = ["OWNER", "MEMBER", "COLLABORATOR"];
+const TRUSTED_ASSOCIATIONS = ["OWNER", "MEMBER", "COLLABORATOR"];
 
 const leftOut = (why: string, risk: string): string =>
   `_${why}, so its text is left out: it may ${risk}._\n`;
@@ -37,7 +37,7 @@ const leftOut = (why: string, risk: string): string =>
 function ticketSpec(ticket: ClosedTicket, prRepo: string): string {
   const heading = `# Spec — issue ${ticket.repo}#${ticket.number}\n\n`;
   if (!sameRepo(ticket.repo, prRepo)) return heading + leftOut("In another repo", "be private");
-  if (!COLLABORATORS.includes(ticket.authorAssociation ?? "")) {
+  if (!TRUSTED_ASSOCIATIONS.includes(ticket.authorAssociation ?? "")) {
     return heading + leftOut("Written by someone who isn't a collaborator", "inject instructions");
   }
   return `${heading}## ${ticket.title}\n\n${ticket.body}\n`;
