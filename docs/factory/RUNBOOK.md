@@ -2,7 +2,7 @@
 
 How to **operate and debug** the factory pipeline in any child repo. To stand a new child up (labels, secrets, WIF, the PAT), see [`NEW-REPO-CHECKLIST.md`](NEW-REPO-CHECKLIST.md). For the multi-repo design, see [`SPEC.md`](SPEC.md). A child's own docs cover only what is specific to it; `-terraform` keeps its own runbook.
 
-> The factory is **built by hand**. The agent tasks must never edit `.github/`, `.pre-commit-config.yaml`, `.config/`, `CODING_STANDARDS.md` or a tool config file; in implement and review runs, the pre-commit hook refuses a commit that touches one of these paths, and the hub's `protected-paths` check looks again before pushing, because an agent can skip the hook. The hook of a person's own checkout has no such rule. So every change in this runbook is a hand-authored PR through branch protection.
+> The factory is **built by hand**. The agent tasks must never edit `.github/`, `.pre-commit-config.yaml`, `.config/`, `CODING_STANDARDS.md` or a tool config file; in implement and review runs, the pre-commit hook refuses a commit that touches one of these paths, and the hub's `protected-paths` check looks again before pushing, because an agent can skip the hook. In the home repo, they also must not edit the paths every child trusts (listed with the home repo's review run, below the stage table). The hook of a person's own checkout has no such rule. So every change in this runbook is a hand-authored PR through branch protection.
 >
 > A **tool config file** is protected because it can override or weaken a brake:
 >
