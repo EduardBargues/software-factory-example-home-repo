@@ -1,14 +1,10 @@
 import { mock, test } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { checkRunSummary, recordRun, repoOf, usageFromSession } from "./run-summary.ts";
+import { join } from "node:path";
+import { checkRunSummary, recordRun, usageFromSession } from "./run-summary.ts";
 import type { RunSummary } from "./run-summary.ts";
-
-const HERE = dirname(fileURLToPath(import.meta.url));
 
 const complete = (): RunSummary => ({
   schema_version: 1,
@@ -87,12 +83,6 @@ test("token figures are summed once per model message from the session transcrip
   assert.deepEqual(usageFromSession('{"type":"user"}'), {});
 });
 
-test("the repo comes from the issue or PR URL", () => {
-  assert.equal(repoOf("https://github.com/acme/child-repo/issues/30"), "acme/child-repo");
-  assert.equal(repoOf("https://github.com/acme/child-repo/pull/7"), "acme/child-repo");
-  assert.throws(() => repoOf("acme/child-repo#7"));
-});
-
 test("a recorded run writes a valid summary; one that never ended is a failure", () => {
   const dir = mkdtempSync(join(tmpdir(), "run-summary-"));
   const times = [new Date("2026-12-23T00:00:00Z"), new Date("2026-12-23T00:01:00Z")];
@@ -120,24 +110,6 @@ test("a recorded run writes a valid summary; one that never ended is a failure",
   assert.equal(f.outcome, "failure");
   assert.equal(f.detail, "exited with code 1");
   assert.equal(f.posted, false);
-});
-
-test("a run that dies mid-way still writes a failure summary on exit", () => {
-  const dir = mkdtempSync(join(tmpdir(), "run-summary-"));
-  const script = join(dir, "dies.ts");
-  writeFileSync(
-    script,
-    `import { recordRunOnExit } from ${JSON.stringify(join(HERE, "run-summary.ts"))};
-recordRunOnExit({ task: "review", repo: "acme/child-repo", target: { kind: "pr", number: 7 }, model: "m", posted: false, dir: ${JSON.stringify(dir)} });
-throw new Error("boom");
-`,
-  );
-  assert.throws(() => execFileSync(process.execPath, [script], { stdio: "pipe" }));
-  const files = readdirSync(dir).filter((f) => f.startsWith("run-review-7-"));
-  assert.equal(files.length, 1);
-  const s = JSON.parse(readFileSync(join(dir, files[0] ?? ""), "utf8"));
-  assert.deepEqual(checkRunSummary(s), []);
-  assert.equal(s.outcome, "failure");
 });
 
 test("a run that records why it failed keeps that reason", () => {

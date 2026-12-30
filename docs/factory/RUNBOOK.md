@@ -82,7 +82,7 @@ Two keyless or scoped token mechanisms, worth knowing when debugging a run. Sett
 
 - **Start work**: open an issue, or apply `agent:explore` to an existing one.
 - **Override a stage**: apply `agent:implement` or `agent:review` by hand to run that stage directly, e.g. after a `needs-a-human` verdict you judge safe.
-- **Re-run a stage**: remove, then re-add its label. Re-adding a label that is already there fires no event. A re-run of implement reuses the branch's open PR instead of opening a second one.
+- **Re-run a stage**: remove, then re-add its label. Re-adding a label that is already there fires no event. A cloud re-run of implement can't replace the commits of an earlier run: close its PR and delete the `agent/implement/issue-<n>` branch first.
 - **Rebase a PR now**: add `agent:rebase` to the PR. The scheduled job rebases all open PRs each morning. A PR that conflicts is left as it is, with a comment.
 - **Merge**: review marks the PR ready, and you merge.
 
@@ -122,8 +122,10 @@ Use the full path. A line starts with its locations, and a push that moves a gap
 | `pip` / `pip-audit` / pre-commit install 401 | a token-gated private index in the machine's pip config | `PIP_CONFIG_FILE` points at public PyPI (`.config/pip/pip.conf`) |
 | a stage silently didn't run | `GITHUB_TOKEN` applied the label instead of `FACTORY_PAT` | apply triggering labels with `FACTORY_PAT` |
 | implement fails with "touch the factory's protected paths", or review with "touch protected paths" | the agent's commits changed a protected path (listed at the top of this runbook) without the pre-commit hook refusing them, for example with `--no-verify`; nothing was pushed | make that change by hand in its own PR, then re-run the stage |
-| implement or review fails with "change brake settings in pyproject.toml" | the agent's commits added, changed or removed the settings it names, or lowered the coverage floor; nothing was pushed | if the change is right, make it by hand in its own PR, then re-run the stage |
-| implement fails with "the brake settings check could not run", or review with "the brake-settings check could not run" | the comparison itself failed, usually because `pyproject.toml` on the base commit is not valid TOML or `uv` failed; nothing was pushed | read the error in the run log, fix it, then re-run the stage |
+| implement or review fails with "change brake settings in `pyproject.toml`" | the agent's commits added, changed or removed the settings it names, or lowered the coverage floor; nothing was pushed | if the change is right, make it by hand in its own PR, then re-run the stage |
+| implement or review fails with "the brake-settings check could not run" | the comparison itself failed, usually because `pyproject.toml` on the base commit is not valid TOML or `uv` failed; nothing was pushed | read the error in the run log, fix it, then re-run the stage |
+| implement comments "Its review did not start" | the draft PR is open, but `agent:review` could not be added, usually because `FACTORY_PAT` expired | rotate the token if it expired, then add `agent:review` to the PR by hand |
+| implement fails with "can't push the branch" on a re-run | the branch of the earlier run is still on GitHub, and the cloud never overwrites it | close its PR and delete the branch, then re-run the stage |
 | a stage silently didn't run on a ticket | the ticket carries `sf:local` | the local factory owns it; remove `sf:local` to hand it to the cloud |
 
 ---

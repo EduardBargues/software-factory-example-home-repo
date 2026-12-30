@@ -17,5 +17,5 @@ The local implement and review runners run the agent inside a Seatbelt sandbox w
 ## Consequences
 
 - The runners hardcode the `python` stack and uv; dispatching on the stack is tracked in #100.
-- `run-implement.ts` and `run-review.ts` share this setup through `sandbox-provisioning.ts` (#78).
+- `local.ts implement` and `run-review.ts` share this setup through `sandbox-provisioning.ts` (#78).
 - Every release a run starts on leaves a cache of about 930 MB on disk. A later run deletes it once it has gone 24 hours unused.

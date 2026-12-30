@@ -1,19 +1,30 @@
 #!/usr/bin/env node
 
 import { run } from "@ai-hero/sandcastle";
+import type { SandboxHooks } from "@ai-hero/sandcastle";
 import { seatbelt } from "@ai-hero/sandcastle/sandboxes/seatbelt";
+import type { SeatbeltOptions } from "@ai-hero/sandcastle/sandboxes/seatbelt";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { readExploreRequest, readRetroRequest, runExplore, runRetro } from "./interface.ts";
+import {
+  readExploreRequest,
+  readImplementRequest,
+  readRetroRequest,
+  runExplore,
+  runImplement,
+  runRetro,
+} from "./interface.ts";
 import type {
   ExploreAgentAnswer,
   ExploreAgentRequest,
+  ImplementAgentAnswer,
+  ImplementAgentRequest,
   RetroAgentAnswer,
   RetroAgentRequest,
 } from "./interface.ts";
 import { localAgent } from "./local-agent.ts";
-import { hubSkills } from "./sandbox-provisioning.ts";
+import { SETUP_COMMAND, hubSkills, provisionSandbox } from "./sandbox-provisioning.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(process.env.SANDCASTLE_TARGET_REPO ?? process.cwd());
@@ -23,29 +34,53 @@ const RETRO_STAGE = join(".factory", "retro");
 
 const USAGES = {
   explore: "Usage: explore <issue-number> [--repo owner/name] [--post | --dry-run]",
+  implement: "Usage: implement <issue-number> [--repo owner/name] [--post | --dry-run]",
   retro: "Usage: retro <pr-number> [--repo owner/name] [--post | --dry-run]",
 };
 
 type Task = keyof typeof USAGES;
-type AgentRequest = ExploreAgentRequest | RetroAgentRequest;
-type AgentAnswer = ExploreAgentAnswer & RetroAgentAnswer;
+type AgentRequest = ExploreAgentRequest | ImplementAgentRequest | RetroAgentRequest;
+type AgentAnswer = ExploreAgentAnswer & ImplementAgentAnswer & RetroAgentAnswer;
+type Toolchain = Pick<SeatbeltOptions, "env" | "mounts"> & { hooks?: SandboxHooks };
+
+const COMMITTER = {
+  GIT_AUTHOR_NAME: "software-factory",
+  GIT_AUTHOR_EMAIL: "software-factory@users.noreply.github.com",
+  GIT_COMMITTER_NAME: "software-factory",
+  GIT_COMMITTER_EMAIL: "software-factory@users.noreply.github.com",
+};
+
+const readOnly = (): Toolchain => ({});
+
+function committingThroughTheBrakes(): Toolchain {
+  const { env, mounts, hubCommit } = provisionSandbox(REPO_ROOT, HERE);
+  console.error(`[implement] hub hooks ${hubCommit.slice(0, 12)}`);
+  return {
+    env: { ...COMMITTER, ...env },
+    mounts,
+    hooks: { sandbox: { onSandboxReady: [{ command: SETUP_COMMAND, timeoutMs: 900_000 }] } },
+  };
+}
 
 const agentFor =
-  (task: Task, stagedFiles: string[]) =>
+  (task: Task, stagedFiles: string[], prepare: () => Toolchain = readOnly) =>
   async (request: AgentRequest): Promise<AgentAnswer> => {
-    const { credential, jsonSchema, branch, onOutputLine } = request;
+    const { credential, branch, onOutputLine } = request;
+    const schema = "jsonSchema" in request ? ["--json-schema", request.jsonSchema] : [];
+    const { env: toolchainEnv = {}, mounts = [], hooks } = prepare();
     console.error(`[${task}] ${branch} — sandcastle Seatbelt sandbox, model ${request.model}…`);
     const skills = hubSkills(HERE);
     const env: Record<string, string> =
       credential.kind === "api-key"
         ? { ANTHROPIC_API_KEY: credential.key }
         : { CLAUDE_CODE_OAUTH_TOKEN: credential.token };
-    const { stdout, iterations } = await run({
-      agent: localAgent(request, [...skills.args, "--json-schema", jsonSchema]),
-      sandbox: seatbelt({ env, mounts: [skills.mount] }),
+    const { stdout, iterations, preservedWorktreePath } = await run({
+      agent: localAgent(request, [...skills.args, ...schema]),
+      sandbox: seatbelt({ env: { ...env, ...toolchainEnv }, mounts: [...mounts, skills.mount] }),
       cwd: REPO_ROOT,
       branchStrategy: { type: "branch", branch },
       copyToWorktree: stagedFiles,
+      ...(hooks && { hooks }),
       promptFile: resolve(
         process.env.SANDCASTLE_PROMPT ?? join(HERE, "..", "prompts", "python", `${task}.prompt.md`),
       ),
@@ -58,7 +93,11 @@ const agentFor =
         },
       },
     });
-    return { output: stdout, sessionFile: iterations.at(-1)?.sessionFilePath ?? null };
+    return {
+      output: stdout,
+      sessionFile: iterations.at(-1)?.sessionFilePath ?? null,
+      uncommittedWorktree: preservedWorktreePath ?? null,
+    };
   };
 
 const SHARED = {
@@ -98,6 +137,31 @@ async function explore(args: string[]): Promise<void> {
   } else console.error("[explore] dry run — nothing posted. Re-run with --post to comment.");
 }
 
+async function implement(args: string[]): Promise<void> {
+  const request = readImplementRequest(args);
+  if (request.kind === "refused") return refuseArguments("implement", request.reason);
+  const staged = [join(".factory", "ticket.md")];
+  const end = await runImplement(request, {
+    ...SHARED,
+    claude: agentFor("implement", staged, committingThroughTheBrakes),
+  });
+  switch (end.result) {
+    case "committed":
+      console.error(
+        `[implement] dry run — pushed nothing and opened no PR. The commits are on the local branch ${end.branch}. Re-run with --post to publish.`,
+      );
+      break;
+    case "pr-opened":
+      console.error(
+        `[implement] opened or reused the draft PR ${end.url}, and handed it to review.`,
+      );
+      break;
+    case "refused":
+    case "failed":
+      reportStop("implement", end.result, end.reason);
+  }
+}
+
 async function retro(args: string[]): Promise<void> {
   const request = readRetroRequest(args);
   if (request.kind === "refused") return refuseArguments("retro", request.reason);
@@ -125,6 +189,7 @@ async function retro(args: string[]): Promise<void> {
 
 const TASKS = new Map([
   ["explore", explore],
+  ["implement", implement],
   ["retro", retro],
 ]);
 

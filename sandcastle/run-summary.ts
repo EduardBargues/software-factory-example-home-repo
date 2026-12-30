@@ -119,12 +119,6 @@ export function usageFromSession(jsonl: string): { tokens?: Tokens; cost_usd?: n
   return out;
 }
 
-export function repoOf(url: string): string {
-  const m = /^https:\/\/github\.com\/([^/]+\/[^/]+)\//.exec(url);
-  if (!m?.[1]) throw new Error(`not a GitHub issue or PR URL: ${url}`);
-  return m[1];
-}
-
 type Start = Pick<RunSummary, "task" | "repo" | "target" | "model"> & {
   posted: boolean;
   dir: string;
@@ -208,14 +202,5 @@ export function recordRun(start: Start, now: () => Date = () => new Date()): Run
       return written;
     },
   };
-  return rec;
-}
-
-export function recordRunOnExit(start: Start): RunRecorder {
-  const rec = recordRun(start);
-  process.on("exit", (code) => {
-    const file = rec.write(code);
-    if (file) console.error(`[${start.task}] run summary: ${file}`);
-  });
   return rec;
 }

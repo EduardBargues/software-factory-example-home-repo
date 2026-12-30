@@ -7,6 +7,7 @@ import {
   parsed,
   queryAnswer,
   readUntilAnswered,
+  sendUntilReceived,
   undefinedWhenNotFound,
   unreadableAnswer,
 } from "./client.ts";
@@ -85,6 +86,47 @@ export async function openPullsOf(
     draft: draft === true,
     labels: labels.map(nameOf),
   }));
+}
+
+export type PullLink = { number: number; url: string };
+
+export async function openPullFrom(
+  { repo, branch }: { repo: string; branch: string },
+  fetch: typeof globalThis.fetch,
+): Promise<PullLink | undefined> {
+  const { rest } = octokitReading(fetch);
+  const at = ownerAndName(repo);
+  const { data } = await readUntilAnswered(() =>
+    rest.pulls.list({ ...at, state: "open", head: `${at.owner}:${branch}` }),
+  );
+  const [pull] = data;
+  return pull && { number: pull.number, url: pull.html_url };
+}
+
+export type NewPull = {
+  repo: string;
+  branch: string;
+  baseBranch: string;
+  title: string;
+  body: string;
+};
+
+export async function createDraftPull(
+  { repo, branch, baseBranch, title, body }: NewPull,
+  fetch: typeof globalThis.fetch,
+): Promise<PullLink> {
+  const { rest } = octokitReading(fetch);
+  const { data } = await sendUntilReceived(() =>
+    rest.pulls.create({
+      ...ownerAndName(repo),
+      head: branch,
+      base: baseBranch,
+      title,
+      body,
+      draft: true,
+    }),
+  );
+  return { number: data.number, url: data.html_url };
 }
 
 export type PullDiff = { kind: "read"; text: string } | { kind: "too-large" };

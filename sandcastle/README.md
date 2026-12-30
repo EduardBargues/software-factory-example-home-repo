@@ -25,9 +25,8 @@ child repo                      the seed pulls …          shared per-ref cache
 .sandcastle/.env  (per-dev)                            ├ sandcastle/  (this dir)
                                                        │  ├ onboard.ts      entrypoint: onboard + dispatch
                                                        │  ├ bootstrap.ts    npm ci once
-                                                       │  ├ run-implement.ts  the engines
-                                                       │  ├ run-review.ts
-                                                       │  ├ local.ts        a whole use case; today explore and retro (dry run; --post publishes)
+                                                       │  ├ local.ts        a whole use case: explore, implement or retro (dry run; --post publishes)
+                                                       │  ├ run-review.ts   the same for review
                                                        │  └ poll.ts         the unified orchestrator loop
                                                        └ prompts/python/{explore,implement,review,retro}.prompt.md   hub-owned, pulled (not copied)
 ```
@@ -94,7 +93,7 @@ they map a task to its engine:
 ```bash
 # via the seed:  ./.sandcastle/start.sh <task> [args]   (onboard.ts → bootstrap.ts → runner)
 explore   <issue-number> [--post] [--repo owner/name]    # → local.ts explore
-implement <issue-number> [--post] [--repo owner/name]    # → run-implement.ts
+implement <issue-number> [--post] [--repo owner/name]    # → local.ts implement
 review    <pr-number>    [--post] [--repo owner/name]    # → run-review.ts
 retro     <pr-number>    [--post] [--repo owner/name]    # → local.ts retro
 poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.ts   (the default task)
@@ -118,21 +117,24 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   Size → Readiness → Risks → one `VERDICT:` line). An **invalid report
   posts nothing and applies no label** (fail closed); the errors are logged — retry with `explore <n> --post` or by restarting the loop.
   Exit codes: 0 explored, 1 failed, 2 refused.
-- The implement runner calls `gh` through `gh.ts`; explore, review, retro and the poller reach GitHub through
-  `adapters/github/`. Both make a bounded retry (2s/5s/10s) on transient network
-  failures. Creates (`issue comment`, `pr comment`, `pr create`) retry **only** when the request
+- Every runner and the poller reach GitHub through `adapters/github/`, which makes a bounded retry (2s/5s/10s) on
+  transient network failures. Creates (issues, comments, PRs) retry **only** when the request
   never reached GitHub (DNS/connect/TLS handshake), so a retry can never post twice.
-- **`implement`** → `run-implement.ts`. Builds a ticket in **write mode** and opens a **draft PR**,
+- **`implement`** → `local.ts implement`, which only wires `runImplement` (`use-cases/implement/`, reached through
+  `interface.ts`) to the real GitHub, sandbox and terminal. Builds a ticket in **write mode** and opens a **draft PR**,
   split across the Seatbelt boundary at the line of code execution (**ADR-0008**): the agent
   **edits + commits through the pre-commit brakes _inside_ the sandbox** (contained, parity with
   cloud's VM); then **deterministic host-side steps** (no agent code) push the per-issue feature
-  branch `sandcastle-implement/issue-N`, open/reuse a `--draft --base main` PR (idempotent via
-  `gh pr list --head`), and stamp `sf:local` + `agent:review` **on the PR**. Push/PR use the
+  branch `sandcastle-implement/issue-N`, open a draft PR on `main` or reuse the branch's open one, and stamp `sf:local` + `agent:review` **on the PR**. Push/PR use the
   **developer's own `gh` auth** (not `FACTORY_PAT`); the commit **author** is the `software-factory`
   bot. Default is a **dry run** (agent runs + commits to a local branch, but pushes nothing / opens
   no PR / applies no labels — prints the plan); `--post` performs the write-back. It stops at a
   **draft PR** — never auto-ready, never auto-merge (the two human gates stay intact). The
-  `sf:local` label on the PR is what makes the cloud `agent-review` gate skip it (T11 #66).
+  `sf:local` label on the PR is what makes the cloud `agent-review` gate skip it (T11 #66). The work starts at the latest `main` of
+  `origin`, whatever the checkout is on. A ticket that doesn't exist, is closed, has open blockers, is really a PR or
+  belongs to another repo than the checkout's is **refused** before the agent runs. Uncommitted changes, no commits, or
+  a changed protected path or brake setting fail the run, and nothing is pushed.
+  Exit codes: 0 implemented, 1 failed, 2 refused.
 - **`review`** → `run-review.ts`, which only wires `runReview` (`use-cases/review/`, reached through `interface.ts`) to
   the real GitHub, sandbox and terminal. Reviews an **existing PR** (argument is a **PR number**, not an
   issue): the host points a local branch at the PR's **own head branch**, for an isolated worktree, and stages the
@@ -187,7 +189,7 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   | priority | stage | candidate | dedup marker | runs |
   |---|---|---|---|---|
   | 1 | review | open **draft** PR, `sf:local` + `agent:review` | draft→ready (`gh pr ready`) | `run-review.ts <pr> --post` |
-  | 2 | implement | open issue, `sf:local` + `agent:implement`, **no open PR** on `sandcastle-implement/issue-N` | the PR's existence | `run-implement.ts <n> --post` |
+  | 2 | implement | open issue, `sf:local` + `agent:implement`, **no open PR** on `sandcastle-implement/issue-N` | the PR's existence | `local.ts implement <n> --post` |
   | 3 | explore | open issue, `sf:local` + `agent:explore`, no `verdict:*` | the `verdict:*` label | `local.ts explore <n> --post` |
 
   Oldest first within a stage. An **in-memory attempted-set** is a second guard, so a failed or
@@ -271,7 +273,7 @@ The files not migrated yet, at the root, are exempt: they may import each other,
 Review enforces the other rules above.
 
 The layout the migrations move towards. Today `interface.ts`, `adapters/github/`, `common/`, `tests/`, run retention, the
-sweep report, explore, review, retro and the migrated part of poll are in place. `local.ts` and `cloud.ts` run explore and retro: each other task still has its own `run-*.ts` and `*-cli.ts`, `claude-settings/` and
+sweep report, explore, implement, review, retro and the migrated part of poll are in place. `local.ts` and `cloud.ts` run explore, implement and retro: each other task still has its own `run-*.ts` and `*-cli.ts`, `claude-settings/` and
 `task-skills/` still have their own interface, DSL and tests, and the files not migrated yet sit at the root:
 
 ```
@@ -364,7 +366,7 @@ reviewed, tagged ref.
 Each runner mirrors its child-repo cloud workflow, changing only *where* it runs. Both read the task's
 model, permission mode, allowed and denied tools and turn limit from
 [`claude-settings/settings.json`](claude-settings/settings.json): the local runners through
-`local-agent.ts` (explore, retro and review through the `local-setup.ts` of their use case), the cloud's `run-agent` through `claude-settings-cli.ts`. Where the two runs differ
+the `local-setup.ts` of their use case, the cloud's `run-agent` through `claude-settings-cli.ts`. Where the two runs differ
 on purpose, a task's `model` names one for `local` and one for `cloud`. Missing or invalid settings stop
 the run before Claude starts.
 
@@ -388,7 +390,11 @@ the run before Claude starts.
   cloud VM) but on the **same gate** — the agent's own `git commit`, via a pre-commit hook the runner
   installs under `core.hooksPath` (the inherited `.git/hooks/pre-commit` is unusable in Seatbelt — it
   execs the dev's host-Python hook, which the sandbox kills with "signal 6"). `sf:local` is stamped on
-  the PR so the cloud review gate skips it.
+  the PR so the cloud review gate skips it. Locally `runImplement` chains the whole run. In the cloud the
+  `implement-publish` action runs two steps after the agent: `cloud.ts implement check` never gets the GitHub token,
+  because a git setting or hook that the agent planted would run there, and `cloud.ts implement publish` pushes exactly
+  the commit that was checked. The cloud never overwrites a branch that is already on GitHub; a local run replaces its
+  own when nobody else pushed to it.
 - **review** ← `.github/workflows/agent-review.yml`: runs the hub's `review` task skill, with a stronger model locally (same
   subscription-economics divergence as implement), hub skills via `--add-dir`, inputs `.factory/diff.patch`
   (PR diff vs its base branch) + `.factory/spec.md` (the linked issue/spec, via `closingIssuesReferences`)
