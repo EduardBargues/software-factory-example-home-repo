@@ -132,11 +132,14 @@ class _When:
         self._commit(repo)
 
     def a_commit_leaves_unstaged(
-        self, repo: Repo, files: Mapping[str, str | None], unstaged: Mapping[str, str]
+        self, repo: Repo, files: Mapping[str, str | None], unstaged: Mapping[str, str | None]
     ) -> None:
         repo.stage(files)
         for name, text in unstaged.items():
-            (repo.root / name).write_text(text, encoding="utf-8")
+            if text is None:
+                (repo.root / name).unlink()
+            else:
+                (repo.root / name).write_text(text, encoding="utf-8")
         self._commit(repo)
 
     def _commit(self, repo: Repo, *flags: str) -> None:

@@ -38,7 +38,7 @@ PROTECTED = {
     "src/pkg/pyproject.toml": "[tool.ruff]\n",
 }
 
-HOME_REPO_ONLY = {
+TRUSTED_BY_CHILDREN = {
     "sandcastle/run.ts": "x\n",
     "checks/common/check.py": "x = 1\n",
     "scripts/hook.sh": "x\n",
@@ -140,18 +140,18 @@ def test_when_run_from_a_subdirectory_it_still_checks_the_repo_root(tmp_path: Pa
     then.it_failed_naming(repo, ".github/workflows/ci.yml")
 
 
-@pytest.mark.parametrize("path", list(HOME_REPO_ONLY))
-def test_when_the_agent_edits_a_home_repo_only_path_in_the_home_repo_it_fails(
+@pytest.mark.parametrize("path", list(TRUSTED_BY_CHILDREN))
+def test_when_the_agent_edits_a_path_the_children_trust_in_the_home_repo_it_fails(
     tmp_path: Path, path: str
 ) -> None:
-    repo = given.the_home_repo(tmp_path, HOME_REPO_ONLY)
+    repo = given.the_home_repo(tmp_path, TRUSTED_BY_CHILDREN)
     given.the_agent_will_commit(repo, {path: "changed\n"})
     when.the_check_runs(repo)
     then.it_failed_naming(repo, path)
 
 
 def test_when_the_agent_touches_other_code_in_the_home_repo_it_passes(tmp_path: Path) -> None:
-    repo = given.the_home_repo(tmp_path, HOME_REPO_ONLY)
+    repo = given.the_home_repo(tmp_path, TRUSTED_BY_CHILDREN)
     given.the_agent_will_commit(
         repo,
         {
@@ -165,10 +165,10 @@ def test_when_the_agent_touches_other_code_in_the_home_repo_it_passes(tmp_path: 
     then.it_passed(repo)
 
 
-def test_when_the_agent_edits_a_home_repo_only_path_in_a_child_repo_it_passes(
+def test_when_the_agent_edits_a_path_the_children_trust_in_a_child_repo_it_passes(
     tmp_path: Path,
 ) -> None:
-    repo = given.a_repo(tmp_path, HOME_REPO_ONLY)
-    given.the_agent_will_commit(repo, dict.fromkeys(HOME_REPO_ONLY, "changed\n"))
+    repo = given.a_repo(tmp_path, TRUSTED_BY_CHILDREN)
+    given.the_agent_will_commit(repo, dict.fromkeys(TRUSTED_BY_CHILDREN, "changed\n"))
     when.the_check_runs(repo)
     then.it_passed(repo)

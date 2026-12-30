@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.protected_paths.dsl import Repo, given, then, when
+from tests.protected_paths.dsl import HOME_REPO_MARK, Repo, given, then, when
 
 FILES: Mapping[str, str | None] = {
     ".github/workflows/ci.yml": "x\n",
@@ -110,10 +110,19 @@ def test_when_a_replaced_commit_hides_a_protected_path_the_check_fails(
     then.it_failed_naming(factory_repo, "CODING_STANDARDS.md")
 
 
-def test_when_the_agent_commits_a_home_repo_only_path_in_the_home_repo_it_is_refused(
+def test_when_the_agent_commits_a_path_the_children_trust_in_the_home_repo_it_is_refused(
     tmp_path: Path,
 ) -> None:
     repo = given.the_home_repo(tmp_path, FILES)
     given.a_factory_run_has_the_brakes(repo)
     when.a_commit_is_made(repo, {".claude/skills/review/SKILL.md": "# weaker review\n"})
     then.the_commit_was_refused_naming(repo, ".claude/skills/review/SKILL.md")
+
+
+def test_when_the_home_repo_mark_is_deleted_but_not_staged_the_commit_is_still_refused(
+    tmp_path: Path,
+) -> None:
+    repo = given.the_home_repo(tmp_path, FILES)
+    given.a_factory_run_has_the_brakes(repo)
+    when.a_commit_leaves_unstaged(repo, {"scripts/hook.sh": "x\n"}, {HOME_REPO_MARK: None})
+    then.the_commit_was_refused_naming(repo, "scripts/hook.sh")
