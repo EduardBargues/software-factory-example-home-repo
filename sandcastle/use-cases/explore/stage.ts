@@ -1,7 +1,8 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { GithubError } from "../../adapters/github/client.ts";
 import type { IssueRef } from "../../adapters/github/client.ts";
-import { issuesOf, openBlockersOf, readIssue } from "../../adapters/github/issues.ts";
+import { issuesOf, openBlockersOf, parentOf, readIssue } from "../../adapters/github/issues.ts";
 import { ExploreStopped, reading } from "./stopped.ts";
 import { recentSince, renderTicketIndex } from "./ticket-index.ts";
 
@@ -39,12 +40,31 @@ export async function stageTicket(
   );
 }
 
+async function parentsOf(ticket: IssueRef, github: typeof fetch): Promise<IssueRef[]> {
+  const parents: IssueRef[] = [];
+  try {
+    for (
+      let parent = await parentOf(ticket, github);
+      parent;
+      parent = await parentOf(parent, github)
+    ) {
+      parents.push(parent);
+    }
+  } catch (error) {
+    if (!(error instanceof GithubError)) throw error;
+    return [];
+  }
+  return parents;
+}
+
 export async function stageOtherTickets(
   { repo, number }: IssueRef,
   { github, now, stagedFilesFolder }: ExploreStagingDependencies,
 ): Promise<void> {
   const closedSince = recentSince(now());
   const tickets = await reading("the other tickets", issuesOf(repo, { closedSince }, github));
-  const others = tickets.filter((ticket) => ticket.number !== number);
+  const parents = await parentsOf({ repo, number }, github);
+  const leftOut = new Set([number, ...parents.filter((p) => p.repo === repo).map((p) => p.number)]);
+  const others = tickets.filter((ticket) => !leftOut.has(ticket.number));
   stageFile(stagedFilesFolder, "tickets.md", renderTicketIndex(others, closedSince));
 }

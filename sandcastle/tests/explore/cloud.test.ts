@@ -59,12 +59,16 @@ test("the schema step outputs the schema that reports are checked against", asyn
   assert.equal(requests, 0);
 });
 
-test("the stage step stages the other tickets, and leaves the ticket to the workflow", async (t) => {
+test("the stage step stages the other tickets except the parents, and leaves the ticket to the workflow", async (t) => {
   const { end, stagedFilesFolder, printed } = await run(
     t,
     { kind: "stage", ...ABOUT_TICKET },
-    ({ github }) => {
-      github.issues.push(newIssue({ repo: "acme/shop", number: 7, title: "Export orders" }));
+    ({ github, ticket }) => {
+      ticket.parent = "acme/shop#3";
+      github.issues.push(
+        newIssue({ repo: "acme/shop", number: 3, title: "Goal" }),
+        newIssue({ repo: "acme/shop", number: 7, title: "Export orders" }),
+      );
     },
   );
   assert.deepEqual(end, { result: "done", outputs: {} });

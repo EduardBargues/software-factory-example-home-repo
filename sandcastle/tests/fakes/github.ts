@@ -41,6 +41,7 @@ type Action =
   | "GET issue"
   | "PATCH issue"
   | "GET issue/dependencies/blocked_by"
+  | "GET issue/parent"
   | "GET issue/comments"
   | "POST issue/comments"
   | "PATCH comment"
@@ -57,6 +58,7 @@ export type FakeGithub = {
   outage?: { status: number; message: string };
   refusedLabel?: string;
   blockersAnswers: Map<number, () => Response>;
+  parentAnswers: Map<number, () => Response>;
   replacesTokenOnFailure: boolean;
   replaceToken: () => void;
   keepTokenInGh: () => void;
@@ -173,6 +175,7 @@ export function fakeGithub(
     sends: 0,
     failures: [],
     blockersAnswers: new Map(),
+    parentAnswers: new Map(),
     replacesTokenOnFailure: false,
     replaceToken() {
       process.env.GH_TOKEN = `fake-token-${++tokens}`;
@@ -282,6 +285,14 @@ export function fakeGithub(
               )
               .map(answerFor),
           );
+        }
+        case "GET issue/parent": {
+          const broken = github.parentAnswers.get(target.number)?.();
+          if (broken) return Object.defineProperty(broken, "url", { value: String(input) });
+          const parent = github.issues.find((i) => `${i.repo}#${i.number}` === target.parent);
+          return parent
+            ? Response.json(answerFor(parent))
+            : Response.json({ message: "No parent issue found" }, { status: 404 });
         }
         case "GET issue/comments": {
           const said = [
