@@ -74,6 +74,7 @@ for (const association of [
   "FIRST_TIMER",
   "NONE",
   "MANNEQUIN",
+  "UNRECOGNISED",
 ]) {
   test(`a ticket from a ${association.toLowerCase()} is named without its text`, async (t) => {
     const shop = aShopWithAPr(t, { closes: [{ ...TICKET, authorAssociation: association }] });
@@ -87,6 +88,19 @@ test("a ticket whose author's standing can't be read is named without its text",
   const shop = aShopWithAPr(t, { closes: [unknown, { ...TICKET, authorAssociation: null }] });
   assert.equal((await prepared(shop)).result, "prepared");
   assert.equal(shop.staged("spec.md"), `${OUTSIDER}\n${OUTSIDER}`);
+});
+
+test("each ticket is trusted by its own author's standing", async (t) => {
+  const theirs = { ...TICKET, number: 8, authorAssociation: "NONE" };
+  const ours = { ...TICKET, number: 10 };
+  const shop = aShopWithAPr(t, { closes: [TICKET, theirs, ours] });
+  await prepared(shop);
+  assert.equal(
+    shop.staged("spec.md"),
+    "# Spec — issue acme/shop#7\n\n## Poll each repo once\n\nOnce.\n\n" +
+      `${OUTSIDER.replace("#7", "#8")}\n` +
+      "# Spec — issue acme/shop#10\n\n## Poll each repo once\n\nOnce.\n",
+  );
 });
 
 test("a PR that closes no ticket says so to the agent", async (t) => {
