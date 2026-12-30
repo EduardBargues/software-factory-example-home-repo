@@ -18,7 +18,6 @@ export type {
   ExploreRun,
   ExploreRunDependencies,
   ExploreSandbox,
-  Mount,
 } from "./use-cases/explore/explore.ts";
 export type { ExploreCredential } from "./use-cases/explore/local-setup.ts";
 export { exploreJsonSchema } from "./use-cases/explore/report.ts";
