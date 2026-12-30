@@ -120,3 +120,19 @@ def test_when_the_repo_has_no_pyproject(scenario: Scenario) -> None:
     given.a_repo_without_a_pyproject(scenario)
     when.the_check_runs(scenario)
     then.it_passed(scenario)
+
+
+def test_when_a_replacement_ref_hides_a_brake_setting_change(scenario: Scenario) -> None:
+    given.a_repo_with_every_brake_setting(scenario)
+    given.the_agent_will_replace(scenario, "strict = true", "strict = false")
+    given.a_replacement_ref_hides_the_last_commit(scenario)
+    when.the_check_runs(scenario)
+    then.it_refused_naming(scenario, "tool.mypy.strict")
+
+
+def test_when_a_graft_hides_a_brake_setting_change(scenario: Scenario) -> None:
+    given.a_repo_with_every_brake_setting(scenario)
+    given.the_agent_will_replace(scenario, "strict = true", "strict = false")
+    given.a_graft_hides_the_last_commit(scenario)
+    when.the_check_runs(scenario, base="HEAD~1")
+    then.it_refused_naming(scenario, "tool.mypy.strict")
