@@ -49,6 +49,10 @@ def remembered(scenario: Scenario) -> Path:
     return scenario.tmp_path / "working-tree-before.json"
 
 
+def traced(scenario: Scenario) -> Path:
+    return scenario.tmp_path / "an-unchanged-line-was-broken"
+
+
 def remember_working_tree(scenario: Scenario) -> None:
     remembered(scenario).write_text(json.dumps(working_tree()), encoding="utf-8")
 
@@ -177,6 +181,21 @@ class _Given:
         self.tax_is_added(ENGINE_PRICE)
         scenario.commit()
 
+    def a_changed_engine_line_beside_an_unchanged_one_that_leaves_a_trace_when_broken(
+        self, scenario: Scenario
+    ) -> None:
+        self.an_engine_on_a_branch(
+            scenario,
+            price=(
+                'import { writeFileSync } from "node:fs";\n'
+                f"{ENGINE_TOTAL}\nexport function trace(): void {{\n"
+                f'  if (process.env.NEVER_SET) writeFileSync("{traced(scenario)}", "");\n}}\n'
+            ),
+            test="assert.equal(total(100), 121);\n  trace()",
+        )
+        self.tax_is_added(ENGINE_PRICE)
+        scenario.commit()
+
     def an_uncommitted_engine_line_no_test_checks(self, scenario: Scenario) -> None:
         self.an_engine_on_a_branch(scenario, test="total(100)")
         self.tax_is_added(ENGINE_PRICE)
@@ -250,6 +269,21 @@ class _Given:
         )
         text = ENGINE_PRICE.read_text(encoding="utf-8")
         ENGINE_PRICE.write_text(text.replace("a ||", "a &&"), encoding="utf-8")
+        scenario.commit()
+
+    def a_changed_engine_line_that_starts_a_longer_expression_no_test_checks(
+        self, scenario: Scenario
+    ) -> None:
+        self.an_engine_on_a_branch(
+            scenario,
+            price=(
+                "export function total(a: boolean, b: number): boolean {\n"
+                "  return a &&\n    b > 1;\n}\n"
+            ),
+            test="total(true, 5)",
+        )
+        text = ENGINE_PRICE.read_text(encoding="utf-8")
+        ENGINE_PRICE.write_text(text.replace("a &&", "a ||"), encoding="utf-8")
         scenario.commit()
 
     def an_untracked_link_to_nowhere(self, scenario: Scenario) -> None:
@@ -328,7 +362,7 @@ class _Given:
                     'import assert from "node:assert/strict";\n'
                     'import { test } from "node:test";\n'
                     'import * as shop from "./price.ts";\n\n'
-                    "const { total, refund, label } = shop as Record<string, any>;\n\n"
+                    "const { total, refund, label, trace } = shop as Record<string, any>;\n\n"
                     f'test("price", () => {{\n  {test};\n}});\n'
                 ),
             }
@@ -434,6 +468,10 @@ class _Then:
         assert "+    a ||" in diffs
         assert "+    true" in diffs
 
+    def it_listed_only_the_changed_engine_line_as_a_survivor(self, result: Result) -> None:
+        assert isinstance(result, Graded), result
+        assert {(found.file, found.line) for found in result.survivors} == {(ENGINE_PRICE, 2)}
+
     def it_listed_the_untracked_engine_file_as_run_by_no_test(self, result: Result) -> None:
         self._it_listed_a_function_run_by_no_test(result, ENGINE_STOCK, first_line=1)
 
@@ -455,6 +493,12 @@ class _Then:
 
     def it_listed_the_unchanged_engine_line_as_a_survivor(self, result: Result) -> None:
         self._it_listed(result, ENGINE_PRICE, 6, reached=True, broken="+  return price + 21;")
+
+    def no_mutant_of_an_unchanged_line_ran(self, scenario: Scenario) -> None:
+        assert not traced(scenario).exists()
+
+    def a_mutant_of_an_unchanged_line_ran(self, scenario: Scenario) -> None:
+        assert traced(scenario).exists()
 
     def it_used_the_python_of_the_repo(self, scenario: Scenario) -> None:
         assert (scenario.tmp_path / "own-python-used").exists()

@@ -22,6 +22,7 @@ from tests.mutation_run.dsl import (
     STOCK,
     TOTAL,
     given,
+    then,
     working_tree,
 )
 from tests.workdir import Scenario
@@ -92,6 +93,15 @@ def test_an_engine_file_has_its_old_gaps_and_its_earlier_score(scenario: Scenari
 
     assert survivors(result) == {(ENGINE_PRICE, 5, False), (ENGINE_PRICE, 6, False)}
     assert result.files == (FileScore(ENGINE_PRICE, now=Score(2, 4), before=Score(0, 4)),)
+
+
+def test_an_old_engine_mutant_beside_a_changed_line_is_run(scenario: Scenario) -> None:
+    given.a_changed_engine_line_beside_an_unchanged_one_that_leaves_a_trace_when_broken(scenario)
+
+    result = graded(scenario)
+
+    assert {new for _, _, new in survivors(result)} == {False}
+    then.a_mutant_of_an_unchanged_line_ran(scenario)
 
 
 def test_a_change_that_only_deletes_code_grades_the_rest_of_the_file(scenario: Scenario) -> None:

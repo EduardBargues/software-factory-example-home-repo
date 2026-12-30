@@ -151,8 +151,23 @@ def test_when_the_changed_line_is_inside_an_engine_condition(scenario: Scenario)
     then.the_working_tree_was_unchanged(scenario)
 
 
+def test_when_the_changed_engine_line_starts_a_longer_expression(scenario: Scenario) -> None:
+    given.a_changed_engine_line_that_starts_a_longer_expression_no_test_checks(scenario)
+    result = when.the_changes_are_graded(scenario)
+    then.it_listed_only_the_changed_engine_line_as_a_survivor(result)
+    then.the_working_tree_was_unchanged(scenario)
+
+
 def test_when_the_changes_since_a_commit_are_graded(scenario: Scenario) -> None:
     given.a_merged_line_no_test_checks(scenario)
     result = when.the_changes_since_a_commit_are_graded(scenario, "HEAD^")
     then.it_listed_the_changed_line_as_a_survivor(result)
+    then.the_working_tree_was_unchanged(scenario)
+
+
+def test_when_a_few_lines_of_an_engine_file_change(scenario: Scenario) -> None:
+    given.a_changed_engine_line_beside_an_unchanged_one_that_leaves_a_trace_when_broken(scenario)
+    result = when.the_changes_are_graded(scenario)
+    then.every_mutant_was_caught(result)
+    then.no_mutant_of_an_unchanged_line_ran(scenario)
     then.the_working_tree_was_unchanged(scenario)
