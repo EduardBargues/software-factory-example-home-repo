@@ -72,3 +72,10 @@ def test_a_repo_with_no_code_to_grade_picks_nothing(scenario: Scenario) -> None:
 
     assert picked(scenario) == ""
     assert not GRADED.exists()
+
+
+def test_a_file_deleted_from_the_working_tree_is_never_picked(scenario: Scenario) -> None:
+    given.a_shop(scenario, test="total(100)")
+    Path("src/shop/__init__.py").unlink()
+
+    assert {picked(scenario) for _ in range(2)} == {"src/shop/price.py\n"}

@@ -84,7 +84,9 @@ def mutation_run(
 def code_to_grade(repo: Path) -> list[str]:
     settings = repo_settings(repo)
     listed = git("ls-files", "-z", "--cached", "--others", "--exclude-standard", cwd=repo).stdout
-    python = [file for file in listed.split("\0") if settings.counts(file)]
+    python = [
+        file for file in listed.split("\0") if settings.counts(file) and (repo / file).is_file()
+    ]
     return sorted([*python, *engine_code(repo)])
 
 
