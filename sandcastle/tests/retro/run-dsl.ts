@@ -51,6 +51,7 @@ type Setup = {
   isClone?: boolean;
   change?: (cycle: Cycle) => void;
   githubFails?: (github: FakeGithub) => void;
+  session?: string;
   agentAnswers?: (session: string, say: (line: string) => void) => RetroAgentAnswer;
 };
 
@@ -64,6 +65,7 @@ type Ran = {
   asked: Asked[];
   staged: Record<string, string> | undefined;
   printed: string[];
+  logged: string[];
   summary: Record<string, unknown> | undefined;
   transcript: string | undefined;
 };
@@ -88,6 +90,7 @@ export async function retro(
     isClone = false,
     change = () => {},
     githubFails = () => {},
+    session = SESSION,
     agentAnswers = (sessionFile) => ({ output: reporting("One catch.", LINT), sessionFile }),
   }: Setup = {},
 ): Promise<Ran> {
@@ -115,14 +118,15 @@ export async function retro(
     process.env.GH_TOKEN = "";
   }
   if (isSettingsFileUnreadable) mkdirSync(settings);
-  const session = join(root, "session.jsonl");
-  writeFileSync(session, SESSION);
+  const sessionFile = join(root, "session.jsonl");
+  writeFileSync(sessionFile, session);
 
   const asked: Asked[] = [];
   const printed: string[] = [];
   let staged: Ran["staged"];
   let requests = 0;
-  t.mock.method(console, "error", () => {});
+  const logged: string[] = [];
+  t.mock.method(console, "error", (line: string) => logged.push(line));
   const run = await runRetro(request, {
     async github(input, init) {
       requests++;
@@ -131,7 +135,7 @@ export async function retro(
     async claude({ onOutputLine, ...agentRequest }) {
       asked.push(agentRequest);
       staged = filesIn(stagedFilesFolder);
-      const answer = agentAnswers(session, onOutputLine);
+      const answer = agentAnswers(sessionFile, onOutputLine);
       githubFails(github);
       return answer;
     },
@@ -159,6 +163,7 @@ export async function retro(
     asked,
     staged,
     printed,
+    logged,
     summary: summary === undefined ? undefined : JSON.parse(summary),
     transcript: read(".jsonl"),
   };

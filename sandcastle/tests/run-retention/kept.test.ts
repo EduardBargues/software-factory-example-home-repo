@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
-import { GITHUB_TOKEN, finishedExploreRun, toolResult } from "./dsl.ts";
+import { toolResult } from "../fakes/session.ts";
+import { GITHUB_TOKEN, finishedExploreRun } from "./dsl.ts";
 
 test("a finished run is kept with its summary, for 30 days", (t) => {
   const run = finishedExploreRun(t);

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { GITHUB_TOKEN, assertRefused, finishedExploreRun, keyMarker, toolResult } from "./dsl.ts";
+import { keyMarker, toolResult } from "../fakes/session.ts";
+import { GITHUB_TOKEN, assertRefused, finishedExploreRun } from "./dsl.ts";
 
 const openSsh = (marker: string): string => marker.replace("RSA", "OPENSSH");
 

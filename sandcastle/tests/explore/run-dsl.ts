@@ -178,9 +178,14 @@ export async function exploreIn(
 
 export async function explore(
   t: TestContext,
-  { change = () => {}, ...setup }: Setup & { change?: (workspace: Workspace) => void } = {},
+  {
+    change = () => {},
+    session = SESSION,
+    ...setup
+  }: Setup & { change?: (workspace: Workspace) => void; session?: string } = {},
 ): Promise<Ran & Workspace> {
   const workspace = newWorkspace(t);
+  writeFileSync(workspace.sessionFile, session);
   change(workspace);
   return { ...workspace, ...(await exploreIn(t, workspace, setup)) };
 }

@@ -5,14 +5,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { keepRun } from "../../interface.ts";
 import type { CloudRunEnd, RunRetention, RunRetentionRefusal } from "../../interface.ts";
+import { toolResult } from "../fakes/session.ts";
 
 export const GITHUB_TOKEN = `ghp_${"F".repeat(36)}`;
-
-export const keyMarker = (edge: "BEGIN" | "END"): string =>
-  `-----${edge} RSA PRIVATE ${"KEY"}-----`;
-
-export const toolResult = (content: string): string =>
-  JSON.stringify({ type: "user", message: { content: [{ type: "tool_result", content }] } });
 
 const EXPLORE = {
   task: "explore",

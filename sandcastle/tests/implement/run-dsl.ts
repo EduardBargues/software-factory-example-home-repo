@@ -35,6 +35,7 @@ type Setup = {
   isGithubTokenInFile?: boolean;
   isSettingsFileUnreadable?: boolean;
   change?: (shop: Shop) => void | Promise<void>;
+  session?: string;
   agent?: (agent: Agent) => ImplementAgentAnswer;
   print?: (text: string) => void;
 };
@@ -77,6 +78,7 @@ export async function implement(
     isGithubTokenInFile = false,
     isSettingsFileUnreadable = false,
     change = () => {},
+    session = SESSION,
     agent = buildAndAnswer,
     print,
   }: Setup = {},
@@ -95,7 +97,7 @@ export async function implement(
   }
   if (isSettingsFileUnreadable) mkdirSync(settings);
   const sessionFile = join(configFolder, "session.jsonl");
-  writeFileSync(sessionFile, SESSION);
+  writeFileSync(sessionFile, session);
   const localRunsFolder = join(configFolder, "logs");
 
   const asked: Asked[] = [];

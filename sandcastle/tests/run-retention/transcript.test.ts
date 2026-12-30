@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { finishedExploreRun, toolResult } from "./dsl.ts";
+import { toolResult } from "../fakes/session.ts";
+import { finishedExploreRun } from "./dsl.ts";
 
 const answer = (id: string, output: number): string =>
   JSON.stringify({

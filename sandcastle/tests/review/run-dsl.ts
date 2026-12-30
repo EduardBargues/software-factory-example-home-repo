@@ -34,6 +34,7 @@ type Setup = {
   isGithubTokenInFile?: boolean;
   isSettingsFileUnreadable?: boolean;
   change?: (shop: Shop) => void;
+  session?: string;
   agent?: (agent: Agent) => ReviewAgentAnswer;
   print?: (text: string) => void;
 };
@@ -47,6 +48,7 @@ type Ran = {
   asked: Asked[];
   startedAt: string | undefined;
   printed: string[];
+  logged: string[];
   summary: Record<string, unknown> | undefined;
   transcript: string | undefined;
 };
@@ -67,6 +69,7 @@ export async function review(
     isGithubTokenInFile = false,
     isSettingsFileUnreadable = false,
     change = () => {},
+    session = SESSION,
     agent = ({ answer }) => answer(report()),
     print,
   }: Setup = {},
@@ -87,14 +90,15 @@ export async function review(
   }
   if (isSettingsFileUnreadable) mkdirSync(settings);
   const sessionFile = join(configFolder, "session.jsonl");
-  writeFileSync(sessionFile, SESSION);
+  writeFileSync(sessionFile, session);
   const localRunsFolder = join(configFolder, "logs");
 
   const asked: Asked[] = [];
   const printed: string[] = [];
   let startedAt: string | undefined;
   let requests = 0;
-  t.mock.method(console, "error", () => {});
+  const logged: string[] = [];
+  t.mock.method(console, "error", (line: string) => logged.push(line));
   const run = await runReview(request, {
     async github(input, init) {
       requests++;
@@ -128,6 +132,7 @@ export async function review(
     asked,
     startedAt,
     printed,
+    logged,
     summary: summary === undefined ? undefined : JSON.parse(summary),
     transcript: read(".jsonl"),
   };
