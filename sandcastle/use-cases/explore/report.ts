@@ -1,14 +1,8 @@
 import { z } from "zod";
-import {
-  bullets,
-  inline,
-  leakErrors,
-  OWNER_REPO,
-  parseJson,
-  repoPath,
-  text,
-  zodErrors,
-} from "../../report-core.ts";
+import { leakErrors } from "./local-paths.ts";
+import type { LocalPaths } from "./local-paths.ts";
+import { OWNER_REPO, parseJson, repoPath, text, zodErrors } from "./report-fields.ts";
+import { bullets, inline } from "./wording.ts";
 
 const VERDICTS = ["easy-call", "needs-a-human", "blocked"] as const;
 
@@ -191,12 +185,12 @@ export function renderReport(r: ExploreReport): string {
 
 export function checkExploreReport(
   output: string,
-  { checkout, home }: { checkout: string; home: string },
+  { checkout, home }: LocalPaths,
 ): CheckedExploreReport {
   const parsed = parseJson(output);
   if (parsed.error) return { kind: "invalid", errors: [parsed.error] };
   const { data: report, error } = exploreReportSchema.safeParse(parsed.data);
   if (error) return { kind: "invalid", errors: zodErrors(error) };
-  const errors = leakErrors(report, { repoRoot: checkout, home });
+  const errors = leakErrors(report, { checkout, home });
   return errors.length ? { kind: "invalid", errors } : { kind: "valid", report };
 }

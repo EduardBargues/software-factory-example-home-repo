@@ -45,6 +45,62 @@ export const WHOLE_KEYS_REDACTED = [
   toolResult("another event"),
 ].join("\n");
 
+const SECRETS: readonly (readonly [string, readonly string[]])[] = [
+  ["anthropic", ["sk-ant-a", "sk-ant-oat01-FAKEFAKE_fake-0000"]],
+  [
+    "github",
+    [
+      ...[..."pousr"].map((kind) => `gh${kind}_${"F".repeat(20)}`),
+      `ghp_${"F".repeat(36)}`,
+      `github_pat_${"F".repeat(20)}`,
+      `github_pat_${"FAKE_".repeat(16)}`,
+    ],
+  ],
+  [
+    "slack",
+    [
+      ...[..."abeoprs"].map((kind) => `xox${kind}-${"0".repeat(10)}`),
+      "xoxb-0000000000-FAKEfakeFAKE",
+      `xapp-${"0".repeat(10)}`,
+      "xapp-0000000000-FAKEfakeFAKE",
+    ],
+  ],
+  ["aws", [`AKIA${"F".repeat(16)}`, `ASIA${"0".repeat(16)}`]],
+  [
+    "jwt",
+    [
+      ["eyJFAKEFAKE", "eyJFAKEFAKE", "FAKEFAKE"].join("."),
+      ["eyJFAKE_fake-0", "eyJFAKE_fake-0", "FAKE_fake-0"].join("."),
+    ],
+  ],
+];
+
+const TOO_SHORT_FOR_A_SECRET = [
+  "sk-ant-",
+  `ghp_${"F".repeat(19)}`,
+  `ghx_${"F".repeat(20)}`,
+  `github_pat_${"F".repeat(19)}`,
+  `xoxb-${"0".repeat(9)}`,
+  `xoxz-${"0".repeat(10)}`,
+  `xapp-${"0".repeat(9)}`,
+  `AKIA${"F".repeat(15)}`,
+  ["eyJFAKEFAK", "eyJFAKEFAKE", "FAKEFAKE"].join("."),
+  ["eyJFAKEFAKE", "eyJFAKEFAK", "FAKEFAKE"].join("."),
+  ["eyJFAKEFAKE", "eyJFAKEFAKE", "FAKEFAK"].join("."),
+].join(" ");
+
+const around = (secret: string): string => toolResult(`first ${secret} then ${secret}\nlast`);
+
+export const SESSION_WITH_SECRETS = [
+  ...SECRETS.flatMap(([, secrets]) => secrets.map(around)),
+  toolResult(TOO_SHORT_FOR_A_SECRET),
+].join("\n");
+
+export const SECRETS_REDACTED = [
+  ...SECRETS.flatMap(([kind, secrets]) => secrets.map(() => around(`<redacted:${kind}>`))),
+  toolResult(TOO_SHORT_FOR_A_SECRET),
+].join("\n");
+
 export function assertOnlyTheSummaryIsKept(checkout: string): void {
   const folder = join(checkout, ".sandcastle", "logs");
   const files = readdirSync(folder);

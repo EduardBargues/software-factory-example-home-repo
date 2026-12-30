@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { exploreJsonSchema } from "../../interface.ts";
 import {
   DRY_RUN,
+  HUB,
   POST,
   SESSION,
   TOKEN_IN_SHELL,
@@ -90,7 +91,7 @@ test("a post prints the report, and comments it with the next step", async (t) =
   });
 });
 
-test("the agent gets the ticket, explore's settings and the report schema", async (t) => {
+test("the agent gets the ticket, explore's settings, the report schema and the hub's skills, read-only", async (t) => {
   const { asked, staged } = await explore(t);
   assert.deepEqual(asked, [
     {
@@ -102,6 +103,8 @@ test("the agent gets the ticket, explore's settings and the report schema", asyn
       credential: { kind: "subscription-token", token: "shell-token" },
       jsonSchema: exploreJsonSchema,
       branch: "sandcastle-explore/issue-12",
+      sandbox: { mounts: [{ hostPath: HUB, sandboxPath: HUB, readonly: true }] },
+      skillsFolder: HUB,
     },
   ]);
   assert.equal(
@@ -342,6 +345,15 @@ test("nothing is posted from an invalid report, and the run is still recorded", 
   assert.equal(transcript, SESSION);
 });
 
+test("a long reason is cut in the run summary, not in the answer", async (t) => {
+  const where = Array.from({ length: 9 }, () => ({ path: "a.py", note: "in /home/ada/notes" }));
+  const { run, summary } = await explore(t, {
+    agentAnswers: () => ({ output: reporting({ where }), sessionFile: null }),
+  });
+  assert.ok(run.result === "failed" && run.reason.length > 300, JSON.stringify(run));
+  assert.equal(summary?.detail, run.reason.slice(0, 300));
+});
+
 test("a run says where its summary is, once, and leaves nothing behind in the process", async (t) => {
   const listeners = process.listenerCount("exit");
   const { root, logged } = await explore(t);
@@ -382,6 +394,7 @@ await runExplore(${JSON.stringify(DRY_RUN)}, {
   print() {},
   checkout: folder,
   home: folder,
+  hubFolder: folder,
   settingsFile: folder + "/.env",
   stagedFilesFolder: folder + "/staged",
   localRunsFolder: folder + "/logs",

@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
-import { messageOf } from "../../errors.ts";
-import { plainLine } from "../../report-core.ts";
+import { messageOf } from "./errors.ts";
 import { handOff, publishBeforeHandOff } from "./publish.ts";
 import { checkExploreReport, exploreJsonSchema } from "./report.ts";
 import type { ExploreReport } from "./report.ts";
@@ -8,6 +7,7 @@ import type { AcceptedExploreStep } from "./request.ts";
 import { stageOtherTickets } from "./stage.ts";
 import type { ExploreStagingDependencies } from "./stage.ts";
 import { ExploreStopped } from "./stopped.ts";
+import { plainLine } from "./wording.ts";
 
 export type ExploreStepDependencies = ExploreStagingDependencies & {
   print: (line: string) => void;

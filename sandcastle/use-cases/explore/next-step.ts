@@ -1,7 +1,7 @@
 import type { IssueRef } from "../../adapters/github/client.ts";
-import { protectedOf } from "../../protected-paths.ts";
-import { codeList } from "../../report-core.ts";
+import { protectedOf } from "./protected-paths.ts";
 import type { ExploreReport } from "./report.ts";
+import { codeList } from "./wording.ts";
 
 export type Owner = "sf:local" | "sf:github";
 

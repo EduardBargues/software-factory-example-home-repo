@@ -27,6 +27,7 @@ import { localAgent } from "./local-agent.ts";
 import { SETUP_COMMAND, hubSkills, provisionSandbox } from "./sandbox-provisioning.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
+const HUB = dirname(HERE);
 const REPO_ROOT = resolve(process.env.SANDCASTLE_TARGET_REPO ?? process.cwd());
 const CONFIG_DIR = resolve(process.env.SANDCASTLE_CONFIG_DIR ?? join(REPO_ROOT, ".sandcastle"));
 const LOGS_DIR = join(CONFIG_DIR, "logs");
@@ -67,16 +68,21 @@ const agentFor =
   async (request: AgentRequest): Promise<AgentAnswer> => {
     const { credential, branch, onOutputLine } = request;
     const schema = "jsonSchema" in request ? ["--json-schema", request.jsonSchema] : [];
+    const skills = hubSkills(HERE);
+    const { mounts: sandboxMounts } =
+      "sandbox" in request ? request.sandbox : { mounts: [skills.mount] };
     const { env: toolchainEnv = {}, mounts = [], hooks } = prepare();
     console.error(`[${task}] ${branch} — sandcastle Seatbelt sandbox, model ${request.model}…`);
-    const skills = hubSkills(HERE);
     const env: Record<string, string> =
       credential.kind === "api-key"
         ? { ANTHROPIC_API_KEY: credential.key }
         : { CLAUDE_CODE_OAUTH_TOKEN: credential.token };
     const { stdout, iterations, preservedWorktreePath } = await run({
       agent: localAgent(request, [...skills.args, ...schema]),
-      sandbox: seatbelt({ env: { ...env, ...toolchainEnv }, mounts: [...mounts, skills.mount] }),
+      sandbox: seatbelt({
+        env: { ...env, ...toolchainEnv },
+        mounts: [...mounts, ...sandboxMounts],
+      }),
       cwd: REPO_ROOT,
       branchStrategy: { type: "branch", branch },
       copyToWorktree: stagedFiles,
@@ -126,6 +132,7 @@ async function explore(args: string[]): Promise<void> {
   const end = await runExplore(request, {
     ...SHARED,
     claude: agentFor("explore", staged),
+    hubFolder: HUB,
     now: () => new Date(),
     stagedFilesFolder: join(REPO_ROOT, ".factory"),
   });

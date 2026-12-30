@@ -3,19 +3,21 @@ import type { ClaudeResult } from "../../adapters/claude.ts";
 import { originRepoOf } from "../../adapters/git.ts";
 import type { IssueRef } from "../../adapters/github/client.ts";
 import type { ClaudeSettings } from "../../claude-settings/interface.ts";
-import { messageOf } from "../../errors.ts";
-import { plainLine } from "../../report-core.ts";
-import { recordRun } from "../../run-summary.ts";
-import type { RunRecorder } from "../../run-summary.ts";
+import { messageOf } from "./errors.ts";
 import { readLocalSetup } from "./local-setup.ts";
 import type { ExploreCredential } from "./local-setup.ts";
 import { publishLocally } from "./publish.ts";
 import { checkExploreReport, exploreJsonSchema, renderReport } from "./report.ts";
 import type { Verdict } from "./report.ts";
 import type { ExploreRequest } from "./request.ts";
+import { recordRun } from "./run-record.ts";
+import type { RunRecord } from "./run-record.ts";
+import { readOnlySandbox } from "./sandbox.ts";
+import type { ExploreSandbox } from "./sandbox.ts";
 import { stageOtherTickets, stageTicket } from "./stage.ts";
 import type { ExploreStagingDependencies } from "./stage.ts";
 import { ExploreStopped } from "./stopped.ts";
+import { plainLine } from "./wording.ts";
 
 export type AcceptedExploreRequest = Exclude<ExploreRequest, { kind: "refused" }>;
 
@@ -23,6 +25,8 @@ export type ExploreAgentRequest = ClaudeSettings & {
   credential: ExploreCredential;
   jsonSchema: string;
   branch: string;
+  sandbox: ExploreSandbox;
+  skillsFolder: string;
   onOutputLine: (line: string) => void;
 };
 
@@ -33,6 +37,7 @@ export type ExploreRunDependencies = ExploreStagingDependencies & {
   print: (report: string) => void;
   checkout: string;
   home: string;
+  hubFolder: string;
   settingsFile: string;
   localRunsFolder: string;
 };
@@ -72,10 +77,10 @@ async function ask(
 
 async function exploreTicket(
   { ticket, willPost, settings, credential }: ReadyRun,
-  record: RunRecorder,
+  record: RunRecord,
   dependencies: ExploreRunDependencies,
 ): Promise<Verdict> {
-  const { github, claude, print, checkout, home } = dependencies;
+  const { github, claude, print, checkout, home, hubFolder } = dependencies;
   await stageTicket(ticket, dependencies);
   await stageOtherTickets(ticket, dependencies);
   const { output, sessionFile } = await ask(claude, {
@@ -83,8 +88,10 @@ async function exploreTicket(
     credential,
     jsonSchema: exploreJsonSchema,
     branch: `sandcastle-explore/issue-${ticket.number}`,
+    sandbox: readOnlySandbox(hubFolder),
+    skillsFolder: hubFolder,
   });
-  record.session({ iterations: sessionFile ? [{ sessionFilePath: sessionFile }] : [] });
+  record.readSession(sessionFile);
   const checked = checkExploreReport(output, { checkout, home });
   if (checked.kind === "invalid") {
     throw new ExploreStopped("failed", `invalid report: ${checked.errors.join("; ")}`);
@@ -118,12 +125,11 @@ export async function runExplore(
   const ticket = { repo, number: request.ticket };
   const willPost = request.kind === "post";
   const record = recordRun({
-    task: "explore",
     repo,
-    target: { kind: "issue", number: ticket.number },
+    ticket: ticket.number,
     model: settings.model,
-    posted: willPost,
-    dir: localRunsFolder,
+    willPost,
+    folder: localRunsFolder,
   });
   const write = (exitCode: number): void => {
     const file = record.write(exitCode);
@@ -137,7 +143,7 @@ export async function runExplore(
       record,
       dependencies,
     );
-    record.end("verdict", verdict);
+    record.end(verdict);
     codeIfUnexplained = 0;
     return { result: "explored", verdict };
   } catch (error) {

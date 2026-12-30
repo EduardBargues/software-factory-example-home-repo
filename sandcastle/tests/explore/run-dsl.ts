@@ -28,6 +28,7 @@ export const DRY_RUN = { kind: "dry-run", ticket: 12, repo: "acme/shop" } as con
 export const POST = { ...DRY_RUN, kind: "post" } as const;
 export const TOKEN_IN_SHELL = { CLAUDE_CODE_OAUTH_TOKEN: "shell-token" };
 export const HOME = "/srv/dev";
+export const HUB = "/srv/dev/.factory/sandcastle/v0";
 export const NOW = "2026-12-23T00:00:00Z";
 
 export const EASY_CALL: ExploreReport = {
@@ -151,6 +152,7 @@ export async function exploreIn(
     print: (text) => printed.push(text),
     checkout: root,
     home: HOME,
+    hubFolder: HUB,
     settingsFile,
     stagedFilesFolder,
     localRunsFolder,
