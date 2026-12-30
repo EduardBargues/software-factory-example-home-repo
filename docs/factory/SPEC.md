@@ -38,7 +38,7 @@ All three: **public**, personal account (`EduardBargues`), Claude-only (`CLAUDE.
 - **Shared skills**: first-party, in `.claude/skills/`. Any `course-*` skills stay git-ignored.
 - **`settings.json`**: versioned shared agent config (later iteration may expand this).
 - **Local runner engine**: lives in `sandcastle/`. Children carry only a thin `.sandcastle/` seed and pull the engine at `@v0` into `~/.factory/sandcastle/<ref>/` on first use (home ADR-0009). Like shared skills, it is authored once here; a fix lands once and every child inherits it.
-- **No workflows.** The home repo never runs the factory.
+- **Review only.** The home repo runs no explore, implement or retro, but each PR gets the released review run when it opens (`agent-review-caller.yml`).
 
 ## 5. Terraform repo factory
 
