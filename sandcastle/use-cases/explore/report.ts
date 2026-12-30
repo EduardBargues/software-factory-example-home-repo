@@ -164,7 +164,7 @@ export const exploreJsonSchema = JSON.stringify({
 
 const escapedLine = (s: string): string =>
   inline(s)
-    .split(/(`[^`]*`)/)
+    .split(/((?<!`)`[^`]+`(?!`))/)
     .map((part, i) => (i % 2 ? part : part.replace(/[<>]/g, "\\$&")))
     .join("");
 
