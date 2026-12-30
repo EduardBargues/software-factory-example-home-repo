@@ -1,6 +1,6 @@
 # Out-of-scope record format
 
-An **out-of-scope record** keeps one rejected idea: what was rejected, why, and every ticket or retro proposal that asked for it. Explore and `/retro` read them so a rejected idea is not raised again. Write none for something already built.
+The shape of an **out-of-scope record** (see `GLOSSARY.md`).
 
 ## Where it lives
 
