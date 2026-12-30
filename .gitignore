@@ -12,7 +12,7 @@
 credentials
 aws.json
 
-sandcastle/node_modules/
+node_modules/
 sandcastle/.test-scratch/
 sandcastle/coverage.lcov
 site/dist/

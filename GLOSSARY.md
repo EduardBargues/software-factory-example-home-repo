@@ -4,7 +4,7 @@ Canonical, repo-independent vocabulary for the factory. Shared across every repo
 
 ## Home-repo pattern
 
-- **Home repo** — the hub repository (`software-factory-example-home-repo`) holding shared skills, shared docs/vocabulary, versioned agent config, and pointers to the child repos. Where humans launch *interactive* cross-repo agent sessions. Runs **automated checks** on its own code (pre-commit and CI), but no factory pipeline. _Avoid: meta-repo, root repo._
+- **Home repo** — the hub repository (`software-factory-example-home-repo`) holding shared skills, shared docs/vocabulary, versioned agent config, and pointers to the child repos. Where humans launch *interactive* cross-repo agent sessions. Runs **automated checks** on its own code (pre-commit and CI) and a review run on each of its PRs, but no other factory task. _Avoid: meta-repo, root repo._
 - **Child repo** — a repository the home repo points at (`…-grill-bot`); keeps its own code, history, CI, and issue tracker. _Avoid: spoke, sub-repo._
 - **Pointer** — a one-line reference in the home repo's `CLAUDE.md` to a child repo: name, purpose, local path, and a clone-from-remote fallback. Not a submodule. _Avoid: link, reference._
 - **Shared check** — an automated check authored once in the home repo for a stack (or for every stack) and pulled by child repos at a pinned ref; never copied. _Avoid: lint script, hook script._
@@ -63,7 +63,7 @@ A PR moves **draft → in review → merged by the factory**, **ready for human 
 - **Brake settings** — the settings in `pyproject.toml` that decide how strict an **automated check** is: coverage, pytest, ruff, mypy, import-linter and vulture. An implement or review **run** can only raise the coverage floor; a human changes the rest. _Avoid: brake config, lint config._
 - **Accelerator** — a mechanism that raises throughput, used only once the brakes are trusted (*accelerate only once you can brake*): the explore→implement→review pipeline and its auto-chaining, the reusable workflows, `dev-setup`, and the trust ladder. _Counterpart of: brake._
 - **Automated check** — the first brake; deterministic. Fails the same way every time. Push every mechanizable rule down to this layer.
-- **Automated review** — the second brake; the `agent:review` run. Probabilistic (it is an agent).
+- **Automated review** — the second brake; the review run that `agent:review` starts, or, in the home repo, opening a PR. Probabilistic (it is an agent).
 - **Human review** — the third brake; a person before the merge. The most expensive; use `/retro` to move its catches to a lower brake.
 - **Bug** — a wrong change. _Avoid: defect._
 - **Lint rule** — an automated check that encodes a rule the built-in checks cannot express. The preferred home for a mechanizable rule.

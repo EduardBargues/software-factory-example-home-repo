@@ -44,6 +44,8 @@ ticket published (drafted)
 | score | the `score` job in the hub's `agent-retro.yml` | — (plain code) | the PR merged | measures the merged code's coverage and **mutation scores** in a job that can only read the repo, for the `record` job |
 | record | the `record` job in the hub's `agent-retro.yml` | — (plain code) | the retro and the scoring ended, even if they failed | writes the **ticket record** to `ticket-records.jsonl` on the child repo's `metrics` branch; it finds failed runs by the `agent-<task>.yml` file name and the `<task> #<number>` job name, so keep both |
 
+The home repo runs only the review stage, on its own PRs: `agent-review-caller.yml` calls the released `agent-review.yml` (`@v0`) when a PR opens, or when it is labelled `agent:review`; a PR from a fork gets none. Its workflow, actions and task prompt are the released ones; everything in the checkout, skills included, is the PR's own.
+
 To run a stage by hand, run its task skill in a Claude Code session (`/explore <ticket>`, `/implement <ticket>`, `/review <branch or PR>`, `/retro <PR or ticket>`, or `/retro` alone for the current session) from the home repo, or from a child repo with the home repo added.
 
 A human always starts a ticket by applying `agent:explore` ([ADR-0020](../adr/0020-no-triage-labels.md)). From there an `easy-call` ticket advances to a reviewed PR on its own ([ADR-0017](../adr/0017-factory-merges-reviewed-two-way-doors.md)).
