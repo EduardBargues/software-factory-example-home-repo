@@ -51,6 +51,6 @@ function redactLine(line: string): string {
 
 export function cleanTranscript(jsonl: string): Redaction {
   const lines = jsonl.split("\n").map((line) => redactLine(trimLine(line)));
-  const left = UNREDACTABLE.filter(([, shape]) => lines.some((line) => shape.test(line)));
-  return { text: lines.join("\n"), unredactable: left.map(([what]) => what) };
+  const leftovers = UNREDACTABLE.filter(([, shape]) => lines.some((line) => shape.test(line)));
+  return { text: lines.join("\n"), unredactable: leftovers.map(([what]) => what) };
 }
