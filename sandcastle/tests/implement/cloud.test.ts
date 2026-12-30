@@ -158,6 +158,27 @@ Draft — the commits went through the pre-commit brakes. Review before marking 
   assert.deepEqual(shop.labelsOf(30), ["agent:review"]);
 });
 
+for (const [plan, says] of [
+  ["- [ ] Read the config\n- [ ] Poll once", "Part of #12"],
+  ["- [x] Read the config\n- [ ] Poll once", "Closes #12"],
+] as const) {
+  test(`a ticket whose PRs checklist reads ${JSON.stringify(plan)} gets a PR that says ${says}`, async (t) => {
+    const shop = aShopWithWork(t);
+    shop.ticket.body = `Skip the repeats.\n\n## PRs\n\n${plan}\n\n## Out of scope\n\n- [ ] Retries\n`;
+    await publish(shop);
+    assert.ok(shop.repository.pulls[0]?.body?.startsWith(`${says} (implemented via`));
+  });
+}
+
+test("a ticket that is gone opens no PR", async (t) => {
+  const shop = aShopWithWork(t);
+  shop.github.issues.splice(shop.github.issues.indexOf(shop.ticket), 1);
+  const { end } = await publish(shop);
+  const detail = "ticket #12 was not found in acme/shop";
+  assert.deepEqual(end, failed(detail, detail));
+  assert.deepEqual([shop.pushed(CLOUD_BRANCH), shop.repository.pulls], [undefined, []]);
+});
+
 test("the branch goes to the ticket's repo, whatever the checkout's origin became", async (t) => {
   const shop = aShopWithWork(t);
   shop.git("remote", "set-url", "origin", "git@github.com:mallory/shop.git");
@@ -199,9 +220,9 @@ test("a branch that moved on is never overwritten", async (t) => {
 });
 
 for (const [does, failures, reason] of [
-  ["look for an open PR", ["refused"], REFUSED],
-  ["open the draft PR", [null, "refused"], REFUSED],
-  ["open the draft PR", [null, "timeout"], "504 Gateway Timeout (it may have worked anyway)"],
+  ["look for an open PR", [null, "refused"], REFUSED],
+  ["open the draft PR", [null, null, "refused"], REFUSED],
+  ["open the draft PR", [null, null, "timeout"], "504 Gateway Timeout (it may have worked anyway)"],
 ] as const) {
   test(`a step that can't ${does} (${reason}) says that the branch is pushed`, async (t) => {
     const shop = aShopWithWork(t);

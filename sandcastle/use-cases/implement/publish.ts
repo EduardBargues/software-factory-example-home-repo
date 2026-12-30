@@ -1,5 +1,6 @@
 import { addLabels } from "../../adapters/github/issues.ts";
 import { createDraftPull, openPullFrom } from "../../adapters/github/pulls.ts";
+import { prsLeftIn } from "./plan.ts";
 import { publishing } from "./stopped.ts";
 
 type PullRequestText = { title: string; body: string };
@@ -14,14 +15,14 @@ type Publication = PullRequestText & {
 type Wording = { startedBy: string; brakesRanIn: string; signature: string };
 
 export function pullRequestText(
-  ticket: { number: number; title: string },
+  ticket: { number: number; title: string; body: string },
   summary: string,
   { startedBy, brakesRanIn, signature }: Wording,
 ): PullRequestText {
   return {
     title: `Implement #${ticket.number}: ${ticket.title}`,
     body: [
-      `Closes #${ticket.number} (implemented via ${startedBy}).\n`,
+      `${prsLeftIn(ticket.body) > 1 ? "Part of" : "Closes"} #${ticket.number} (implemented via ${startedBy}).\n`,
       `${summary.trim()}\n`,
       "---",
       `Draft — the commits went through the pre-commit brakes${brakesRanIn}. Review before marking ready.${signature}`,
