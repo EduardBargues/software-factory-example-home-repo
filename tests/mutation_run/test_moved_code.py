@@ -67,7 +67,7 @@ def test_new_code_beside_moved_code_is_graded(scenario: Scenario) -> None:
     assert survivors(mutation_run(Path.cwd(), "changes")) == {(STOCK, 7, True)}
 
 
-def test_gaps_on_moved_lines_of_a_touched_file_are_old(scenario: Scenario) -> None:
+def test_survivors_on_moved_lines_of_a_touched_file_are_old(scenario: Scenario) -> None:
     a_shop_whose_fee_moves(scenario, FEE.replace("// 100", "// 1000"))
 
     found = survivors(mutation_run(Path.cwd(), "files"))
@@ -103,3 +103,10 @@ def test_a_copy_of_a_file_that_moved_is_not_graded_where_unedited(scenario: Scen
     scenario.commit()
 
     assert survivors(mutation_run(Path.cwd(), "changes")) == {(Path("src/shop/copied.py"), 7, True)}
+
+
+def test_new_code_is_graded_whatever_colors_git_is_set_to_use(scenario: Scenario) -> None:
+    a_shop_whose_fee_moves(scenario, FEE.replace("// 100", "// 1000"))
+    scenario.git("config", "color.diff.new", "blue")
+
+    assert survivors(mutation_run(Path.cwd(), "changes")) == {(STOCK, 3, True)}
