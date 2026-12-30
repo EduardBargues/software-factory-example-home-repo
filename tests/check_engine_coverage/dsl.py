@@ -62,6 +62,10 @@ class _Given:
         scenario.write({str(ENGINE / "coverage-baseline.json"): json.dumps(payload)})
         scenario.commit()
 
+    def a_floor_that_replaces_the_baseline(self, scenario: Scenario, *, floor: float) -> None:
+        scenario.git("rm", "-q", str(ENGINE / "coverage-baseline.json"))
+        self.a_staged_floor(scenario, floor=floor)
+
     def a_deleted_floor(self, scenario: Scenario) -> None:
         scenario.git("rm", "-q", str(COVERAGE_FLOOR))
 
@@ -75,10 +79,6 @@ class _When:
     def the_check_runs(self, scenario: Scenario) -> None:
         code = main()
         scenario.outcome = Outcome(code, scenario.capsys.readouterr().out)
-
-    def the_check_runs_in_ci(self, scenario: Scenario) -> None:
-        scenario.monkeypatch.setenv("CI", "true")
-        self.the_check_runs(scenario)
 
 
 class _Then(ThenOutcome):

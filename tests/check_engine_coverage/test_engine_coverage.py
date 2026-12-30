@@ -154,11 +154,11 @@ def test_when_a_commit_replaces_the_floor_with_nan(scenario: Scenario) -> None:
     then.it_failed(scenario, saying=["80.00%", "can't be lowered"])
 
 
-def test_when_ci_finds_a_branch_that_lowered_the_floor(scenario: Scenario) -> None:
+def test_when_a_branch_commits_a_lower_floor(scenario: Scenario) -> None:
     given.an_engine(scenario, lines={"a.ts": 10}, floor=80.0)
     given.a_feature_branch_with_the_floor(scenario, floor=70.0)
     given.a_test_run_covering(scenario, covered={"a.ts": (7, 10)})
-    when.the_check_runs_in_ci(scenario)
+    when.the_check_runs(scenario)
     then.it_failed(scenario, saying=["80.00%", "70.00%", "can't be lowered"])
 
 
@@ -195,7 +195,7 @@ def test_when_the_floor_is_deleted(scenario: Scenario) -> None:
 
 def test_when_the_floor_replaces_a_rising_baseline(scenario: Scenario) -> None:
     given.an_engine_with_a_rising_baseline(scenario, lines={"a.ts": 10})
-    given.a_staged_floor(scenario, floor=90.0)
+    given.a_floor_that_replaces_the_baseline(scenario, floor=90.0)
     given.a_test_run_covering(scenario, covered={"a.ts": (9, 10)})
     when.the_check_runs(scenario)
     then.it_passed(scenario)
