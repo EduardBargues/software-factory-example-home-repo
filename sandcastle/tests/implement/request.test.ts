@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import { readImplementRequest, readImplementStep } from "../../interface.ts";
 
 const USAGE =
-  "usage: cloud.ts implement check <base-commit> | publish <ticket> <owner/name> <head-commit> <ticket-title> <summary-file>";
+  "usage: cloud.ts implement check <base-commit> <head-commit> | publish <ticket> <owner/name> <head-commit> <ticket-title> <summary-file>";
 const COMMIT = "0123456789abcdef0123456789abcdef01234567";
+const HEAD = "89abcdef0123456789abcdef0123456789abcdef";
 
 for (const [args, expected] of [
   ["9", { kind: "dry-run", ticket: 9, repo: null }],
@@ -43,8 +44,12 @@ for (const [args, reason] of [
   });
 }
 
-test("the check step names the commit the agent started from", () => {
-  assert.deepEqual(readImplementStep(["check", COMMIT]), { kind: "check", base: COMMIT });
+test("the check step names the commit the agent started from and the one it ended at", () => {
+  assert.deepEqual(readImplementStep(["check", COMMIT, HEAD]), {
+    kind: "check",
+    base: COMMIT,
+    head: HEAD,
+  });
 });
 
 test("the publish step names the ticket, the checked commit and the summary's file", () => {
@@ -65,12 +70,13 @@ for (const [args, reason] of [
   [[], "no step given"],
   [[""], "no step given"],
   [["toString"], "unknown step: toString"],
-  [["check"], "check takes 1 arguments, not 0"],
-  [["check", COMMIT, "extra"], "check takes 1 arguments, not 2"],
-  [["check", ""], "check was given an empty argument"],
-  [["check", "--staged"], "--staged is not a commit"],
-  [["check", `${COMMIT}0`], `${COMMIT}0 is not a commit`],
-  [["check", `-${COMMIT}`], `-${COMMIT} is not a commit`],
+  [["check", COMMIT], "check takes 2 arguments, not 1"],
+  [["check", COMMIT, HEAD, "extra"], "check takes 2 arguments, not 3"],
+  [["check", "", HEAD], "check was given an empty argument"],
+  [["check", "--staged", HEAD], "--staged is not a commit"],
+  [["check", `${COMMIT}0`, HEAD], `${COMMIT}0 is not a commit`],
+  [["check", `-${COMMIT}`, HEAD], `-${COMMIT} is not a commit`],
+  [["check", COMMIT, "HEAD"], "HEAD is not a commit"],
   [["publish", "9", "acme/shop", COMMIT, "Poll"], "publish takes 5 arguments, not 4"],
   [["publish", "9", "acme/shop", "", "Poll", "s.md"], "publish was given an empty argument"],
   [["publish", "9", "acme/shop", COMMIT, " ", "s.md"], "publish was given an empty argument"],

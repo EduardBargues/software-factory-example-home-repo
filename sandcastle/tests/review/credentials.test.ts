@@ -98,7 +98,10 @@ test("a git setting the agent planted runs in the checks without any credential"
   shop.git("config", "core.fsmonitor", planted);
   Object.assign(process.env, SECRETS);
   const review = { pr: PR, head: shop.head };
-  assert.equal((await checkReviewWork(review, shop)).result, "accepted");
+  assert.equal(
+    (await checkReviewWork(review, { checkout: shop.checkout, fixes: "HEAD" })).result,
+    "accepted",
+  );
   assert.ok(existsSync(seen));
   assert.doesNotMatch(readFileSync(seen, "utf8"), /fake-(token|secret)/);
 });
@@ -110,7 +113,10 @@ test("a planted replacement doesn't pass a commit that touches a protected path 
   const touching = shop.commit(BRANCH, { ".github/x.yml": "x\n" });
   shop.git("replace", touching, clean);
   shop.git("reset", "--quiet", "--hard");
-  const work = await checkReviewWork({ pr: PR, head: shop.head }, shop);
+  const work = await checkReviewWork(
+    { pr: PR, head: shop.head },
+    { checkout: shop.checkout, fixes: "HEAD" },
+  );
   assert.ok(work.result === "stopped");
   assert.match(work.reason, /^the agent left uncommitted changes in the checkout \(.*\.github/);
 });
@@ -124,12 +130,49 @@ test("the cloud checks the agent's work in a step without the token", () => {
   const publish = steps.findIndex((step) => step.includes('review-report-cli.ts" publish'));
   assert.ok(check > 0 && check < publish);
   assert.doesNotMatch(steps[check] ?? "", /token\s*\}\}|GH_TOKEN|secrets\./);
+  assert.match(steps[check] ?? "", /HEAD: \$\{\{ inputs\.head \}\}/);
   assert.match(steps[publish] ?? "", /WORK: \$\{\{ steps\.check\.outputs\.work \}\}/);
 });
 
-test("the cloud reads the PR before it runs any of the PR's code", () => {
-  const workflow = inGithub("workflows/agent-review.yml");
-  const prepare = workflow.indexOf("pr: ${{ env.PR_NUMBER }}");
-  assert.ok(prepare > 0 && prepare < workflow.indexOf("npm ci"));
-  assert.ok(prepare < workflow.indexOf("uv sync"));
+const jobsIn = (workflow: string): string[] =>
+  (workflow.split("\njobs:\n")[1] ?? "").split(/\n(?= {2}[\w-]+:\n)/);
+
+const AGENT_CODE = /pre-commit|uv sync|npm ci|run-agent@|load-shared-skills@|install-[\w-]+@/;
+
+const jobsWith = (...texts: string[]): string[] =>
+  jobsIn(inGithub("workflows/agent-review.yml")).filter((job) =>
+    texts.every((text) => job.includes(text)),
+  );
+
+test("no job that runs the agent gets the pushing token", () => {
+  const [running = "", ...others] = jobsWith("actions/run-agent@v0");
+  assert.equal(others.length, 0);
+  assert.doesNotMatch(running, /FACTORY_PAT|GITHUB_ENV|pull-requests: write|contents: write/);
+  assert.match(running, /actions\/hand-off-work@v0/);
+});
+
+test("the PR is read with the token in a job that runs none of its code", () => {
+  const [preparing = "", ...others] = jobsWith("pr: ${{ env.PR_NUMBER }}");
+  assert.equal(others.length, 0);
+  assert.match(preparing, /github-token: \$\{\{ secrets\.FACTORY_PAT \}\}/);
+  assert.match(preparing, /persist-credentials: false/);
+  assert.doesNotMatch(preparing, AGENT_CODE);
+});
+
+test("the job that pushes takes the agent's work as data and runs none of its code", () => {
+  const [publishing = "", ...others] = jobsWith(
+    "review-report@v0",
+    "review: ${{ needs.prepare.outputs.review }}",
+  );
+  assert.equal(others.length, 0);
+  assert.match(publishing, /github-token: \$\{\{ secrets\.FACTORY_PAT \}\}/);
+  assert.match(publishing, /persist-credentials: false/);
+  assert.match(publishing, /actions\/receive-work@v0/);
+  assert.match(publishing, /head: \$\{\{ steps\.work\.outputs\.head \}\}/);
+  assert.doesNotMatch(publishing, AGENT_CODE);
+  const fromAgentJob = [...publishing.matchAll(/needs\.review\.outputs\.([\w-]+)/g)];
+  assert.deepEqual(
+    new Set(fromAgentJob.map(([, name]) => name)),
+    new Set(["checked", "agent-outcome"]),
+  );
 });

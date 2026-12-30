@@ -79,7 +79,8 @@ jobs:
     permissions:
       contents: read
       id-token: write
-      issues: write
+    outputs:
+      checked: ${{ steps.work.outputs.checked }}
     env:
       PIP_CONFIG_FILE: ${{ github.workspace }}/.config/pip/pip.conf
     steps:
@@ -156,12 +157,60 @@ jobs:
           task: implement
           stack: ${{ inputs.stack }}
 
-      - name: Check the work, open a draft PR and start review
+      - name: Check the work and hand it off
+        id: work
+        uses: EduardBargues/software-factory-example-home-repo/.github/actions/hand-off-work@v0
+        with:
+          task: implement
+          base: ${{ steps.branch.outputs.base }}
+          report: ${{ steps.implement.outputs.response }}
+
+      - name: Send the run to the job that publishes
+        if: always()
+        uses: EduardBargues/software-factory-example-home-repo/.github/actions/keep-run@v0
+        with:
+          job-status: ${{ job.status }}
+          hand-off: send
+
+  publish:
+    name: "publish #${{ github.event.issue.number }}"
+    needs: [gate, implement]
+    if: always() && needs.gate.outputs.proceed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v5
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      - name: Install uv (the brake-settings check runs on it)
+        uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          python-version: "3.12"
+
+      - name: Receive the agent's work
+        id: work
+        uses: EduardBargues/software-factory-example-home-repo/.github/actions/receive-work@v0
+
+      - name: Check the work again, open a draft PR and start review
         id: publish
+        if: ${{ !cancelled() && steps.work.outputs.received == 'true' }}
         uses: EduardBargues/software-factory-example-home-repo/.github/actions/implement-publish@v0
         with:
-          base: ${{ steps.branch.outputs.base }}
-          summary: ${{ steps.implement.outputs.response }}
+          base: ${{ steps.work.outputs.base }}
+          head: ${{ steps.work.outputs.head }}
+          checked: ${{ needs.implement.outputs.checked }}
+          summary-file: ${{ steps.work.outputs.report }}
           issue-number: ${{ github.event.issue.number }}
           issue-title: ${{ github.event.issue.title }}
           token: ${{ secrets.FACTORY_PAT }}
@@ -187,3 +236,4 @@ jobs:
           detail: ${{ steps.publish.outputs.detail || 'no PR opened' }}
           posted: ${{ steps.publish.outputs.posted == 'true' }}
           job-status: ${{ job.status }}
+          hand-off: receive

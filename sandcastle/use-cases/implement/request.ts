@@ -3,7 +3,7 @@ export type ImplementRequest =
   | { kind: "refused"; reason: string };
 
 export type ImplementStepRequest =
-  | { kind: "check"; base: string }
+  | { kind: "check"; base: string; head: string }
   | {
       kind: "publish";
       ticket: number;
@@ -17,7 +17,7 @@ export type ImplementStepRequest =
 export type AcceptedImplementStep = Exclude<ImplementStepRequest, { kind: "refused" }>;
 
 const STEP_USAGE =
-  "usage: cloud.ts implement check <base-commit> | publish <ticket> <owner/name> <head-commit> <ticket-title> <summary-file>";
+  "usage: cloud.ts implement check <base-commit> <head-commit> | publish <ticket> <owner/name> <head-commit> <ticket-title> <summary-file>";
 
 const REPO = /^[\w-]+\/(?!\.{1,2}$)[\w.-]+$/;
 const COMMIT = /^[0-9a-f]{40}$/;
@@ -61,10 +61,13 @@ const STEP_READERS = new Map<string, StepReader>([
   [
     "check",
     {
-      takes: 1,
+      takes: 2,
       read(args) {
-        const [base] = args as [string];
-        return COMMIT.test(base) ? { kind: "check", base } : refused(`${base} is not a commit`);
+        const [base, head] = args as [string, string];
+        const notCommit = [base, head].find((commit) => !COMMIT.test(commit));
+        return notCommit === undefined
+          ? { kind: "check", base, head }
+          : refused(`${notCommit} is not a commit`);
       },
     },
   ],

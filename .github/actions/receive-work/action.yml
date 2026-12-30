@@ -1,0 +1,58 @@
+name: receive-work
+description: Run in the job that publishes, which the agent never ran in. Downloads the `agent-work` artifact hand-off-work uploaded and fetches its commits into this checkout as data, without checking them out, so nothing from them runs.
+
+inputs:
+  base:
+    description: The commit the agent started from. Empty means this checkout's HEAD.
+    required: false
+    default: ""
+
+outputs:
+  received:
+    description: Whether the agent's job handed off its work (true or false).
+    value: ${{ steps.work.outputs.received }}
+  base:
+    description: The commit the agent started from.
+    value: ${{ steps.work.outputs.base }}
+  head:
+    description: The agent's last commit, or `base` when it made none.
+    value: ${{ steps.work.outputs.head }}
+  report:
+    description: The file holding the agent's final message or report.
+    value: ${{ steps.work.outputs.report }}
+
+runs:
+  using: composite
+  steps:
+    - name: Download the agent's work
+      continue-on-error: true
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: agent-work
+        path: ${{ runner.temp }}/agent-work
+
+    - name: Fetch the agent's commits
+      id: work
+      shell: bash
+      env:
+        BASE: ${{ inputs.base }}
+      run: |
+        set -euo pipefail
+        base="${BASE:-$(git rev-parse --verify 'HEAD^{commit}')}"
+        dir="$RUNNER_TEMP/agent-work"
+        echo "base=$base" >> "$GITHUB_OUTPUT"
+        if [ ! -f "$dir/report" ]; then
+          echo "The agent's job handed off no work."
+          echo "received=false" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        head="$base"
+        if [ -f "$dir/work.bundle" ]; then
+          git fetch --quiet --no-tags "$dir/work.bundle" "+refs/factory/work:refs/factory/work"
+          head="$(git rev-parse --verify 'refs/factory/work^{commit}')"
+        fi
+        {
+          echo "received=true"
+          echo "head=$head"
+          echo "report=$dir/report"
+        } >> "$GITHUB_OUTPUT"

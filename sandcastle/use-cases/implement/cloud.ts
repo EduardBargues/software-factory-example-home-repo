@@ -22,10 +22,10 @@ type Step<Kind> = Extract<AcceptedImplementStep, { kind: Kind }>;
 
 const WORDING = { startedBy: "an agent:implement run", brakesRanIn: "", signature: "" };
 
-async function check({ base }: Step<"check">, checkout: string): Promise<Outputs> {
+async function check({ base, head: named }: Step<"check">, checkout: string): Promise<Outputs> {
   const files = await reading("the agent's changes", uncommittedFiles(checkout));
   if (files.length > 0) throw leftUncommitted(`the checkout (${files.join(", ")})`);
-  const head = await reading("the agent's commits", commitAt(checkout, "HEAD"));
+  const head = await reading("the agent's commits", commitAt(checkout, named));
   await refuseUnpublishable(checkout, { base, head });
   return { head };
 }

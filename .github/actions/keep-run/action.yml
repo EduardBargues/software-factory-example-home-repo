@@ -1,5 +1,5 @@
 name: keep-run
-description: Keep this job's agent run (keepRun in sandcastle/interface.ts). Writes its run summary, redacts secrets from it and from the transcript run-agent recorded, and uploads both as an artifact for the fixed retention period. Run it as the job's last step, with `if` set to `always()`. A run that is invalid, holds something unsafe that can't be redacted, or whose files can't be read or written, uploads nothing and says so.
+description: Keep this job's agent run (keepRun in sandcastle/interface.ts). Writes its run summary, redacts secrets from it and from the transcript run-agent recorded, and uploads both as an artifact for the fixed retention period. Run it as the job's last step, with `if` set to `always()`. A run that is invalid, holds something unsafe that can't be redacted, or whose files can't be read or written, uploads nothing and says so. When a later job publishes the agent's work, the agent's job sends the redacted run to that job, which keeps it with the outcome it knows.
 
 inputs:
   outcome:
@@ -17,15 +17,31 @@ inputs:
   job-status:
     description: Pass `job.status`. A job that did not succeed is a failure, whatever the outcome.
     required: true
+  hand-off:
+    description: Empty keeps the run in this job. `send` (in the agent's job) redacts the run and uploads it as the `agent-run` artifact; `receive` (in the job that publishes) downloads that artifact and keeps it.
+    required: false
+    default: ""
 
 runs:
   using: composite
   steps:
+    - name: Receive the agent's run
+      if: inputs.hand-off == 'receive'
+      continue-on-error: true
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: agent-run
+        path: ${{ runner.temp }}/factory-run
+
     - name: Find the agent run
       id: found
       shell: bash
+      env:
+        HAND_OFF: ${{ inputs.hand-off }}
       run: |
-        if [ -f "$RUNNER_TEMP/factory-run/agent.json" ]; then
+        if [ "$HAND_OFF" = receive ] && [ ! -f "$RUNNER_TEMP/factory-run/agent.json" ]; then
+          echo "The agent's job sent no run: its Send the run step says why."
+        elif [ -f "$RUNNER_TEMP/factory-run/agent.json" ]; then
           echo "run=true" >> "$GITHUB_OUTPUT"
         else
           echo "No agent run in this job, so there is nothing to keep."
@@ -67,8 +83,31 @@ runs:
         echo "dir=$out" >> "$GITHUB_OUTPUT"
         echo "$kept" >> "$GITHUB_OUTPUT"
 
+    - name: Gather the redacted run
+      id: send
+      if: steps.keep.outputs.dir != '' && inputs.hand-off == 'send'
+      shell: bash
+      env:
+        KEPT: ${{ steps.keep.outputs.dir }}
+      run: |
+        set -euo pipefail
+        sent="$RUNNER_TEMP/factory-run-sent"
+        rm -rf "$sent"; mkdir -p "$sent"
+        cp "$KEPT/transcript.jsonl" "$RUNNER_TEMP/factory-run/agent.json" "$sent/"
+        echo "dir=$sent" >> "$GITHUB_OUTPUT"
+
+    - name: Send the redacted run to the job that publishes
+      if: steps.send.outputs.dir != ''
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: agent-run
+        path: ${{ steps.send.outputs.dir }}
+        retention-days: 1
+        overwrite: true
+        if-no-files-found: error
+
     - name: Upload the run
-      if: steps.keep.outputs.dir != ''
+      if: steps.keep.outputs.dir != '' && inputs.hand-off != 'send'
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: ${{ steps.keep.outputs.name }}
@@ -77,7 +116,7 @@ runs:
         if-no-files-found: error
 
     - name: Say where the run is kept
-      if: steps.keep.outputs.dir != ''
+      if: steps.keep.outputs.dir != '' && inputs.hand-off != 'send'
       shell: bash
       env:
         NAME: ${{ steps.keep.outputs.name }}

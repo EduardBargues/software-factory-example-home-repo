@@ -172,7 +172,8 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   transcript that holds part of a private key is not written, and the run says so. Cloud runs write the same schema
   (`runner: "cloud"`) through `keepRun` in `interface.ts` (`run-retention-cli.ts` calls it), used by the hub's
   `.github/actions/keep-run@v0`: it redacts secrets from the summary and the transcript `run-agent`
-  recorded, and uploads both as an artifact for 30 days (ADR-0015).
+  recorded, and uploads both as an artifact for 30 days (ADR-0015). Implement and review publish in a later job, so their
+  agent's job sends the redacted run there (`hand-off: send`) and that job keeps it with its outcome (`hand-off: receive`).
 - **Sweep report** → `use-cases/sweep-report/` (+ `sweep-report-cli.ts`) — not a local runner: the cloud
   **Lint rule ratchet** uses it through the hub's `.github/actions/sweep-report@v0`. The same
   pattern: one Zod schema → the JSON Schema `run-agent` passes to `--json-schema` → re-check
@@ -397,10 +398,13 @@ the run before Claude starts.
   cloud VM) but on the **same gate** — the agent's own `git commit`, via a pre-commit hook the runner
   installs under `core.hooksPath` (the inherited `.git/hooks/pre-commit` is unusable in Seatbelt — it
   execs the dev's host-Python hook, which the sandbox kills with "signal 6"). `sf:local` is stamped on
-  the PR so the cloud review gate skips it. Locally `runImplement` chains the whole run. In the cloud the
-  `implement-publish` action runs two steps after the agent: `cloud.ts implement check` never gets the GitHub token,
-  because a git setting or hook that the agent planted would run there, and `cloud.ts implement publish` pushes exactly
-  the commit that was checked. The cloud never overwrites a branch that is already on GitHub; a local run replaces its
+  the PR so the cloud review gate skips it. Locally `runImplement` chains the whole run. In the cloud no job that ran the
+  agent gets `FACTORY_PAT`, because a git hook or a process the agent left behind could read it there. The agent's job
+  runs `cloud.ts implement check <base> <head>` (`hand-off-work`) and uploads the commits as a git bundle with the
+  agent's message; a `publish` job the agent never ran in fetches the bundle without checking it out (`receive-work`),
+  runs the same check again and `cloud.ts implement publish` pushes exactly the commit that was checked
+  (`implement-publish`). From the agent's job it takes only the work and the outcome of its check, which only the
+  runner sets, so a process the agent left behind can't choose what is posted. The cloud never overwrites a branch that is already on GitHub; a local run replaces its
   own when nobody else pushed to it.
 - **review** ← `.github/workflows/agent-review.yml`: runs the hub's `review` task skill, with a stronger model locally (same
   subscription-economics divergence as implement), hub skills via `--add-dir`, inputs `.factory/diff.patch`
@@ -411,12 +415,14 @@ the run before Claude starts.
   sandbox via the `core.hooksPath` hook; push/comment/ready with the **dev's `gh` auth** (vs
   `FACTORY_PAT`). Unlike implement, review acts on the PR's **own head branch** (not a fresh one) and
   pushes fixes **only if the agent made any**. It stops at a **ready
-  PR** — never auto-merge. Locally `runReview` chains the whole review; in the cloud the workflow runs the agent between
-  `prepareReview` and `publishReview` (`review-report-cli.ts`, through the `review-report` action), so the agent's step
-  never gets the GitHub token. Neither does the step after it, `checkReviewWork`, because a git setting or hook that the
-  agent planted would run there; and git and the checks get no credential at all, except for the fetch and the push
-  (`common/child-environment.ts`). The prepared review travels as a step output, not a file, so that the agent can't
-  change which commit its fixes are checked against. Only the cloud refuses a PR labelled `sf:local`.
+  PR** — never auto-merge. Locally `runReview` chains the whole review; in the cloud `prepareReview` and `publishReview`
+  (`review-report-cli.ts`, through the `review-report` action) run in a `prepare` and a `publish` job, and the agent's
+  job between them never gets `FACTORY_PAT`. That job runs `checkReviewWork` on its fixes and hands them off as a git
+  bundle with the report (`hand-off-work`); the `publish` job fetches the bundle without checking it out
+  (`receive-work`) and runs `checkReviewWork` on the named commit again before it pushes; work whose check failed in
+  the agent's job is not pushed. Git and the checks get no
+  credential at all, except for the fetch and the push (`common/child-environment.ts`). The prepared review travels as
+  a job output, not a file, so that the agent can't change which commit its fixes are checked against. Only the cloud refuses a PR labelled `sf:local`.
 - **retro** ← `.github/workflows/agent-retro.yml`: runs the hub's `retro` task skill over a closed
   factory PR's cycle. Both stage the same inputs in `.factory/retro/` through `stageRetro`
   and file through `fileRetroReport`, both in `interface.ts`. In the cloud the workflow runs the agent between two

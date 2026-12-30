@@ -1,5 +1,5 @@
 name: review-report
-description: Review's steps around its agent (sandcastle/review-report-cli.ts). Given a PR, stages what the agent reads in .factory/ and outputs the report's JSON Schema. Given the prepared review and the agent's report, checks the agent's commits in a step without the token, validates the report, pushes the fixes, posts the review and sets the PR's label and draft state, or leaves a note saying why there is no review.
+description: Review's steps around its agent (sandcastle/review-report-cli.ts), each in a job the agent never ran in. Given a PR, stages what the agent reads in .factory/ and outputs the report's JSON Schema. Given the prepared review and the agent's work from receive-work, checks the agent's commits again in a step without the token, validates the report, pushes the fixes, posts the review and sets the PR's label and draft state, or leaves a note saying why there is no review.
 
 inputs:
   pr:
@@ -10,8 +10,16 @@ inputs:
     description: The preparing call's `review` output. Leave empty to skip publishing.
     required: false
     default: ""
-  report:
-    description: The agent's review report as JSON. Used with `review`.
+  report-file:
+    description: The file holding the agent's review report as JSON. Used with `review`.
+    required: false
+    default: ""
+  checked:
+    description: The outcome of the check in the agent's job (hand-off-work's `checked` output). Used with `review`. Work that passes the check here but failed it there, such as changes left uncommitted, is not pushed.
+    required: false
+    default: ""
+  head:
+    description: The agent's last commit, fetched into this checkout by receive-work. Used with `review`.
     required: false
     default: ""
   agent-outcome:
@@ -70,10 +78,18 @@ runs:
       env:
         ENGINE_DIR: ${{ github.action_path }}/../../../sandcastle
         REVIEW: ${{ inputs.review }}
+        CHECKED: ${{ inputs.checked }}
+        HEAD: ${{ inputs.head }}
       run: |
         set -euo pipefail
-        outputs="$(node "$ENGINE_DIR/review-report-cli.ts" check)"
-        echo "$outputs" >> "$GITHUB_OUTPUT"
+        [ -n "$HEAD" ] || { echo "::error::the agent's job handed off no work"; exit 1; }
+        work="$(node "$ENGINE_DIR/review-report-cli.ts" check "$HEAD")"
+        if [ "$CHECKED" != success ] && [[ "$work" == 'work={"result":"accepted"'* ]]; then
+          reason="the agent's work failed the check in its own job, so nothing was pushed: see that job's log"
+          note="The review run failed before posting a review: the agent's work failed its check. The PR was left as it is."
+          work="work={\"result\":\"stopped\",\"reason\":\"$reason\",\"note\":\"$note\"}"
+        fi
+        echo "$work" >> "$GITHUB_OUTPUT"
 
     - name: Validate and publish the review
       id: publish
@@ -83,12 +99,14 @@ runs:
         ENGINE_DIR: ${{ github.action_path }}/../../../sandcastle
         GH_TOKEN: ${{ inputs.github-token }}
         REVIEW: ${{ inputs.review }}
-        REPORT: ${{ inputs.report }}
+        REPORT_FILE: ${{ inputs.report-file }}
         AGENT_OUTCOME: ${{ inputs.agent-outcome }}
         WORK: ${{ steps.check.outputs.work }}
         RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       run: |
         set -euo pipefail
+        REPORT="$(cat -- "$REPORT_FILE" 2>/dev/null || true)"
+        export REPORT
         outputs="$(mktemp)"
         status=0
         node "$ENGINE_DIR/review-report-cli.ts" publish > "$outputs" || status=$?
