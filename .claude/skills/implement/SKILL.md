@@ -55,5 +55,5 @@ Done when your change is committed with every brake green and the working tree i
 
 Follow the "pr" skill and write the body with its three sections: **Summary** (the smallest view that makes the change clear), **Evidence** (the tests or brakes that now pass; a before/after where you can; the mutation score for a Python or engine change) and **Merge Danger** (door and blast radius). Keep prose brief, no preamble, `GLOSSARY.md` terms. Leave secrets and anything sensitive out.
 
-- **By hand**: print the PR body, then tell the person to run the `review` task skill next (`/review`) before opening or labelling the PR. Don't ask them to review the code or the tests.
+- **By hand**: print the PR body, then tell the person to run the `review` task skill next (`/review`) before opening or labelling the PR. In the home repo, skip `/review`: opening the PR starts its review run. Don't ask them to review the code or the tests.
 - **In the factory**: output only the PR body as your final message. The runner pushes and opens the PR.
