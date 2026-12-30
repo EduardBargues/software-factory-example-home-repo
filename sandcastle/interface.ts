@@ -1,3 +1,13 @@
+export { readLocalCommand, setUpLocalFactory } from "./local-setup/interface.ts";
+export type {
+  LocalCommand,
+  LocalCommandRequest,
+  LocalSetupDependencies,
+  LocalSetupEnd,
+  LocalTask,
+  SetupMessage,
+  SetupQuestion,
+} from "./local-setup/interface.ts";
 export { runExploreStep } from "./use-cases/explore/cloud.ts";
 export type { ExploreStepDependencies, ExploreStepEnd } from "./use-cases/explore/cloud.ts";
 export { runExplore } from "./use-cases/explore/explore.ts";

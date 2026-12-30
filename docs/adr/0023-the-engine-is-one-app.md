@@ -19,6 +19,8 @@ sandcastle/
 - **Adapters are the exception, and stay thin.** Use cases share them. They take and return typed values, make no decisions, and never import each other.
 - **Tests run the app, not its parts.** Each scenario enters through the interface and fakes only the technologies, so the shared adapters run for real.
 
+> **Update (2026-12-30):** local setup keeps its own `local-setup/interface.ts`, which the engine's interface also offers. `onboard.ts` can't enter through the engine's interface: that one loads installed packages, and local setup is what installs them.
+
 This applies to the home repo only. Each child repo decides how to structure its own code; the home repo gives it the tools and workflows to enforce that choice.
 
 ## Considered options

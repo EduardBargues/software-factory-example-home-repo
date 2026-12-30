@@ -5,6 +5,7 @@
     "claude-settings-cli.ts",
     "cloud.ts",
     "local.ts",
+    "onboard.ts",
     "poll.ts",
     "review-report-cli.ts",
     "run-retention-cli.ts",
