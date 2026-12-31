@@ -8,10 +8,10 @@ export function prsLeftIn(section: string): number {
   return section.match(new RegExp(UNCHECKED_ITEM, "gm"))?.length ?? 0;
 }
 
-const FIRST_TICKED_PR = /^- \[x\] .*\(#(\d+)\)[ \t\r]*$/im;
+const TICKED_ITEM = /^- \[x\] .*\(#(\d+)\)[ \t\r]*$/m;
 
-export function firstTickedPr(section: string): number | undefined {
-  const tag = FIRST_TICKED_PR.exec(section)?.[1];
+export function firstTickedPr(ticketBody: string): number | undefined {
+  const tag = TICKED_ITEM.exec(prsSectionOf(ticketBody) ?? "")?.[1];
   return tag ? Number(tag) : undefined;
 }
 
