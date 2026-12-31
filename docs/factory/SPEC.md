@@ -89,7 +89,7 @@ All three: **public**, personal account (`EduardBargues`), Claude-only (`CLAUDE.
 
 ## 9. Security notes (per org controls)
 
-- No long-lived secrets in CI — OIDC short-lived creds only, except each repo's Claude subscription token (ADR-0014); `.env`/secret files never moved into the home repo.
+- No long-lived secrets in CI — OIDC short-lived creds only, except `FACTORY_PAT` and each repo's Claude subscription token (ADR-0014); `.env`/secret files never moved into the home repo.
 - Least-privilege OIDC roles; dedicated sandbox isolated from prod/staging.
 - Go test code (Terratest) runs privileged → human peer review required.
 - CVE-scan pinned deps (pip-audit for python; keep Terratest `go.mod` pinned and scanned).
