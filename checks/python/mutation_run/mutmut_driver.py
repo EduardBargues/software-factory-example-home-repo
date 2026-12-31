@@ -40,13 +40,13 @@ def status_of(data: SourceFileMutationData, name: str) -> str:
     return "no tests" if exit_code is None else status_by_exit_code[exit_code]
 
 
-def write_report(wanted: Lines | None, scope: str, report: Path) -> None:
+def write_report(wanted: Lines | None, scope: str, report: Path, mode: str) -> None:
     entries = [
         {
             "file": str(data.path),
             "line": line,
             "status": status_of(data, name),
-            "diff": get_diff_for_mutant(name, path=data.path),
+            "diff": "" if mode == "list" else get_diff_for_mutant(name, path=data.path),
             "new": changed,
         }
         for data, name, line, changed in mutants(wanted, scope)
@@ -54,14 +54,14 @@ def write_report(wanted: Lines | None, scope: str, report: Path) -> None:
     report.write_text(json.dumps(entries), encoding="utf-8")
 
 
-def main(wanted_file: str, scope: str, report_file: str) -> None:
+def main(wanted_file: str, scope: str, report_file: str, mode: str) -> None:
     wanted: Lines | None = json.loads(Path(wanted_file).read_text(encoding="utf-8"))
     selected: list[str] = []
 
     def generate_and_select(max_children: int) -> mutmut.MutantGenerationStats:
         stats = generate(max_children)
         selected.extend(name for _, name, _, _ in mutants(wanted, scope))
-        if not selected:
+        if not selected or mode == "list":
             raise SystemExit(0)
         return stats
 
@@ -69,7 +69,7 @@ def main(wanted_file: str, scope: str, report_file: str) -> None:
     try:
         mutmut._run(selected, None)
     finally:
-        write_report(wanted, scope, Path(report_file))
+        write_report(wanted, scope, Path(report_file), mode)
 
 
 if __name__ == "__main__":

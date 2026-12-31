@@ -109,10 +109,21 @@ def break_an_engine_copy(
         return _mutants(json.loads(report.read_text(encoding="utf-8")), lines, scope)
 
 
+def list_engine_mutants(repo: Path, packages: Path, lines: Lines) -> list[ListedMutant] | Stopped:
+    return _listed(repo.resolve() / ENGINE, packages, lines)
+
+
 def _to_mutate(engine: Path, packages: Path, lines: Lines, scope: Scope) -> list[str] | Stopped:
-    names = [Path(file).relative_to(ENGINE).as_posix() for file in lines]
     if scope != "changes":
-        return names
+        return [Path(file).relative_to(ENGINE).as_posix() for file in lines]
+    listed = _listed(engine, packages, lines)
+    if isinstance(listed, Stopped):
+        return listed
+    return list(dict.fromkeys(_mutate_range(mutant) for mutant in listed))
+
+
+def _listed(engine: Path, packages: Path, lines: Lines) -> list[ListedMutant] | Stopped:
+    names = [Path(file).relative_to(ENGINE).as_posix() for file in lines]
     listing = subprocess.run(
         ["node", str(MUTANT_LISTER), str(packages), *names],
         cwd=engine,
@@ -124,12 +135,11 @@ def _to_mutate(engine: Path, packages: Path, lines: Lines, scope: Scope) -> list
     if listing.returncode != 0:
         return Stopped("StrykerJS", listing.stdout, by_the_tests=False)
     listed: list[ListedMutant] = json.loads(listing.stdout)
-    ranges = [
-        _mutate_range(mutant)
+    return [
+        mutant
         for mutant in listed
         if _breaks_a_change(mutant, _changed_in(lines, mutant["fileName"]))
     ]
-    return list(dict.fromkeys(ranges))
 
 
 def _mutate_range(mutant: ListedMutant) -> str:

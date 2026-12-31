@@ -8,9 +8,13 @@ from checks.python.mutation_run.changed_lines import changed_lines
 from checks.python.mutation_run.earlier_scores import earlier_scores
 from checks.python.mutation_run.engine_code import engine_code
 from checks.python.mutation_run.file_scores import FileScore, score_by_file
-from checks.python.mutation_run.mutmut_copy import break_a_python_copy
+from checks.python.mutation_run.mutmut_copy import break_a_python_copy, list_python_mutants
 from checks.python.mutation_run.repo_settings import RepoSettings, repo_settings
-from checks.python.mutation_run.stryker_copy import break_an_engine_copy, engine_packages
+from checks.python.mutation_run.stryker_copy import (
+    break_an_engine_copy,
+    engine_packages,
+    list_engine_mutants,
+)
 from checks.python.repo_python import python_of
 
 
@@ -38,6 +42,12 @@ class Graded:
 class ChangedCode:
     python: Lines
     engine: Lines
+
+
+@dataclass(frozen=True)
+class MutantCount:
+    engine: int
+    python: int
 
 
 @dataclass(frozen=True)
@@ -85,6 +95,21 @@ def mutation_run(
         return NothingToGrade("nothing in this code can be broken")
     files = _file_scores(repo, base, mutants) if scope == "files" and base else ()
     return _graded(mutants, scope, files)
+
+
+def mutants_to_grade(repo: Path, base: str) -> MutantCount | Failed:
+    changed = changed_code(repo, base)
+    engine = {file: lines for file, lines in changed.engine.items() if lines}
+    python = {file: lines for file, lines in changed.python.items() if lines}
+    engine_mutants = list_engine_mutants(repo, engine_packages(repo), engine) if engine else []
+    if isinstance(engine_mutants, Stopped):
+        return Failed("StrykerJS failed", engine_mutants.output)
+    python_mutants = (
+        list_python_mutants(repo, python_of(repo), repo_settings(repo), python) if python else []
+    )
+    if isinstance(python_mutants, Stopped):
+        return Failed("mutmut failed", python_mutants.output)
+    return MutantCount(engine=len(engine_mutants), python=len(python_mutants))
 
 
 def code_to_grade(repo: Path) -> list[str]:

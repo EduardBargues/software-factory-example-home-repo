@@ -26,6 +26,22 @@ NO_TEST_RUNS_A_MUTANT = "could not find any test case for any mutant"
 def break_a_python_copy(
     repo: Path, python: Path, settings: RepoSettings, lines: Lines | None, scope: Scope
 ) -> list[Mutant] | Stopped:
+    return _mutmut(repo, python, settings, lines, (scope, "grade"))
+
+
+def list_python_mutants(
+    repo: Path, python: Path, settings: RepoSettings, lines: Lines
+) -> list[Mutant] | Stopped:
+    return _mutmut(repo, python, settings, lines, ("changes", "list"))
+
+
+def _mutmut(
+    repo: Path,
+    python: Path,
+    settings: RepoSettings,
+    lines: Lines | None,
+    driver_args: tuple[Scope, str],
+) -> list[Mutant] | Stopped:
     with TemporaryDirectory(prefix="mutation-run-") as scratch:
         copy = Path(scratch).resolve() / "repo"
         wanted = copy.with_name("wanted.json")
@@ -36,7 +52,7 @@ def break_a_python_copy(
         run = subprocess.run(
             [
                 *(str(python), "-P", "-c", START_DRIVER, _own_packages()),
-                *(str(DRIVER), str(wanted), scope, str(report)),
+                *(str(DRIVER), str(wanted), driver_args[0], str(report), driver_args[1]),
             ],
             cwd=copy,
             env={**environ, "PYTHONPATH": _own_code(copy, settings)},

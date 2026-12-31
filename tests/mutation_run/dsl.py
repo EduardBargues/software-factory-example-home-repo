@@ -5,9 +5,11 @@ from pathlib import Path
 from checks.python.mutation_run.interface import (
     Failed,
     Graded,
+    MutantCount,
     NothingToGrade,
     Scope,
     main,
+    mutants_to_grade,
     mutation_run,
 )
 from tests.workdir import Outcome, Scenario
@@ -457,6 +459,9 @@ class _When:
         result = mutation_run(repo, scope, base)
         scenario.monkeypatch.chdir(repo)
         return result
+
+    def the_mutants_are_counted(self) -> MutantCount | Failed:
+        return mutants_to_grade(Path.cwd(), "origin/main")
 
     def the_command_runs(self, scenario: Scenario, *args: str) -> None:
         scenario.run(main, list(args))
