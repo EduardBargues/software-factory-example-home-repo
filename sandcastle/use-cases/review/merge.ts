@@ -6,8 +6,8 @@ import type { Comment } from "../../adapters/github/comments.ts";
 import { filesOf, readPull, squashMerge } from "../../adapters/github/pulls.ts";
 import { protectedOf } from "./protected-paths.ts";
 import { readCiGrading } from "./ci-grading.ts";
-import { blockBeforeCi, decideMerge } from "./merge-decision.ts";
-import type { Door, RequiredChecks } from "./merge-decision.ts";
+import { CHECKS_WAIT_MINUTES, blockBeforeCi, decideMerge } from "./merge-decision.ts";
+import type { Door, MergeDecision, RequiredChecks } from "./merge-decision.ts";
 import type { MergeStepRequest } from "./merge-request.ts";
 
 export type MergeStepDependencies = {
@@ -25,7 +25,7 @@ export type MergeStepEnd = {
 const REQUIRED_CHECKS: readonly string[] = ["brakes", "tests / gaps"];
 const PASSING: readonly (string | null)[] = ["success", "neutral", "skipped"];
 const POLL_MS = 60_000;
-const POLLS = 30;
+const POLLS = CHECKS_WAIT_MINUTES;
 
 const UNAPPROVED: Door = { type: "one-way", approved: false };
 const EXPLORE_DOOR = /^## Door\r?\n\*\*(one-way|two-way)\*\*/m;
@@ -79,12 +79,10 @@ async function settledChecks(
   return state;
 }
 
-type Settled = { merge: boolean; reason: string };
-
 async function settle(
   { pr, head, verdict, ticket }: MergeStepRequest,
   dependencies: MergeStepDependencies,
-): Promise<Settled> {
+): Promise<MergeDecision> {
   const { github } = dependencies;
   const pull = await readPull(pr, github);
   if (!pull?.open) return { merge: false, reason: "the PR is no longer open" };

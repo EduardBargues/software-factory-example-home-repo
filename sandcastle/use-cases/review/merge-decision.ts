@@ -15,6 +15,8 @@ export type MergeInputs = {
 
 export type MergeDecision = { merge: boolean; reason: string };
 
+export const CHECKS_WAIT_MINUTES = 30;
+
 export type BeforeCi = Pick<MergeInputs, "verdict" | "door" | "protectedPaths">;
 
 export function blockBeforeCi({ verdict, door, protectedPaths }: BeforeCi): string | null {
@@ -34,7 +36,7 @@ function blockByCi({ grading, checks }: MergeInputs): string | null {
   }
   if (checks === "failed") return "a required check failed";
   if (checks === "pending") {
-    return "the required checks didn't finish in 30 minutes, so a human merges";
+    return `the required checks didn't finish in ${CHECKS_WAIT_MINUTES} minutes, so a human merges`;
   }
   return null;
 }
