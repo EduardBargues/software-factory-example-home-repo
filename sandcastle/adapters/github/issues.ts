@@ -37,6 +37,7 @@ export type Issue = {
   labels: string[];
   isPullRequest: boolean;
   createdAt: string;
+  authorAssociation: string | null;
 };
 
 export type ListedIssue = {
@@ -141,7 +142,7 @@ export async function readIssue(
     undefinedWhenNotFound,
   );
   if (!found) return undefined;
-  const { title, body, state, labels, created_at: createdAt } = found.data;
+  const { title, body, state, labels, created_at: createdAt, author_association } = found.data;
   return {
     title,
     body: body ?? "",
@@ -149,6 +150,7 @@ export async function readIssue(
     labels: labels.map(nameOf),
     isPullRequest: found.data.pull_request !== undefined,
     createdAt,
+    authorAssociation: author_association ?? null,
   };
 }
 

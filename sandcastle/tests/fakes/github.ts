@@ -33,6 +33,7 @@ export type FakeIssue = {
   comments: string[];
   peopleSay: string[];
   createdAt: string;
+  authorAssociation: string;
 };
 
 type Action =
@@ -85,6 +86,7 @@ export const newIssue = (
   comments: [],
   peopleSay: [],
   createdAt: "2026-11-01T00:00:00Z",
+  authorAssociation: "OWNER",
   ...issue,
 });
 
@@ -102,6 +104,7 @@ const answerFor = (issue: FakeIssue): object => ({
   body: issue.body || null,
   state: issue.state,
   created_at: issue.createdAt,
+  author_association: issue.authorAssociation,
   labels: labelsOf(issue),
   closed_at: issue.state === "closed" ? "2026-12-01T00:00:00Z" : null,
   ...(issue.isPullRequest ? { pull_request: {} } : {}),

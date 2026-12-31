@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { reviewJsonSchema } from "../../interface.ts";
+import { newIssue } from "../fakes/github.ts";
 import { BRANCH, PR, TICKET, aShopWithAPr, prepared } from "./dsl.ts";
 
 test("a PR is prepared with its own changes, base, body and ticket", async (t) => {
@@ -108,6 +109,55 @@ test("a PR that closes no ticket says so to the agent", async (t) => {
   assert.equal((await prepared(shop)).result, "prepared");
   assert.match(shop.staged("spec.md"), /^# Spec\n\n_No linked issue found\. Judge the Spec axis/);
 });
+
+test("a PR that is Part of the ticket its branch names is given that ticket", async (t) => {
+  const shop = aShopWithAPr(t, { closes: [], body: "Part of #7 (implemented via a run).\n" });
+  shop.github.issues.push(newIssue(TICKET));
+  assert.equal((await prepared(shop)).result, "prepared");
+  assert.equal(
+    shop.staged("spec.md"),
+    "# Spec — issue acme/shop#7\n\n## Poll each repo once\n\nOnce.\n",
+  );
+});
+
+test("a Part of ticket from an outsider is named without its text", async (t) => {
+  const shop = aShopWithAPr(t, { closes: [], body: "Part of #7" });
+  shop.github.issues.push(newIssue({ ...TICKET, authorAssociation: "NONE" }));
+  assert.equal((await prepared(shop)).result, "prepared");
+  assert.equal(shop.staged("spec.md"), OUTSIDER);
+});
+
+test("a local implement branch names the ticket its PR is Part of", async (t) => {
+  const shop = aShopWithAPr(t, { closes: [], body: "Part of #7" });
+  shop.github.issues.push(newIssue(TICKET));
+  shop.git("push", "--quiet", "origin", `${BRANCH}:sandcastle-implement/issue-7`);
+  shop.pull.branch = "sandcastle-implement/issue-7";
+  assert.equal((await prepared(shop)).result, "prepared");
+  assert.match(shop.staged("spec.md"), /## Poll each repo once\n\nOnce\.\n/);
+});
+
+test("a Part of PR whose branch names no ticket has no ticket", async (t) => {
+  const shop = aShopWithAPr(t, { closes: [], body: "Part of #7" });
+  shop.github.issues.push(newIssue(TICKET));
+  shop.git("push", "--quiet", "origin", `${BRANCH}:poll-once`);
+  shop.pull.branch = "poll-once";
+  assert.equal((await prepared(shop)).result, "prepared");
+  assert.match(shop.staged("spec.md"), /^# Spec\n\n_No linked issue found/);
+});
+
+for (const [what, body, ticket] of [
+  ["another ticket than its branch names", "Part of #8", TICKET],
+  ["a longer number", "Part of #70", TICKET],
+  ["a PR", "Part of #7", { ...TICKET, isPullRequest: true }],
+  ["a ticket that doesn't exist", "Part of #7", { ...TICKET, number: 11 }],
+] as const) {
+  test(`a PR that is Part of ${what} has no ticket`, async (t) => {
+    const shop = aShopWithAPr(t, { closes: [], body });
+    shop.github.issues.push(newIssue(ticket), newIssue({ ...TICKET, number: 8 }));
+    assert.equal((await prepared(shop)).result, "prepared");
+    assert.match(shop.staged("spec.md"), /^# Spec\n\n_No linked issue found/);
+  });
+}
 
 test("a PR on top of another PR's branch is compared with that branch", async (t) => {
   const shop = aShopWithAPr(t, { baseBranch: "below" });
