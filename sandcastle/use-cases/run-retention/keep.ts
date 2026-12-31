@@ -154,7 +154,7 @@ function mismatchesWith(task: AgentRecord["task"], end: CloudRunEnd): string[] {
   const allowed: readonly RunOutcome[] = [...outcomes, "failure"];
   const problems: string[] = [];
   if (!(targets as readonly string[]).includes(end.target.kind)) {
-    problems.push(`target.kind: ${task} runs on a ${targets.join(" or ")}`);
+    problems.push(`target.kind: ${task} can't run on a ${end.target.kind}`);
   }
   if (end.reportedOutcome && !allowed.includes(end.reportedOutcome)) {
     problems.push(`reportedOutcome: ${task} ends in ${allowed.join(" or ")}`);

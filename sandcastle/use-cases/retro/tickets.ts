@@ -32,8 +32,9 @@ const originRef = ({ repo, ticket, origin }: StagedRetroCycle): string => {
 
 export type RetroKey = { kind: RetroOrigin["kind"]; url: string };
 
-const keyLine = ({ kind, url }: RetroKey): string =>
-  `- ${kind === "pr" ? "PR" : "Explore run"}: ${url} (`;
+const KEY_NAMES: Record<RetroKey["kind"], string> = { pr: "PR", explore: "Explore run" };
+
+const keyLine = ({ kind, url }: RetroKey): string => `- ${KEY_NAMES[kind]}: ${url} (`;
 
 export const isRetroTicketOf = (key: RetroKey, { body }: { body: string }): boolean =>
   body.split("\n").some((line) => line.startsWith(keyLine(key)));
