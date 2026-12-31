@@ -208,7 +208,7 @@ class _Then:
         text = (HUB / ".github" / "workflows" / workflow).read_text(encoding="utf-8")
         checkouts = text.split("uses: actions/checkout@")[1:]
         assert checkouts
-        setting = re.compile(r"^ +fetch-depth: 0$", re.MULTILINE)
+        setting = re.compile(r"^( +)with:\n(?:\1  .*\n)*?\1  fetch-depth: 0$", re.MULTILINE)
         assert all(setting.search(step.split("\n      - ")[0]) for step in checkouts)
 
     def the_commit_was_refused_naming(self, repo: Repo, *paths: str) -> None:
