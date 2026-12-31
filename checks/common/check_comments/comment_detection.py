@@ -46,8 +46,8 @@ DIRECTIVES = (
     re.compile(r"type:\s*ignore(?:\[[\w-]+(?:\s*,\s*[\w-]+)*\])?"),
     re.compile(r"nosec(?:\s+B[0-9]+(?:\s*,\s*B[0-9]+)*)?"),
     re.compile(r"pragma:\s*no\s+cover"),
-    re.compile(r"pragma:\s*no\s+mutate"),
-    re.compile(r"Stryker\s+disable\s+next-line\s+(?:all|\w+(?:\s*,\s*\w+)*):\s*\S.*"),
+    re.compile(r"pragma: no mutate"),
+    re.compile(r"Stryker disable next-line [A-Za-z]+(?:\s*,\s*[A-Za-z]+)*:\s*\S.*"),
     re.compile(
         r"(?:eslint|oxlint)-disable(?:-next-line|-line)?(?:\s+[\w@/-]+(?:\s*,\s*[\w@/-]+)*)?"
     ),

@@ -129,6 +129,8 @@ def test_when_a_directive_is_in_another_language(scenario: Scenario, path: str, 
         ("a.ts", "// Stryker disable next-line all: noise // more prose\nlog('hi');\n"),
         ("a.ts", "// Stryker disable next-line all of them: noise\nlog('hi');\n"),
         ("a.ts", "// Stryker disable all: the whole file is noise\nlog('hi');\n"),
+        ("a.ts", "// Stryker  disable next-line all: noise\nlog('hi');\n"),
+        ("a.ts", "// Stryker disable next-line Foo_Bar: noise\nlog('hi');\n"),
         ("a.sh", "# shellcheck disable=SC2086 quoting is fine here\n"),
     ],
 )

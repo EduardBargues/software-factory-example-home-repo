@@ -115,6 +115,7 @@ def test_when_a_directive_has_only_its_own_syntax(scenario: Scenario, directive:
         "# pragma: no cover - PIPE guarantees both",
         "# pragma: no mutate: a reworded log message",
         "# pragma: no mutate  # a reworded log message",
+        "# pragma:  no  mutate",
         "# noqa: E501 the line is long",
         "# nosec B603 trusted input",
         "# @ts-expect-error the types are wrong",
