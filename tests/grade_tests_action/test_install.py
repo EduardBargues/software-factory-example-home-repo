@@ -5,6 +5,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.grade_tests_action.fakes import fake
+
 HUB = Path(__file__).resolve().parents[2]
 SCRIPT = HUB / ".github/actions/grade-tests/install.sh"
 EARLIER = json.dumps({"result": "nothing-to-grade", "commit": "abc", "reason": "no code"})
@@ -19,9 +21,7 @@ def installed(tmp_path: Path, *, sync: int, npm: int, earlier: str = "") -> tupl
     (repo / "uv.lock").touch()
     (repo / "sandcastle/package-lock.json").touch()
     for name, code in (("uv", sync), ("npm", npm)):
-        command = fakes / name
-        command.write_text(f'#!/bin/sh\necho "{name} $*" >> "{asked}"\nexit {code}\n')
-        command.chmod(0o755)
+        fake(fakes, name, f'#!/bin/sh\necho "{name} $*" >> "{asked}"\nexit {code}\n')
     grading = tmp_path / "test-grading.json"
     grading.write_text(earlier, encoding="utf-8")
     subprocess.run(
