@@ -3,6 +3,7 @@ import subprocess
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
 HUB = Path(__file__).resolve().parents[2]
 SCRIPT = HUB / ".github" / "actions" / "protected-paths" / "check.sh"
@@ -71,11 +72,13 @@ class _Given:
         repo.commit({"src/later.py": "x = 1\n"})
         repo.base = repo.git("rev-parse", "HEAD")
 
-    def the_pr_rewrites_its_history_without_the_mark(self, repo: Repo, shape: str) -> None:
+    def the_pr_rewrites_its_history_without_the_mark(
+        self, repo: Repo, shape: Literal["orphan", "orphan-merged"]
+    ) -> None:
         trunk = repo.git("branch", "--show-current")
         repo.git("checkout", "--quiet", "--orphan", "pr")
         repo.commit({HOME_REPO_MARK: None})
-        if shape == "merge":
+        if shape == "orphan-merged":
             repo.git(
                 "merge", "--quiet", "--allow-unrelated-histories", "-s", "ours", "-m", "m", trunk
             )
