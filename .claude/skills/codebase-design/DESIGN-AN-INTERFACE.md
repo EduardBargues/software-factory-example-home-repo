@@ -91,3 +91,17 @@ Record an approved design in the ticket, with its types, both tables and both di
 Any other interface is a two-way door, unless it breaks a consumer outside the repo. It needs no approval: list your choices under `## Interface choices` in the PR body.
 
 Done when the design is approved and recorded in the ticket, or marked as not approved. The implementation follows with the `tdd` skill, one test per row of the "when / feedback" table.
+
+## 8. Commit it
+
+A run that also builds the interface commits it together with its implementation, with no separate design commit.
+
+A **skeleton** (an interface merged before its implementation, ADR-0026) answers every call with "not built yet", and its tests check that answer. In Python, `del` each parameter before raising, or the dead-code brake (vulture) blocks the commit with an unused variable:
+
+```python
+def open_session(thread: SlackThread) -> OpenedSession:
+    del thread
+    raise NotImplementedError
+```
+
+Done when the interface is committed with its implementation, or as a skeleton that passes every brake.
