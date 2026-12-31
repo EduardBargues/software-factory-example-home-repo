@@ -33,7 +33,7 @@ at_any_depth=(.gitattributes .ruff.toml ruff.toml .shellcheckrc shellcheckrc)
 below_root=(pyproject.toml)
 home_repo_mark=.github/actions/protected-paths/check.sh
 trusted_by_children=(sandcastle checks scripts prompts .claude/skills)
-if [ -z "$(git rev-list -1 "$trusted_base" -- "$home_repo_mark" 2>/dev/null || true)" ]; then
+if [ -z "$(git rev-list -1 "$trusted_base" -- "$home_repo_mark" 2>/dev/null)" ]; then
   trusted_by_children=()
 fi
 
