@@ -199,8 +199,8 @@ test("a first run writes its plan into the ticket, and its PR says Part of", asy
 
 test("a later run's plan replaces the items left and keeps the ticked ones", async (t) => {
   const shop = aShopWithWork(t);
-  const ticket = (ticked: string, left: string) =>
-    `## PRs\n\n- [x] Read the config (#5)${ticked}\n${left}\n\n## Out of scope\n\n- [ ] Retries\n`;
+  const ticket = (trailing: string, left: string) =>
+    `## PRs\n\n- [x] Read the config (#5)${trailing}\n${left}\n\n## Out of scope\n\n- [ ] Retries\n`;
   shop.ticket.body = ticket("  ", "- [ ] Poll once");
   await publishPlanned(shop, "- [x] Read (#5)\n- [ ] Poll one repo  \n- [ ] Poll the rest");
   assert.equal(shop.ticket.body, ticket("", "- [ ] Poll one repo\n- [ ] Poll the rest"));
