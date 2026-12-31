@@ -51,7 +51,7 @@ Each part below is a field of the explore report schema; use these names exactly
 - **`duplicates`** — up to 5 tickets this one likely duplicates, from step 3, each a `ticket` reference (`#12`) and a `reason` naming the shared root cause; empty when none. You never close a ticket or mark it as a duplicate: a human does that after confirming.
 - **`verdict`** — `verdict.value` is one of:
   - `easy-call`: well-scoped, ready, one behaviour, low risk, and every one-way door approved (a two-way door needs nothing). Requires `readiness.ready` true and `risks` empty.
-  - `needs-a-human`: judgment, ambiguity, security sensitivity, not ready, a decision left in `risks`, a one-way door with no approved design, a likely duplicate (any entry in `duplicates`), or a match with an out-of-scope record from step 4. A match is never `easy-call`; name each matched record's path in `reason`, as many as its length limit fits.
+  - `needs-a-human`: judgment, ambiguity, security sensitivity, not ready, a decision left in `risks`, a one-way door with no approved design, a likely duplicate (any entry in `duplicates`), or a match with an out-of-scope record from step 4. A match is always `needs-a-human`, even when the ticket is also blocked; name each matched record's path in `reason`, as many as its length limit fits.
   - `blocked`: missing information or a hard blocker, such as a prerequisite that hasn't landed.
 
   `verdict.reason` says why; for `blocked`, what is needed.
