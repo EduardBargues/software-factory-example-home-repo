@@ -1,10 +1,12 @@
 import type { IssueRef } from "../../adapters/github/client.ts";
-import { addLabels, rewriteIssue } from "../../adapters/github/issues.ts";
+import { addLabels, removeLabel, rewriteIssue } from "../../adapters/github/issues.ts";
 import { createDraftPull, openPullFrom } from "../../adapters/github/pulls.ts";
+import { ticketLabel } from "../../adapters/github/ticket-labels.ts";
+import type { TicketLink } from "../../adapters/github/ticket-labels.ts";
 import { hasLaterPrs, withPlan } from "./prs-checklist.ts";
 import { publishing } from "./stopped.ts";
 
-type PullRequestText = { title: string; body: string; ticketLabel: string };
+type PullRequestText = { title: string; body: string; ticketLabel: string; staleLabel: string };
 
 type Publication = PullRequestText & {
   repo: string;
@@ -21,9 +23,13 @@ export function pullRequestText(
   { startedBy, brakesRanIn, signature }: Wording,
 ): PullRequestText {
   const later = hasLaterPrs(ticket.body);
+  const [link, other]: [TicketLink, TicketLink] = later
+    ? ["part-of-ticket", "closes-ticket"]
+    : ["closes-ticket", "part-of-ticket"];
   return {
     title: `Implement #${ticket.number}: ${ticket.title}`,
-    ticketLabel: `${later ? "part-of-ticket" : "closes-ticket"}:${ticket.number}`,
+    ticketLabel: ticketLabel(link, ticket.number),
+    staleLabel: ticketLabel(other, ticket.number),
     body: [
       `${later ? "Part of" : "Closes"} #${ticket.number} (implemented via ${startedBy}).\n`,
       `${summary.trim()}\n`,
@@ -48,7 +54,7 @@ export async function writePlan(
 }
 
 export async function publish(
-  { repo, branch, labels, ticketLabel, title, body, push }: Publication,
+  { repo, branch, labels, ticketLabel: linked, staleLabel, title, body, push }: Publication,
   github: typeof fetch,
 ): Promise<string> {
   const done: string[] = [];
@@ -64,8 +70,9 @@ export async function publish(
       createDraftPull({ repo, branch, baseBranch: "main", title, body }, github),
     ));
   done.push(`${found ? "reuse" : "open"} the draft PR ${pull.url}`);
-  await publishing("start review", { done, pullRequest: pull.url }, () =>
-    addLabels({ repo, number: pull.number }, [ticketLabel, ...labels], github),
-  );
+  await publishing("start review", { done, pullRequest: pull.url }, async () => {
+    if (found) await removeLabel({ repo, number: pull.number }, staleLabel, github);
+    await addLabels({ repo, number: pull.number }, [linked, ...labels], github);
+  });
   return pull.url;
 }

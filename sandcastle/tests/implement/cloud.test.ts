@@ -308,6 +308,23 @@ test("a branch with an open PR gets the new commits and keeps the PR", async (t)
   );
 });
 
+test("a reused PR whose ticket now has later PRs is relabelled part of it", async (t) => {
+  const shop = aShopWithWork(t);
+  shop.ticket.body = "## PRs\n\n- [ ] Read the config\n- [ ] Poll once\n";
+  shop.repository.pulls.push({
+    number: 9,
+    branch: CLOUD_BRANCH,
+    state: "open",
+    closedAt: null,
+    merged: false,
+  });
+  shop.github.issues.push(
+    newIssue({ repo: "acme/shop", number: 9, title: "", labels: ["closes-ticket:12"] }),
+  );
+  await publish(shop);
+  assert.deepEqual(shop.labelsOf(9), ["part-of-ticket:12", "agent:review"]);
+});
+
 test("a branch that moved on is never overwritten", async (t) => {
   const shop = aShopWithWork(t);
   shop.git("push", "--quiet", "origin", `${shop.base}:refs/heads/${CLOUD_BRANCH}`);
