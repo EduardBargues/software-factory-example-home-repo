@@ -4,12 +4,7 @@ set -uo pipefail
 
 : "${HUB_DIR:?}" "${COMMIT:?}" "${BASE:?}" "${GRADING:?}" "${MINUTES:?}"
 
-skip() {
-  echo "::warning::The grading was skipped: $1."
-  jq -n --arg commit "$COMMIT" --arg reason "$1" \
-    '{result: "skipped", commit: $commit, reason: $reason}' > "$GRADING"
-  exit 0
-}
+. "$(dirname "$0")/skip.sh"
 
 [ -s "$GRADING" ] && exit 0
 
