@@ -36,6 +36,6 @@ Each child keeps its own `CLAUDE.md`, `GLOSSARY.md`, `CODING_STANDARDS.md`, and 
 ## Consequences
 
 - The app↔infra change that python ADR-0001 kept atomic now spans two repos: an infra change ships as a tagged module release, then the app repo bumps its pinned `?ref=`. This ordering cost is the deliberate price of the platform/product boundary.
-- `FACTORY_PAT` and OIDC federation are now configured per child repo.
+- `FACTORY_PAT` and OIDC federation are now configured per child repo. _(Amended by ADR-0014: the Claude credential is per repo too, a subscription token by default and federation as opt-in.)_
 - The home repo is CI-free; autonomous factory runs live only in the children. _(Amended 2026-12-30, #516 "A PR in the home repo gets an automated review": the home repo runs its brakes in CI and a review run on each of its PRs; explore, implement and retro still live only in the children.)_
 - Monorepo remains the better default *when feasible*; the home-repo hub is the chosen fallback here specifically to keep shared steering DRY and separate infra/app lifecycles.

@@ -78,18 +78,18 @@ All three: **public**, personal account (`EduardBargues`), Claude-only (`CLAUDE.
 
 **Phase D — GitHub (explicit authorization required for each)**
 1. Create the two new **public** repos under `EduardBargues`.
-2. Push all three; wire `FACTORY_PAT` + OIDC federation (Anthropic WIF per repo; AWS WIF for app deploy + terraform sandbox) — a **wizard** walks the dashboard/CLI steps.
+2. Push all three; wire `FACTORY_PAT` + the Claude credential (a subscription token per repo by default, Anthropic WIF as opt-in; ADR-0014) + AWS WIF (app deploy + terraform sandbox) — a **wizard** walks the dashboard/CLI steps.
 3. Enable branch protection on the new repo.
 
 ## 8. Open setup tasks (human-only, wizard candidates)
 
 - Create a **dedicated sandbox AWS account** for ephemeral applies; define the scoped OIDC role (Lambda + IAM-for-function + CloudWatch Logs), constrained by OIDC `sub` to this repo.
-- Mint `FACTORY_PAT` per new repo; configure Anthropic WIF per repo.
+- Mint `FACTORY_PAT` per new repo; store each repo's Claude subscription token (Anthropic WIF only if it opts in to federation).
 - Decide the first requirement that drives the first real `modules/public/app` build.
 
 ## 9. Security notes (per org controls)
 
-- No long-lived secrets in CI — OIDC short-lived creds only; `.env`/secret files never moved into the home repo.
+- No long-lived secrets in CI — OIDC short-lived creds only, except `FACTORY_PAT` and each repo's Claude subscription token (ADR-0014); `.env`/secret files never moved into the home repo.
 - Least-privilege OIDC roles; dedicated sandbox isolated from prod/staging.
 - Go test code (Terratest) runs privileged → human peer review required.
 - CVE-scan pinned deps (pip-audit for python; keep Terratest `go.mod` pinned and scanned).

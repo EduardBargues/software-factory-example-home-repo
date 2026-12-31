@@ -159,10 +159,13 @@ cat <<EOF
 
   3. Secrets (run the wizard in the new repo):
        cd $DEST_DIR && ./scripts/mint-factory-pat.sh     # FACTORY_PAT (this repo only)
-     Set the shared Anthropic WIF secrets (the same values as the other child repos if reusing the rule):
-       ANTHROPIC_FEDERATION_RULE_ID ANTHROPIC_ORGANIZATION_ID ANTHROPIC_SERVICE_ACCOUNT_ID ANTHROPIC_WORKSPACE_ID
+     Claude credential (ADR-0014): the subscription token is the default. Run 'claude setup-token', then:
+       gh secret set CLAUDE_CODE_OAUTH_TOKEN -R $OWNER/$NAME
 
-  4. Anthropic WIF federation — point a rule at the new repo's immutable OIDC subject:
+  4. Only if the repo opts in to federation (gh variable set CLAUDE_AUTH -R $OWNER/$NAME --body federation):
+     set the Anthropic WIF secrets (the same values as the other child repos if reusing the rule):
+       ANTHROPIC_FEDERATION_RULE_ID ANTHROPIC_ORGANIZATION_ID ANTHROPIC_SERVICE_ACCOUNT_ID ANTHROPIC_WORKSPACE_ID
+     and point a rule at the new repo's immutable OIDC subject:
        gh api repos/$OWNER/$NAME --jq '{owner_id: .owner.id, repo_id: .id}'
      Then broaden an existing rule's subject prefix OR add a dedicated rule
      (subject prefix: repo:$OWNER@<owner_id>/$NAME@<repo_id>) and set ANTHROPIC_FEDERATION_RULE_ID.

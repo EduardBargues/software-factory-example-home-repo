@@ -72,32 +72,32 @@ gh label delete wontfix --repo <owner>/<name> --yes
 
 ```bash
 gh secret set FACTORY_PAT               --repo <owner>/<name>   # fine-grained, THIS repo only: Actions/Contents/Issues/PRs/Workflows = R/W
-gh secret set ANTHROPIC_FEDERATION_RULE_ID  --repo <owner>/<name>
-gh secret set ANTHROPIC_ORGANIZATION_ID     --repo <owner>/<name>
-gh secret set ANTHROPIC_SERVICE_ACCOUNT_ID  --repo <owner>/<name>
-gh secret set ANTHROPIC_WORKSPACE_ID        --repo <owner>/<name>
 ```
 
-Each repo ships a `scripts/setup-*-secrets.sh` wizard that automates this.
+Each repo ships a `scripts/mint-factory-pat.sh` wizard that automates this. The Claude credential's secrets are in section 4.
 
 ## 4. The Claude credential — REQUIRED
 
 Pick the repo's **Claude credential** (ADR-0014). Every cloud agent run uses it.
 
-- **Federation** (the default; API billing, no stored secret): leave `CLAUDE_AUTH` unset, or set it explicitly, then set up federation below.
-
-  ```bash
-  gh variable set CLAUDE_AUTH -R <owner>/<name> --body federation
-  ```
-
-- **Subscription token** (your Claude plan pays; one owner's token, never shared): run `claude setup-token`, then store the token and switch the repo over. `gh secret set` prompts for the value, so it stays out of your shell history. Skip the federation setup below.
+- **Subscription token** (the default; your Claude plan pays; one owner's token, never shared): run `claude setup-token`, then store the token. `gh secret set` prompts for the value, so it stays out of your shell history. Setting `CLAUDE_AUTH` is optional: unset means `oauth-token`. Skip the federation setup below.
 
   ```bash
   gh secret set CLAUDE_CODE_OAUTH_TOKEN -R <owner>/<name>
-  gh variable set CLAUDE_AUTH -R <owner>/<name> --body oauth-token
+  gh variable set CLAUDE_AUTH -R <owner>/<name> --body oauth-token   # optional
   ```
 
   The token expires after a year: regenerate it and run `gh secret set` again. A run that hits the plan's usage limit fails; re-apply the label later.
+
+- **Federation** (opt-in; API billing, no stored secret): do the federation setup below, set the four `ANTHROPIC_*` secrets, then switch the repo over.
+
+  ```bash
+  gh secret set ANTHROPIC_FEDERATION_RULE_ID  --repo <owner>/<name>
+  gh secret set ANTHROPIC_ORGANIZATION_ID     --repo <owner>/<name>
+  gh secret set ANTHROPIC_SERVICE_ACCOUNT_ID  --repo <owner>/<name>
+  gh secret set ANTHROPIC_WORKSPACE_ID        --repo <owner>/<name>
+  gh variable set CLAUDE_AUTH -R <owner>/<name> --body federation
+  ```
 
 A run whose chosen credential has no secret fails before the agent starts and names the missing secret.
 

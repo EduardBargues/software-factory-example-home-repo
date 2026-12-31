@@ -25,7 +25,7 @@ Bring a repo under the comment ban without deleting anything: the hook fails new
 
 3. **Merge base in CI.** The check compares against the base commit's baseline. Find the CI job that runs `pre-commit run --all-files` and give its `actions/checkout` step `fetch-depth: 0`. With a shallow checkout the check finds no merge base and stops guarding against a raised baseline.
 
-4. **Ratchet caller.** Copy [`comment-ratchet-caller.yml`](comment-ratchet-caller.yml) to `.github/workflows/comment-ratchet.yml` unchanged. It passes the repo's `FACTORY_PAT` and `ANTHROPIC_*` secrets; tell the user which of them `gh secret list` does not show. zizmor accepts the `@v0` pin only when the repo's zizmor config gives the hub a `ref-pin` policy, as the agent task callers already need.
+4. **Ratchet caller.** Copy [`comment-ratchet-caller.yml`](comment-ratchet-caller.yml) to `.github/workflows/comment-ratchet.yml` unchanged. It passes the repo's `CLAUDE_AUTH` variable and its `FACTORY_PAT`, `CLAUDE_CODE_OAUTH_TOKEN` and `ANTHROPIC_*` secrets. Tell the user if `gh secret list` does not show `FACTORY_PAT` or `CLAUDE_CODE_OAUTH_TOKEN`. When `gh variable list` shows `CLAUDE_AUTH=federation`, check the `ANTHROPIC_*` secrets instead of the token. zizmor accepts the `@v0` pin only when the repo's zizmor config gives the hub a `ref-pin` policy, as the agent task callers already need.
 
 5. **Labels.** Create the labels the ratchet and sweeps use:
 

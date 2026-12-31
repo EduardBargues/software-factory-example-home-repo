@@ -31,7 +31,7 @@ inputs:
     required: false
     default: ""
   claude-auth:
-    description: The repo's Claude credential, federation (API billing; the default when empty) or oauth-token (subscription billing). Pass the repo variable CLAUDE_AUTH.
+    description: The repo's Claude credential, oauth-token (subscription billing; the default when empty) or federation (API billing). Pass the repo variable CLAUDE_AUTH.
     required: false
     default: ""
   oauth-token:

@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-mode="${CLAUDE_AUTH:-federation}"
+mode="${CLAUDE_AUTH:-oauth-token}"
 case "$mode" in
   federation)
     missing=()
@@ -21,7 +21,7 @@ case "$mode" in
     fi
     ;;
   *)
-    echo "unknown CLAUDE_AUTH '$mode': use federation or oauth-token" >&2
+    echo "unknown CLAUDE_AUTH '$mode': use oauth-token or federation" >&2
     exit 1
     ;;
 esac
