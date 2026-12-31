@@ -84,8 +84,9 @@ class _Given:
             repo.git("update-ref", keeping_it_as, trunk)
         repo.git("branch", "--quiet", "-D", trunk)
 
-    def the_pr_rewrites_its_history_without_the_mark(self, repo: Repo, shape: HistoryShape) -> None:
-        trunk = "refs/remotes/origin/main"
+    def the_pr_rewrites_its_history_without_the_mark(
+        self, repo: Repo, shape: HistoryShape, *, trunk: str = "refs/remotes/origin/main"
+    ) -> None:
         self._the_trunk_gives_way_to_an_orphan_without_the_mark(repo, keeping_it_as=trunk)
         if shape == "orphan-merged":
             repo.git(

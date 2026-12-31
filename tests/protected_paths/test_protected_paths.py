@@ -206,6 +206,17 @@ def test_when_the_pr_rewrites_its_history_without_the_mark_the_trusted_paths_sti
     then.it_failed_naming(repo, "scripts/hook.sh")
 
 
+@pytest.mark.parametrize("ref", ["refs/heads/kept", "refs/tags/v0"], ids=["branch", "tag"])
+def test_when_only_a_local_ref_holds_the_mark_the_trusted_paths_still_fail(
+    tmp_path: Path, ref: str
+) -> None:
+    repo = given.the_home_repo(tmp_path, TRUSTED_BY_CHILDREN)
+    given.the_pr_rewrites_its_history_without_the_mark(repo, "orphan", trunk=ref)
+    given.the_agent_will_commit(repo, {"scripts/hook.sh": "changed\n"})
+    when.the_check_runs(repo)
+    then.it_failed_naming(repo, "scripts/hook.sh")
+
+
 def test_when_the_agent_drops_every_ref_to_the_mark_the_trusted_base_still_protects(
     tmp_path: Path,
 ) -> None:
