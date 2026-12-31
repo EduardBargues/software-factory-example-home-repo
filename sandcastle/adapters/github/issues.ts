@@ -142,8 +142,7 @@ export async function readIssue(
     undefinedWhenNotFound,
   );
   if (!found) return undefined;
-  const { title, body, state, labels, created_at: createdAt } = found.data;
-  const { author_association: authorAssociation } = found.data;
+  const { title, body, state, labels, created_at: createdAt, author_association } = found.data;
   return {
     title,
     body: body ?? "",
@@ -151,7 +150,7 @@ export async function readIssue(
     labels: labels.map(nameOf),
     isPullRequest: found.data.pull_request !== undefined,
     createdAt,
-    authorAssociation: authorAssociation ?? null,
+    authorAssociation: author_association ?? null,
   };
 }
 
