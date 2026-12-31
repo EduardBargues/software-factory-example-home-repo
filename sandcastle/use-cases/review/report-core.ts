@@ -63,7 +63,8 @@ export const inline = (s: string): string =>
   s
     .replace(/\s+/g, " ")
     .trim()
-    .replace(/@(?=[A-Za-z0-9-])/g, "@\u200b");
+    .replace(/@(?=[A-Za-z0-9-])/g, "@\u200b")
+    .replace(/<(?=[A-Za-z/!?])/g, "<\u200b");
 export const plainLine = (s: string): string => s.replace(/[<>]/g, "").replace(/\s+/g, " ").trim();
 export const codeList = (items: readonly string[]): string =>
   items.map((x) => `\`${x}\``).join(", ");

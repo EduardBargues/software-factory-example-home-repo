@@ -180,16 +180,49 @@ test("a report that would publish a local path or HTML is refused", async (t) =>
   ]);
 });
 
-test("a placeholder quoted in a code span passes and shows as text", async (t) => {
-  const note = "run `gh pr view <number>` on `<path>`";
-  const { end, comment } = await reviewed(t, report({ left: [risk(note)] }));
+const defused = (s: string) => s.replace(/<(?=[A-Za-z/!?])/g, "<\u200b");
+
+test("a placeholder quoted in a code span passes in every field and shows as text", async (t) => {
+  const [a, b, c, d, e] = ["<number>", "<path>", "<ref>", "<sha>", "<name>"].map((x) => `\`${x}\``);
+  const { end, comment } = await reviewed(
+    t,
+    report({
+      fixed: [{ path: "src/poll.py:3", note: `took ${a}` }],
+      left: [risk(`on ${b}`)],
+      spec: { criteria: [{ criterion: `reads ${c}`, met: true, evidence: `pins ${d}` }] },
+      verdict: { reason: `kept ${e}` },
+    }),
+    true,
+  );
+  assert.equal(end.detail, "fixed");
+  for (const line of [
+    `\`src/poll.py:3\` — took ${a}`,
+    `- **risk** on ${b}`,
+    `- ✅ reads ${c} — pins ${d}`,
+    `**Verdict: fixed** — kept ${e}`,
+  ]) {
+    assert.ok(comment.includes(defused(line)), comment);
+  }
+});
+
+test("a tag split across two fields can't render as HTML", async (t) => {
+  const criteria = [{ criterion: "x `", met: true, evidence: "`<b>` and `</b>` y" }];
+  const { comment } = await reviewed(t, report({ spec: { criteria } }));
+  assert.ok(comment.includes(defused("x ` — `<b>` and `</b>` y")), comment);
+});
+
+test("a lone less-than sign before a code span passes", async (t) => {
+  const { end } = await reviewed(t, report({ left: [risk("a <`x` b")] }));
   assert.equal(end.detail, "good-as-is");
-  assert.ok(comment.includes(`\n- **risk** ${note}\n`), comment);
 });
 
 for (const note of [
   "run gh pr view <number>",
   "`<path>` then <b>",
+  "close it </details>",
+  "<!-- hidden -->",
+  "``<b>``",
+  "`<b>``",
   "`x`` <b> ``y`",
   '<a title="`">`',
   "\\`<b>`",
