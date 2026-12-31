@@ -129,7 +129,7 @@ async function implementTicket(
   if (!(await originIs(checkout, ticket.repo))) {
     throw new ImplementStopped("refused", `${checkout} is not a checkout of ${ticket.repo}`);
   }
-  const { title } = await stageTicket(ticket, { github, checkout });
+  const { title, body } = await stageTicket(ticket, { github, checkout });
   const branch = `sandcastle-implement/issue-${ticket.number}`;
   const base = await startBranch(checkout, branch);
   const sandbox = await sandboxFor(dependencies);
@@ -138,7 +138,7 @@ async function implementTicket(
   if (uncommittedWorktree) throw leftUncommitted(uncommittedWorktree);
   const head = await reading("the agent's commits", commitAt(checkout, `refs/heads/${branch}`));
   await refuseUnpublishable(checkout, { base, head });
-  const text = pullRequestText({ number: ticket.number, title }, output, WORDING);
+  const text = pullRequestText({ number: ticket.number, title, body }, output, WORDING);
   print(
     [
       `\n===== IMPLEMENT PLAN (issue #${ticket.number}) =====\n`,

@@ -36,7 +36,7 @@ ticket published (drafted)
 |---|---|---|---|---|
 | entry gate | — | — | human | applies `agent:explore` |
 | explore | `agent-explore.yml` (a thin caller of the hub's `agent-explore.yml`) | `explore` | `issues: labeled` | adds `agent:implement` on `easy-call`, unless the change touches a protected path |
-| implement | `agent-implement.yml` (a thin caller of the hub's `agent-implement.yml`) | `implement` | `issues: labeled` | opens a draft PR (`Closes #N`), adds `agent:review` |
+| implement | `agent-implement.yml` (a thin caller of the hub's `agent-implement.yml`) | `implement` | `issues: labeled` | opens a draft PR (`Part of #N` while the ticket's "## PRs" checklist has later items, else `Closes #N`), adds `agent:review` |
 | review | `agent-review.yml` (a thin caller of the hub's `agent-review.yml`) | `review` | `pull_request: labeled` | marks the PR ready, or labels it `review:changes-required` and keeps it draft |
 | grade | `grade-tests.yml` (a thin caller of the hub's `grade-tests.yml`) | — (plain code) | every push to a PR, and every edit of its body | its required check `tests / gaps` fails while a **test gap** is unanswered, or when the PR is over the grading budget |
 | merge | — | — | human | — |

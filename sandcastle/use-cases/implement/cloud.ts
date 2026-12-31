@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { commitAt, pushTo, uncommittedFiles } from "../../adapters/git.ts";
+import { readIssue } from "../../adapters/github/issues.ts";
 import { messageOf } from "./errors.ts";
 import { leakErrors, plainLine } from "./report-core.ts";
 import { publish, pullRequestText } from "./publish.ts";
@@ -44,8 +45,11 @@ async function publishStep(
   { github, checkout }: ImplementStepDependencies,
 ): Promise<Outputs> {
   const branch = `agent/implement/issue-${ticket}`;
+  const name = `ticket #${ticket}`;
+  const found = await reading(name, readIssue({ repo, number: ticket }, github));
+  if (!found) throw new ImplementStopped("failed", `${name} was not found in ${repo}`);
   const text = pullRequestText(
-    { number: ticket, title: ticketTitle },
+    { number: ticket, title: ticketTitle, body: found.body },
     summaryIn(summaryFile),
     WORDING,
   );

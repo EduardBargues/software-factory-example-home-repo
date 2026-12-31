@@ -79,6 +79,16 @@ test("a post pushes the commits, opens a draft PR and hands it to the local revi
   assert.partialDeepStrictEqual(summary, { outcome: "pr-opened", detail: PR_URL, posted: true });
 });
 
+test("a post for a ticket with later PRs opens a PR that says Part of the ticket", async (t) => {
+  const { shop } = await implement(t, {
+    request: POST,
+    change: (ready) => {
+      ready.ticket.body = "## PRs\n\n- [ ] Read the config\n- [ ] Poll once\n";
+    },
+  });
+  assert.ok(shop.repository.pulls[0]?.body?.startsWith("Part of #12 (implemented via"));
+});
+
 test("the agent gets the ticket, implement's settings and a branch that starts at main", async (t) => {
   const { shop, asked, startedAt, staged } = await implement(t);
   assert.deepEqual(
