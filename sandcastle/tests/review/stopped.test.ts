@@ -17,7 +17,7 @@ function assertUntouched(shop: Shop, note: string): void {
   assert.deepEqual(shop.comments, [`_${note} ${RUN_LOG}_`]);
   assert.equal(shop.pushed(), shop.head);
   assert.equal(shop.pull.draft, true);
-  assert.deepEqual(shop.labels(), ["agent:review"]);
+  assert.deepEqual(shop.labels(), ["agent:review", "closes-ticket:7"]);
 }
 
 const failure = (detail: string, posted = false) => ({ outcome: "failure", detail, posted });

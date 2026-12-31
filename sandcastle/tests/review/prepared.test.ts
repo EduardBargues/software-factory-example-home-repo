@@ -23,37 +23,14 @@ test("a PR is prepared with its own changes, base, body and ticket", async (t) =
   );
 });
 
-test("a ticket in another repo is named without its text", async (t) => {
-  const other = {
-    ...TICKET,
-    repo: "acme/docs",
-    number: 3,
-    title: "Explain polling",
-    body: "Say how.",
-  };
-  const shop = aShopWithAPr(t, { closes: [TICKET, other] });
-  await prepared(shop);
-  assert.equal(
-    shop.staged("spec.md"),
-    "# Spec — issue acme/shop#7\n\n## Poll each repo once\n\nOnce.\n\n" +
-      "# Spec — issue acme/docs#3\n\n_In another repo, so its text is left out: it may be private._\n",
-  );
-});
-
-test("every ticket the PR closes in its own repo is given", async (t) => {
-  const second = {
-    ...TICKET,
-    repo: "Acme/Shop",
-    number: 8,
-    title: "Log each poll",
-    body: "One line.",
-  };
+test("every ticket the PR closes is given", async (t) => {
+  const second = { ...TICKET, number: 8, title: "Log each poll", body: "One line." };
   const shop = aShopWithAPr(t, { closes: [TICKET, second] });
   await prepared(shop);
   assert.equal(
     shop.staged("spec.md"),
     "# Spec — issue acme/shop#7\n\n## Poll each repo once\n\nOnce.\n\n" +
-      "# Spec — issue Acme/Shop#8\n\n## Log each poll\n\nOne line.\n",
+      "# Spec — issue acme/shop#8\n\n## Log each poll\n\nOne line.\n",
   );
 });
 
@@ -84,13 +61,6 @@ for (const association of [
   });
 }
 
-test("a ticket whose author's standing can't be read is named without its text", async (t) => {
-  const { authorAssociation: _, ...unknown } = TICKET;
-  const shop = aShopWithAPr(t, { closes: [unknown, { ...TICKET, authorAssociation: null }] });
-  assert.equal((await prepared(shop)).result, "prepared");
-  assert.equal(shop.staged("spec.md"), `${OUTSIDER}\n${OUTSIDER}`);
-});
-
 test("each ticket is trusted by its own author's standing", async (t) => {
   const theirs = { ...TICKET, number: 8, authorAssociation: "NONE" };
   const ours = { ...TICKET, number: 10 };
@@ -104,15 +74,17 @@ test("each ticket is trusted by its own author's standing", async (t) => {
   );
 });
 
-test("a PR that closes no ticket says so to the agent", async (t) => {
-  const shop = aShopWithAPr(t, { closes: [] });
+test("a PR with no ticket label says so to the agent", async (t) => {
+  const shop = aShopWithAPr(t, { closes: [], body: "Closes #7" });
+  shop.github.issues.push(newIssue(TICKET));
   assert.equal((await prepared(shop)).result, "prepared");
   assert.match(shop.staged("spec.md"), /^# Spec\n\n_No linked issue found\. Judge the Spec axis/);
 });
 
-test("a PR that is Part of the ticket its branch names is given that ticket", async (t) => {
-  const shop = aShopWithAPr(t, { closes: [], body: "Part of #7 (implemented via a run).\n" });
-  shop.github.issues.push(newIssue(TICKET));
+test("a PR that is part of a ticket is given that ticket", async (t) => {
+  const shop = aShopWithAPr(t, { closes: [], partOf: [TICKET] });
+  shop.git("push", "--quiet", "origin", `${BRANCH}:poll-once`);
+  shop.pull.branch = "poll-once";
   assert.equal((await prepared(shop)).result, "prepared");
   assert.equal(
     shop.staged("spec.md"),
@@ -120,40 +92,32 @@ test("a PR that is Part of the ticket its branch names is given that ticket", as
   );
 });
 
-test("a Part of ticket from an outsider is named without its text", async (t) => {
-  const shop = aShopWithAPr(t, { closes: [], body: "Part of #7" });
-  shop.github.issues.push(newIssue({ ...TICKET, authorAssociation: "NONE" }));
+test("a PR that is part of one ticket and closes another is given both", async (t) => {
+  const second = { ...TICKET, number: 8, title: "Log each poll", body: "One line." };
+  const shop = aShopWithAPr(t, { closes: [second], partOf: [TICKET] });
+  assert.equal((await prepared(shop)).result, "prepared");
+  assert.equal(
+    shop.staged("spec.md"),
+    "# Spec — issue acme/shop#8\n\n## Log each poll\n\nOne line.\n\n" +
+      "# Spec — issue acme/shop#7\n\n## Poll each repo once\n\nOnce.\n",
+  );
+});
+
+test("a part-of ticket from an outsider is named without its text", async (t) => {
+  const shop = aShopWithAPr(t, { closes: [], partOf: [{ ...TICKET, authorAssociation: "NONE" }] });
   assert.equal((await prepared(shop)).result, "prepared");
   assert.equal(shop.staged("spec.md"), OUTSIDER);
 });
 
-test("a local implement branch names the ticket its PR is Part of", async (t) => {
-  const shop = aShopWithAPr(t, { closes: [], body: "Part of #7" });
-  shop.github.issues.push(newIssue(TICKET));
-  shop.git("push", "--quiet", "origin", `${BRANCH}:sandcastle-implement/issue-7`);
-  shop.pull.branch = "sandcastle-implement/issue-7";
-  assert.equal((await prepared(shop)).result, "prepared");
-  assert.match(shop.staged("spec.md"), /## Poll each repo once\n\nOnce\.\n/);
-});
-
-test("a Part of PR whose branch names no ticket has no ticket", async (t) => {
-  const shop = aShopWithAPr(t, { closes: [], body: "Part of #7" });
-  shop.github.issues.push(newIssue(TICKET));
-  shop.git("push", "--quiet", "origin", `${BRANCH}:poll-once`);
-  shop.pull.branch = "poll-once";
-  assert.equal((await prepared(shop)).result, "prepared");
-  assert.match(shop.staged("spec.md"), /^# Spec\n\n_No linked issue found/);
-});
-
-for (const [what, body, ticket] of [
-  ["another ticket than its branch names", "Part of #8", TICKET],
-  ["a longer number", "Part of #70", TICKET],
-  ["a PR", "Part of #7", { ...TICKET, isPullRequest: true }],
-  ["a ticket that doesn't exist", "Part of #7", { ...TICKET, number: 11 }],
+for (const [what, labels] of [
+  ["a PR", ["closes-ticket:9"]],
+  ["a ticket that doesn't exist", ["part-of-ticket:11"]],
+  ["a malformed number", ["closes-ticket:07", "closes-ticket:7a", "closes-ticket:"]],
+  ["another label's prefix", ["recloses-ticket:7", "part-of-tickets:7"]],
 ] as const) {
-  test(`a PR that is Part of ${what} has no ticket`, async (t) => {
-    const shop = aShopWithAPr(t, { closes: [], body });
-    shop.github.issues.push(newIssue(ticket), newIssue({ ...TICKET, number: 8 }));
+  test(`a ticket label naming ${what} gives no ticket`, async (t) => {
+    const shop = aShopWithAPr(t, { closes: [], labels: [...labels] });
+    shop.github.issues.push(newIssue(TICKET));
     assert.equal((await prepared(shop)).result, "prepared");
     assert.match(shop.staged("spec.md"), /^# Spec\n\n_No linked issue found/);
   });
@@ -313,10 +277,10 @@ test("a PR without a body can be prepared, again and again", async (t) => {
 
 test("a ticket that can't be looked up stops the review", async (t) => {
   const shop = aShopWithAPr(t);
-  shop.refuse(/graphql/);
+  shop.refuse(/^GET \/repos\/acme\/shop\/issues\/7 /);
   assert.deepEqual(await prepared(shop), {
     result: "failed",
-    reason: "can't read PR #9: Resource not accessible",
+    reason: "can't read PR #9: 403 Resource not accessible",
   });
 });
 

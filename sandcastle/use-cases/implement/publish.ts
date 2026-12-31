@@ -4,7 +4,7 @@ import { createDraftPull, openPullFrom } from "../../adapters/github/pulls.ts";
 import { hasLaterPrs, withPlan } from "./prs-checklist.ts";
 import { publishing } from "./stopped.ts";
 
-type PullRequestText = { title: string; body: string };
+type PullRequestText = { title: string; body: string; ticketLabel: string };
 
 type Publication = PullRequestText & {
   repo: string;
@@ -20,10 +20,12 @@ export function pullRequestText(
   summary: string,
   { startedBy, brakesRanIn, signature }: Wording,
 ): PullRequestText {
+  const later = hasLaterPrs(ticket.body);
   return {
     title: `Implement #${ticket.number}: ${ticket.title}`,
+    ticketLabel: `${later ? "part-of-ticket" : "closes-ticket"}:${ticket.number}`,
     body: [
-      `${hasLaterPrs(ticket.body) ? "Part of" : "Closes"} #${ticket.number} (implemented via ${startedBy}).\n`,
+      `${later ? "Part of" : "Closes"} #${ticket.number} (implemented via ${startedBy}).\n`,
       `${summary.trim()}\n`,
       "---",
       `Draft — the commits went through the pre-commit brakes${brakesRanIn}. Review before marking ready.${signature}`,
@@ -46,7 +48,7 @@ export async function writePlan(
 }
 
 export async function publish(
-  { repo, branch, labels, title, body, push }: Publication,
+  { repo, branch, labels, ticketLabel, title, body, push }: Publication,
   github: typeof fetch,
 ): Promise<string> {
   const done: string[] = [];
@@ -63,7 +65,7 @@ export async function publish(
     ));
   done.push(`${found ? "reuse" : "open"} the draft PR ${pull.url}`);
   await publishing("start review", { done, pullRequest: pull.url }, () =>
-    addLabels({ repo, number: pull.number }, labels, github),
+    addLabels({ repo, number: pull.number }, [ticketLabel, ...labels], github),
   );
   return pull.url;
 }

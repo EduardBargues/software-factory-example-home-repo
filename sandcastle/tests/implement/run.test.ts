@@ -43,7 +43,7 @@ test("a dry run prints the plan and leaves the commits on a local branch", async
 
 Branch:  ${BRANCH}  (at ${head.slice(0, 8)})
 PR:      draft, base main, title "Implement #12: Poll once"
-Labels:  sf:local + agent:review  (on the PR)
+Labels:  closes-ticket:12 + sf:local + agent:review  (on the PR)
 
 ----- PR body -----
 ${BODY}
@@ -75,7 +75,7 @@ test("a post pushes the commits, opens a draft PR and hands it to the local revi
     body: BODY,
     draft: true,
   });
-  assert.deepEqual(shop.labelsOf(30), ["sf:local", "agent:review"]);
+  assert.deepEqual(shop.labelsOf(30), ["closes-ticket:12", "sf:local", "agent:review"]);
   assert.partialDeepStrictEqual(summary, { outcome: "pr-opened", detail: PR_URL, posted: true });
 });
 
@@ -87,6 +87,7 @@ test("a post for a ticket with later PRs opens a PR that says Part of the ticket
     },
   });
   assert.ok(shop.repository.pulls[0]?.body?.startsWith("Part of #12 (implemented via"));
+  assert.deepEqual(shop.labelsOf(30), ["part-of-ticket:12", "sf:local", "agent:review"]);
 });
 
 test("a post writes the agent's plan into the ticket before its PR says Part of it", async (t) => {
@@ -175,7 +176,7 @@ test("a second run replaces the branch and reuses its open PR", async (t) => {
   assert.notEqual(shop.pushed(BRANCH), first);
   assert.equal(shop.git("rev-parse", `${BRANCH}~1`), shop.base);
   assert.deepEqual([shop.repository.pulls.length, shop.repository.pulls[1]?.body], [2, "Mine."]);
-  assert.deepEqual(shop.labelsOf(9), ["sf:local", "agent:review"]);
+  assert.deepEqual(shop.labelsOf(9), ["closes-ticket:12", "sf:local", "agent:review"]);
 });
 
 test("a second run doesn't push over commits it has not seen", async (t) => {

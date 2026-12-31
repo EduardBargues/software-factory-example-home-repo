@@ -155,7 +155,7 @@ Draft — the commits went through the pre-commit brakes. Review before marking 
       draft: true,
     },
   ]);
-  assert.deepEqual(shop.labelsOf(30), ["agent:review"]);
+  assert.deepEqual(shop.labelsOf(30), ["closes-ticket:12", "agent:review"]);
 });
 
 for (const [left, plan, newline, says] of [
@@ -175,6 +175,8 @@ for (const [left, plan, newline, says] of [
     shop.ticket.body = body.replaceAll("\n", newline);
     await publish(shop);
     assert.ok(shop.repository.pulls[0]?.body?.startsWith(`${says} (implemented via`));
+    const label = says.startsWith("Part of") ? "part-of-ticket:12" : "closes-ticket:12";
+    assert.deepEqual(shop.labelsOf(30), [label, "agent:review"]);
   });
 }
 
@@ -300,7 +302,10 @@ test("a branch with an open PR gets the new commits and keeps the PR", async (t)
   shop.github.issues.push(newIssue({ repo: "acme/shop", number: 9, title: "" }));
   const { end } = await publish(shop);
   assert.equal(end.outputs.detail, "https://github.com/acme/shop/pull/9");
-  assert.deepEqual([shop.repository.pulls.length, shop.labelsOf(9)], [2, ["agent:review"]]);
+  assert.deepEqual(
+    [shop.repository.pulls.length, shop.labelsOf(9)],
+    [2, ["closes-ticket:12", "agent:review"]],
+  );
 });
 
 test("a branch that moved on is never overwritten", async (t) => {
