@@ -32,7 +32,7 @@ No fixes were needed. Marking ready for human review.
 `,
   ]);
   assert.equal(shop.pull.draft, false);
-  assert.deepEqual(shop.labels(), ["agent:review"]);
+  assert.deepEqual(shop.labels(), ["agent:review", "closes-ticket:7"]);
   assert.equal(shop.pushed(), shop.head);
 });
 
@@ -70,7 +70,7 @@ test("a PR that needs changes gets its fixes and a label, and stays draft", asyn
   assert.ok(
     shop.comments[0]?.includes("Changes are required, so the PR stays draft for a human.\n"),
   );
-  assert.deepEqual(shop.labels(), ["agent:review", "review:changes-required"]);
+  assert.deepEqual(shop.labels(), ["agent:review", "closes-ticket:7", "review:changes-required"]);
   assert.equal(shop.pull.draft, true);
 });
 
@@ -78,13 +78,13 @@ test("a ready PR that needs changes goes back to draft", async (t) => {
   const shop = aShopWithAPr(t, { draft: false });
   assert.deepEqual((await published(shop, report({ left: [BLOCKING] }))).end, BLOCKED);
   assert.equal(shop.pull.draft, true);
-  assert.deepEqual(shop.labels(), ["agent:review", "review:changes-required"]);
+  assert.deepEqual(shop.labels(), ["agent:review", "closes-ticket:7", "review:changes-required"]);
 });
 
 test("a PR that needed changes loses the label once it passes", async (t) => {
   const shop = aShopWithAPr(t, { labels: ["review:changes-required"] });
   assert.equal((await published(shop)).end.outcome, "review-ready");
-  assert.deepEqual(shop.labels(), ["agent:review"]);
+  assert.deepEqual(shop.labels(), ["agent:review", "closes-ticket:7"]);
   assert.equal(shop.pull.draft, false);
 });
 

@@ -63,3 +63,39 @@ test("when a ticket needed a second PR, each record counts only its own stops", 
   await when.the_ticket_is_recorded(scenario);
   then.the_record_said(scenario, { pr: 9, stops: 1 });
 });
+
+test("when an earlier PR was closed unmerged, the ticket's wait is an implement stop", async (t) => {
+  const scenario = given.a_merged_pr(t);
+  given.an_earlier_pr(scenario, { pr: 8, merged: false, at: "2026-12-27T10:00:00Z" });
+  given.a_kept_run(scenario, "implement", { ending: "pr-opened", at: "2026-12-27T11:00:00Z" });
+  await when.the_ticket_is_recorded(scenario);
+  then.the_record_said(scenario, { stops: 1 });
+  then.the_tasks_stopped(scenario, { explore: 0, implement: 1, review: 0, retro: 0 });
+});
+
+test("when an earlier PR merged, it is not a stop", async (t) => {
+  const scenario = given.a_merged_pr(t);
+  given.an_earlier_pr(scenario, { pr: 8, merged: true, at: "2026-12-27T10:00:00Z" });
+  given.a_kept_run(scenario, "implement", { ending: "pr-opened", at: "2026-12-27T11:00:00Z" });
+  await when.the_ticket_is_recorded(scenario);
+  then.the_record_said(scenario, { stops: 0 });
+});
+
+test("when the recorded PR itself was closed unmerged, its closing is not a stop", async (t) => {
+  const scenario = given.a_pr_closed_unmerged(t);
+  given.a_kept_run(scenario, "implement", { ending: "pr-opened" });
+  await when.the_ticket_is_recorded(scenario);
+  then.the_record_said(scenario, { stops: 0 });
+});
+
+test("when a PR was closed unmerged before the ticket's last record, this record leaves it out", async (t) => {
+  const scenario = given.a_pr_closed_unmerged(t, { ticket: 7, pr: 8, at: "2026-12-02T00:00:00Z" });
+  given.an_earlier_pr(scenario, { pr: 6, merged: false, at: "2026-12-01T00:00:00Z" });
+  await when.the_ticket_is_recorded(scenario);
+  then.the_record_said(scenario, { pr: 8, stops: 1 });
+
+  given.another_merged_pr(scenario, { ticket: 7, pr: 9, at: "2026-12-04T00:00:00Z" });
+  given.a_kept_run(scenario, "implement", { ending: "pr-opened", at: "2026-12-03T00:00:00Z" });
+  await when.the_ticket_is_recorded(scenario);
+  then.the_record_said(scenario, { pr: 9, stops: 0 });
+});

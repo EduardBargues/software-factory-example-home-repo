@@ -14,9 +14,8 @@ import {
 } from "./staging-dsl.ts";
 import type { Cycle } from "./staging-dsl.ts";
 
-const SHOP_7 = { repo: "acme/shop", number: 7 };
-const SHOP_8 = { repo: "acme/shop", number: 8 };
-const HOME_7 = { repo: "acme/home", number: 7 };
+const CLOSES_7 = "closes-ticket:7";
+const CLOSES_8 = "closes-ticket:8";
 
 const EVERY_ANSWER = [
   "PR #9",
@@ -502,7 +501,7 @@ test("the ticket the branch names is staged", async (t) => {
 
 test("the ticket the branch names is staged when the PR closes others too", async (t) => {
   const { staging } = await stage(t, ({ pull }) => {
-    pull.closes = [SHOP_8, SHOP_7];
+    pull.labels = [CLOSES_8, CLOSES_7];
   });
   assert.deepEqual(ticketIn(staging), { number: 7, title: "Poll skips closed issues" });
 });
@@ -510,7 +509,7 @@ test("the ticket the branch names is staged when the PR closes others too", asyn
 test("the only ticket the PR closes is staged when its branch names none", async (t) => {
   const { staging } = await stage(t, ({ pull }) => {
     pull.branch = "throwaway/verify-156";
-    pull.closes = [SHOP_7];
+    pull.labels = [CLOSES_7];
   });
   assert.deepEqual(ticketIn(staging), { number: 7, title: "Poll skips closed issues" });
 });
@@ -518,7 +517,7 @@ test("the only ticket the PR closes is staged when its branch names none", async
 test("a repo asked for by its old name is staged under its own", async (t) => {
   const change = (cycle: Cycle): void => {
     cycle.oldName = "Acme/store";
-    cycle.pull.closes = [SHOP_7];
+    cycle.pull.labels = [CLOSES_7];
   };
   const { staging } = await stage(t, change, { repo: "Acme/store" });
   assert.ok(staging.kind === "staged", JSON.stringify(staging));
@@ -558,7 +557,7 @@ for (const branch of ["throwaway/verify-156", "reissue-7/issue-7th"]) {
 test("a PR that closes several tickets is refused, naming them, when its branch names none", async (t) => {
   const staged = await stage(t, ({ pull }) => {
     pull.branch = "thin-callers";
-    pull.closes = [SHOP_7, SHOP_8];
+    pull.labels = [CLOSES_7, CLOSES_8];
   });
   const reason = "PR #9 closes several tickets and its branch names none: acme/shop#7, acme/shop#8";
   assert.deepEqual(staged, refused(reason));
@@ -566,18 +565,19 @@ test("a PR that closes several tickets is refused, naming them, when its branch 
 
 test("a PR that closes only tickets its branch doesn't name is refused, naming them all", async (t) => {
   const staged = await stage(t, ({ pull }) => {
-    pull.closes = [SHOP_8, HOME_7];
+    pull.labels = [CLOSES_8, "part-of-ticket:7"];
   });
-  const reason = "PR #9's branch names acme/shop#7, but it closes only acme/shop#8, acme/home#7";
+  const reason = "PR #9's branch names acme/shop#7, but it closes only acme/shop#8";
   assert.deepEqual(staged, refused(reason));
 });
 
-test("a PR that closes only a ticket in another repo is refused", async (t) => {
+test("a PR that is only part of a ticket names none when its branch names none", async (t) => {
   const staged = await stage(t, ({ pull }) => {
     pull.branch = "thin-callers";
-    pull.closes = [HOME_7];
+    pull.labels = ["part-of-ticket:7"];
   });
-  assert.deepEqual(staged, refused("PR #9 closes only a ticket in another repo: acme/home#7"));
+  const reason = "PR #9 names no ticket: its branch has no issue-<number> and it closes no ticket";
+  assert.deepEqual(staged, refused(reason));
 });
 
 test("a PR that doesn't exist is refused, saying so", async (t) => {

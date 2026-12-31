@@ -148,7 +148,7 @@ async function implementTicket(
       `\n===== IMPLEMENT PLAN (issue #${ticket.number}) =====\n`,
       `Branch:  ${branch}  (at ${head.slice(0, 8)})`,
       `PR:      draft, base main, title "${text.title}"`,
-      `Labels:  ${LABELS.join(" + ")}  (on the PR)`,
+      `Labels:  ${[text.ticketLabel, ...LABELS].join(" + ")}  (on the PR)`,
       `\n----- PR body -----\n${text.body}\n-------------------\n`,
     ].join("\n"),
   );

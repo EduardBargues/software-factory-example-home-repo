@@ -137,7 +137,7 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   checklist, the branch's last closed PR is handled first, as the cloud's `close` step does: a merged one ticks its
   item, naming the PR, and a middle one closed without merging is **refused** once, with a comment and `agent:implement`
   removed until a human adds it again. A post writes the agent's "## PRs" items into the ticket's checklist, after its
-  ticked items, before the PR says `Part of` or `Closes` it. Uncommitted changes, no commits, or
+  ticked items, before the PR carries its ticket label, `part-of-ticket:<N>` or `closes-ticket:<N>`. Uncommitted changes, no commits, or
   a changed protected path or brake setting fail the run, and nothing is pushed. Before its agent starts, implement
   prepares its own sandbox, and review its own copy of the same (ADR-0012): the caches sandboxes share under
   `~/.factory`, a pre-commit cache keyed by the commit the hub's `v0` points at (one unused for more than 24 hours is
@@ -148,8 +148,8 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   the real GitHub, sandbox and terminal. Reviews an **existing PR** (argument is a **PR number**, not an
   issue): the host points a local branch at the PR's **own head branch**, for an isolated worktree, and stages the
   PR **diff** against the PR's own base branch, the originating **spec** and the **base** as files (`.factory/diff.patch`,
-  `.factory/spec.md` (every ticket the PR closes, or else the ticket its branch names when its body says it is `Part of` it; one in another repo, or whose author GitHub doesn't count as an
-  owner, member or collaborator, is named without its text), `.factory/base.sha` and the PR's body,
+  `.factory/spec.md` (every ticket its `closes-ticket:<N>` and `part-of-ticket:<N>` labels name; one whose author GitHub doesn't count as an
+  owner, member or collaborator is named without its text), `.factory/base.sha` and the PR's body,
   `.factory/pr-body.md`), so the
   sandbox reads them with **no network**. A PR that is closed, from a fork or of another repo than the checkout's is
   **refused**, and a ticket that can't be read stops the review. The agent runs the hub's `review` task skill, which finds problems with `code-review`
@@ -423,7 +423,7 @@ the run before Claude starts.
   own when nobody else pushed to it.
 - **review** ← `.github/workflows/agent-review.yml`: runs the hub's `review` task skill, with a stronger model locally (same
   subscription-economics divergence as implement), hub skills via `--add-dir`, inputs `.factory/diff.patch`
-  (PR diff vs its base branch) + `.factory/spec.md` (the linked issue/spec, via `closingIssuesReferences`, or a `Part of` PR's branch)
+  (PR diff vs its base branch) + `.factory/spec.md` (the tickets its `closes-ticket:<N>` and `part-of-ticket:<N>` labels name)
   + `.factory/base.sha` (the `code-review` fixed point) + `.factory/pr-body.md` (whose reasons for test gaps it judges),
   commit author `software-factory <…>`, output = the validated review report rendered as a PR comment, the PR
   marked **ready**, or labelled `review:changes-required` and kept draft when the verdict is `changes-required`. Same deliberate **divergences** as implement (ADR-0008): brakes **inside** the
