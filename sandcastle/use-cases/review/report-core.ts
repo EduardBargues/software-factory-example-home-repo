@@ -40,7 +40,7 @@ function outsideCodeSpans(v: string): string {
     closer.lastIndex = m.index + m[0].length;
     const close = closer.exec(v);
     if (!close) continue;
-    kept += v.slice(from, m.index);
+    kept += `${v.slice(from, m.index)} `;
     from = close.index + m[0].length;
   }
   return kept + v.slice(from);

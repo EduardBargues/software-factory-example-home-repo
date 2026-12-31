@@ -217,6 +217,10 @@ for (const note of [
   "\\` `<path>`",
   "``a`<b>`b``",
   "`` x `<b>`",
+  "a <`x`b",
+  "a <`x`/b",
+  "\\\\`<b>`",
+  "`<path>\\`",
 ]) {
   test(`a tag inside a code span passes: ${note}`, async (t) => {
     const { end } = await reviewed(t, report({ left: [risk(note)] }));
@@ -238,6 +242,7 @@ for (const note of [
   "\\\\`x` <b>",
   "\\` `x` <b>",
   "`` ` `` <b> `",
+  "<!DOCTYPE html>",
 ]) {
   test(`a tag outside a code span is refused: ${note}`, async (t) => {
     assert.deepEqual(await errorsIn(t, report({ left: [risk(note)] })), [
