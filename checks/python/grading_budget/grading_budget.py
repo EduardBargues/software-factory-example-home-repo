@@ -2,21 +2,34 @@ from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
 
-from checks.python.mutation_run.interface import changed_code
+from checks.common.git_base import git
+from checks.python.mutation_run.interface import Failed, mutants_to_grade
 
-ENGINE_BUDGET = 120
-PYTHON_BUDGET = 40
 LIMIT = Fraction(9, 5)
+
+
+@dataclass(frozen=True)
+class Budget:
+    engine: int
+    python: int
+
+
+HUB = Budget(engine=135, python=135)
+BUDGETS = {
+    "EduardBargues/software-factory-example-home-repo": HUB,
+    "EduardBargues/software-factory-example-grill-bot": Budget(engine=135, python=5000),
+}
 
 
 @dataclass(frozen=True)
 class PrSize:
     engine: int
     python: int
+    budget: Budget
 
     @property
     def times_the_budget(self) -> Fraction:
-        return Fraction(self.engine, ENGINE_BUDGET) + Fraction(self.python, PYTHON_BUDGET)
+        return Fraction(self.engine, self.budget.engine) + Fraction(self.python, self.budget.python)
 
     @property
     def fits(self) -> bool:
@@ -25,21 +38,35 @@ class PrSize:
     @property
     def message(self) -> str:
         if self.fits:
-            return f"{self.engine} engine lines and {self.python} Python lines: within the budget"
+            return (
+                f"{self.engine} engine mutants and {self.python} Python mutants, budget "
+                f"{self.budget.engine} engine or {self.budget.python} Python mutants: "
+                "within the budget"
+            )
         if not self.python:
-            return f"{self.engine} engine lines, limit {LIMIT * ENGINE_BUDGET}: split this PR"
+            return _over("engine", self.engine, self.budget.engine)
         if not self.engine:
-            return f"{self.python} Python lines, limit {LIMIT * PYTHON_BUDGET}: split this PR"
+            return _over("Python", self.python, self.budget.python)
         times = round(float(self.times_the_budget), 2)
         return (
-            f"{self.engine} engine lines and {self.python} Python lines, "
+            f"{self.engine} engine mutants and {self.python} Python mutants, "
             f"{times} times the budget, limit {float(LIMIT)}: split this PR"
         )
 
 
-def pr_size(repo: Path, base: str) -> PrSize:
-    changed = changed_code(repo, base)
-    return PrSize(
-        engine=sum(len(lines) for lines in changed.engine.values()),
-        python=sum(len(lines) for lines in changed.python.values()),
-    )
+def pr_size(repo: Path, base: str) -> PrSize | Failed:
+    count = mutants_to_grade(repo, base)
+    if isinstance(count, Failed):
+        return count
+    return PrSize(engine=count.engine, python=count.python, budget=budget_of(repo))
+
+
+def budget_of(repo: Path) -> Budget:
+    origin = git("remote", "get-url", "origin", cwd=repo).stdout.strip()
+    name = "/".join(origin.removesuffix(".git").split("/")[-2:])
+    return BUDGETS.get(name, HUB)
+
+
+def _over(language: str, mutants: int, budget: int) -> str:
+    limit = int(LIMIT * budget)
+    return f"{mutants} {language} mutants, budget {budget}, limit {limit}: split this PR"

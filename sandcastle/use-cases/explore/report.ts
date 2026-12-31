@@ -52,7 +52,7 @@ const shape = z
           .int()
           .min(1)
           .describe(
-            "How many PRs the ticket needs: more than one only when one would exceed the grading budget or a part needs a human's review.",
+            "How many PRs the ticket needs: more than one only when one would exceed the grading budget, counted in mutants, or a part needs a human's review.",
           ),
         note: text(
           300,

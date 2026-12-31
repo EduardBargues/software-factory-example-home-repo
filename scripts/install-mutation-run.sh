@@ -2,9 +2,11 @@
 set -euo pipefail
 
 hub="$(cd "$(dirname "$0")/.." && pwd)"
-command=.venv/bin/mutation-run
+commands=(mutation-run grading-budget)
 
-if [ -x .venv/bin/python ] && [ ! -x "$command" ]; then
+if [ -x .venv/bin/python ] && [ ! -x .venv/bin/grading-budget ]; then
   uv tool install --python .venv/bin/python "$hub"
-  ln -sf "$(uv tool dir --bin)/mutation-run" "$command"
+  for command in "${commands[@]}"; do
+    ln -sf "$(uv tool dir --bin)/$command" ".venv/bin/$command"
+  done
 fi

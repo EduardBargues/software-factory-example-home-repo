@@ -7,7 +7,7 @@ import pytest
 
 HUB = Path(__file__).resolve().parents[2]
 SCRIPT = HUB / ".github/actions/grade-tests/budget.sh"
-SPLIT = "80 Python lines, limit 72: split this PR"
+SPLIT = "244 Python mutants, budget 135, limit 243: split this PR"
 
 
 def checked(tmp_path: Path, tool: str, earlier: str = "") -> tuple[str, str]:
@@ -44,7 +44,7 @@ def test_a_pr_over_the_budget_is_refused_before_grading(tmp_path: Path) -> None:
 
 
 def test_a_pr_within_the_budget_is_left_to_the_grading(tmp_path: Path) -> None:
-    assert checked(tmp_path, "echo '3 engine lines'; exit 0") == ("", "3 engine lines\n")
+    assert checked(tmp_path, "echo '3 engine mutants'; exit 0") == ("", "3 engine mutants\n")
 
 
 @pytest.mark.parametrize("tool", ["exit 2", "echo Traceback >&2; exit 1"])

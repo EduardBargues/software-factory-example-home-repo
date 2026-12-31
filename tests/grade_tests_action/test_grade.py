@@ -18,15 +18,14 @@ def fake(folder: Path, name: str, script: str) -> None:
 
 
 def grade(
-    tmp_path: Path, *, sync: int = 0, tool: str = "exit 0", timeout: str = RUN_IT, earlier: str = ""
+    tmp_path: Path, *, tool: str = "exit 0", timeout: str = RUN_IT, earlier: str = ""
 ) -> object:
     repo = tmp_path / "repo"
     fakes = tmp_path / "bin"
     repo.mkdir()
     fakes.mkdir()
-    (repo / "uv.lock").touch()
     asked = f'[ "$*" = "tool run --from {HUB} grade-tests base1" ] || exit 9'
-    fake(fakes, "uv", f'#!/bin/sh\n[ "$1" = sync ] && exit {sync}\n{asked}\n{tool}\n')
+    fake(fakes, "uv", f"#!/bin/sh\n{asked}\n{tool}\n")
     fake(fakes, "timeout", timeout)
     grading = tmp_path / "test-grading.json"
     grading.write_text(earlier, encoding="utf-8")
@@ -52,20 +51,19 @@ def test_the_grading_is_written(tmp_path: Path) -> None:
 
 
 def test_an_earlier_grading_is_kept(tmp_path: Path) -> None:
-    assert grade(tmp_path, sync=1, earlier=json.dumps(GRADING)) == GRADING
+    assert grade(tmp_path, tool="exit 1", earlier=json.dumps(GRADING)) == GRADING
 
 
 @pytest.mark.parametrize(
-    ("sync", "tool", "timeout", "reason"),
+    ("tool", "timeout", "reason"),
     [
-        (1, "exit 0", RUN_IT, "the repo's packages could not be installed"),
-        (0, "echo half; exit 1", RUN_IT, "the grading failed, see the run log"),
-        (0, "exit 0", "#!/bin/sh\nexit 124\n", "it took longer than 26 minutes"),
-        (0, "exit 0", "#!/bin/sh\nexit 137\n", "it took longer than 26 minutes"),
+        ("echo half; exit 1", RUN_IT, "the grading failed, see the run log"),
+        ("exit 0", "#!/bin/sh\nexit 124\n", "it took longer than 26 minutes"),
+        ("exit 0", "#!/bin/sh\nexit 137\n", "it took longer than 26 minutes"),
     ],
 )
 def test_a_grading_that_stops_is_skipped(
-    tmp_path: Path, sync: int, tool: str, timeout: str, reason: str
+    tmp_path: Path, tool: str, timeout: str, reason: str
 ) -> None:
     skipped = {"result": "skipped", "commit": "abc", "reason": reason}
-    assert grade(tmp_path, sync=sync, tool=tool, timeout=timeout) == skipped
+    assert grade(tmp_path, tool=tool, timeout=timeout) == skipped
