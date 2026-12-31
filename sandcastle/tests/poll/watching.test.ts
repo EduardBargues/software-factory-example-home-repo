@@ -62,6 +62,23 @@ test("a task that fails is not started again, and the next one is", async (t) =>
   assertPrinted(poller, "explore #3", "exited with code 1");
 });
 
+test("a ticket implemented once is implemented again after its PR closes", async (t) => {
+  const poller = aPoller(t);
+  poller.ticket(3, IMPLEMENT);
+  const branch = "sandcastle-implement/issue-3";
+  let pull: ReturnType<typeof poller.pull> | undefined;
+  poller.duringTask(3, () => {
+    pull = poller.pull(30, { branch, draft: false });
+  });
+  assert.equal(await poller.watch(), "waiting");
+  assert.equal(await poller.lookAgain(), "waiting");
+  assert.deepEqual(startsOf(poller), ["implement 3"]);
+  if (pull) pull.state = "closed";
+  poller.duringTask(3, () => {});
+  assert.equal(await poller.lookAgain(), "waiting");
+  assert.deepEqual(startsOf(poller), ["implement 3", "implement 3"]);
+});
+
 for (const [answered, asked] of ["the PRs", "the tickets", "the blockers"].entries()) {
   test(`when github drops the request for ${asked}, it is sent again`, async (t) => {
     const poller = aPoller(t);

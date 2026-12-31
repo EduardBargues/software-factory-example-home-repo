@@ -129,8 +129,8 @@ async function implementTicket(
   if (!(await originIs(checkout, ticket.repo))) {
     throw new ImplementStopped("refused", `${checkout} is not a checkout of ${ticket.repo}`);
   }
-  const { title, body } = await stageTicket(ticket, { github, checkout });
   const branch = `sandcastle-implement/issue-${ticket.number}`;
+  const { title, body } = await stageTicket(ticket, { github, checkout, branch, willPost });
   const base = await startBranch(checkout, branch);
   const sandbox = await sandboxFor(dependencies);
   const asked = { ...settings, credential, branch, sandbox, skillsFolder: hubFolder };
