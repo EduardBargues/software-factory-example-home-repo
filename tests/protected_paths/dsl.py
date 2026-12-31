@@ -68,6 +68,7 @@ class _Given:
         mark = repo.root / HOME_REPO_MARK
         text = mark.read_text(encoding="utf-8")
         repo.commit({HOME_REPO_MARK: None, **({to: text} if to is not None else {})})
+        repo.commit({"src/later.py": "x = 1\n"})
         repo.base = repo.git("rev-parse", "HEAD")
 
     def a_person_has_the_brakes(self, repo: Repo) -> None:
