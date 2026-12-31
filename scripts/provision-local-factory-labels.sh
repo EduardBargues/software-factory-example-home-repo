@@ -6,7 +6,7 @@ LABELS="$(cat <<'EOF'
 sf:local	1d76db	Owner/provenance: handled by the local sandcastle runner (also marks its verdict)
 sf:github	8957e5	Owner/provenance: handled by the cloud runner (stamped by the run)
 verdict:easy-call	0e8a16	Explore verdict: well-scoped, ready to implement (inert — no trigger)
-verdict:needs-a-human	fbca04	Explore verdict: judgment / ambiguity / too big (inert — no trigger)
+verdict:needs-a-human	fbca04	Explore verdict: judgment / ambiguity / not ready (inert — no trigger)
 verdict:blocked	b60205	Explore verdict: missing info or a hard blocker (inert — no trigger)
 review:changes-required	d93f0b	Review verdict: blocking, security or impact finding, or unmet criterion; stays draft (inert)
 EOF

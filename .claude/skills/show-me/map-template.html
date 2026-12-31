@@ -27,36 +27,49 @@
     <p><b>What this ticket adds:</b> HOW IT HELPS SOLVE THE PROBLEM.</p>
     <p><b>What it doesn't do:</b> WHAT IS LEFT, AND WHICH TICKET DOES IT.</p>
 
-    <h2>1. What changes</h2>
-    <p>ONE SENTENCE: what exists today and what the new piece adds.</p>
+    <h2>1. Data flow</h2>
+    <p>ONE SENTENCE: where the data starts, where it ends up, and which brake or approval can stop it.</p>
     <div class="diagram"><pre class="mermaid">
 flowchart LR
   start["What starts it"] --> data["name.json<br/>what it is, where it is kept"]
   data --> added["operation()"]
-  added --> user["Who uses it"]
+  added --> gate{{"brake: automated check<br/>blocks"}}
+  gate --> user["Who uses it"]
   user --> result["What you see"]
   result --> next["What builds on it"]
   classDef today fill:#e3edfb,stroke:#1f6fc9,stroke-width:2px
   classDef new fill:#ffe3cc,stroke:#c2570c,stroke-width:2px,stroke-dasharray:6 4
   classDef later fill:#eeeeee,stroke:#777777,stroke-width:2px,stroke-dasharray:6 4
-  class start,data,user,result today
+  class start,data,gate,user,result today
   class added new
   class next later
     </pre></div>
 
-    <h2>2. Step by step</h2>
+    <h2>2. Files</h2>
+    <p><code>+</code> new, <code>~</code> changed.</p>
+    <pre class="diagram">
+src/module/
++ interface.py   # what the consumer imports
++ module.py      # what it owns
+~ consumer.py    # what changes in the caller
+    </pre>
+
+    <h2>3. Calls</h2>
     <p>ONE SENTENCE: who calls it, when, and what it hides from them.</p>
     <div class="diagram"><pre class="mermaid">
 sequenceDiagram
   actor You
   participant C as cli.ts (consumer)
   participant I as interface.ts
-  participant D as dependency
+  participant M as implementation.ts
+  participant D as adapter or external
   You->>C: start it
-  C->>I: operation(input)
-  I->>D: what it reads or changes
-  D-->>I: answer
-  I-->>C: result
+  C->>I: operation(input: Input)
+  I->>M: what it hands over
+  M->>D: what it reads or changes
+  D-->>M: answer: Type
+  M-->>I: Result
+  I-->>C: Output
   C-->>You: what you see
     </pre></div>
 

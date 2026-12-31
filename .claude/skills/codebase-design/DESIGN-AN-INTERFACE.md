@@ -86,7 +86,7 @@ Creating or changing a **deep module**'s interface is a **one-way door**, becaus
 - **With a person**: call the Skill tool with "show-me" and follow its "Approving a one-way door", which shows why the change is worth making and where the interface sits before the types and the tables. Ask for a yes, a no or feedback. After feedback, show what changed and ask again.
 - **Alone**: when the ticket records the design as approved, build that one. Otherwise the design is not approved: say so in the PR body, which then waits for a human.
 
-Record an approved design in the ticket, with its types, both tables and both diagrams as Mermaid blocks, which GitHub draws, so that a later run builds the same thing. Put it between `<!-- one-way-door:approved -->` and `<!-- /one-way-door:approved -->`, under `## Approved design: <door>`, with who approved it and when, as grill-bot does: explore passes the door only then. When it is more than one ticket's worth of work, split it: each ticket carries its own types and rows.
+Record an approved design in the ticket, with its types, both tables and the three views in their GitHub form (the `show-me` skill's "Showing an interface or a plan"), so that a later run builds the same thing. Put it between `<!-- one-way-door:approved -->` and `<!-- /one-way-door:approved -->`, under `## Approved design: <door>`, with who approved it and when, as grill-bot does: explore passes the door only then. When it is too big for one PR, the ticket still holds all of it and ships it as several PRs (ADR-0026).
 
 Any other interface is a two-way door, unless it breaks a consumer outside the repo. It needs no approval: list your choices under `## Interface choices` in the PR body.
 
