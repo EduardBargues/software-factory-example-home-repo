@@ -22,19 +22,21 @@ export function tickNextPr(ticketBody: string, pr: number): string {
   );
 }
 
-const TICKED_ITEM = /^- \[x\] .*/gm;
+const TICKED_ITEM = /^- \[[xX]\] .*/gm;
 
 export function withPlan(ticketBody: string, prBody: string): string {
-  const planned = [...(prsSectionOf(prBody) ?? "").matchAll(UNCHECKED_ITEMS)];
-  if (planned.length === 0) return ticketBody;
+  const plan = [...prBody.matchAll(new RegExp(PRS_SECTION, "gm"))].at(-1)?.[0] ?? "";
+  const planned = [...plan.matchAll(UNCHECKED_ITEMS)];
+  const section = prsSectionOf(ticketBody);
+  if (planned.length < (section === undefined ? 2 : 1)) return ticketBody;
   const checklist = (ticked: string[]) =>
     [...ticked.map((item) => item.trimEnd()), ...planned.map(([, item]) => `- [ ] ${item}`)].join(
       "\n",
     );
-  if (prsSectionOf(ticketBody) === undefined) {
+  if (section === undefined) {
     return `${ticketBody.trimEnd()}\n\n## PRs\n\n${checklist([])}\n`;
   }
-  return ticketBody.replace(PRS_SECTION, (section, start: number) => {
+  return ticketBody.replace(PRS_SECTION, (_, start: number) => {
     const beforeNextSection = start + section.length < ticketBody.length ? "\n\n" : "\n";
     return `\n\n${checklist(section.match(TICKED_ITEM) ?? [])}${beforeNextSection}`;
   });

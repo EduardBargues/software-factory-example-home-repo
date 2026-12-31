@@ -214,6 +214,40 @@ test("a run's plan replaces a checklist with nothing ticked", async (t) => {
   assert.equal(shop.ticket.body, "## PRs\n\n- [ ] Read the config\n- [ ] Poll once\n");
 });
 
+test("a plan after an example of one in the PR body is the one written", async (t) => {
+  const shop = aShopWithWork(t);
+  shop.ticket.body = "Skip the repeats.\n";
+  const example = "```markdown\n## PRs\n\n- [ ] An example\n- [ ] Another\n```";
+  const file = join(shop.root, "planned.md");
+  writeFileSync(
+    file,
+    `${SUMMARY}\n\n${example}\n\n## PRs\n\n- [ ] Read the config\n- [ ] Poll once\n`,
+  );
+  await publish(shop, file);
+  assert.equal(
+    shop.ticket.body,
+    "Skip the repeats.\n\n## PRs\n\n- [ ] Read the config\n- [ ] Poll once\n",
+  );
+});
+
+test("a plan of one PR writes no checklist into the ticket", async (t) => {
+  const shop = aShopWithWork(t);
+  shop.ticket.body = "Skip the repeats.\n";
+  await publishPlanned(shop, "- [ ] Poll once");
+  assert.equal(shop.ticket.body, "Skip the repeats.\n");
+  assert.ok(shop.repository.pulls[0]?.body?.startsWith("Closes #12 (implemented via"));
+});
+
+test("a re-plan keeps an item ticked by hand with a capital X", async (t) => {
+  const shop = aShopWithWork(t);
+  shop.ticket.body = "## PRs\n\n- [X] Read the config (#5)\n- [ ] Poll once\n";
+  await publishPlanned(shop, "- [ ] Poll one repo\n- [ ] Poll the rest");
+  assert.equal(
+    shop.ticket.body,
+    "## PRs\n\n- [X] Read the config (#5)\n- [ ] Poll one repo\n- [ ] Poll the rest\n",
+  );
+});
+
 test("a plan of one item left closes the ticket", async (t) => {
   const shop = aShopWithWork(t);
   shop.ticket.body = "## PRs\n\n- [x] Read the config (#5)\n- [ ] Poll once\n- [ ] Poll twice\n";
