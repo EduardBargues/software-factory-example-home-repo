@@ -120,6 +120,12 @@ class _Given:
         scenario.write({str(python): f'#!/bin/sh\ntouch "{used}"\nexec "{sys.executable}" "$@"\n'})
         python.chmod(0o755)
 
+    def a_changed_line_in_a_repo_whose_python_cannot_run(self, scenario: Scenario) -> None:
+        self.a_changed_line_no_test_checks(scenario)
+        python = Path(".venv/bin/python")
+        scenario.write({str(python): "#!/bin/sh\necho broken python\nexit 1\n"})
+        python.chmod(0o755)
+
     def no_code_change(self, scenario: Scenario) -> None:
         self.a_shop_on_a_branch(scenario, test="total(100)")
         scenario.write({"README.md": "A shop.\n"})

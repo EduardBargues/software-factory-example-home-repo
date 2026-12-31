@@ -37,3 +37,13 @@ def test_engine_mutants_cant_be_counted_without_the_engine_packages(scenario: Sc
 
     assert isinstance(counted, Failed)
     assert counted.reason == "StrykerJS failed"
+
+
+def test_python_mutants_cant_be_counted_when_mutmut_fails(scenario: Scenario) -> None:
+    given.a_changed_line_in_a_repo_whose_python_cannot_run(scenario)
+
+    counted = when.the_mutants_are_counted()
+
+    assert isinstance(counted, Failed)
+    assert counted.reason == "mutmut failed"
+    assert "broken python" in counted.output

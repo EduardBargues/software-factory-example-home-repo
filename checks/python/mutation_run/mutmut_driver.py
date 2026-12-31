@@ -30,7 +30,7 @@ def mutants(wanted: Lines | None, scope: str) -> list[Found]:
             first, last = (span.start_line, span.end_line) if span else (1, 1)
             lines = wanted[str(data.path)] if wanted else []
             changed = any(first <= line <= last for line in lines)
-            if changed or scope != "changes":
+            if changed or scope in ("files", "all"):
                 found.append((data, name, first, changed))
     return found
 
@@ -40,13 +40,13 @@ def status_of(data: SourceFileMutationData, name: str) -> str:
     return "no tests" if exit_code is None else status_by_exit_code[exit_code]
 
 
-def write_report(wanted: Lines | None, scope: str, report: Path, mode: str) -> None:
+def write_report(wanted: Lines | None, scope: str, report: Path) -> None:
     entries = [
         {
             "file": str(data.path),
             "line": line,
             "status": status_of(data, name),
-            "diff": "" if mode == "list" else get_diff_for_mutant(name, path=data.path),
+            "diff": "" if scope == "list" else get_diff_for_mutant(name, path=data.path),
             "new": changed,
         }
         for data, name, line, changed in mutants(wanted, scope)
@@ -54,14 +54,14 @@ def write_report(wanted: Lines | None, scope: str, report: Path, mode: str) -> N
     report.write_text(json.dumps(entries), encoding="utf-8")
 
 
-def main(wanted_file: str, scope: str, report_file: str, mode: str) -> None:
+def main(wanted_file: str, scope: str, report_file: str) -> None:
     wanted: Lines | None = json.loads(Path(wanted_file).read_text(encoding="utf-8"))
     selected: list[str] = []
 
     def generate_and_select(max_children: int) -> mutmut.MutantGenerationStats:
         stats = generate(max_children)
         selected.extend(name for _, name, _, _ in mutants(wanted, scope))
-        if not selected or mode == "list":
+        if not selected or scope == "list":
             raise SystemExit(0)
         return stats
 
@@ -69,7 +69,7 @@ def main(wanted_file: str, scope: str, report_file: str, mode: str) -> None:
     try:
         mutmut._run(selected, None)
     finally:
-        write_report(wanted, scope, Path(report_file), mode)
+        write_report(wanted, scope, Path(report_file))
 
 
 if __name__ == "__main__":

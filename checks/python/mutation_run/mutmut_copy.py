@@ -4,6 +4,7 @@ from importlib.util import find_spec
 from os import environ, pathsep
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import Literal
 
 from checks.python.mutation_run.broken_copy import (
     Lines,
@@ -26,13 +27,13 @@ NO_TEST_RUNS_A_MUTANT = "could not find any test case for any mutant"
 def break_a_python_copy(
     repo: Path, python: Path, settings: RepoSettings, lines: Lines | None, scope: Scope
 ) -> list[Mutant] | Stopped:
-    return _mutmut(repo, python, settings, lines, (scope, "grade"))
+    return _mutmut(repo, python, settings, lines, scope)
 
 
 def list_python_mutants(
     repo: Path, python: Path, settings: RepoSettings, lines: Lines
 ) -> list[Mutant] | Stopped:
-    return _mutmut(repo, python, settings, lines, ("changes", "list"))
+    return _mutmut(repo, python, settings, lines, "list")
 
 
 def _mutmut(
@@ -40,7 +41,7 @@ def _mutmut(
     python: Path,
     settings: RepoSettings,
     lines: Lines | None,
-    driver_args: tuple[Scope, str],
+    scope: Scope | Literal["list"],
 ) -> list[Mutant] | Stopped:
     with TemporaryDirectory(prefix="mutation-run-") as scratch:
         copy = Path(scratch).resolve() / "repo"
@@ -52,7 +53,7 @@ def _mutmut(
         run = subprocess.run(
             [
                 *(str(python), "-P", "-c", START_DRIVER, _own_packages()),
-                *(str(DRIVER), str(wanted), driver_args[0], str(report), driver_args[1]),
+                *(str(DRIVER), str(wanted), scope, str(report)),
             ],
             cwd=copy,
             env={**environ, "PYTHONPATH": _own_code(copy, settings)},
