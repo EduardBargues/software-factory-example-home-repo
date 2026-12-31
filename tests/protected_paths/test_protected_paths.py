@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.protected_paths.dsl import HOME_REPO_MARK, given, then, when
+from tests.protected_paths.dsl import HOME_REPO_MARK, HistoryShape, given, then, when
 
 PROTECTED = {
     ".github/workflows/ci.yml": "x\n",
@@ -168,7 +168,8 @@ def test_when_the_agent_touches_other_code_in_the_home_repo_it_passes(tmp_path: 
 def test_when_the_agent_edits_a_path_the_children_trust_in_a_child_repo_it_passes(
     tmp_path: Path,
 ) -> None:
-    repo = given.a_repo(tmp_path, TRUSTED_BY_CHILDREN)
+    own_checks = {"check.sh": "x\n", ".github/actions/other/check.sh": "x\n"}
+    repo = given.a_repo(tmp_path, {**TRUSTED_BY_CHILDREN, **own_checks})
     given.the_agent_will_commit(repo, dict.fromkeys(TRUSTED_BY_CHILDREN, "changed\n"))
     when.the_check_runs(repo)
     then.it_passed(repo)
@@ -181,6 +182,70 @@ def test_when_the_agents_commits_delete_the_home_repo_mark_the_trusted_paths_sti
     given.the_agent_will_commit(repo, {HOME_REPO_MARK: None, "scripts/hook.sh": "changed\n"})
     when.the_check_runs(repo)
     then.it_failed_naming(repo, HOME_REPO_MARK, "scripts/hook.sh")
+
+
+@pytest.mark.parametrize("to", [None, "check.sh"], ids=["delete", "move"])
+def test_when_the_pr_moves_the_home_repo_mark_away_the_trusted_paths_still_fail(
+    tmp_path: Path, to: str | None
+) -> None:
+    repo = given.the_home_repo(tmp_path, TRUSTED_BY_CHILDREN)
+    given.the_pr_moves_the_home_repo_mark(repo, to)
+    given.the_agent_will_commit(repo, {"scripts/hook.sh": "changed\n"})
+    when.the_check_runs(repo)
+    then.it_failed_naming(repo, "scripts/hook.sh")
+
+
+@pytest.mark.parametrize("shape", ["orphan", "orphan-merged"])
+def test_when_the_pr_rewrites_its_history_without_the_mark_the_trusted_paths_still_fail(
+    tmp_path: Path, shape: HistoryShape
+) -> None:
+    repo = given.the_home_repo(tmp_path, TRUSTED_BY_CHILDREN)
+    given.the_pr_rewrites_its_history_without_the_mark(repo, shape)
+    given.the_agent_will_commit(repo, {"scripts/hook.sh": "changed\n"})
+    when.the_check_runs(repo)
+    then.it_failed_naming(repo, "scripts/hook.sh")
+
+
+@pytest.mark.parametrize("ref", ["refs/heads/kept", "refs/tags/v0"], ids=["branch", "tag"])
+def test_when_only_a_local_ref_holds_the_mark_the_trusted_paths_still_fail(
+    tmp_path: Path, ref: str
+) -> None:
+    repo = given.the_home_repo(tmp_path, TRUSTED_BY_CHILDREN)
+    given.the_pr_rewrites_its_history_without_the_mark(repo, "orphan", trunk=ref)
+    given.the_agent_will_commit(repo, {"scripts/hook.sh": "changed\n"})
+    when.the_check_runs(repo)
+    then.it_failed_naming(repo, "scripts/hook.sh")
+
+
+def test_when_the_agent_drops_every_ref_to_the_mark_the_trusted_base_still_protects(
+    tmp_path: Path,
+) -> None:
+    repo = given.the_home_repo(tmp_path, TRUSTED_BY_CHILDREN)
+    given.the_agent_drops_every_ref_to_the_mark(repo)
+    when.the_check_runs(repo)
+    then.it_failed_naming(repo, *TRUSTED_BY_CHILDREN)
+
+
+def test_when_the_pr_merges_the_mark_away_in_a_clone_of_only_its_branch_it_still_fails(
+    tmp_path: Path,
+) -> None:
+    repo = given.the_home_repo(tmp_path, TRUSTED_BY_CHILDREN)
+    given.the_pr_rewrites_its_history_without_the_mark(repo, "orphan-merged")
+    given.the_clone_has_only_the_pr_branch(repo)
+    given.the_agent_will_commit(repo, {"scripts/hook.sh": "changed\n"})
+    when.the_check_runs(repo)
+    then.it_failed_naming(repo, "scripts/hook.sh")
+
+
+def test_when_a_ref_is_broken_and_the_base_has_no_mark_the_trusted_paths_still_fail(
+    tmp_path: Path,
+) -> None:
+    repo = given.the_home_repo(tmp_path, TRUSTED_BY_CHILDREN)
+    given.the_pr_moves_the_home_repo_mark(repo, None)
+    given.the_agent_will_commit(repo, {"scripts/hook.sh": "changed\n"})
+    given.the_agent_breaks_a_ref(repo)
+    when.the_check_runs(repo)
+    then.it_failed_naming(repo, "scripts/hook.sh")
 
 
 def test_when_the_agent_edits_a_path_every_repo_protects_in_the_home_repo_it_fails(
