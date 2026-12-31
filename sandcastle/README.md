@@ -144,7 +144,7 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   the real GitHub, sandbox and terminal. Reviews an **existing PR** (argument is a **PR number**, not an
   issue): the host points a local branch at the PR's **own head branch**, for an isolated worktree, and stages the
   PR **diff** against the PR's own base branch, the originating **spec** and the **base** as files (`.factory/diff.patch`,
-  `.factory/spec.md` (every ticket the PR closes; one in another repo, or whose author GitHub doesn't count as an
+  `.factory/spec.md` (every ticket the PR closes, or else the ticket its branch names when its body says it is `Part of` it; one in another repo, or whose author GitHub doesn't count as an
   owner, member or collaborator, is named without its text), `.factory/base.sha` and the PR's body,
   `.factory/pr-body.md`), so the
   sandbox reads them with **no network**. A PR that is closed, from a fork or of another repo than the checkout's is
@@ -418,7 +418,7 @@ the run before Claude starts.
   own when nobody else pushed to it.
 - **review** ← `.github/workflows/agent-review.yml`: runs the hub's `review` task skill, with a stronger model locally (same
   subscription-economics divergence as implement), hub skills via `--add-dir`, inputs `.factory/diff.patch`
-  (PR diff vs its base branch) + `.factory/spec.md` (the linked issue/spec, via `closingIssuesReferences`)
+  (PR diff vs its base branch) + `.factory/spec.md` (the linked issue/spec, via `closingIssuesReferences`, or a `Part of` PR's branch)
   + `.factory/base.sha` (the `code-review` fixed point) + `.factory/pr-body.md` (whose reasons for test gaps it judges),
   commit author `software-factory <…>`, output = the validated review report rendered as a PR comment, the PR
   marked **ready**, or labelled `review:changes-required` and kept draft when the verdict is `changes-required`. Same deliberate **divergences** as implement (ADR-0008): brakes **inside** the
