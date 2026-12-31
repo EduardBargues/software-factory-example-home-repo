@@ -109,20 +109,21 @@ def break_an_engine_copy(
         return _mutants(json.loads(report.read_text(encoding="utf-8")), lines, scope)
 
 
-def list_engine_mutants(repo: Path, packages: Path, lines: Lines) -> list[ListedMutant] | Stopped:
-    return _listed(repo.resolve() / ENGINE, packages, lines)
+def count_engine_mutants(repo: Path, packages: Path, lines: Lines) -> int | Stopped:
+    listed = _new_mutants(repo.resolve() / ENGINE, packages, lines)
+    return listed if isinstance(listed, Stopped) else len(listed)
 
 
 def _to_mutate(engine: Path, packages: Path, lines: Lines, scope: Scope) -> list[str] | Stopped:
     if scope != "changes":
         return [Path(file).relative_to(ENGINE).as_posix() for file in lines]
-    listed = _listed(engine, packages, lines)
+    listed = _new_mutants(engine, packages, lines)
     if isinstance(listed, Stopped):
         return listed
     return list(dict.fromkeys(_mutate_range(mutant) for mutant in listed))
 
 
-def _listed(engine: Path, packages: Path, lines: Lines) -> list[ListedMutant] | Stopped:
+def _new_mutants(engine: Path, packages: Path, lines: Lines) -> list[ListedMutant] | Stopped:
     names = [Path(file).relative_to(ENGINE).as_posix() for file in lines]
     listing = subprocess.run(
         ["node", str(MUTANT_LISTER), str(packages), *names],

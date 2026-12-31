@@ -30,10 +30,11 @@ def break_a_python_copy(
     return _mutmut(repo, python, settings, lines, scope)
 
 
-def list_python_mutants(
+def count_python_mutants(
     repo: Path, python: Path, settings: RepoSettings, lines: Lines
-) -> list[Mutant] | Stopped:
-    return _mutmut(repo, python, settings, lines, "list")
+) -> int | Stopped:
+    listed = _mutmut(repo, python, settings, lines, "list")
+    return listed if isinstance(listed, Stopped) else len(listed)
 
 
 def _mutmut(

@@ -11,7 +11,7 @@ from checks.python.mutation_run.mutation_run import (
     Survivor,
     changed_code,
     code_to_grade,
-    mutants_to_grade,
+    count_mutants,
     mutation_run,
 )
 
@@ -30,7 +30,7 @@ __all__ = [
     "changed_code",
     "changed_lines",
     "code_to_grade",
+    "count_mutants",
     "main",
-    "mutants_to_grade",
     "mutation_run",
 ]

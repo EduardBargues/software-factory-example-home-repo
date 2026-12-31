@@ -8,8 +8,8 @@ from checks.python.mutation_run.interface import (
     MutantCount,
     NothingToGrade,
     Scope,
+    count_mutants,
     main,
-    mutants_to_grade,
     mutation_run,
 )
 from tests.workdir import Outcome, Scenario
@@ -472,7 +472,7 @@ class _When:
         remember_working_tree(scenario)
         repo = Path.cwd()
         scenario.monkeypatch.chdir(scenario.tmp_path)
-        counted = mutants_to_grade(repo, base)
+        counted = count_mutants(repo, base)
         scenario.monkeypatch.chdir(repo)
         return counted
 

@@ -8,12 +8,12 @@ from checks.python.mutation_run.changed_lines import changed_lines
 from checks.python.mutation_run.earlier_scores import earlier_scores
 from checks.python.mutation_run.engine_code import engine_code
 from checks.python.mutation_run.file_scores import FileScore, score_by_file
-from checks.python.mutation_run.mutmut_copy import break_a_python_copy, list_python_mutants
+from checks.python.mutation_run.mutmut_copy import break_a_python_copy, count_python_mutants
 from checks.python.mutation_run.repo_settings import RepoSettings, repo_settings
 from checks.python.mutation_run.stryker_copy import (
     break_an_engine_copy,
+    count_engine_mutants,
     engine_packages,
-    list_engine_mutants,
 )
 from checks.python.repo_python import python_of
 
@@ -83,15 +83,13 @@ def mutation_run(
         changed = changed_code(repo, base)
         python_lines, engine_lines = changed.python, changed.engine
         if scope == "changes":
-            python_lines = {file: lines for file, lines in python_lines.items() if lines}
-            engine_lines = {file: lines for file, lines in engine_lines.items() if lines}
+            python_lines, engine_lines = _only_changed(python_lines), _only_changed(engine_lines)
         if not python_lines and not engine_lines:
             return NothingToGrade("no changed code that coverage counts")
     mutants: list[Mutant] = []
     for broken in _break_copies(repo, settings, python_lines, engine_lines, scope):
         if isinstance(broken, Stopped):
-            reason = "the tests already fail" if broken.by_the_tests else f"{broken.tool} failed"
-            return Failed(reason, broken.output)
+            return _failed(broken)
         mutants += broken
     if not mutants:
         return NothingToGrade("nothing in this code can be broken")
@@ -99,22 +97,21 @@ def mutation_run(
     return _graded(mutants, scope, files)
 
 
-def mutants_to_grade(repo: Path, base: str) -> MutantCount | Failed:
+def count_mutants(repo: Path, base: str) -> MutantCount | Failed:
     known = known_commit(base, repo)
     if known is None:
         return Failed(NO_BASE, "")
     changed = changed_code(repo, known)
-    engine = {file: lines for file, lines in changed.engine.items() if lines}
-    python = {file: lines for file, lines in changed.python.items() if lines}
-    engine_mutants = list_engine_mutants(repo, engine_packages(repo), engine) if engine else []
-    if isinstance(engine_mutants, Stopped):
-        return Failed("StrykerJS failed", engine_mutants.output)
-    python_mutants = (
-        list_python_mutants(repo, python_of(repo), repo_settings(repo), python) if python else []
+    engine, python = _only_changed(changed.engine), _only_changed(changed.python)
+    engine_count = count_engine_mutants(repo, engine_packages(repo), engine) if engine else 0
+    if isinstance(engine_count, Stopped):
+        return _failed(engine_count)
+    python_count = (
+        count_python_mutants(repo, python_of(repo), repo_settings(repo), python) if python else 0
     )
-    if isinstance(python_mutants, Stopped):
-        return Failed("mutmut failed", python_mutants.output)
-    return MutantCount(engine=len(engine_mutants), python=len(python_mutants))
+    if isinstance(python_count, Stopped):
+        return _failed(python_count)
+    return MutantCount(engine=engine_count, python=python_count)
 
 
 def code_to_grade(repo: Path) -> list[str]:
@@ -133,6 +130,15 @@ def changed_code(repo: Path, base: str) -> ChangedCode:
         python={file: changed[file] for file in changed if settings.counts(file)},
         engine={file: changed[file] for file in engine_code(repo) if file in changed},
     )
+
+
+def _only_changed(lines: Lines) -> Lines:
+    return {file: changed for file, changed in lines.items() if changed}
+
+
+def _failed(broken: Stopped) -> Failed:
+    reason = "the tests already fail" if broken.by_the_tests else f"{broken.tool} failed"
+    return Failed(reason, broken.output)
 
 
 def _file_scores(repo: Path, base: str, mutants: list[Mutant]) -> tuple[FileScore, ...]:
