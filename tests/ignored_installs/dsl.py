@@ -10,14 +10,14 @@ IGNORE_RULES_AND_LOCKS = ("*.gitignore", "*package-lock.json")
 @dataclass
 class Checkout:
     root: Path
-    history: Path
+    git_dir: Path
     installs: list[str] = field(default_factory=list)
     unignored: list[str] = field(default_factory=list)
 
     def git(self, *args: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             [
-                *("git", f"--git-dir={self.history}", f"--work-tree={self.root}"),
+                *("git", f"--git-dir={self.git_dir}", f"--work-tree={self.root}"),
                 *("-c", "core.excludesFile=/dev/null", *args),
             ],
             capture_output=True,
@@ -41,9 +41,9 @@ class _Given:
         return self._checkout(copy, tmp_path)
 
     def _checkout(self, root: Path, tmp_path: Path) -> Checkout:
-        history = tmp_path / "history.git"
-        subprocess.run(["git", "init", "--quiet", "--bare", str(history)], check=True)
-        checkout = Checkout(root, history)
+        git_dir = tmp_path / "git_dir"
+        subprocess.run(["git", "init", "--quiet", "--bare", str(git_dir)], check=True)
+        checkout = Checkout(root, git_dir)
         locks = checkout.listed("*package-lock.json")
         checkout.installs = [str(Path(lock).parent / "node_modules") for lock in locks]
         return checkout
