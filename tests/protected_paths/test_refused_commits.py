@@ -83,6 +83,10 @@ def test_when_a_cloud_run_starts_its_agent_the_hook_has_the_rule(workflow: str) 
     then.the_agent_starts_with_the_rule(workflow)
 
 
+def test_when_a_review_run_checks_out_the_pr_it_has_the_history_the_rule_searches() -> None:
+    then.every_checkout_has_the_whole_history("agent-review.yml")
+
+
 def test_when_a_person_commits_a_protected_path_the_brakes_run(tmp_path: Path) -> None:
     repo = given.a_repo(tmp_path, FILES)
     given.a_person_has_the_brakes(repo)

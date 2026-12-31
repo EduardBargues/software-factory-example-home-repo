@@ -172,6 +172,12 @@ class _Then:
         places = [text.index(step) for step in steps]
         assert places == sorted(places)
 
+    def every_checkout_has_the_whole_history(self, workflow: str) -> None:
+        text = (HUB / ".github" / "workflows" / workflow).read_text(encoding="utf-8")
+        checkouts = text.split("uses: actions/checkout@")[1:]
+        assert checkouts
+        assert all("fetch-depth: 0" in step.split("\n      - ")[0] for step in checkouts)
+
     def the_commit_was_refused_naming(self, repo: Repo, *paths: str) -> None:
         assert repo.code != 0
         assert repo.git("rev-parse", "HEAD") == repo.base
