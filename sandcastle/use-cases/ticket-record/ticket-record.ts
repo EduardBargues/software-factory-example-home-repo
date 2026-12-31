@@ -8,7 +8,7 @@ import {
 import { GithubError } from "../../adapters/github/client.ts";
 import { createBranchWithOnly, readFileOn, replaceFileOn } from "../../adapters/github/files.ts";
 import { readIssue } from "../../adapters/github/issues.ts";
-import { readPull } from "../../adapters/github/pulls.ts";
+import { closedPullsFrom, readPull } from "../../adapters/github/pulls.ts";
 import type { Artifact, Job } from "../../adapters/github/actions.ts";
 import { elapsedOf } from "./elapsed.ts";
 import type { Elapsed } from "./elapsed.ts";
@@ -127,8 +127,8 @@ const tokensOf = (runs: KeptRun[], kind: keyof TaskNumbers["tokens"]): number =>
 
 const isStop = ({ detail }: KeptRun): boolean => STOPPING_VERDICTS.includes(detail);
 
-const numbersOf = (runs: KeptRun[], failedRuns: number): TaskNumbers => ({
-  stops: runs.filter(isStop).length,
+const numbersOf = (runs: KeptRun[], failedRuns: number, waits = 0): TaskNumbers => ({
+  stops: runs.filter(isStop).length + waits,
   runs: runs.length,
   models: [...new Set(runs.map(({ model }) => model))].toSorted(),
   failed_runs: failedRuns,
@@ -262,6 +262,12 @@ const run: RecordTicket = async (pr, { github }) => {
   const retro = await runsOf("retro", pr.number);
   const runs = [...explore, ...implement, ...review, ...retro];
 
+  const closed = await closedPullsFrom({ repo, branch: pull.branch }, github);
+  const waits = closed
+    .filter(({ number, merged }) => !merged && number !== pr.number)
+    .map(({ closedAt }) => ({ started_at: closedAt, duration_ms: 0, isStop: true }))
+    .filter(isOfThisPr);
+
   const from = new Date(Math.max(since, Date.parse(issue.createdAt)));
   const failuresOf = async (task: Task, target: number, kept: KeptRun[]): Promise<number> => {
     const jobs = await failedJobsOf(repo, task, target, from, github);
@@ -271,16 +277,16 @@ const run: RecordTicket = async (pr, { github }) => {
   };
   const tasks = {
     explore: numbersOf(explore, await failuresOf("explore", ticket, explore)),
-    implement: numbersOf(implement, await failuresOf("implement", ticket, implement)),
+    implement: numbersOf(implement, await failuresOf("implement", ticket, implement), waits.length),
     review: numbersOf(review, await failuresOf("review", pr.number, review)),
     retro: numbersOf(retro, await failuresOf("retro", pr.number, retro)),
   };
   const allCosted = runs.every(({ cost_usd }) => cost_usd !== undefined);
 
-  const beforeTheEnd = [...explore, ...implement, ...review].map((each) => ({
-    ...each,
-    isStop: isStop(each),
-  }));
+  const beforeTheEnd = [
+    ...[...explore, ...implement, ...review].map((each) => ({ ...each, isStop: isStop(each) })),
+    ...waits,
+  ];
 
   const record: TicketRecord = {
     ticket,

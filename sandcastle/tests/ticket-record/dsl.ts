@@ -240,6 +240,19 @@ export const given = {
     return scenario;
   },
 
+  an_earlier_pr(
+    scenario: Scenario,
+    { pr, merged, at }: { pr: number; merged: boolean; at: string },
+  ): void {
+    scenario.repo.pulls.push({
+      number: pr,
+      branch: `agent/implement/issue-${scenario.ticket}`,
+      state: "closed",
+      closedAt: at,
+      merged,
+    });
+  },
+
   an_open_pr(t: TestContext): Scenario {
     const scenario = given.a_merged_pr(t);
     Object.assign(pullOf(scenario), { state: "open", closedAt: null, merged: false });
