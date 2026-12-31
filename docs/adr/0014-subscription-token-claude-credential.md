@@ -12,7 +12,7 @@ A repo's cloud agent runs reach Claude through one **Claude credential**, chosen
 
 ## Consequences
 
-- **Every new repo needs the token.** A repo with no `CLAUDE_CODE_OAUTH_TOKEN` secret and no `CLAUDE_AUTH` variable fails its first agent run, naming the missing secret.
+- **Every repo that has not chosen federation needs the token.** A repo with no `CLAUDE_CODE_OAUTH_TOKEN` secret and no `CLAUDE_AUTH` variable fails its next agent run, naming the missing secret.
 - **One owner, one repo.** The token belongs to the person who ran `claude setup-token` and is stored as that repo's `CLAUDE_CODE_OAUTH_TOKEN` secret, never as an org-wide secret shared across people. Anthropic's terms forbid sharing it, and its GitHub Actions docs recommend an API key for secrets shared across repositories.
 - **Exposure.** The token is in the agent's environment for the run, as the federation token is, but it lasts a year instead of hours. Run logs mask it as a secret, and run-agent's log redaction matches `sk-ant-` tokens.
 - **Rotation and revocation.** The token expires after a year: regenerate it with `claude setup-token` and update the secret. If it may have leaked, do the same at once, which replaces it.
