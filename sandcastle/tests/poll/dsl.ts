@@ -108,8 +108,10 @@ export function aPoller(t: TestContext) {
       github.issues.push(issue);
       return issue;
     },
-    pull: (number: number, changes: PullChanges = {}): void => {
-      repository.pulls.push(newPull({ number, ...changes }));
+    pull: (number: number, changes: PullChanges = {}): ReturnType<typeof newPull> => {
+      const pull = newPull({ number, ...changes });
+      repository.pulls.push(pull);
+      return pull;
     },
     taskFails: (number: number, error: string): void => {
       failingTasks.set(number, error);

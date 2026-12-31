@@ -3,15 +3,18 @@ from checks.python.mutation_run.changed_lines import changed_lines
 from checks.python.mutation_run.command import main
 from checks.python.mutation_run.file_scores import FileScore, NoEarlierScore, Score
 from checks.python.mutation_run.mutation_run import (
+    ChangedCode,
     Failed,
     Graded,
     NothingToGrade,
     Survivor,
+    changed_code,
     code_to_grade,
     mutation_run,
 )
 
 __all__ = [
+    "ChangedCode",
     "Failed",
     "FileScore",
     "Graded",
@@ -21,6 +24,7 @@ __all__ = [
     "Scope",
     "Score",
     "Survivor",
+    "changed_code",
     "changed_lines",
     "code_to_grade",
     "main",

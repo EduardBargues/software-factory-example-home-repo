@@ -52,3 +52,13 @@ test("the check fails when GitHub can't be read", async (t) => {
   assert.equal(checked.result, "failed");
   assert.match(checked.result === "failed" ? checked.error : "", /503 Service Unavailable/);
 });
+
+test("a PR over the grading budget is blocked, and the comment says to split it", async (t) => {
+  const pr = anOpenPr(t);
+  const reason = "80 Python lines, limit 72: split this PR";
+  assert.deepEqual(await pr.check({ result: "too-big", commit: COMMIT, reason }), {
+    result: "too-big",
+    reason,
+  });
+  assert.match(pr.comments[0] ?? "", /\*\*Too big to grade:\*\* 80 Python lines, limit 72: split/);
+});

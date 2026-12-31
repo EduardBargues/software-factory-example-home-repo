@@ -29,10 +29,17 @@ Create it public and push (workflow files need the `workflow` token scope — `g
 gh repo create <owner>/<name> --public --source=. --remote=origin --push
 ```
 
-## 1. Branch protection (match the other repos)
+## 1. Branch protection and repo settings (match the other repos)
 
 Require the `brakes` and `tests / gaps` status checks (**strict**), PRs before merge, **enforce admins**,
 no force-push, no deletions.
+
+Delete a PR's branch when it merges:
+
+```bash
+gh api -X PATCH repos/<owner>/<name> -F delete_branch_on_merge=true
+gh api repos/<owner>/<name> --jq .delete_branch_on_merge     # true
+```
 
 ## 2. Factory labels — REQUIRED
 

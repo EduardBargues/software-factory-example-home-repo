@@ -49,7 +49,15 @@ export function aShopWithATicket(t: TestContext): Shop {
   };
   const github = fakeGithub(
     t,
-    ["GET issue", "GET issue/dependencies/blocked_by", "POST issue/labels"],
+    [
+      "GET issue",
+      "PATCH issue",
+      "GET issue/dependencies/blocked_by",
+      "GET issue/comments",
+      "POST issue/comments",
+      "POST issue/labels",
+      "DELETE issue/labels",
+    ],
     { repository },
   );
   repository.afterOpening = ({ number, title = "" }) => {

@@ -1,4 +1,5 @@
 import { writeFileSync } from "node:fs";
+import { closeTicketPr } from "./close.ts";
 import { plainLine } from "./report-core.ts";
 import { fileRetroReport } from "./file.ts";
 import type { RetroFilingResult } from "./file.ts";
@@ -84,5 +85,12 @@ export async function runRetroStep(
       return stage(step, dependencies);
     case "post":
       return post(step, dependencies);
+    case "close": {
+      const outputs = await closeTicketPr(
+        { repo: step.repo, number: step.pr },
+        dependencies.github,
+      );
+      return { result: "done", outputs };
+    }
   }
 }

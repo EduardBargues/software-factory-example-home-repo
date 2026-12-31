@@ -89,6 +89,13 @@ test("a grading CI skipped keeps CI's reason, on one plain line", async (t) => {
   assert.equal(await ci.shown(), "skipped, it took btoo/b long");
 });
 
+test("a grading CI refused as too big says why", async (t) => {
+  const ci = ciOf(t);
+  const reason = "80 Python lines, limit 72: split this PR";
+  ci.ran({ grading: { result: "too-big", commit: ci.shop.head, reason } });
+  assert.equal(await ci.shown(), "too big to grade, 80 Python lines, limit 72: split this PR");
+});
+
 test("a reason that names a local path isn't posted", async (t) => {
   const ci = ciOf(t);
   const reason = "no room in /Users/dev/tmp";

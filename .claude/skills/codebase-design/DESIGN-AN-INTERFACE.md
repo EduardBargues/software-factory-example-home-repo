@@ -1,6 +1,6 @@
 # Design an Interface
 
-A session that ends in an approved design: the interface's types, a table of its fields and a table of its scenarios. Uses the vocabulary and testing rules in [SKILL.md](SKILL.md).
+A session that ends in an approved design (the interface's types, a table of its fields and a table of its scenarios), then in its commit. Uses the vocabulary and testing rules in [SKILL.md](SKILL.md).
 
 Design what the **consumer** (the code that calls the module) sees: what it asks for, what it passes and what feedback it gets. The scenarios you agree here become the tests.
 
@@ -90,4 +90,20 @@ Record an approved design in the ticket, with its types, both tables and both di
 
 Any other interface is a two-way door, unless it breaks a consumer outside the repo. It needs no approval: list your choices under `## Interface choices` in the PR body.
 
-Done when the design is approved and recorded in the ticket, or marked as not approved. The implementation follows with the `tdd` skill, one test per row of the "when / feedback" table.
+Done when the design is approved and recorded in the ticket, or marked as not approved.
+
+## 8. Commit it
+
+Build an approved design with the `tdd` skill, one test per row of the "when / feedback" table. A run that also builds the interface commits it together with its implementation.
+
+A **skeleton** (ADR-0026) answers every call with "not built yet", and its tests check that answer. In Python, `del` each parameter before raising, or the dead-code check (vulture) blocks the commit with an unused variable:
+
+```python
+def open_session(thread: SlackThread) -> OpenedSession:
+    del thread
+    raise NotImplementedError("not built yet")
+```
+
+The fields of a new output type need a reader too: a test that builds the type and checks each field.
+
+Done when the interface is committed with its implementation, or as a skeleton that passes every automated check.

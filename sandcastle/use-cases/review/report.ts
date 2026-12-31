@@ -129,7 +129,8 @@ function gradingText(grading: TestGrading, paths: LocalPaths): string {
   if (grading.result === "graded") return `graded, mutation score ${grading.score}%`;
   if (grading.result === "nothing-to-grade") return "nothing to grade";
   const reason = inline(plainLine(grading.reason));
-  return `skipped, ${leakErrors(reason, paths).length > 0 ? "its reason names a local path" : reason}`;
+  const shown = leakErrors(reason, paths).length > 0 ? "its reason names a local path" : reason;
+  return `${grading.result === "too-big" ? "too big to grade" : "skipped"}, ${shown}`;
 }
 
 function rendered(r: AgentReport, grading: TestGrading, paths: LocalPaths): string {

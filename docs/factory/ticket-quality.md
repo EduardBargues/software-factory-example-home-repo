@@ -43,15 +43,19 @@ repeat the why, and its labels are optional.
 
 The parent is settled when the ticket is filed. Explore doesn't judge it.
 
-## Size — one behaviour, one module, one PR
+## Size — one behaviour, PRs that fit the grading budget
 
 - **behaviour** — one thing the system does, stateable as a **single user-facing verb**. If you can
   only describe it as a chain ("poll *and* resolve *and* open *and* register"), each link is a
   candidate behaviour.
-- **module** — one place the change lives. Touching several layers (adapter + domain + entry point)
-  for *separate* reasons is a split signal.
-- **PR** — implementable and reviewable in a single pass; a handful of files, not a sprawl. One
-  ticket is one PR. When it holds a one-way door, the ticket also records the design a human approved
+- **module** — each deep module the change lands in. Touching several layers (adapter + domain +
+  entry point) for *separate* reasons is a split signal.
+- **PR** — each PR fits the **grading budget**
+  ([ADR-0026](../adr/0026-a-ticket-ships-in-prs-that-fit-the-grading-budget.md)); a ticket may need
+  several. Explore estimates one PR per deep module the change lands in, plus one that removes the
+  old code, and a module over the budget counts as several. Several PRs are not a reason to split the
+  ticket: only the behaviour signals below are. When it holds a one-way door, the ticket also records
+  the design a human approved
   ([ADR-0025](../adr/0025-one-way-doors-are-approved-before-they-are-built.md)).
 
 ### Too-big signals
@@ -65,7 +69,7 @@ Split when any of these fire:
   *and* uses it. That is two tickets: build the mechanism, then the behaviour that rides it.
 - **It mixes in the robustness/scale layer** (see Simplest first, below).
 
-**Split-first, not size-last.** Don't ask "can I call this one PR?" — propose the smallest sensible
+**Split-first, not size-last.** Don't ask "can I call this one behaviour?" — propose the smallest sensible
 split *first*, then keep it one ticket only if every piece would be too trivial to stand alone.
 Default to splitting; justify *not* splitting.
 
@@ -93,6 +97,14 @@ Every build ticket has:
 - **Acceptance criteria** — verifiable checkboxes; done vs not-done is unambiguous.
 - **Out of scope** — what's deferred, *explicitly* the robustness/scale layer that simplest-first holds back.
 - **Blocked by** — native `blocked-by` edges, or "None".
+
+A ticket that ships as several PRs also carries a **PRs** section, written by implement's first run
+([ADR-0026](../adr/0026-a-ticket-ships-in-prs-that-fit-the-grading-budget.md)): a `## PRs` checklist,
+one `- [ ] <item>` per PR in landing order. When an item's PR merges, it is ticked with the PR's
+number, `- [x] <item> (#<pr>)`, and implement builds the next unchecked item. A PR says `Part of #N`
+while an item is left after its own, and only the PR of the last item says `Closes #N`. A ticket with
+no checklist is one PR. The checklist is the plan's single record: change it by hand only to re-plan
+the items left.
 
 Two rules across all of it:
 
@@ -126,3 +138,10 @@ path is a **grilling**: `agent:grill-with-docs` → `grilling:active` → `grill
 produces a good ticket are one system.
 
 The explore task can't read this file at run time, so the `explore` skill carries a copy of the bar: its readiness rubric in `.claude/skills/explore/SKILL.md`, which hand runs and both the local and the cloud explore run use. Change them together. Grill-bot still inlines its own copy in its explore workflow until it moves to the hub prompt.
+
+## Rejected ideas — an out-of-scope record
+
+When the owner rejects an idea that could come back, the ticket is closed as "not planned" and the
+idea is kept as an **out-of-scope record** ([ADR-0020](../adr/0020-no-triage-labels.md)). The [`reject`](../../.claude/skills/reject/SKILL.md)
+skill writes it; its directory and format are in
+[`RECORD-FORMAT.md`](../../.claude/skills/reject/RECORD-FORMAT.md).

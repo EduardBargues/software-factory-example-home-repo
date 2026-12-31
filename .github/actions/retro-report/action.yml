@@ -6,6 +6,10 @@ inputs:
     description: The closed PR whose cycle to stage. Leave empty to skip staging.
     required: false
     default: ""
+  close-pr:
+    description: The closed PR whose ticket to update first. Ticks its PRs checklist item when it merged, hands the ticket back to implement while items remain, and stops it on a closed middle PR. Leave empty to skip.
+    required: false
+    default: ""
   report:
     description: The agent's retro report as JSON. Leave empty to skip filing.
     required: false
@@ -15,11 +19,17 @@ inputs:
     required: false
     default: ""
   github-token:
-    description: The token that reads the cycle and files the retro ticket. Required with `pr` or `report`.
+    description: The token that reads the cycle and files the retro ticket. Required with `close-pr`, `pr` or `report`.
     required: false
     default: ""
 
 outputs:
+  last:
+    description: Whether `close-pr` was its ticket's last PR (true or false), so the retro and the ticket record run.
+    value: ${{ steps.close.outputs.last }}
+  base:
+    description: The commit to score `close-pr`'s tests from, the one before its ticket's first PR merged (HEAD^ for a single PR), for test-scores' `base` input.
+    value: ${{ steps.close.outputs.base }}
   json-schema:
     description: The retro report's JSON Schema, for run-agent's `json-schema` input.
     value: ${{ steps.schema.outputs.json-schema }}
@@ -57,6 +67,18 @@ runs:
       run: |
         set -euo pipefail
         node "$ENGINE_DIR/cloud.ts" retro schema >> "$GITHUB_OUTPUT"
+
+    - name: Update the closed PR's ticket
+      id: close
+      if: inputs.close-pr != ''
+      shell: bash
+      env:
+        ENGINE_DIR: ${{ github.action_path }}/../../../sandcastle
+        GH_TOKEN: ${{ inputs.github-token }}
+        PR: ${{ inputs.close-pr }}
+      run: |
+        set -euo pipefail
+        node "$ENGINE_DIR/cloud.ts" retro close "$PR" "$GITHUB_REPOSITORY" >> "$GITHUB_OUTPUT"
 
     - name: Stage the cycle as data
       id: stage

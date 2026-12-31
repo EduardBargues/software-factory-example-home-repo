@@ -57,7 +57,7 @@ const REVIEW_WORKFLOW = "agent-review.yml";
 
 const NO_DIFF = "No diff: GitHub refuses to send it because it is too large.\n";
 
-const TICKET_IN_BRANCH = /(?<![A-Za-z0-9])issue-(\d+)(?![A-Za-z0-9])/;
+export const TICKET_IN_BRANCH = /(?<![A-Za-z0-9])issue-(\d+)(?![A-Za-z0-9])/;
 
 class StagingStopped extends Error {
   readonly kind: "refused" | "unreadable";

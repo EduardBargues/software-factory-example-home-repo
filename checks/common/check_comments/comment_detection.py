@@ -72,6 +72,7 @@ EXEMPT_DIRECTIVES = (
     "@ts-expect-error",
     "SPDX licence headers",
     "# vN after a SHA-pinned uses:",
+    "a leading # /// script metadata block (PEP 723)",
 )
 
 
@@ -103,13 +104,29 @@ def is_python(path: Path, source: bytes) -> bool:
     return path.suffix == "" and bool(PYTHON_SHEBANG.match(source))
 
 
+def script_metadata_lines(source: bytes) -> set[int]:
+    lines = source.decode("utf-8", errors="replace").splitlines()
+    start = 1 if lines and lines[0].startswith("#!") else 0
+    if len(lines) <= start or lines[start].rstrip() != "# /// script":
+        return set()
+    for end in range(start + 1, len(lines)):
+        if not lines[end].startswith("#"):
+            return set()
+        if lines[end].rstrip() == "# ///":
+            return set(range(start + 1, end + 2))
+    return set()
+
+
 def python_comments(source: bytes) -> list[Comment]:
     found: list[Comment] = []
+    metadata = script_metadata_lines(source)
     try:
         for token in tokenize.tokenize(io.BytesIO(source).readline):
             if token.type != tokenize.COMMENT:
                 continue
             if token.start[0] == 1 and token.string.startswith("#!"):
+                continue
+            if token.start[0] in metadata:
                 continue
             if not is_directive(token.string):
                 found.append(Comment(token.start[0], token.string))

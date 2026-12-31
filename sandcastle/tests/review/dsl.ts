@@ -96,7 +96,7 @@ export function aShopWithAPr(t: TestContext, change: Partial<Pull> = {}): Shop {
   };
   const github = fakeGithub(
     t,
-    ["POST issue/comments", "POST issue/labels", "DELETE issue/labels"],
+    ["GET issue", "POST issue/comments", "POST issue/labels", "DELETE issue/labels"],
     { repository },
   );
   const gh = fakeGh(t, PR.repo);

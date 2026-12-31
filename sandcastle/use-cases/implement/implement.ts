@@ -19,7 +19,8 @@ import { readLocalSetup } from "./local-setup.ts";
 import { SandboxNotPrepared, prepareSandbox } from "./sandbox.ts";
 import type { ImplementSandbox, SandboxFolders } from "./sandbox.ts";
 import type { ImplementCredential } from "./local-setup.ts";
-import { publish, pullRequestText } from "./publish.ts";
+import { publish, pullRequestText, writePlan } from "./publish.ts";
+import { withPlan } from "./prs-checklist.ts";
 import type { ImplementRequest } from "./request.ts";
 import { stageTicket } from "./stage.ts";
 import { ImplementStopped, reading } from "./stopped.ts";
@@ -129,8 +130,8 @@ async function implementTicket(
   if (!(await originIs(checkout, ticket.repo))) {
     throw new ImplementStopped("refused", `${checkout} is not a checkout of ${ticket.repo}`);
   }
-  const { title } = await stageTicket(ticket, { github, checkout });
   const branch = `sandcastle-implement/issue-${ticket.number}`;
+  const { title, body } = await stageTicket(ticket, { github, checkout, branch, willPost });
   const base = await startBranch(checkout, branch);
   const sandbox = await sandboxFor(dependencies);
   const asked = { ...settings, credential, branch, sandbox, skillsFolder: hubFolder };
@@ -138,7 +139,10 @@ async function implementTicket(
   if (uncommittedWorktree) throw leftUncommitted(uncommittedWorktree);
   const head = await reading("the agent's commits", commitAt(checkout, `refs/heads/${branch}`));
   await refuseUnpublishable(checkout, { base, head });
-  const text = pullRequestText({ number: ticket.number, title }, output, WORDING);
+  const planned = willPost
+    ? await writePlan(ticket, { body, summary: output }, github)
+    : withPlan(body, output);
+  const text = pullRequestText({ number: ticket.number, title, body: planned }, output, WORDING);
   print(
     [
       `\n===== IMPLEMENT PLAN (issue #${ticket.number}) =====\n`,

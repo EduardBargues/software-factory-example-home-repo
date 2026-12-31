@@ -32,6 +32,10 @@ Use this template for writing the PR body:
 **Blast Radius:** <one-word description>
 
 <optional: potential ramifications of merge>
+
+## PRs
+
+<only for a ticket that ships as several PRs: this PR's item, then the items left>
 ```
 
 ## Sections
@@ -187,3 +191,17 @@ Describe whether it's a one-way or two-way door. You can walk back through two-w
 The human approves a one-way door before it is built (the `implement` skill says how), and doesn't review the PR for it. Say where they approved it. A one-way door they haven't approved, or that changed since, is "not approved": name it first in the Summary, because the PR waits for them.
 
 The blast radius is the potential impact or scope of the changes introduced by this PR. Consider all possibilities. Examples are layout shift, breakages for consumers, mobile responsiveness, etc.
+
+### PRs
+
+Only for a ticket that ships as several PRs (the `implement` skill plans them): name the item this PR builds and the ones left, one unchecked item each, in landing order, this PR's first, and no ticked items. The runner writes them into the ticket's checklist. A ticket's checklist after its first PR merged:
+
+```markdown
+## PRs
+
+- [x] Read the config (#41)
+- [ ] Poll each repo once
+- [ ] Remove the old poller
+```
+
+Leave the section out for a ticket that ships as one PR.
