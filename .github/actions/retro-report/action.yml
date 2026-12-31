@@ -27,6 +27,9 @@ outputs:
   last:
     description: Whether `close-pr` was its ticket's last PR (true or false), so the retro and the ticket record run.
     value: ${{ steps.close.outputs.last }}
+  base:
+    description: The commit to score `close-pr`'s tests from, the one before its ticket's first PR merged (HEAD^ for a single PR), for test-scores' `base` input.
+    value: ${{ steps.close.outputs.base }}
   json-schema:
     description: The retro report's JSON Schema, for run-agent's `json-schema` input.
     value: ${{ steps.schema.outputs.json-schema }}

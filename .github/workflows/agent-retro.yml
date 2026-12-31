@@ -36,6 +36,7 @@ jobs:
       contents: read
     outputs:
       last: ${{ steps.close.outputs.last }}
+      base: ${{ steps.close.outputs.base }}
     steps:
       - name: Install Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v5
@@ -130,7 +131,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.event.pull_request.merge_commit_sha }}
-          fetch-depth: 2
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Install uv
@@ -142,6 +143,8 @@ jobs:
       - name: Score the merged code's tests
         id: score
         uses: EduardBargues/software-factory-example-home-repo/.github/actions/test-scores@v0
+        with:
+          base: ${{ needs.close.outputs.base }}
 
   record:
     needs: [close, retro, score]

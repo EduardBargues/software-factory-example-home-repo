@@ -8,6 +8,13 @@ export function prsLeftIn(section: string): number {
   return section.match(new RegExp(UNCHECKED_ITEM, "gm"))?.length ?? 0;
 }
 
+const TICKED_ITEM = /^- \[x\] .*\(#(\d+)\)[ \t\r]*$/m;
+
+export function firstTickedPr(section: string | undefined): number | undefined {
+  const tag = section?.match(TICKED_ITEM)?.[1];
+  return tag ? Number(tag) : undefined;
+}
+
 export const hasTicked = (section: string, pr: number): boolean => section.includes(`(#${pr})`);
 
 export function tickNextPr(ticketBody: string, pr: number): string {
