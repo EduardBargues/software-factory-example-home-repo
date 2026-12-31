@@ -43,6 +43,7 @@ The page is built around the questions someone would act on, not around one char
 ## Consequences
 
 - A record missing because its job failed can be rewritten only while the ticket's run artifacts exist, 30 days (ADR-0015).
+- For a ticket shipped as several PRs, the changed-lines mutation score covers every PR: it compares the last PR's merge commit with the commit before the ticket's first PR merged. So the score also counts other tickets' work merged to main in between.
 - Records start when this ships; earlier tickets have none. Local runs have none either, because their summaries never leave the developer's machine.
 - Few tickets finish each week, so only large effects show, and overlapping changes can't be told apart.
 - Security and legibility have no number, and escaped bugs aren't counted: we found no honest measure to start with.
