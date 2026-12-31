@@ -192,6 +192,7 @@ for (const note of [
   "`<path>` then <b>",
   "`x`` <b> ``y`",
   '<a title="`">`',
+  "\\`<b>`",
 ]) {
   test(`a tag outside a code span is refused: ${note}`, async (t) => {
     assert.deepEqual(await errorsIn(t, report({ left: [risk(note)] })), [

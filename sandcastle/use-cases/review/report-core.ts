@@ -3,7 +3,7 @@ import { z } from "zod";
 const HOST_LEAK_RE =
   /(?:^|[\s`'"(<>|])(?:\/Users\/|\/home\/|\/private\/|\/var\/folders\/|~\/)|\.sandcastle\/worktrees/;
 const TAG_START_RE = /<\/?[A-Za-z!]/;
-const CODE_SPAN_RE = /(?<!`)`[^`]+`(?!`)/g;
+const CODE_SPAN_RE = /(?<![`\\])`[^`]+`(?!`)/g;
 const PATH_RE = /^(?!\/)(?!~)(?!.*(?:^|\/)\.\.(?:\/|$))[A-Za-z0-9_.\-/]+(?::\d+(?:-\d+)?)?$/;
 
 type Parsed = { data: unknown; error?: undefined } | { data?: undefined; error: string };
