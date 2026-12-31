@@ -194,7 +194,7 @@ The blast radius is the potential impact or scope of the changes introduced by t
 
 ### PRs
 
-Only for a ticket that ships as several PRs (the `implement` skill plans them): name the item this PR builds and the ones left, one unchecked item each, in landing order, this PR's first. The runner writes them into the ticket's "## PRs" checklist, after its ticked items, and opens the PR with `Part of #N` while an item is left after this PR's, else `Closes #N`. When a PR merges, its item is ticked with the PR's number. A ticket's checklist after its first PR merged:
+Only for a ticket that ships as several PRs (the `implement` skill plans them): name the item this PR builds and the ones left, one unchecked item each, in landing order, this PR's first, and no ticked items. The runner writes them into the ticket's checklist. A ticket's checklist after its first PR merged:
 
 ```markdown
 ## PRs
