@@ -51,7 +51,6 @@ const shape = z
         prs: z
           .int()
           .min(1)
-          .max(5)
           .describe(
             "How many PRs the ticket needs: more than one only when one would exceed the grading budget or a part needs a human's review.",
           ),
