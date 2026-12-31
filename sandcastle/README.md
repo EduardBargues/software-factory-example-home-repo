@@ -303,6 +303,7 @@ use-cases/
   ├ local-setup.ts          a local run's settings and Claude credential
   ├ proposals.ts            how proposals and missing runs read
   ├ stage.ts, file.ts       the steps, one file each
+  ├ close.ts, prs-checklist.ts  the close step: ticks a merged PR's item in its ticket's PRs checklist
   ├ runs.ts                 which runs belong to the cycle, and which are missing
   ├ cycle-files.ts          how the staged PR, ticket and list of runs read
   ├ tickets.ts              how the retro ticket and its sub-issues read
@@ -436,7 +437,8 @@ the run before Claude starts.
 - **retro** ← `.github/workflows/agent-retro.yml`: runs the hub's `retro` task skill over a closed
   factory PR's cycle. Both stage the same inputs in `.factory/retro/` through `stageRetro`
   and file through `fileRetroReport`, both in `interface.ts`. In the cloud the workflow runs the agent between two
-  steps of `runRetroStep` (`cloud.ts retro stage` and `cloud.ts retro post`, through the `retro-report` action); `post`
+  steps of `runRetroStep` (`cloud.ts retro stage` and `cloud.ts retro post`, through the `retro-report` action), after
+  `cloud.ts retro close`, which says whether the PR was its ticket's last; `post`
   files nothing when the staged cycle it is given is unreadable or malformed. Locally
   `runRetro` chains the whole retro and `local.ts` only wires it to the real GitHub, sandbox and terminal. It is
   a dry run unless `--post`; the cloud always files. Bad arguments or settings, no Claude credential or two of them

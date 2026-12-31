@@ -11,7 +11,7 @@ import { filesIn, newStagedCycle, prepare, retroTicketOf } from "./staging-dsl.t
 import type { Cycle } from "./staging-dsl.ts";
 
 const USAGE =
-  "usage: cloud.ts retro schema | stage <pr> <owner/name> <cycle-file> | post <report-file> <cycle-file>";
+  "usage: cloud.ts retro schema | stage <pr> <owner/name> <cycle-file> | post <report-file> <cycle-file> | close <pr> <owner/name>";
 const RETRO_TICKET = "https://github.com/acme/shop/issues/100";
 const REPORT = reporting("One catch.", LINT);
 
