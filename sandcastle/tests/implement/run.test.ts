@@ -89,6 +89,36 @@ test("a post for a ticket with later PRs opens a PR that says Part of the ticket
   assert.ok(shop.repository.pulls[0]?.body?.startsWith("Part of #12 (implemented via"));
 });
 
+test("a post writes the agent's plan into the ticket before its PR says Part of it", async (t) => {
+  const plan = "## PRs\n\n- [ ] Read the config\n- [ ] Poll once\n";
+  const { shop } = await implement(t, {
+    request: POST,
+    change: (ready) => {
+      ready.ticket.body = "Poll it.";
+    },
+    agent: ({ shop: ready, answer }) => {
+      build(ready);
+      return answer(`${SUMMARY}\n\n${plan}`);
+    },
+  });
+  assert.equal(shop.ticket.body, `Poll it.\n\n${plan}`);
+  assert.ok(shop.repository.pulls[0]?.body?.startsWith("Part of #12 (implemented via"));
+});
+
+test("a dry run shows the agent's plan in its PR and leaves the ticket as it was", async (t) => {
+  const { shop, printed } = await implement(t, {
+    change: (ready) => {
+      ready.ticket.body = "Poll it.";
+    },
+    agent: ({ shop: ready, answer }) => {
+      build(ready);
+      return answer(`${SUMMARY}\n\n## PRs\n\n- [ ] Read the config\n- [ ] Poll once\n`);
+    },
+  });
+  assert.equal(shop.ticket.body, "Poll it.");
+  assert.match(printed.join("\n"), /^Part of #12 /m);
+});
+
 test("the agent gets the ticket, implement's settings and a branch that starts at main", async (t) => {
   const { shop, asked, startedAt, staged } = await implement(t);
   assert.deepEqual(
