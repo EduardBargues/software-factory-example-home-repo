@@ -35,10 +35,15 @@ export async function afterPreviousPr(
   const told = await reading(`the comments on #${ticket.number}`, commentsOn(ticket, github));
   if (told.some((comment) => comment.body === stop)) return body;
   if (willPost) {
-    await publishing("say the ticket waits for a human", NOTHING_DONE, async () => {
-      await commentOn(ticket, stop, github);
-      await removeLabel(ticket, IMPLEMENT, github);
-    });
+    await publishing(`remove ${IMPLEMENT}`, NOTHING_DONE, () =>
+      removeLabel(ticket, IMPLEMENT, github),
+    );
+    const removed = { done: [`removed ${IMPLEMENT}`], pullRequest: null };
+    await publishing("say the ticket waits for a human", removed, () =>
+      commentOn(ticket, stop, github),
+    );
   }
-  throw new ImplementStopped("refused", stop);
+  throw new ImplementStopped("refused", stop, {
+    published: { posted: willPost, pullRequest: null },
+  });
 }

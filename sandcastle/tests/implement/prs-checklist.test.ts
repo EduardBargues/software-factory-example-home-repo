@@ -71,6 +71,31 @@ test("after a middle PR is closed without merging, the ticket waits for a human"
   assert.deepEqual(shop.ticket.labels, ["sf:local"]);
 });
 
+test("a stop whose label can't be removed posts no comment, so it stops again", async (t) => {
+  const { shop, run } = await implement(t, {
+    request: POST,
+    change: (shop: Shop) => {
+      Object.assign(shop.ticket, { body: PLAN(5), labels: ["sf:local", "agent:implement"] });
+      shop.repository.pulls.push({
+        number: 9,
+        branch: BRANCH,
+        state: "closed",
+        closedAt: "2026-12-31T09:00:00Z",
+        merged: false,
+      });
+      shop.github.failures = [null, null, null, null, "refused"];
+    },
+  });
+  assert.ok(run.result === "failed", JSON.stringify(run));
+  assert.match(run.reason, /^can't remove agent:implement: .*; already done: nothing$/);
+  assert.deepEqual(shop.ticket.comments, []);
+});
+
+test("a stop says the ticket was told", async (t) => {
+  const { summary } = await after(t, { body: PLAN(5), merged: false });
+  assert.partialDeepStrictEqual(summary, { outcome: "failure", posted: true });
+});
+
 test("a dry run after a closed middle PR stops and tells no one", async (t) => {
   const { shop, run } = await after(t, { body: PLAN(5), merged: false, request: DRY_RUN });
   assert.deepEqual(run, { result: "refused", reason: STOP });
