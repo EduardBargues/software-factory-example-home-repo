@@ -169,7 +169,8 @@ def test_when_the_agent_touches_other_code_in_the_home_repo_it_passes(tmp_path: 
 def test_when_the_agent_edits_a_path_the_children_trust_in_a_child_repo_it_passes(
     tmp_path: Path,
 ) -> None:
-    repo = given.a_repo(tmp_path, TRUSTED_BY_CHILDREN)
+    own_checks = {"check.sh": "x\n", ".github/actions/other/check.sh": "x\n"}
+    repo = given.a_repo(tmp_path, {**TRUSTED_BY_CHILDREN, **own_checks})
     given.the_agent_will_commit(repo, dict.fromkeys(TRUSTED_BY_CHILDREN, "changed\n"))
     when.the_check_runs(repo)
     then.it_passed(repo)
