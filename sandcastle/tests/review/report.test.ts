@@ -180,52 +180,64 @@ test("a report that would publish a local path or HTML is refused", async (t) =>
   ]);
 });
 
-const defused = (s: string) => s.replace(/<(?=[A-Za-z/!?])/g, "<\u200b");
-
 test("a placeholder quoted in a code span passes in every field and shows as text", async (t) => {
-  const [a, b, c, d, e] = ["<number>", "<path>", "<ref>", "<sha>", "<name>"].map((x) => `\`${x}\``);
   const { end, comment } = await reviewed(
     t,
     report({
-      fixed: [{ path: "src/poll.py:3", note: `took ${a}` }],
-      left: [risk(`on ${b}`)],
-      spec: { criteria: [{ criterion: `reads ${c}`, met: true, evidence: `pins ${d}` }] },
-      verdict: { reason: `kept ${e}` },
+      fixed: [{ path: "src/poll.py:3", note: "took `<number>`" }],
+      left: [risk("on `cd <path> now`")],
+      spec: { criteria: [{ criterion: "reads `<ref>`", met: true, evidence: "pins ``<sha>``" }] },
+      verdict: { reason: "kept `<Name>`" },
     }),
     true,
   );
   assert.equal(end.detail, "fixed");
   for (const line of [
-    `\`src/poll.py:3\` — took ${a}`,
-    `- **risk** on ${b}`,
-    `- ✅ reads ${c} — pins ${d}`,
-    `**Verdict: fixed** — kept ${e}`,
+    "`src/poll.py:3` — took `<\u200bnumber>`",
+    "- **risk** on `cd <\u200bpath> now`",
+    "- ✅ reads `<\u200bref>` — pins ``<\u200bsha>``",
+    "**Verdict: fixed** — kept `<\u200bName>`",
   ]) {
-    assert.ok(comment.includes(defused(line)), comment);
+    assert.ok(comment.includes(line), comment);
   }
 });
 
 test("a tag split across two fields can't render as HTML", async (t) => {
-  const criteria = [{ criterion: "x `", met: true, evidence: "`<b>` and `</b>` y" }];
+  const evidence = "`<b>`, `</b>`, `<!-- x -->` and `<?x>` y";
+  const criteria = [{ criterion: "x `", met: true, evidence }];
   const { comment } = await reviewed(t, report({ spec: { criteria } }));
-  assert.ok(comment.includes(defused("x ` — `<b>` and `</b>` y")), comment);
+  const shown = "x ` — `<\u200bb>`, `<\u200b/b>`, `<\u200b!-- x -->` and `<\u200b?x>` y";
+  assert.ok(comment.includes(shown), comment);
 });
 
-test("a lone less-than sign before a code span passes", async (t) => {
-  const { end } = await reviewed(t, report({ left: [risk("a <`x` b")] }));
-  assert.equal(end.detail, "good-as-is");
-});
+for (const note of [
+  "a <`x` b",
+  "``<b>``",
+  "`x`` <b> ``y`",
+  "\\` `<path>`",
+  "``a`<b>`b``",
+  "`` x `<b>`",
+]) {
+  test(`a tag inside a code span passes: ${note}`, async (t) => {
+    const { end } = await reviewed(t, report({ left: [risk(note)] }));
+    assert.equal(end.detail, "good-as-is");
+  });
+}
 
 for (const note of [
   "run gh pr view <number>",
   "`<path>` then <b>",
   "close it </details>",
   "<!-- hidden -->",
-  "``<b>``",
+  "an <B> tag",
   "`<b>``",
-  "`x`` <b> ``y`",
+  "``x` <b>",
+  "`a``b` <b>",
   '<a title="`">`',
   "\\`<b>`",
+  "\\\\`x` <b>",
+  "\\` `x` <b>",
+  "`` ` `` <b> `",
 ]) {
   test(`a tag outside a code span is refused: ${note}`, async (t) => {
     assert.deepEqual(await errorsIn(t, report({ left: [risk(note)] })), [

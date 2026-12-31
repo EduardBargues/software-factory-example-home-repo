@@ -3,7 +3,7 @@ import { z } from "zod";
 const HOST_LEAK_RE =
   /(?:^|[\s`'"(<>|])(?:\/Users\/|\/home\/|\/private\/|\/var\/folders\/|~\/)|\.sandcastle\/worktrees/;
 const TAG_START_RE = /<\/?[A-Za-z!]/;
-const CODE_SPAN_RE = /(?<![`\\])`[^`]+`(?!`)/g;
+const ESCAPE_OR_RUN_RE = /\\[\s\S]|`+/g;
 const PATH_RE = /^(?!\/)(?!~)(?!.*(?:^|\/)\.\.(?:\/|$))[A-Za-z0-9_.\-/]+(?::\d+(?:-\d+)?)?$/;
 
 type Parsed = { data: unknown; error?: undefined } | { data?: undefined; error: string };
@@ -31,9 +31,24 @@ export function parseJson(stdout: string): Parsed {
   }
 }
 
+function outsideCodeSpans(v: string): string {
+  let kept = "";
+  let from = 0;
+  for (const m of v.matchAll(ESCAPE_OR_RUN_RE)) {
+    if (m.index < from || m[0][0] !== "`") continue;
+    const closer = new RegExp(`(?<!\`)${m[0]}(?!\`)`, "g");
+    closer.lastIndex = m.index + m[0].length;
+    const close = closer.exec(v);
+    if (!close) continue;
+    kept += v.slice(from, m.index);
+    from = close.index + m[0].length;
+  }
+  return kept + v.slice(from);
+}
+
 function leakIn(v: string, { repoRoot, home }: CheckerOptions): string[] {
   const errors: string[] = [];
-  if (TAG_START_RE.test(v.replace(CODE_SPAN_RE, ""))) errors.push("HTML/tags are not allowed");
+  if (TAG_START_RE.test(outsideCodeSpans(v))) errors.push("HTML/tags are not allowed");
   if (HOST_LEAK_RE.test(v) || [repoRoot, home].some((p) => p && v.includes(p))) {
     errors.push("contains a local/absolute path");
   }
