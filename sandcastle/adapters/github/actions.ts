@@ -190,3 +190,35 @@ export async function readFromArtifact(
     await rm(folder, { recursive: true, force: true });
   }
 }
+
+export type CheckRun = { id: number; name: string; finished: boolean; conclusion: string | null };
+
+const listedCheckRuns = z.array(
+  z.object({
+    id: z.number(),
+    name: z.string(),
+    status: z.string(),
+    conclusion: z.string().nullable(),
+  }),
+);
+
+export async function checkRunsOf(
+  repo: string,
+  commit: string,
+  fetch: typeof globalThis.fetch,
+): Promise<CheckRun[]> {
+  const octokit = octokitReading(fetch);
+  const listed: unknown = await readUntilAnswered(() =>
+    octokit.paginate(octokit.rest.checks.listForRef, {
+      ...ownerAndName(repo),
+      ref: commit,
+      per_page: 100,
+    }),
+  );
+  return parsed(listedCheckRuns, listed).map(({ id, name, status, conclusion }) => ({
+    id,
+    name,
+    finished: status === "completed",
+    conclusion,
+  }));
+}

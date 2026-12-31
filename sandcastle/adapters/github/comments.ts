@@ -7,7 +7,9 @@ import {
 } from "./client.ts";
 import type { IssueRef } from "./client.ts";
 
-export type Comment = { id: number; body: string; byBot: boolean };
+export type Comment = { id: number; body: string; byBot: boolean; trusted: boolean };
+
+const TRUSTED_ASSOCIATIONS: readonly string[] = ["OWNER", "MEMBER", "COLLABORATOR"];
 
 export async function commentsOn(
   issue: IssueRef,
@@ -17,10 +19,11 @@ export async function commentsOn(
   const listed = await readUntilAnswered(() =>
     octokit.paginate(octokit.rest.issues.listComments, { ...at(issue), per_page: 100 }),
   );
-  return listed.map(({ id, body, user }) => ({
+  return listed.map(({ id, body, user, author_association }) => ({
     id,
     body: body ?? "",
     byBot: user?.type === "Bot",
+    trusted: TRUSTED_ASSOCIATIONS.includes(author_association),
   }));
 }
 

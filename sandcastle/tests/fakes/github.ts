@@ -303,11 +303,13 @@ export function fakeGithub(
               id: index + 1,
               body,
               user: { type: "User" },
+              author_association: "NONE",
             })),
             ...target.comments.map((body, index) => ({
               id: commentIdOf(target, index),
               body,
               user: { type: "Bot" },
+              author_association: "OWNER",
             })),
           ];
           const { shown, headers } = pageOf(said, String(input));

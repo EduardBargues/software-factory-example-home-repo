@@ -192,6 +192,10 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+    outputs:
+      outcome: ${{ steps.publish.outputs.outcome }}
+      verdict: ${{ steps.publish.outputs.detail }}
+      head: ${{ steps.work.outputs.head }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -237,3 +241,30 @@ jobs:
           posted: ${{ steps.publish.outputs.posted == 'true' }}
           job-status: ${{ job.status }}
           hand-off: receive
+
+  merge:
+    name: "merge #${{ github.event.pull_request.number }}"
+    needs: publish
+    if: >-
+      !cancelled() &&
+      github.repository != 'EduardBargues/software-factory-example-home-repo' &&
+      (needs.publish.outputs.outcome == 'review-ready' ||
+      needs.publish.outputs.outcome == 'review-blocked')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - name: Install Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v5
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      - name: Merge the PR when no human is needed
+        uses: EduardBargues/software-factory-example-home-repo/.github/actions/merge-reviewed-pr@v0
+        with:
+          pr: ${{ github.event.pull_request.number }}
+          head: ${{ needs.publish.outputs.head }}
+          verdict: ${{ needs.publish.outputs.verdict }}
+          github-token: ${{ secrets.FACTORY_PAT }}

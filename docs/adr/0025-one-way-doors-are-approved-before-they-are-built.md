@@ -9,7 +9,7 @@ The human decides what is hard to undo, and a process they trust judges everythi
 - **What makes the rest trustworthy:** the brakes, a separate review run, and mutation testing (ADR-0021), whose unanswered new gaps block a PR. The factory merges a PR when all of them pass.
 - **What the human still reviews:** changes to the brakes and workflows themselves, since they are what is being trusted, and every retro report (ADR-0017).
 
-Until the factory merges on its own (#274 "Spec: the factory runs a ticket from explore to merge on its own"), a human still merges.
+The factory merges on its own after a review run (#540 "The factory merges a reviewed PR that needs no human"): it reads a one-way door as approved when the ticket's latest explore report gave `easy-call` and the PR body's `**Door:**` line doesn't say "not approved". Home repo PRs, and PRs that touch the brakes or workflows, still wait for a human.
 
 > **Update (2026-12-31):** a session may merge a PR for the human only when they hand it the merge explicitly, and never a PR that touches the brakes, a workflow or a one-way door: those stay the human's to merge. An interactive session checks its ticket for a one-way door before it builds and asks in the session, with `show-me`. Marking a door "not approved" is for factory runs, which can't ask. Both came from #383 "Spec: the factory's tests catch real bugs", where a session told to merge on green merged a brake change (#548 "The engine follows the same coverage rule as Python (#461)"), and built a one-way door before asking (#561 "A daily run closes the test gaps in one file (#424)").
 
