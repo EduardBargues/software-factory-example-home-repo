@@ -9,8 +9,8 @@ const NUMBER = 9;
 export type LabelledPr = {
   github: FakeGithub;
   ticket: (number: number, change?: Partial<FakeIssue>) => FakeIssue;
-  check: () => ReturnType<typeof checkTicketLinks>;
-  close: () => ReturnType<typeof closeLinkedTickets>;
+  check: (number?: number) => ReturnType<typeof checkTicketLinks>;
+  close: (number?: number) => ReturnType<typeof closeLinkedTickets>;
 };
 
 export function aPrLabelled(t: TestContext, labels: string[], { merged = true } = {}): LabelledPr {
@@ -33,7 +33,7 @@ export function aPrLabelled(t: TestContext, labels: string[], { merged = true } 
       github.issues.push(issue);
       return issue;
     },
-    check: () => checkTicketLinks({ repo: REPO, number: NUMBER }, dependencies),
-    close: () => closeLinkedTickets({ repo: REPO, number: NUMBER }, dependencies),
+    check: (number = NUMBER) => checkTicketLinks({ repo: REPO, number }, dependencies),
+    close: (number = NUMBER) => closeLinkedTickets({ repo: REPO, number }, dependencies),
   };
 }
