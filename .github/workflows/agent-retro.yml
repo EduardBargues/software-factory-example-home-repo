@@ -29,7 +29,24 @@ permissions:
   contents: read
 
 jobs:
+  close:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      last: ${{ steps.close.outputs.last }}
+    steps:
+      - name: Update the closed PR's ticket
+        id: close
+        uses: EduardBargues/software-factory-example-home-repo/.github/actions/retro-report@v0
+        with:
+          close-pr: ${{ github.event.pull_request.number }}
+          github-token: ${{ secrets.FACTORY_PAT }}
+
   retro:
+    needs: close
+    if: needs.close.outputs.last == 'true'
     name: "retro #${{ github.event.pull_request.number }}"
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -91,7 +108,8 @@ jobs:
           job-status: ${{ job.status }}
 
   score:
-    if: github.event.pull_request.merged
+    needs: close
+    if: needs.close.outputs.last == 'true' && github.event.pull_request.merged
     runs-on: ubuntu-latest
     timeout-minutes: 50
     permissions:
@@ -120,8 +138,8 @@ jobs:
         uses: EduardBargues/software-factory-example-home-repo/.github/actions/test-scores@v0
 
   record:
-    needs: [retro, score]
-    if: always()
+    needs: [close, retro, score]
+    if: always() && needs.close.outputs.last == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

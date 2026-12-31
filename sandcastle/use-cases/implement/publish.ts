@@ -1,6 +1,6 @@
 import { addLabels } from "../../adapters/github/issues.ts";
 import { createDraftPull, openPullFrom } from "../../adapters/github/pulls.ts";
-import { hasLaterPrs } from "./plan.ts";
+import { hasLaterPrs } from "../../adapters/github/prs-checklist.ts";
 import { publishing } from "./stopped.ts";
 
 type PullRequestText = { title: string; body: string };

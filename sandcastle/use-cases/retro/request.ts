@@ -6,12 +6,13 @@ export type RetroStepRequest =
   | { kind: "schema" }
   | { kind: "stage"; pr: number; repo: string; cycleFile: string }
   | { kind: "post"; reportFile: string; cycleFile: string }
+  | { kind: "close"; pr: number; repo: string }
   | { kind: "refused"; reason: string };
 
 export type AcceptedRetroStep = Exclude<RetroStepRequest, { kind: "refused" }>;
 
 const STEP_USAGE =
-  "usage: cloud.ts retro schema | stage <pr> <owner/name> <cycle-file> | post <report-file> <cycle-file>";
+  "usage: cloud.ts retro schema | stage <pr> <owner/name> <cycle-file> | post <report-file> <cycle-file> | close <pr> <owner/name>";
 
 export const REPO = /^[\w-]+\/(?!\.{1,2}$)[\w.-]+$/;
 
@@ -70,6 +71,18 @@ const STEP_READERS = new Map<string, StepReader>([
       read(args) {
         const [reportFile, cycleFile] = args as [string, string];
         return { kind: "post", reportFile, cycleFile };
+      },
+    },
+  ],
+  [
+    "close",
+    {
+      takes: 2,
+      read(args) {
+        const [pr, repo] = args as [string, string];
+        if (!isPrNumber(pr)) return refused(`${pr} is not a PR number`);
+        if (!REPO.test(repo)) return refused(`${repo} is not an owner/name`);
+        return { kind: "close", pr: Number(pr), repo };
       },
     },
   ],
