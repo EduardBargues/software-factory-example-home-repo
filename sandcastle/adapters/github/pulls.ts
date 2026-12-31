@@ -119,7 +119,7 @@ export async function lastClosedPullFrom(
       per_page: 100,
     }),
   );
-  const [last] = listed.toSorted((a, b) => (b.closed_at ?? "").localeCompare(a.closed_at ?? ""));
+  const [last] = listed.toSorted((a, b) => String(b.closed_at).localeCompare(String(a.closed_at)));
   return last && { number: last.number, merged: last.merged_at !== null };
 }
 

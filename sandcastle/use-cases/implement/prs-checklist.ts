@@ -9,7 +9,8 @@ export function prsLeftIn(section: string): number {
 }
 
 export function hasLaterPrs(ticketBody: string): boolean {
-  return prsLeftIn(prsSectionOf(ticketBody) ?? "") > 1;
+  const section = prsSectionOf(ticketBody);
+  return section !== undefined && prsLeftIn(section) > 1;
 }
 
 export const hasTicked = (section: string, pr: number): boolean => section.includes(`(#${pr})`);

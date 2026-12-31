@@ -50,7 +50,7 @@ export async function pickWork(
 ): Promise<Work | undefined> {
   const found = await workOn(repo, github);
   for (const work of found) {
-    if (work.task === "implement" && work.exclusion) attempted.delete(taskAndNumber(work));
+    if (work.exclusion) attempted.delete(taskAndNumber(work));
   }
   const waiting = found.filter((work) => !work.exclusion && !attempted.has(taskAndNumber(work)));
   const count = (task: PolledTask) => waiting.filter((work) => work.task === task).length;
