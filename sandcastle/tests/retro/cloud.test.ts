@@ -4,7 +4,12 @@ import assert from "node:assert/strict";
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readRetroStep, retroJsonSchema, runRetroStep } from "../../interface.ts";
-import type { AcceptedRetroStep, RetroStepEnd, StagedRetroCycle } from "../../interface.ts";
+import type {
+  AcceptedRetroStep,
+  RetroOrigin,
+  RetroStepEnd,
+  StagedRetroCycle,
+} from "../../interface.ts";
 import type { FakeGithub } from "../fakes/github.ts";
 import { LINT, reporting } from "./run-dsl.ts";
 import { filesIn, newStagedCycle, prepare, retroTicketOf } from "./staging-dsl.ts";
@@ -18,11 +23,15 @@ const REPORT = reporting("One catch.", LINT);
 const CYCLE: StagedRetroCycle = {
   repo: "acme/shop",
   ticket: { number: 7, title: "Poll skips closed issues" },
-  pr: {
-    number: 9,
-    title: "Skip closed issues",
-    url: "https://github.com/acme/shop/pull/9",
-    outcome: "merged",
+  origin: {
+    kind: "pr",
+    pr: {
+      number: 9,
+      title: "Skip closed issues",
+      url: "https://github.com/acme/shop/pull/9",
+      outcome: "merged",
+    },
+    prDiff: "staged",
   },
   keptCloudRuns: [
     {
@@ -33,8 +42,9 @@ const CYCLE: StagedRetroCycle = {
   ],
   localRunSummaryFiles: ["run-explore-7-3.json"],
   missingRuns: [{ task: "implement", reason: "none-kept" }],
-  prDiff: "staged",
 };
+
+const PR_ORIGIN = CYCLE.origin as Extract<RetroOrigin, { kind: "pr" }>;
 
 type Runner = {
   github: FakeGithub;
@@ -246,10 +256,10 @@ for (const [name, cycle, reason] of [
     "names no real PR or missing run",
     {
       ...CYCLE,
-      pr: { ...CYCLE.pr, number: 0 },
+      origin: { ...PR_ORIGIN, pr: { ...PR_ORIGIN.pr, number: 0 } },
       missingRuns: [{ task: "retro", reason: "expired" }],
     },
-    /^the cycle file is malformed: pr\.number: .+; missingRuns\[0\]\.task: /,
+    /^the cycle file is malformed: origin\.pr\.number: .+; missingRuns\[0\]\.task: /,
   ],
 ] as const) {
   test(`nothing is filed when the cycle file ${name}`, async (t) => {
@@ -267,13 +277,12 @@ for (const [name, cycle, reason] of [
 test("every outcome, missing run and diff that a stage step can keep is filed", async (t) => {
   const closed: StagedRetroCycle = {
     ...CYCLE,
-    pr: { ...CYCLE.pr, outcome: "closed" },
+    origin: { ...PR_ORIGIN, pr: { ...PR_ORIGIN.pr, outcome: "closed" }, prDiff: "too-large" },
     missingRuns: [
       { task: "explore", reason: "none-kept" },
       { task: "implement", reason: "expired" },
       { task: "review", reason: "still-running" },
     ],
-    prDiff: "too-large",
   };
   const { end } = await post(t, { cycle: JSON.stringify(closed) });
   assert.equal(end.result, "done", JSON.stringify(end));
@@ -289,5 +298,34 @@ for (const missing of ["cycle", "report"] as const) {
     assert.deepEqual(outputs, { outcome: "failure", posted: false, "ticket-url": "" });
     assert.match(String(detail), new RegExp(`^can't read the ${missing} file: ENOENT`));
     assert.equal(requests, 0);
+  });
+}
+
+for (const verdict of ["needs-a-human", "blocked"] as const) {
+  test(`a cycle that stopped at a ${verdict} explore verdict is filed naming the verdict and its explore run, with no PR`, async (t) => {
+    const runUrl = "https://github.com/acme/shop/actions/runs/501";
+    const reason = "The ticket names no acceptance criteria.";
+    const explored: StagedRetroCycle = {
+      ...CYCLE,
+      origin: { kind: "explore", verdict, reason, runUrl },
+      missingRuns: [],
+    };
+    const { github, cycleFile, reportFile, run } = runner(t);
+    writeFileSync(cycleFile, JSON.stringify(explored));
+    writeFileSync(reportFile, REPORT);
+    const { end } = await run({ kind: "post", reportFile, cycleFile });
+    assert.equal(end.result, "done", JSON.stringify(end));
+    const body = github.issues[0]?.body ?? "";
+    for (const line of [
+      `- **Origin:** the retro of acme/shop#7 "Poll skips closed issues" (explore verdict ${verdict}: ${reason}).`,
+      `- Explore run: ${runUrl} (${verdict})`,
+    ]) {
+      assert.ok(body.includes(line), `${line}\n\nis not in\n\n${body}`);
+    }
+    assert.ok(!body.includes("- PR:"), body);
+    assert.match(
+      github.issues[1]?.body ?? "",
+      /From the retro of acme\/shop#7 "Poll skips closed issues"\.$/,
+    );
   });
 }

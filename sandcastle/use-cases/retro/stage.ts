@@ -32,6 +32,14 @@ import { RETRO_LABEL, isRetroTicketOf } from "./tickets.ts";
 
 export type RetroStagingRequest = { repo: string; pr: number; willPost: boolean };
 
+export type RetroOrigin =
+  | {
+      kind: "pr";
+      pr: { number: number; title: string; url: string; outcome: "merged" | "closed" };
+      prDiff: "staged" | "too-large";
+    }
+  | { kind: "explore"; verdict: "needs-a-human" | "blocked"; reason: string; runUrl: string };
+
 export type RetroStagingDependencies = {
   github: typeof fetch;
   stagedFilesFolder: string;
@@ -41,11 +49,10 @@ export type RetroStagingDependencies = {
 export type StagedRetroCycle = {
   repo: string;
   ticket: { number: number; title: string };
-  pr: { number: number; title: string; url: string; outcome: "merged" | "closed" };
+  origin: RetroOrigin;
   keptCloudRuns: { artifactName: string; workflowRunUrl: string; artifactUrl: string }[];
   localRunSummaryFiles: string[];
   missingRuns: MissingRun[];
-  prDiff: "staged" | "too-large";
 };
 
 export type RetroStaging =
@@ -128,7 +135,7 @@ async function refuseSecondPost(
   if (open.kind === "not-read") {
     throw new StagingStopped("unreadable", `can't read the open retro issues: ${open.reason}`);
   }
-  const earlier = open.issues.find((issue) => isRetroTicketOf(url, issue));
+  const earlier = open.issues.find((issue) => isRetroTicketOf({ kind: "pr", url }, issue));
   if (earlier) {
     refuse(`${prName} already has an open retro ticket, ${earlier.url}: close it to post another`);
   }
@@ -271,11 +278,14 @@ async function stage(
   return {
     repo,
     ticket: { number: ticket.number, title: ticket.title },
-    pr: { number, title, url, outcome: mergedAt ? "merged" : "closed" },
+    origin: {
+      kind: "pr",
+      pr: { number, title, url, outcome: mergedAt ? "merged" : "closed" },
+      prDiff: diff.kind === "read" ? "staged" : "too-large",
+    },
     keptCloudRuns: runs.keptArtifacts.map((artifact) => keptCloudRun(repo, artifact)),
     localRunSummaryFiles: runs.localRunSummaryFiles,
     missingRuns: runs.missingRuns,
-    prDiff: diff.kind === "read" ? "staged" : "too-large",
   };
 }
 

@@ -67,6 +67,7 @@ for (const [task, kind, reportedOutcome] of [
   ["review", "pr", "review-ready"],
   ["review", "pr", "review-blocked"],
   ["retro", "pr", "report"],
+  ["retro", "issue", "report"],
 ]) {
   test(`${task} on its ${kind} is kept as ${reportedOutcome}`, (t) => {
     const run = finishedExploreRun(t);

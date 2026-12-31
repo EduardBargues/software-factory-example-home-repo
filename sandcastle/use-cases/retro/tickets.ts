@@ -10,7 +10,7 @@ import {
 } from "./proposals.ts";
 import type { GoalSize } from "./proposals.ts";
 import type { RetroProposal } from "./report.ts";
-import type { StagedRetroCycle } from "./stage.ts";
+import type { RetroOrigin, StagedRetroCycle } from "./stage.ts";
 
 export type RetroFilingRequest = {
   cycle: StagedRetroCycle;
@@ -23,13 +23,30 @@ export const RETRO_LABEL = "retro";
 const ref = (repo: string, number: number, title: string): string =>
   `${repo}#${number} "${inline(title)}"`;
 
-const originRef = ({ repo, ticket, pr }: StagedRetroCycle): string =>
-  `${ref(repo, ticket.number, ticket.title)}, PR ${ref(repo, pr.number, pr.title)}`;
+const originRef = ({ repo, ticket, origin }: StagedRetroCycle): string => {
+  const ticketRef = ref(repo, ticket.number, ticket.title);
+  return origin.kind === "pr"
+    ? `${ticketRef}, PR ${ref(repo, origin.pr.number, origin.pr.title)}`
+    : ticketRef;
+};
 
-const prLine = (url: string): string => `- PR: ${url} (`;
+export type RetroKey = { kind: RetroOrigin["kind"]; url: string };
 
-export const isRetroTicketOf = (prUrl: string, { body }: { body: string }): boolean =>
-  body.split("\n").some((line) => line.startsWith(prLine(prUrl)));
+const keyLine = ({ kind, url }: RetroKey): string =>
+  `- ${kind === "pr" ? "PR" : "Explore run"}: ${url} (`;
+
+export const isRetroTicketOf = (key: RetroKey, { body }: { body: string }): boolean =>
+  body.split("\n").some((line) => line.startsWith(keyLine(key)));
+
+const originEnd = ({ origin }: StagedRetroCycle): string =>
+  origin.kind === "pr"
+    ? origin.pr.outcome
+    : `explore verdict ${origin.verdict}: ${inline(origin.reason)}`;
+
+const originLine = ({ origin }: StagedRetroCycle): string =>
+  origin.kind === "pr"
+    ? `${keyLine({ kind: "pr", url: origin.pr.url })}${origin.pr.outcome})`
+    : `${keyLine({ kind: "explore", url: origin.runUrl })}${origin.verdict})`;
 
 const IMPACT_PREFIX = "impact:";
 
@@ -156,7 +173,7 @@ function renderTicket(
   list: readonly string[],
 ): NewIssue {
   const size = goalSize(splitByWorth(proposals, (p) => p).worth);
-  const { repo, ticket, pr, keptCloudRuns, localRunSummaryFiles, missingRuns, prDiff } = cycle;
+  const { repo, ticket, origin, keptCloudRuns, localRunSummaryFiles, missingRuns } = cycle;
   return {
     repo,
     title: `Retro: #${ticket.number} "${inline(ticket.title)}"`,
@@ -164,7 +181,7 @@ function renderTicket(
       "## Why",
       "",
       `- **Problem:** ${inline(summary)}`,
-      `- **Origin:** the retro of ${originRef(cycle)} (${pr.outcome}).`,
+      `- **Origin:** the retro of ${originRef(cycle)} (${originEnd(cycle)}).`,
       ...(size
         ? [
             `- **Impact:** ${size.impact}`,
@@ -177,7 +194,7 @@ function renderTicket(
       "## Origin",
       "",
       `- Ticket: ${ref(repo, ticket.number, ticket.title)}`,
-      `${prLine(pr.url)}${pr.outcome})`,
+      originLine(cycle),
       "- Kept runs:",
       ...(keptCloudRuns.length
         ? keptCloudRuns.map(
@@ -191,7 +208,9 @@ function renderTicket(
       ...(missingRuns.length
         ? ["- Missing runs:", ...missingRuns.map((run) => `  - ${describeMissing(run)}`)]
         : []),
-      ...(prDiff === "too-large" ? ["- Diff: not staged, GitHub says it is too large"] : []),
+      ...(origin.kind === "pr" && origin.prDiff === "too-large"
+        ? ["- Diff: not staged, GitHub says it is too large"]
+        : []),
     ].join("\n"),
     labels: goalLabels(size),
   };

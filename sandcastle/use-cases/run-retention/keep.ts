@@ -56,13 +56,13 @@ const RETENTION_DAYS = 30;
 const DETAIL_LIMIT = 300;
 
 const TASKS = {
-  explore: { target: "issue", outcomes: ["verdict"] },
-  implement: { target: "issue", outcomes: ["committed", "pr-opened"] },
-  review: { target: "pr", outcomes: ["review-ready", "review-blocked"] },
-  retro: { target: "pr", outcomes: ["report"] },
+  explore: { targets: ["issue"], outcomes: ["verdict"] },
+  implement: { targets: ["issue"], outcomes: ["committed", "pr-opened"] },
+  review: { targets: ["pr"], outcomes: ["review-ready", "review-blocked"] },
+  retro: { targets: ["pr", "issue"], outcomes: ["report"] },
 } as const satisfies Record<
   string,
-  { target: CloudRunEnd["target"]["kind"]; outcomes: readonly RunOutcome[] }
+  { targets: readonly CloudRunEnd["target"]["kind"][]; outcomes: readonly RunOutcome[] }
 >;
 
 const OUTCOMES: readonly RunOutcome[] = [
@@ -150,10 +150,12 @@ function parsedAgentRecord(text: string): AgentRecord {
 }
 
 function mismatchesWith(task: AgentRecord["task"], end: CloudRunEnd): string[] {
-  const { target, outcomes } = TASKS[task];
+  const { targets, outcomes } = TASKS[task];
   const allowed: readonly RunOutcome[] = [...outcomes, "failure"];
   const problems: string[] = [];
-  if (end.target.kind !== target) problems.push(`target.kind: ${task} runs on a ${target}`);
+  if (!(targets as readonly string[]).includes(end.target.kind)) {
+    problems.push(`target.kind: ${task} runs on a ${targets.join(" or ")}`);
+  }
   if (end.reportedOutcome && !allowed.includes(end.reportedOutcome)) {
     problems.push(`reportedOutcome: ${task} ends in ${allowed.join(" or ")}`);
   }
