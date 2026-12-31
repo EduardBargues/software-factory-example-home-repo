@@ -13,7 +13,7 @@ export type LabelledPr = {
   close: () => ReturnType<typeof closeLinkedTickets>;
 };
 
-export function aPrLabelled(t: TestContext, labels: string[], merged = true): LabelledPr {
+export function aPrLabelled(t: TestContext, labels: string[], { merged = true } = {}): LabelledPr {
   const pull = { number: NUMBER, branch: "feature", state: "closed" as const, merged, labels };
   const repository = {
     pulls: [{ ...pull, closedAt: "2027-01-01T00:00:00Z" }],

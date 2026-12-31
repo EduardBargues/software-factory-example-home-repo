@@ -67,7 +67,7 @@ test("a ticket that is already closed, missing or a PR is left alone", async (t)
 });
 
 test("a PR closed without merging closes no ticket", async (t) => {
-  const pr = aPrLabelled(t, ["closes-ticket:7"], false);
+  const pr = aPrLabelled(t, ["closes-ticket:7"], { merged: false });
   const seven = pr.ticket(7);
   assert.deepEqual(await pr.close(), { result: "refused", reason: "not-merged" });
   assert.equal(seven.state, "open");

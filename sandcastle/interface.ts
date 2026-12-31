@@ -149,12 +149,6 @@ export type {
 } from "./use-cases/sweep-report/render.ts";
 export { sweepJsonSchema } from "./use-cases/sweep-report/report.ts";
 export { checkTestGaps } from "./use-cases/test-gaps/check.ts";
-export { checkTicketLinks, closeLinkedTickets } from "./use-cases/ticket-links/ticket-links.ts";
-export type {
-  TicketLinksCheck,
-  TicketLinksDependencies,
-  TicketsClosing,
-} from "./use-cases/ticket-links/ticket-links.ts";
 export type {
   CheckTestGaps,
   GapLocation,
@@ -162,6 +156,12 @@ export type {
   TestGapsCheck,
   TestGapsDependencies,
 } from "./use-cases/test-gaps/check.ts";
+export { checkTicketLinks, closeLinkedTickets } from "./use-cases/ticket-links/ticket-links.ts";
+export type {
+  TicketLinksCheck,
+  TicketLinksDependencies,
+  TicketsClosing,
+} from "./use-cases/ticket-links/ticket-links.ts";
 export { recordTicket } from "./use-cases/ticket-record/ticket-record.ts";
 export type {
   FinishedPr,

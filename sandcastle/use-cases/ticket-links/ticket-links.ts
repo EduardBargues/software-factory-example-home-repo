@@ -2,7 +2,11 @@ import { GithubError } from "../../adapters/github/client.ts";
 import { closeIssue, readIssue } from "../../adapters/github/issues.ts";
 import { readPull } from "../../adapters/github/pulls.ts";
 import type { PullRef } from "../../adapters/github/pulls.ts";
-import { looksLikeTicketLabel, ticketsLabelled } from "../../adapters/github/ticket-labels.ts";
+import {
+  looksLikeTicketLabel,
+  ticketOf,
+  ticketsLabelled,
+} from "../../adapters/github/ticket-labels.ts";
 
 export type TicketLinksDependencies = { github: typeof fetch };
 
@@ -30,13 +34,6 @@ async function failedOnGithub<T>(
   }
 }
 
-const linked = (labels: string[]): number[] => [
-  ...new Set([
-    ...ticketsLabelled(labels, "part-of-ticket"),
-    ...ticketsLabelled(labels, "closes-ticket"),
-  ]),
-];
-
 export const checkTicketLinks = (
   pr: PullRef,
   { github }: TicketLinksDependencies,
@@ -44,20 +41,22 @@ export const checkTicketLinks = (
   failedOnGithub(async () => {
     const pull = await readPull(pr, github);
     if (!pull) return { result: "refused", reason: "pr-not-found" };
-    const tickets = linked(pull.labels);
-    const malformed = pull.labels.find(
-      (label) => looksLikeTicketLabel(label) && linked([label]).length === 0,
-    );
+    const malformed = pull.labels.find((label) => looksLikeTicketLabel(label) && !ticketOf(label));
     if (malformed) return { result: "blocked", reason: `${malformed} is malformed: ${ADD}` };
-    if (tickets.length === 0) return { result: "blocked", reason: `no ticket label: ${ADD}` };
-    for (const number of tickets) {
+    const labelled = pull.labels.flatMap((label) => {
+      const found = ticketOf(label);
+      return found ? [{ label, number: found.ticket }] : [];
+    });
+    if (labelled.length === 0) return { result: "blocked", reason: `no ticket label: ${ADD}` };
+    const tickets = new Set<number>();
+    for (const { label, number } of labelled) {
       const issue = await readIssue({ repo: pull.repo, number }, github);
       if (!issue || issue.isPullRequest) {
-        const label = pull.labels.find((each) => linked([each])[0] === number);
         return { result: "blocked", reason: `${label} names no issue of ${pull.repo}: ${ADD}` };
       }
+      tickets.add(number);
     }
-    return { result: "passed", tickets };
+    return { result: "passed", tickets: [...tickets] };
   });
 
 export const closeLinkedTickets = (
