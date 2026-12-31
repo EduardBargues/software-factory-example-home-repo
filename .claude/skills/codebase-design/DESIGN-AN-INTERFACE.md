@@ -96,12 +96,12 @@ Done when the design is approved and recorded in the ticket, or marked as not ap
 
 Build an approved design with the `tdd` skill, one test per row of the "when / feedback" table. A run that also builds the interface commits it together with its implementation.
 
-A **skeleton** (an interface merged before its implementation, ADR-0026) answers every call with "not built yet", and its tests check that answer. In Python, `del` each parameter before raising, or the dead-code brake (vulture) blocks the commit with an unused variable:
+A **skeleton** (ADR-0026) answers every call with "not built yet", and its tests check that answer. In Python, `del` each parameter before raising, or the dead-code check (vulture) blocks the commit with an unused variable:
 
 ```python
 def open_session(thread: SlackThread) -> OpenedSession:
     del thread
-    raise NotImplementedError
+    raise NotImplementedError("not built yet")
 ```
 
-Done when the interface is committed with its implementation, or as a skeleton that passes every brake.
+Done when the interface is committed with its implementation, or as a skeleton that passes every automated check.
