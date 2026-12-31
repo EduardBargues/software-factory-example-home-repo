@@ -2,7 +2,7 @@ import type { IssueRef } from "../../adapters/github/client.ts";
 import { commentOn, commentsOn } from "../../adapters/github/comments.ts";
 import { removeLabel, rewriteIssue } from "../../adapters/github/issues.ts";
 import { lastClosedPullFrom } from "../../adapters/github/pulls.ts";
-import { hasTicked, prsLeftIn, prsSectionOf, tickNextPr } from "./plan.ts";
+import { hasTicked, prsLeftIn, prsSectionOf, tickNextPr } from "./prs-checklist.ts";
 import { ImplementStopped, publishing, reading } from "./stopped.ts";
 
 const NOTHING_DONE = { done: [], pullRequest: null };

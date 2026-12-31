@@ -103,10 +103,12 @@ export async function openPullFrom(
   return pull && { number: pull.number, url: pull.html_url };
 }
 
+export type ClosedPull = { number: number; merged: boolean };
+
 export async function lastClosedPullFrom(
   { repo, branch }: { repo: string; branch: string },
   fetch: typeof globalThis.fetch,
-): Promise<{ number: number; merged: boolean } | undefined> {
+): Promise<ClosedPull | undefined> {
   const octokit = octokitReading(fetch);
   const at = ownerAndName(repo);
   const listed = await readUntilAnswered(() =>

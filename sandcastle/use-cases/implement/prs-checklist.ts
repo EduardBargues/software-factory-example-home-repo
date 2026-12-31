@@ -4,8 +4,9 @@ const UNCHECKED_ITEM = /^- \[ \] (.*?)[ \t\r]*$/m;
 export const prsSectionOf = (ticketBody: string): string | undefined =>
   PRS_SECTION.exec(ticketBody)?.[0];
 
-export const prsLeftIn = (section: string): number =>
-  section.match(new RegExp(UNCHECKED_ITEM, "gm"))?.length ?? 0;
+export function prsLeftIn(section: string): number {
+  return section.match(new RegExp(UNCHECKED_ITEM, "gm"))?.length ?? 0;
+}
 
 export function hasLaterPrs(ticketBody: string): boolean {
   return prsLeftIn(prsSectionOf(ticketBody) ?? "") > 1;
