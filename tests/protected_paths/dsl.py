@@ -82,6 +82,8 @@ class _Given:
             repo.git(
                 "merge", "--quiet", "--allow-unrelated-histories", "-s", "ours", "-m", "m", trunk
             )
+        repo.git("update-ref", "refs/remotes/origin/main", trunk)
+        repo.git("branch", "--quiet", "-D", trunk)
         repo.base = repo.git("rev-parse", "HEAD")
 
     def a_person_has_the_brakes(self, repo: Repo) -> None:
