@@ -11,6 +11,7 @@ SCRIPT = HUB / ".github" / "actions" / "protected-paths" / "check.sh"
 INSTALL_ACTION = HUB / ".github" / "actions" / "install-protected-paths-hook"
 HOME_REPO_MARK = SCRIPT.relative_to(HUB).as_posix()
 BRAKES = "#!/usr/bin/env bash\nexec touch brakes-ran\n"
+type HistoryShape = Literal["orphan", "orphan-merged"]
 
 
 @dataclass
@@ -83,9 +84,7 @@ class _Given:
             repo.git("update-ref", keeping_it_as, trunk)
         repo.git("branch", "--quiet", "-D", trunk)
 
-    def the_pr_rewrites_its_history_without_the_mark(
-        self, repo: Repo, shape: Literal["orphan", "orphan-merged"]
-    ) -> None:
+    def the_pr_rewrites_its_history_without_the_mark(self, repo: Repo, shape: HistoryShape) -> None:
         trunk = "refs/remotes/origin/main"
         self._the_trunk_gives_way_to_an_orphan_without_the_mark(repo, keeping_it_as=trunk)
         if shape == "orphan-merged":

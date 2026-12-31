@@ -1,9 +1,8 @@
 from pathlib import Path
-from typing import Literal
 
 import pytest
 
-from tests.protected_paths.dsl import HOME_REPO_MARK, given, then, when
+from tests.protected_paths.dsl import HOME_REPO_MARK, HistoryShape, given, then, when
 
 PROTECTED = {
     ".github/workflows/ci.yml": "x\n",
@@ -198,7 +197,7 @@ def test_when_the_pr_moves_the_home_repo_mark_away_the_trusted_paths_still_fail(
 
 @pytest.mark.parametrize("shape", ["orphan", "orphan-merged"])
 def test_when_the_pr_rewrites_its_history_without_the_mark_the_trusted_paths_still_fail(
-    tmp_path: Path, shape: Literal["orphan", "orphan-merged"]
+    tmp_path: Path, shape: HistoryShape
 ) -> None:
     repo = given.the_home_repo(tmp_path, TRUSTED_BY_CHILDREN)
     given.the_pr_rewrites_its_history_without_the_mark(repo, shape)
