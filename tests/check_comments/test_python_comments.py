@@ -133,7 +133,14 @@ def test_when_prose_follows_a_directive(scenario: Scenario, comment: str) -> Non
 
 @pytest.mark.parametrize(
     "comment",
-    ["# @ts-ignore", "# @ts-nocheck", "# fmt: off", "# fmt: skip", "# shellcheck source=x"],
+    [
+        "# @ts-ignore",
+        "# @ts-nocheck",
+        "# fmt: off",
+        "# fmt: skip",
+        "# shellcheck source=x",
+        "# Stryker disable next-line all: Stryker never reads Python",
+    ],
 )
 def test_when_a_directive_is_not_on_the_list(scenario: Scenario, comment: str) -> None:
     given.a_repo_with(scenario, files={"a.py": f"value = 1  {comment}\n"})

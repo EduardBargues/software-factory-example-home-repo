@@ -47,7 +47,6 @@ DIRECTIVES = (
     re.compile(r"nosec(?:\s+B[0-9]+(?:\s*,\s*B[0-9]+)*)?"),
     re.compile(r"pragma:\s*no\s+cover"),
     re.compile(r"pragma: no mutate"),
-    re.compile(r"Stryker disable next-line [A-Za-z]+(?:\s*,\s*[A-Za-z]+)*:\s*\S.*"),
     re.compile(
         r"(?:eslint|oxlint)-disable(?:-next-line|-line)?(?:\s+[\w@/-]+(?:\s*,\s*[\w@/-]+)*)?"
     ),
@@ -58,6 +57,10 @@ DIRECTIVES = (
     re.compile(r"@ts-expect-error"),
     re.compile(r"SPDX-License-Identifier:\s*[\w.+() -]+"),
     re.compile(r"SPDX-FileCopyrightText:\s*\S.*"),
+)
+
+STRYKER_DIRECTIVE = re.compile(
+    r"// ?Stryker disable next-line [A-Za-z]+(?:\s*,\s*[A-Za-z]+)*:\s*(?!//)\S(?:(?!//).)*"
 )
 
 EXEMPT_DIRECTIVES = (
@@ -91,6 +94,8 @@ class DetectionError(Exception):
 
 
 def is_directive(text: str) -> bool:
+    if STRYKER_DIRECTIVE.fullmatch(text):
+        return True
     if text.startswith("/*"):
         parts = [text.removeprefix("/*").removesuffix("*/")]
     else:
