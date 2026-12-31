@@ -466,8 +466,15 @@ class _When:
         scenario.monkeypatch.chdir(repo)
         return result
 
-    def the_mutants_are_counted(self) -> MutantCount | Failed:
-        return mutants_to_grade(Path.cwd(), "origin/main")
+    def the_mutants_are_counted(
+        self, scenario: Scenario, base: str = "origin/main"
+    ) -> MutantCount | Failed:
+        remember_working_tree(scenario)
+        repo = Path.cwd()
+        scenario.monkeypatch.chdir(scenario.tmp_path)
+        counted = mutants_to_grade(repo, base)
+        scenario.monkeypatch.chdir(repo)
+        return counted
 
     def the_command_runs(self, scenario: Scenario, *args: str) -> None:
         scenario.run(main, list(args))
