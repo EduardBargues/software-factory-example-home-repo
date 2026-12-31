@@ -7,7 +7,7 @@ description: Design deep modules, from shared vocabulary to an agreed interface.
 
 Design **deep modules**: a lot of behaviour behind a small interface, placed at a clean seam, testable through that interface. Use this language and these principles wherever code is being designed or restructured. The aim is leverage for callers, locality for maintainers, and testability for everyone.
 
-**When a module's interface is being created or changed**, follow [DESIGN-AN-INTERFACE.md](DESIGN-AN-INTERFACE.md): inputs, dependencies, scenarios, output and field names, ending in a human's approval. Otherwise this page is a reference to consult.
+**When a module's interface is being created or changed**, follow [DESIGN-AN-INTERFACE.md](DESIGN-AN-INTERFACE.md): inputs, dependencies, scenarios, output and field names, ending in a human's approval and the commit. Otherwise this page is a reference to consult.
 
 ## Glossary
 
