@@ -93,6 +93,12 @@ class _Given:
         repo.commit({HOME_REPO_MARK: None})
         repo.git("branch", "--quiet", "-D", trunk)
 
+    def the_clone_has_only_the_pr_branch(self, repo: Repo) -> None:
+        repo.git("update-ref", "-d", "refs/remotes/origin/main")
+
+    def the_agent_breaks_a_ref(self, repo: Repo) -> None:
+        (repo.root / ".git" / "refs" / "heads" / "broken").write_text("1" * 40 + "\n")
+
     def a_person_has_the_brakes(self, repo: Repo) -> None:
         hook = repo.root / ".git" / "hooks" / "pre-commit"
         hook.parent.mkdir(exist_ok=True)
