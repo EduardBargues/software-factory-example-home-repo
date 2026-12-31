@@ -11,6 +11,15 @@ def test_when_a_repo_chose_nothing_it_uses_the_subscription_token() -> None:
     then.it_used(repo, "oauth-token")
 
 
+def test_when_the_repo_variable_is_empty_it_uses_the_subscription_token() -> None:
+    repo = given.a_repo()
+    given.it_will_choose(repo, "")
+    given.it_will_have_federation_secrets(repo)
+    given.it_will_have_a_subscription_token(repo)
+    when.the_credential_is_resolved(repo)
+    then.it_used(repo, "oauth-token")
+
+
 def test_when_a_repo_chose_nothing_and_has_no_subscription_token_it_fails() -> None:
     repo = given.a_repo()
     given.it_will_have_federation_secrets(repo)
