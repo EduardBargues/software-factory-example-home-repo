@@ -137,7 +137,7 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   checklist, the branch's last closed PR is handled first, as the cloud's `close` step does: a merged one ticks its
   item, naming the PR, and a middle one closed without merging is **refused** once, with a comment and `agent:implement`
   removed until a human adds it again. A post writes the agent's "## PRs" items into the ticket's checklist, after its
-  ticked items, before the PR says `Part of` or `Closes` it and carries the matching ticket label, `part-of-ticket:<N>` or `closes-ticket:<N>`. Uncommitted changes, no commits, or
+  ticked items, before the PR carries its ticket label, `part-of-ticket:<N>` or `closes-ticket:<N>`. Uncommitted changes, no commits, or
   a changed protected path or brake setting fail the run, and nothing is pushed. Before its agent starts, implement
   prepares its own sandbox, and review its own copy of the same (ADR-0012): the caches sandboxes share under
   `~/.factory`, a pre-commit cache keyed by the commit the hub's `v0` points at (one unused for more than 24 hours is

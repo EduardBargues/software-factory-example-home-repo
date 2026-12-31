@@ -18,7 +18,7 @@ const RECORDED = {
   tokens: { input: 5, output: 7, cache_read: 0, cache_creation: 0 },
 };
 
-const BODY = `Closes #12 (implemented via a local sandcastle implement run).
+const BODY = `Finishes #12 (implemented via a local sandcastle implement run).
 
 ${SUMMARY}
 

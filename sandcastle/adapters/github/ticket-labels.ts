@@ -10,3 +10,6 @@ export function ticketsLabelled(labels: string[], link: TicketLink): number[] {
     return found?.[1] === link ? [Number(found[2])] : [];
   });
 }
+
+export const looksLikeTicketLabel = (label: string): boolean =>
+  /^(part-of-ticket|closes-ticket):/i.test(label);
