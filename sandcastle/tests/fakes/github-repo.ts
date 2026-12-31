@@ -14,6 +14,7 @@ export type FakePull = {
   baseBranch?: string;
   headCommit?: string;
   headRepo?: string | null;
+  mergeCommit?: string;
   closes?: {
     repo: string;
     number: number;
@@ -88,6 +89,7 @@ const pullAnswer = (pull: FakePull, repo = "acme/shop"): object => ({
   labels: (pull.labels ?? []).map((name) => ({ name })),
   closed_at: pull.closedAt,
   merged_at: pull.merged ? pull.closedAt : null,
+  merge_commit_sha: pull.mergeCommit ?? null,
   base: { ref: pull.baseBranch ?? "main", repo: { full_name: repo } },
   head: {
     ref: pull.branch,

@@ -29,6 +29,7 @@ export type Pull = {
   branch: string;
   headCommit: string;
   headRepo: string | null;
+  mergeCommit: string | null;
 };
 
 export async function readPull(
@@ -56,6 +57,7 @@ export async function readPull(
     branch: data.head.ref,
     headCommit: data.head.sha,
     headRepo: data.head.repo?.full_name ?? null,
+    mergeCommit: data.merge_commit_sha,
   };
 }
 

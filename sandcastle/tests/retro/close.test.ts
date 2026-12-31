@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readRetroStep, runRetroStep } from "../../interface.ts";
 import { fakeGithub, newIssue } from "../fakes/github.ts";
 import type { FakeIssue } from "../fakes/github.ts";
+import type { FakePull } from "../fakes/github-repo.ts";
 
 const PLAN = (...tickedBy: number[]) =>
   [
@@ -22,15 +23,23 @@ async function closed(
     branch = "agent/implement/issue-7",
     pr = "9",
     ticketNumber = 7,
-  }: { body: string; merged: boolean; branch?: string; pr?: string; ticketNumber?: number },
-): Promise<{ last: unknown; ticket: FakeIssue; sent: string[] }> {
-  const pull = { number: 9, branch, state: "closed" as const, merged };
+    earlier = [],
+  }: {
+    body: string;
+    merged: boolean;
+    branch?: string;
+    pr?: string;
+    ticketNumber?: number;
+    earlier?: FakePull[];
+  },
+): Promise<{ last: unknown; base: unknown; ticket: FakeIssue; sent: string[] }> {
+  const pull = { number: 9, branch, state: "closed" as const, merged, mergeCommit: "c9" };
   const github = fakeGithub(
     t,
     ["GET issue", "PATCH issue", "POST issue/comments", "POST issue/labels", "DELETE issue/labels"],
     {
       repository: {
-        pulls: [{ ...pull, closedAt: "2026-12-31T10:00:00Z" }],
+        pulls: [{ ...pull, closedAt: "2026-12-31T10:00:00Z" }, ...earlier],
         artifacts: [],
         workflows: [],
         workflowRuns: [],
@@ -62,7 +71,7 @@ async function closed(
     localRunsFolder: ".sandcastle/logs",
   });
   assert.equal(end.result, "done");
-  return { last: end.outputs.last, ticket, sent };
+  return { last: end.outputs.last, base: end.outputs.base, ticket, sent };
 }
 
 test("when the first of three PRs merges, its item is ticked and implement starts the next", async (t) => {
@@ -147,4 +156,30 @@ test("close needs a PR number and an owner/name", () => {
   assert.match(nine.kind === "refused" ? nine.reason : "", usage);
   const shop = readRetroStep(["close", "9", "shop"]);
   assert.match(shop.kind === "refused" ? shop.reason : "", /^shop is not an owner\/name/);
+});
+
+const mergedPr = (number: number): FakePull => ({
+  number,
+  branch: "agent/implement/issue-7",
+  state: "closed",
+  closedAt: "2026-12-30T10:00:00Z",
+  merged: true,
+  mergeCommit: `c${number}`,
+});
+
+test("the last PR's tests are scored from before the ticket's first PR merged", async (t) => {
+  const { last, base } = await closed(t, {
+    body: PLAN(5, 6),
+    merged: true,
+    earlier: [mergedPr(5), mergedPr(6)],
+  });
+  assert.equal(last, true);
+  assert.equal(base, "c5^");
+});
+
+test("a single PR's tests are scored from its own parent", async (t) => {
+  const plain = await closed(t, { body: "Build it.", merged: true });
+  assert.equal(plain.base, "HEAD^");
+  const once = await closed(t, { body: "## PRs\n\n- [ ] Read", merged: true });
+  assert.equal(once.base, "c9^");
 });
