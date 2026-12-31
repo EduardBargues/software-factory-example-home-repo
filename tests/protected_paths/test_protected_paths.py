@@ -237,8 +237,11 @@ def test_when_the_pr_merges_the_mark_away_in_a_clone_of_only_its_branch_it_still
     then.it_failed_naming(repo, "scripts/hook.sh")
 
 
-def test_when_a_ref_is_broken_the_trusted_paths_still_fail(tmp_path: Path) -> None:
+def test_when_a_ref_is_broken_and_the_base_has_no_mark_the_trusted_paths_still_fail(
+    tmp_path: Path,
+) -> None:
     repo = given.the_home_repo(tmp_path, TRUSTED_BY_CHILDREN)
+    given.the_pr_moves_the_home_repo_mark(repo, None)
     given.the_agent_will_commit(repo, {"scripts/hook.sh": "changed\n"})
     given.the_agent_breaks_a_ref(repo)
     when.the_check_runs(repo)
