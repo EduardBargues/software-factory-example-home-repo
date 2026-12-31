@@ -35,8 +35,8 @@ export async function readMergeStep(
   args: readonly string[],
   github: typeof fetch,
 ): Promise<MergeStepReading> {
-  const [repo = "", number = "", head = "", verdict = ""] = args;
   if (args.length !== 4) return { refused: USAGE };
+  const [repo, number, head, verdict] = args as [string, string, string, string];
   if (!REPO.test(repo)) return { refused: `${repo} is not an owner/name` };
   if (!NUMBER.test(number)) return { refused: `${number} is not a PR number` };
   if (!COMMIT.test(head)) return { refused: `${head} is not a commit` };

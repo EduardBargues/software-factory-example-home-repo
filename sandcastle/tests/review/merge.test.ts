@@ -72,6 +72,12 @@ test("a PR that closes several tickets has no ticket", async (t) => {
   assert.ok(!("refused" in read) && read.ticket === null);
 });
 
+test("a PR GitHub doesn't know has no ticket", async (t) => {
+  const world = aReviewedPr(t);
+  const read = await world.read([REPO, "10", HEAD, "fixed"]);
+  assert.ok(!("refused" in read) && read.ticket === null, JSON.stringify(read));
+});
+
 test("a ticket that can't be read refuses the step", async (t) => {
   const world = aReviewedPr(t);
   world.github.outage = { status: 403, message: "Resource not accessible" };
