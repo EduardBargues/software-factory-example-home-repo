@@ -79,7 +79,7 @@ test("a post pushes the commits, opens a draft PR and hands it to the local revi
   assert.partialDeepStrictEqual(summary, { outcome: "pr-opened", detail: PR_URL, posted: true });
 });
 
-test("a post for a ticket with PRs still to come leaves the ticket open", async (t) => {
+test("a post for a ticket with later PRs opens a PR that says Part of the ticket", async (t) => {
   const { shop } = await implement(t, {
     request: POST,
     change: (ready) => {
