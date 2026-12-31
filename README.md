@@ -11,7 +11,7 @@ The **home repo** for a multi-repo software factory — the hub that holds share
 - [`docs/adr/`](docs/adr/) — system-wide decisions. [`docs/factory/SPEC.md`](docs/factory/SPEC.md) — the overall design + scaffolding plan.
 - [`docs/factory/RUNBOOK.md`](docs/factory/RUNBOOK.md) — how to operate and debug a child repo's factory pipeline.
 - [`docs/factory/NEW-REPO-CHECKLIST.md`](docs/factory/NEW-REPO-CHECKLIST.md) — reusable steps to stand up a new factory repo (labels, secrets, Claude credential, smoke test).
-- [`scripts/new-factory-repo.sh`](scripts/new-factory-repo.sh) — automates that checklist's mechanical steps (scaffold from a stack template, branch protection, repo settings, labels); prints the secret/WIF steps.
+- [`scripts/new-factory-repo.sh`](scripts/new-factory-repo.sh) — automates that checklist's mechanical steps (scaffold from a stack template, branch protection, repo settings, labels); prints the secret and Claude credential steps.
 - [`site/`](site/) — the [ticket records page](https://eduardbargues.github.io/software-factory-example-home-repo/), which shows the numbers of every child repo's finished tickets ([ADR-0024](docs/adr/0024-ticket-records-measure-the-factory.md)).
 - [`templates/<stack>/`](templates/) — the **stack templates** a new child repo starts from.
 

@@ -1,6 +1,6 @@
 # Factory Runbook
 
-How to **operate and debug** the factory pipeline in any child repo. To stand a new child up (labels, secrets, WIF, the PAT), see [`NEW-REPO-CHECKLIST.md`](NEW-REPO-CHECKLIST.md). For the multi-repo design, see [`SPEC.md`](SPEC.md). A child's own docs cover only what is specific to it; `-terraform` keeps its own runbook.
+How to **operate and debug** the factory pipeline in any child repo. To stand a new child up (labels, secrets, the Claude credential, the PAT), see [`NEW-REPO-CHECKLIST.md`](NEW-REPO-CHECKLIST.md). For the multi-repo design, see [`SPEC.md`](SPEC.md). A child's own docs cover only what is specific to it; `-terraform` keeps its own runbook.
 
 > The factory is **built by hand**. The agent tasks must never edit `.github/`, `.pre-commit-config.yaml`, `.config/`, `CODING_STANDARDS.md` or a tool config file; in implement and review runs, the pre-commit hook refuses a commit that touches one of these paths, and the hub's `protected-paths` check looks again before pushing, because an agent can skip the hook. In the home repo, they also must not edit the paths every child trusts (listed with the home repo's review run, below the stage table). The hook of a person's own checkout has no such rule. So every change in this runbook is a hand-authored PR through branch protection.
 >
@@ -114,7 +114,7 @@ Use the full path. A line starts with its locations, and a push that moves a gap
 
 **After the logs:** each agent job's last step, **Keep the run** (for implement and review, the `publish` job's), uploads an artifact `run-<task>-<n>-<run id>-<attempt>` with `run-summary.json` and the full `transcript.jsonl` (tool results included), secrets redacted, kept for 30 days ([ADR-0015](../adr/0015-run-retention.md)). Download it from the run page or with `gh run download <run id>`. If the step says the run was not kept, it says why: a job detail or agent record was invalid or unsafe, the transcript held part of a private key, or a file could not be read or written.
 
-**Reproduce an agent locally:** run the same `claude -p "<prompt>" --model … --permission-mode … --allowedTools … --disallowedTools … --max-turns …` the task uses (`sandcastle/claude-settings/settings.json` in the hub). For auth, set the four `ANTHROPIC_*` identifiers and point `ANTHROPIC_IDENTITY_TOKEN_FILE` at a token file. **Unset** `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` first: even empty, they shadow federation.
+**Reproduce an agent locally:** run the same `claude -p "<prompt>" --model … --permission-mode … --allowedTools … --disallowedTools … --max-turns …` the task uses (`sandcastle/claude-settings/settings.json` in the hub). For auth, set `CLAUDE_CODE_OAUTH_TOKEN` to a subscription token from `claude setup-token`. For a federation repo, set the four `ANTHROPIC_*` identifiers and point `ANTHROPIC_IDENTITY_TOKEN_FILE` at a token file instead. **Unset** `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` first: even empty, they shadow the chosen credential.
 
 **Anthropic auth logs** (console) show denied exchanges with a reason. They are the fastest way to diagnose a WIF problem.
 

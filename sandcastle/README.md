@@ -403,8 +403,8 @@ the run before Claude starts.
   (a deliberate divergence; the local runner authenticates with a
   Claude **subscription**, gated by usage windows rather than per-token price, so the stronger model
   is the economical choice and needs fewer turns to land a brakes-green commit; opus draws harder on the
-  same subscription windows a developer uses for interactive Claude Code; a cloud repo whose Claude
-  credential is a subscription token has the same economics, but nothing reads the credential to pick
+  same subscription windows a developer uses for interactive Claude Code; a cloud repo on the default Claude
+  credential, a subscription token, has the same economics, but nothing reads the credential to pick
   the model), same `.factory/ticket.md` input, commit author
   `software-factory <software-factory@users.noreply.github.com>`, output = a draft PR on `main`
   with the agent's final message as the PR body. The deliberate **divergences** from cloud
