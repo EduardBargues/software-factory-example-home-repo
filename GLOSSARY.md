@@ -109,7 +109,7 @@ A PR moves **draft → in review → merged by the factory**, **ready for human 
 - **Test gap** — a new **surviving mutant** on a PR, whether a real gap or noise. It is **answered** when the PR body gives its reason under `**Left:**`, and a PR can't merge while one is unanswered (ADR-0021). _Avoid: hole, miss._
 - **Grading** — CI's answer for one commit of a PR: graded, with its **mutation score**; nothing to grade; too big to grade, when the PR is over the **grading budget**; or skipped, with the reason. The review report shows it, and the agent never writes it. _Avoid: grade (for the answer)._
 - **Grading budget** — how many **changed lines** a PR's **grading** can break in about 10 minutes: 120 engine lines or 40 Python lines, and `engine/120 + Python/40` for both. CI refuses a PR over 1.8 times the budget without grading it (ADR-0026). _Avoid: size limit, line cap._
-- **Mutation score** — the share of **mutants** the tests caught. It is the factory's measure of how good tests are. It covers the lines the branch changed; the whole of every touched file, before and after the change, or the whole repo on request. Code left out of coverage, such as a **composition root**, doesn't count. It never blocks a PR; an unanswered **test gap** does. _Avoid: kill rate._
+- **Mutation score** — the share of **mutants** the tests caught. It is the factory's measure of how good tests are. It covers the lines the branch changed; the whole of every touched file, before and after the change, of one named file, or of the whole repo on request. Code left out of coverage, such as a **composition root**, doesn't count. It never blocks a PR; an unanswered **test gap** does. _Avoid: kill rate._
 
 ## Comments
 
