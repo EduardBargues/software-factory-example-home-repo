@@ -10,8 +10,8 @@ export function prsLeftIn(section: string): number {
 
 const TICKED_ITEM = /^- \[x\] .*\(#(\d+)\)[ \t\r]*$/m;
 
-export function firstTickedPr(ticketBody: string): number | undefined {
-  const tag = TICKED_ITEM.exec(prsSectionOf(ticketBody) ?? "")?.[1];
+export function firstTickedPr(section: string | undefined): number | undefined {
+  const tag = section?.match(TICKED_ITEM)?.[1];
   return tag ? Number(tag) : undefined;
 }
 
