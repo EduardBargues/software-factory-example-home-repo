@@ -15,13 +15,6 @@ export type FakePull = {
   headCommit?: string;
   headRepo?: string | null;
   mergeCommit?: string | null;
-  closes?: {
-    repo: string;
-    number: number;
-    title: string;
-    body: string;
-    authorAssociation?: string | null;
-  }[];
 };
 
 type FakeArtifact = { id: number; name: string; runId: number; expired: boolean };
@@ -109,29 +102,7 @@ export function repoQueryAnswer(repo: FakeRepo, { query, variables }: any): Resp
     pull.draft = change === "convertPullRequestToDraft";
     return Response.json({ data: { [change]: { pullRequest: { isDraft: pull.draft } } } });
   }
-  assert.match(
-    query,
-    /closingIssuesReferences\(first:50\)\{nodes\{number title body authorAssociation repository/,
-  );
-  const { owner, name, number } = variables;
-  if (repo.name !== undefined && `${owner}/${name}` !== repo.name) {
-    const message = `Could not resolve to a Repository with the name '${owner}/${name}'.`;
-    const errors = [{ type: "NOT_FOUND", path: ["repository"], message }];
-    return Response.json({ data: { repository: null }, errors });
-  }
-  const pull = repo.pulls.find((each) => each.number === number);
-  if (!pull) {
-    const message = `Could not resolve to a PullRequest with the number of ${number}.`;
-    const errors = [{ type: "NOT_FOUND", path: ["repository", "pullRequest"], message }];
-    return Response.json({ data: { repository: { pullRequest: null } }, errors });
-  }
-  const nodes = (pull.closes ?? []).map(({ repo: nameWithOwner, ...ticket }) => ({
-    ...ticket,
-    repository: { nameWithOwner },
-  }));
-  return Response.json({
-    data: { repository: { pullRequest: { closingIssuesReferences: { nodes } } } },
-  });
+  assert.fail(`GitHub's fake has no answer to ${query}`);
 }
 
 export function repoAnswers(repo: FakeRepo): typeof answer {

@@ -155,7 +155,7 @@ Draft — the commits went through the pre-commit brakes. Review before marking 
       draft: true,
     },
   ]);
-  assert.deepEqual(shop.labelsOf(30), ["agent:review"]);
+  assert.deepEqual(shop.labelsOf(30), ["closes-ticket:12", "agent:review"]);
 });
 
 for (const [left, plan, newline, says] of [
@@ -175,6 +175,8 @@ for (const [left, plan, newline, says] of [
     shop.ticket.body = body.replaceAll("\n", newline);
     await publish(shop);
     assert.ok(shop.repository.pulls[0]?.body?.startsWith(`${says} (implemented via`));
+    const label = says.startsWith("Part of") ? "part-of-ticket:12" : "closes-ticket:12";
+    assert.deepEqual(shop.labelsOf(30), [label, "agent:review"]);
   });
 }
 
@@ -300,8 +302,31 @@ test("a branch with an open PR gets the new commits and keeps the PR", async (t)
   shop.github.issues.push(newIssue({ repo: "acme/shop", number: 9, title: "" }));
   const { end } = await publish(shop);
   assert.equal(end.outputs.detail, "https://github.com/acme/shop/pull/9");
-  assert.deepEqual([shop.repository.pulls.length, shop.labelsOf(9)], [2, ["agent:review"]]);
+  assert.deepEqual(
+    [shop.repository.pulls.length, shop.labelsOf(9)],
+    [2, ["closes-ticket:12", "agent:review"]],
+  );
 });
+
+for (const [plan, was, is] of [
+  ["- [ ] Read the config\n- [ ] Poll once", "closes-ticket:12", "part-of-ticket:12"],
+  ["- [x] Read the config (#5)\n- [ ] Poll once", "part-of-ticket:12", "closes-ticket:12"],
+] as const) {
+  test(`a reused PR labelled ${was} is relabelled ${is}`, async (t) => {
+    const shop = aShopWithWork(t);
+    shop.ticket.body = `## PRs\n\n${plan}\n`;
+    shop.repository.pulls.push({
+      number: 9,
+      branch: CLOUD_BRANCH,
+      state: "open",
+      closedAt: null,
+      merged: false,
+    });
+    shop.github.issues.push(newIssue({ repo: "acme/shop", number: 9, title: "", labels: [was] }));
+    await publish(shop);
+    assert.deepEqual(shop.labelsOf(9), [is, "agent:review"]);
+  });
+}
 
 test("a branch that moved on is never overwritten", async (t) => {
   const shop = aShopWithWork(t);

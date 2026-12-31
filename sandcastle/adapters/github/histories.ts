@@ -10,6 +10,7 @@ import {
 } from "./client.ts";
 import type { IssueRef } from "./client.ts";
 import type { PullRef } from "./pulls.ts";
+import { ticketsLabelled } from "./ticket-labels.ts";
 
 export type Commit = { oid: string; headline: string; at: string; authors: string[] };
 
@@ -87,7 +88,7 @@ const PULL_HISTORY = {
   query: `query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){
     pullRequest(number:$number){
       title body url mergedAt closedAt headRefName repository{nameWithOwner}
-      closingIssuesReferences(first:50){nodes{number repository{nameWithOwner}}}
+      labels(first:50){nodes{name}}
       commits(last:100){nodes{commit{
         oid messageHeadline committedDate authors(first:10){nodes{name user{login}}}}}}}}}`,
   shape: z.object({
@@ -99,9 +100,7 @@ const PULL_HISTORY = {
       closedAt: z.string().nullable(),
       headRefName: z.string(),
       repository: repositoryName,
-      closingIssuesReferences: nodesOf(
-        z.object({ number: z.number(), repository: repositoryName }),
-      ),
+      labels: nodesOf(z.object({ name: z.string() })),
       commits: nodesOf(
         z.object({
           commit: z.object({
@@ -131,10 +130,10 @@ export async function readPullHistory(
     mergedAt,
     closedAt,
     branch: rest.headRefName,
-    closes: rest.closingIssuesReferences.map(({ number, repository }) => ({
-      repo: repository.nameWithOwner,
-      number,
-    })),
+    closes: ticketsLabelled(
+      rest.labels.map(({ name }) => name),
+      "closes-ticket",
+    ).map((number) => ({ repo: rest.repository.nameWithOwner, number })),
     commits: rest.commits.map(({ commit }) => ({
       oid: commit.oid,
       headline: commit.messageHeadline,
@@ -142,42 +141,6 @@ export async function readPullHistory(
       authors: commit.authors.flatMap(({ name, user }) => user?.login ?? name ?? []),
     })),
   };
-}
-
-const CLOSED_TICKETS = {
-  query: `query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){
-    pullRequest(number:$number){
-      closingIssuesReferences(first:50){nodes{number title body authorAssociation repository{nameWithOwner}}}}}}`,
-  shape: z.object({
-    pullRequest: z.object({
-      closingIssuesReferences: nodesOf(
-        z.object({
-          number: z.number(),
-          title: z.string(),
-          body: z.string(),
-          authorAssociation: z.string().nullish(),
-          repository: repositoryName,
-        }),
-      ),
-    }),
-  }),
-};
-
-export type ClosedTicket = IssueRef & {
-  title: string;
-  body: string;
-  authorAssociation?: string | null;
-};
-
-export async function ticketsClosedBy(
-  pull: PullRef,
-  fetch: typeof globalThis.fetch,
-): Promise<ClosedTicket[] | undefined> {
-  const found = await queryIn(pull, CLOSED_TICKETS, fetch);
-  return found?.pullRequest.closingIssuesReferences.map(({ repository, ...ticket }) => ({
-    ...ticket,
-    repo: repository.nameWithOwner,
-  }));
 }
 
 const ISSUE_HISTORY = {
