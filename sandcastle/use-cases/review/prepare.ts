@@ -55,7 +55,7 @@ const specOf = (tickets: ClosedTicket[], prRepo: string): string =>
 
 const TICKET_IN_BRANCH = /(?<![A-Za-z0-9])issue-(\d+)(?![A-Za-z0-9])/;
 
-async function ticketPartOf(pull: Pull, github: typeof fetch): Promise<ClosedTicket[]> {
+async function ticketsPartOf(pull: Pull, github: typeof fetch): Promise<ClosedTicket[]> {
   const named = TICKET_IN_BRANCH.exec(pull.branch)?.[1];
   if (!named || !new RegExp(`\\bPart of #${named}(?!\\d)`).test(pull.body)) return [];
   const ticket = { repo: pull.repo, number: Number(named) };
@@ -100,7 +100,10 @@ export async function stageReview(
       "diff.patch": await changesBetween(checkout, base, head),
       "base.sha": `${base}\n`,
       "pr-body.md": pull.body,
-      "spec.md": specOf(tickets.length > 0 ? tickets : await ticketPartOf(pull, github), pull.repo),
+      "spec.md": specOf(
+        tickets.length > 0 ? tickets : await ticketsPartOf(pull, github),
+        pull.repo,
+      ),
     };
     const folder = join(checkout, ".factory");
     mkdirSync(folder, { recursive: true });
