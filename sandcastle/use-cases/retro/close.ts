@@ -17,7 +17,7 @@ async function scoringBase(pr: PullRef, body: string, github: typeof fetch): Pro
   const first = firstTickedPr(body);
   if (first === undefined || first === pr.number) return PARENT;
   const pull = await readPull({ repo: pr.repo, number: first }, github);
-  return pull?.mergeCommit ? `${pull.mergeCommit}^` : PARENT;
+  return pull?.merged && pull.mergeCommit ? `${pull.mergeCommit}^` : PARENT;
 }
 
 export async function closeTicketPr(pr: PullRef, github: typeof fetch): Promise<Closing> {

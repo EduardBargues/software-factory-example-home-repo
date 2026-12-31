@@ -186,3 +186,30 @@ test("a ticket whose checklist has one PR scores its tests from its parent", asy
   const { base } = await closed(t, { body: "## PRs\n\n- [ ] Read", merged: true });
   assert.equal(base, "HEAD^");
 });
+
+test("a close run again on the last PR still scores from before the first PR merged", async (t) => {
+  const { base } = await closed(t, {
+    body: PLAN(5, 6, 9),
+    merged: true,
+    earlier: [mergedPr(5), mergedPr(6)],
+  });
+  assert.equal(base, "c5^");
+});
+
+test("a last PR closed without merging scores nothing from an earlier PR", async (t) => {
+  const { base } = await closed(t, {
+    body: PLAN(5, 6),
+    merged: false,
+    earlier: [mergedPr(5), mergedPr(6)],
+  });
+  assert.equal(base, "HEAD^");
+});
+
+test("a first item ticked by a PR that never merged scores the last PR alone", async (t) => {
+  const { base } = await closed(t, {
+    body: PLAN(5, 6),
+    merged: true,
+    earlier: [{ ...mergedPr(5), merged: false }, mergedPr(6)],
+  });
+  assert.equal(base, "HEAD^");
+});
