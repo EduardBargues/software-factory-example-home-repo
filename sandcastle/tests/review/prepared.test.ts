@@ -127,13 +127,24 @@ test("a Part of ticket from an outsider is named without its text", async (t) =>
   assert.equal(shop.staged("spec.md"), OUTSIDER);
 });
 
-for (const [what, body] of [
-  ["another ticket than its branch names", "Part of #8"],
-  ["a longer number", "Part of #70"],
-]) {
+test("a local implement branch names the ticket its PR is Part of", async (t) => {
+  const shop = aShopWithAPr(t, { closes: [], body: "Part of #7" });
+  shop.github.issues.push(newIssue(TICKET));
+  shop.git("push", "--quiet", "origin", `${BRANCH}:sandcastle-implement/issue-7`);
+  shop.pull.branch = "sandcastle-implement/issue-7";
+  assert.equal((await prepared(shop)).result, "prepared");
+  assert.match(shop.staged("spec.md"), /## Poll each repo once\n\nOnce\.\n/);
+});
+
+for (const [what, body, ticket] of [
+  ["another ticket than its branch names", "Part of #8", TICKET],
+  ["a longer number", "Part of #70", TICKET],
+  ["a PR", "Part of #7", { ...TICKET, isPullRequest: true }],
+  ["a ticket that doesn't exist", "Part of #7", { ...TICKET, number: 11 }],
+] as const) {
   test(`a PR that is Part of ${what} has no ticket`, async (t) => {
     const shop = aShopWithAPr(t, { closes: [], body });
-    shop.github.issues.push(newIssue(TICKET), newIssue({ ...TICKET, number: 8 }));
+    shop.github.issues.push(newIssue(ticket), newIssue({ ...TICKET, number: 8 }));
     assert.equal((await prepared(shop)).result, "prepared");
     assert.match(shop.staged("spec.md"), /^# Spec\n\n_No linked issue found/);
   });
