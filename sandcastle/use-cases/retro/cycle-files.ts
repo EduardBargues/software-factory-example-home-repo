@@ -161,46 +161,36 @@ export function renderTicket(t: Ticket): string {
   ].join("\n");
 }
 
-const bulletsOf = (items: readonly string[]): string => list(items.map((i) => `- ${oneLine(i)}`));
+const section = (title: string, items: readonly string[]): string[] => [
+  `## ${title}`,
+  list(items.map((i) => `- ${oneLine(i)}`)),
+  "",
+];
 
-export function renderExplore(r: ExploreReport, runUrl: string): string {
-  return [
+export const renderExplore = (r: ExploreReport, runUrl: string): string =>
+  [
     `# Explore verdict: ${r.verdict.value}`,
     "",
-    `**Run:** ${runUrl}`,
+    `**Run:** ${runUrl} · **Ready:** ${r.readiness.ready ? "yes" : "no"}`,
     "",
-    "## Reason",
-    "",
-    oneLine(r.verdict.reason),
-    "",
-    "## Request",
-    "",
-    oneLine(r.request),
-    "",
-    "## Readiness",
-    "",
-    r.readiness.ready ? "Ready." : "Not ready.",
-    "",
-    "### Gaps",
-    bulletsOf(r.readiness.gaps),
-    "",
-    "## Risks / open questions",
-    bulletsOf(r.risks),
-    "",
-    "## Possible duplicates",
-    bulletsOf(r.duplicates.map((d) => `${d.ticket}: ${d.reason}`)),
-    "",
-    "## Where",
-    bulletsOf(r.where.map((w) => `${w.path}: ${w.note}`)),
-    "",
-    "## Blast radius, door and size",
-    "",
-    `- Blast radius: ${r.blast_radius.level}, ${oneLine(r.blast_radius.note)}`,
-    `- Door: ${r.door.type}, ${oneLine(r.door.note)}`,
-    `- Size: ${r.size.prs} PRs, ${oneLine(r.size.note)}`,
-    "",
+    ...section("Reason", [r.verdict.reason]),
+    ...section("Request", [r.request]),
+    ...section("Gaps", r.readiness.gaps),
+    ...section("Risks / open questions", r.risks),
+    ...section(
+      "Possible duplicates",
+      r.duplicates.map((d) => `${d.ticket}: ${d.reason}`),
+    ),
+    ...section(
+      "Where",
+      r.where.map((w) => `${w.path}: ${w.note}`),
+    ),
+    ...section("Blast radius, door and size", [
+      `blast radius ${r.blast_radius.level}: ${r.blast_radius.note}`,
+      `door ${r.door.type}: ${r.door.note}`,
+      `${r.size.prs} PRs: ${r.size.note}`,
+    ]),
   ].join("\n");
-}
 
 const localLine = ({ summary, transcript }: LocalRun): string =>
   `- runs/local/${summary} · ${transcript ? `runs/local/${transcript}` : "no transcript kept"}`;
