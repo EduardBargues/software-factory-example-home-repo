@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { GitError, changesBetween, commitAt, fetchBranch, originIs } from "../../adapters/git.ts";
 import { GithubError } from "../../adapters/github/client.ts";
 import { ticketsClosedBy } from "../../adapters/github/histories.ts";
+import { readIssue } from "../../adapters/github/issues.ts";
 import type { ClosedTicket } from "../../adapters/github/histories.ts";
 import { readPull } from "../../adapters/github/pulls.ts";
 import type { Pull } from "../../adapters/github/pulls.ts";
@@ -52,6 +53,18 @@ function ticketSpec(ticket: ClosedTicket, prRepo: string): string {
 const specOf = (tickets: ClosedTicket[], prRepo: string): string =>
   tickets.length === 0 ? NO_TICKET : tickets.map((ticket) => ticketSpec(ticket, prRepo)).join("\n");
 
+const TICKET_IN_BRANCH = /(?<![A-Za-z0-9])issue-(\d+)(?![A-Za-z0-9])/;
+
+async function ticketPartOf(pull: Pull, github: typeof fetch): Promise<ClosedTicket[]> {
+  const named = TICKET_IN_BRANCH.exec(pull.branch)?.[1];
+  if (!named || !new RegExp(`\\bPart of #${named}(?!\\d)`).test(pull.body)) return [];
+  const ticket = { repo: pull.repo, number: Number(named) };
+  const issue = await readIssue(ticket, github);
+  if (!issue || issue.isPullRequest) return [];
+  const { title, body, authorAssociation } = issue;
+  return [{ ...ticket, title, body, authorAssociation }];
+}
+
 function refusalOf({ number }: ReviewedPr, pull: Pull): ReviewStop | undefined {
   if (!pull.open) return refused(`PR #${number} is ${pull.merged ? "merged" : "closed"}`);
   if (!sameRepo(pull.headRepo ?? "", pull.repo)) {
@@ -87,7 +100,7 @@ export async function stageReview(
       "diff.patch": await changesBetween(checkout, base, head),
       "base.sha": `${base}\n`,
       "pr-body.md": pull.body,
-      "spec.md": specOf(tickets, pull.repo),
+      "spec.md": specOf(tickets.length > 0 ? tickets : await ticketPartOf(pull, github), pull.repo),
     };
     const folder = join(checkout, ".factory");
     mkdirSync(folder, { recursive: true });
