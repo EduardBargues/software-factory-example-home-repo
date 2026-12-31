@@ -1,4 +1,4 @@
-from checks.python.mutation_run.interface import Failed, MutantCount
+from checks.python.mutation_run.interface import Failed, Graded, MutantCount
 from tests.mutation_run.dsl import given, then, when
 from tests.workdir import Scenario
 
@@ -53,3 +53,14 @@ def test_mutants_cant_be_counted_against_an_unknown_base(scenario: Scenario) -> 
     counted = when.the_mutants_are_counted(scenario, "no-such-commit")
 
     assert counted == Failed("no base commit to compare the changes with", "")
+
+
+def test_the_count_matches_the_mutants_the_grading_runs(scenario: Scenario) -> None:
+    given.a_changed_python_line_and_engine_line_no_test_checks(scenario)
+
+    counted = when.the_mutants_are_counted(scenario)
+    graded = when.the_changes_are_graded(scenario)
+
+    assert isinstance(counted, MutantCount)
+    assert isinstance(graded, Graded)
+    assert counted.engine + counted.python == graded.caught + len(graded.survivors)
