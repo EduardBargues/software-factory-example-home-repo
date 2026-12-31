@@ -158,10 +158,13 @@ Draft — the commits went through the pre-commit brakes. Review before marking 
   assert.deepEqual(shop.labelsOf(30), ["closes-ticket:12", "agent:review"]);
 });
 
+const MARKER = "<!-- factory:plan -->";
+const PLAN_URL = "https://github.com/acme/shop/issues/12#issuecomment-12000";
+
 for (const [left, plan, newline, says] of [
   ["later PRs", "- [ ] Read the config\n- [ ] Poll once", "\n", "Part of #12"],
   [
-    "later PRs in a body edited on the web",
+    "later PRs in a plan edited on the web",
     "- [ ] Read the config\n- [ ] Poll once",
     "\r\n",
     "Part of #12",
@@ -171,8 +174,8 @@ for (const [left, plan, newline, says] of [
 ] as const) {
   test(`a ticket with ${left} gets a PR that says ${says}`, async (t) => {
     const shop = aShopWithWork(t);
-    const body = `Skip the repeats.\n\n## PRs \n\n${plan}\n\n## Out of scope\n\n- [ ] Retries\n`;
-    shop.ticket.body = body.replaceAll("\n", newline);
+    const comment = `${MARKER}\n## PRs \n\n${plan}\n\n## Notes\n\n- [ ] Retries\n`;
+    shop.ticket.comments = [comment.replaceAll("\n", newline)];
     await publish(shop);
     assert.ok(shop.repository.pulls[0]?.body?.startsWith(`${says} (implemented via`));
     const label = says.startsWith("Part of") ? "part-of-ticket:12" : "closes-ticket:12";
@@ -180,7 +183,8 @@ for (const [left, plan, newline, says] of [
   });
 }
 
-const PLANNED = (plan: string) => `${SUMMARY}\n\n## PRs\n\n${plan}\n`;
+const PLANNED = (plan: string) =>
+  `${SUMMARY}\n\n## Plan progress\n\nReads the config.\n\n## PRs\n\n${plan}\n`;
 
 function publishPlanned(shop: ReturnType<typeof aShopWithWork>, plan: string) {
   const file = join(shop.root, "planned.md");
@@ -188,37 +192,104 @@ function publishPlanned(shop: ReturnType<typeof aShopWithWork>, plan: string) {
   return publish(shop, file);
 }
 
-test("a first run writes its plan into the ticket, and its PR says Part of", async (t) => {
+test("a first run writes its plan as a comment on the ticket, and its PR links to it", async (t) => {
   const shop = aShopWithWork(t);
-  shop.ticket.body = "Skip the repeats.\n";
   await publishPlanned(shop, "- [ ] Read the config\n- [ ] Poll once");
+  assert.equal(shop.ticket.body, "Skip the repeats.");
+  assert.deepEqual(shop.ticket.comments, [
+    `${MARKER}\n## PRs\n\n- [ ] Read the config\n- [ ] Poll once\n`,
+  ]);
   assert.equal(
-    shop.ticket.body,
-    "Skip the repeats.\n\n## PRs\n\n- [ ] Read the config\n- [ ] Poll once\n",
+    shop.repository.pulls[0]?.body,
+    `Part of #12 (implemented via an agent:implement run).
+
+${SUMMARY}
+
+## Plan progress
+
+[The ticket's plan](${PLAN_URL})
+
+Reads the config.
+
+---
+Draft — the commits went through the pre-commit brakes. Review before marking ready.`,
   );
-  assert.ok(shop.repository.pulls[0]?.body?.startsWith("Part of #12 (implemented via"));
 });
 
 test("a later run's plan replaces the items left and keeps the ticked ones", async (t) => {
   const shop = aShopWithWork(t);
-  const ticket = (trailing: string, left: string) =>
-    `## PRs\n\n- [x] Read the config (#5)${trailing}\n${left}\n\n## Out of scope\n\n- [ ] Retries\n`;
-  shop.ticket.body = ticket("  ", "- [ ] Poll once");
+  const plan = (trailing: string, left: string) =>
+    `${MARKER}\n## PRs\n\n- [x] Read the config (#5)${trailing}\n${left}\n`;
+  shop.ticket.comments = ["Looks good.", plan("  ", "- [ ] Poll once")];
   await publishPlanned(shop, "- [x] Read (#5)\n- [ ] Poll one repo  \n- [ ] Poll the rest");
-  assert.equal(shop.ticket.body, ticket("", "- [ ] Poll one repo\n- [ ] Poll the rest"));
-  assert.ok(shop.repository.pulls[0]?.body?.startsWith("Part of #12 (implemented via"));
+  assert.deepEqual(shop.ticket.comments, [
+    "Looks good.",
+    plan("", "- [ ] Poll one repo\n- [ ] Poll the rest"),
+  ]);
+  assert.match(shop.repository.pulls[0]?.body ?? "", /issuecomment-12001\)$/m);
 });
 
-test("a run's plan replaces a checklist with nothing ticked", async (t) => {
+test("a re-plan keeps the rest of a plan edited by hand", async (t) => {
   const shop = aShopWithWork(t);
-  shop.ticket.body = "## PRs\n\n- [ ] Poll once\n";
-  await publishPlanned(shop, "- [ ] Read the config\n- [ ] Poll once");
-  assert.equal(shop.ticket.body, "## PRs\n\n- [ ] Read the config\n- [ ] Poll once\n");
+  const plan = (left: string) =>
+    `${MARKER}\nWhy: two modules.\n\n## PRs\n\n- [x] Read the config (#5)\n${left}\n\n## Notes\n\nAsk Ana.\n`;
+  shop.ticket.comments = [plan("- [ ] Poll once")];
+  await publishPlanned(shop, "- [ ] Poll one repo\n- [ ] Poll the rest");
+  assert.deepEqual(shop.ticket.comments, [plan("- [ ] Poll one repo\n- [ ] Poll the rest")]);
 });
+
+test("a run whose PR body plans nothing leaves the plan and still links to it", async (t) => {
+  const shop = aShopWithWork(t);
+  const plan = `${MARKER}\n## PRs\n\n- [x] Read the config (#5)\n- [ ] Poll once\n`;
+  shop.ticket.comments = [plan];
+  await publish(shop);
+  assert.deepEqual(shop.ticket.comments, [plan]);
+  assert.ok(!shop.github.writes.some(({ did }) => did.startsWith("rewrote a comment")));
+  assert.match(shop.repository.pulls[0]?.body ?? "", /^Finishes #12 /);
+  assert.match(shop.repository.pulls[0]?.body ?? "", /^## Plan progress\n\n\[The ticket's plan\]/m);
+});
+
+test("a plan posted by someone outside the repo is not the ticket's plan", async (t) => {
+  const shop = aShopWithWork(t);
+  shop.ticket.peopleSay = [`${MARKER}\n## PRs\n\n- [ ] Read the config\n- [ ] Poll once\n`];
+  await publish(shop);
+  assert.deepEqual(shop.ticket.comments, []);
+  assert.match(shop.repository.pulls[0]?.body ?? "", /^Finishes #12 /);
+});
+
+const VIEWS = (flow: string) =>
+  `### Data flow\n\n\`\`\`mermaid\nflowchart LR\n  ${flow}\n\`\`\`\n\n### Files\n\n\`\`\`text\n+ src/poll.py  polls once\n\`\`\``;
+
+test("a plan's views go into the plan with its items", async (t) => {
+  const shop = aShopWithWork(t);
+  await publishPlanned(shop, `- [ ] Read the config\n- [ ] Poll once\n\n${VIEWS("a --> b")}`);
+  assert.deepEqual(shop.ticket.comments, [
+    `${MARKER}\n## PRs\n\n- [ ] Read the config\n- [ ] Poll once\n\n${VIEWS("a --> b")}\n`,
+  ]);
+  assert.ok(!shop.repository.pulls[0]?.body?.includes("flowchart"));
+});
+
+for (const [given, kept] of [
+  ["", "a --> b"],
+  ["c --> d", "c --> d"],
+] as const) {
+  test(`a re-plan ${given ? "with new views replaces them" : "without views keeps the plan's"}`, async (t) => {
+    const shop = aShopWithWork(t);
+    shop.ticket.comments = [
+      `${MARKER}\n## PRs\n\n- [x] Read the config (#5)\n- [ ] Poll once\n\n${VIEWS("a --> b")}\n`,
+    ];
+    await publishPlanned(
+      shop,
+      `- [ ] Poll one repo\n- [ ] Poll the rest${given && `\n\n${VIEWS(given)}`}`,
+    );
+    assert.deepEqual(shop.ticket.comments, [
+      `${MARKER}\n## PRs\n\n- [x] Read the config (#5)\n- [ ] Poll one repo\n- [ ] Poll the rest\n\n${VIEWS(kept)}\n`,
+    ]);
+  });
+}
 
 test("a plan after an example of one in the PR body is the one written", async (t) => {
   const shop = aShopWithWork(t);
-  shop.ticket.body = "Skip the repeats.\n";
   const example = "```markdown\n## PRs\n\n- [ ] An example\n- [ ] Another\n```";
   const file = join(shop.root, "planned.md");
   writeFileSync(
@@ -226,48 +297,66 @@ test("a plan after an example of one in the PR body is the one written", async (
     `${SUMMARY}\n\n${example}\n\n## PRs\n\n- [ ] Read the config\n- [ ] Poll once\n`,
   );
   await publish(shop, file);
-  assert.equal(
-    shop.ticket.body,
-    "Skip the repeats.\n\n## PRs\n\n- [ ] Read the config\n- [ ] Poll once\n",
-  );
+  assert.deepEqual(shop.ticket.comments, [
+    `${MARKER}\n## PRs\n\n- [ ] Read the config\n- [ ] Poll once\n`,
+  ]);
+  assert.ok(shop.repository.pulls[0]?.body?.includes(example));
 });
 
-test("a plan of one PR writes no checklist into the ticket", async (t) => {
+test("a plan of one PR writes no plan", async (t) => {
   const shop = aShopWithWork(t);
-  shop.ticket.body = "Skip the repeats.\n";
   await publishPlanned(shop, "- [ ] Poll once");
-  assert.equal(shop.ticket.body, "Skip the repeats.\n");
-  assert.ok(shop.repository.pulls[0]?.body?.startsWith("Finishes #12 (implemented via"));
+  assert.deepEqual(shop.ticket.comments, []);
+  const body = shop.repository.pulls[0]?.body ?? "";
+  assert.ok(body.startsWith("Finishes #12 (implemented via"));
+  assert.ok(!body.includes("## PRs") && !body.includes("The ticket's plan"));
 });
 
 test("a re-plan keeps an item ticked by hand with a capital X", async (t) => {
   const shop = aShopWithWork(t);
-  shop.ticket.body = "## PRs\n\n- [X] Read the config (#5)\n- [ ] Poll once\n";
+  shop.ticket.comments = [`${MARKER}\n## PRs\n\n- [X] Read the config (#5)\n- [ ] Poll once\n`];
   await publishPlanned(shop, "- [ ] Poll one repo\n- [ ] Poll the rest");
-  assert.equal(
-    shop.ticket.body,
-    "## PRs\n\n- [X] Read the config (#5)\n- [ ] Poll one repo\n- [ ] Poll the rest\n",
-  );
+  assert.deepEqual(shop.ticket.comments, [
+    `${MARKER}\n## PRs\n\n- [X] Read the config (#5)\n- [ ] Poll one repo\n- [ ] Poll the rest\n`,
+  ]);
 });
 
 test("a plan of one item left closes the ticket", async (t) => {
   const shop = aShopWithWork(t);
-  shop.ticket.body = "## PRs\n\n- [x] Read the config (#5)\n- [ ] Poll once\n- [ ] Poll twice\n";
+  shop.ticket.comments = [
+    `${MARKER}\n## PRs\n\n- [x] Read the config (#5)\n- [ ] Poll once\n- [ ] Poll twice\n`,
+  ];
   await publishPlanned(shop, "- [ ] Poll once and twice");
-  assert.equal(
-    shop.ticket.body,
-    "## PRs\n\n- [x] Read the config (#5)\n- [ ] Poll once and twice\n",
-  );
+  assert.deepEqual(shop.ticket.comments, [
+    `${MARKER}\n## PRs\n\n- [x] Read the config (#5)\n- [ ] Poll once and twice\n`,
+  ]);
   assert.ok(shop.repository.pulls[0]?.body?.startsWith("Finishes #12 (implemented via"));
 });
 
-test("a plan that can't be written into the ticket opens no PR", async (t) => {
+test("a plan that can't be written opens no PR", async (t) => {
+  const shop = aShopWithWork(t);
+  shop.github.failures = [null, null, "refused"];
+  const { end } = await publishPlanned(shop, "- [ ] Read the config\n- [ ] Poll once");
+  const detail = `can't write the plan: ${REFUSED}; already done: nothing`;
+  assert.deepEqual(end, failed(detail, "can't write the plan"));
+  assert.deepEqual([shop.pushed(CLOUD_BRANCH), shop.repository.pulls], [undefined, []]);
+});
+
+test("a ticket whose comments can't be read opens no PR", async (t) => {
   const shop = aShopWithWork(t);
   shop.github.failures = [null, "refused"];
-  const { end } = await publishPlanned(shop, "- [ ] Read the config\n- [ ] Poll once");
-  const detail = `can't write the PRs checklist: ${REFUSED}; already done: nothing`;
-  assert.deepEqual(end, failed(detail, "can't write the PRs checklist"));
-  assert.deepEqual([shop.pushed(CLOUD_BRANCH), shop.repository.pulls], [undefined, []]);
+  const { end } = await publish(shop);
+  const why = "can't read the comments on #12";
+  assert.deepEqual(end, failed(`${why}: ${REFUSED}`, why));
+});
+
+test("a marked comment with no PRs yet becomes the plan", async (t) => {
+  const shop = aShopWithWork(t);
+  shop.ticket.comments = [`${MARKER}\nPlanning soon.\n`];
+  await publishPlanned(shop, "- [ ] Read the config\n- [ ] Poll once");
+  assert.deepEqual(shop.ticket.comments, [
+    `${MARKER}\n## PRs\n\n- [ ] Read the config\n- [ ] Poll once\n`,
+  ]);
 });
 
 test("a ticket that is gone opens no PR", async (t) => {
@@ -314,7 +403,7 @@ for (const [plan, was, is] of [
 ] as const) {
   test(`a reused PR labelled ${was} is relabelled ${is}`, async (t) => {
     const shop = aShopWithWork(t);
-    shop.ticket.body = `## PRs\n\n${plan}\n`;
+    shop.ticket.comments = [`${MARKER}\n## PRs\n\n${plan}\n`];
     shop.repository.pulls.push({
       number: 9,
       branch: CLOUD_BRANCH,
@@ -343,9 +432,13 @@ test("a branch that moved on is never overwritten", async (t) => {
 });
 
 for (const [does, failures, reason] of [
-  ["look for an open PR", [null, "refused"], REFUSED],
-  ["open the draft PR", [null, null, "refused"], REFUSED],
-  ["open the draft PR", [null, null, "timeout"], "504 Gateway Timeout (it may have worked anyway)"],
+  ["look for an open PR", [null, null, "refused"], REFUSED],
+  ["open the draft PR", [null, null, null, "refused"], REFUSED],
+  [
+    "open the draft PR",
+    [null, null, null, "timeout"],
+    "504 Gateway Timeout (it may have worked anyway)",
+  ],
 ] as const) {
   test(`a step that can't ${does} (${reason}) says that the branch is pushed`, async (t) => {
     const shop = aShopWithWork(t);

@@ -37,6 +37,7 @@ jobs:
       issues: write
     outputs:
       proceed: ${{ steps.blockers.outputs.proceed }}
+      plan: ${{ steps.plan.outputs.plan }}
     steps:
       - name: Authorize the labeler
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
@@ -58,6 +59,23 @@ jobs:
         with:
           issue-number: ${{ github.event.issue.number }}
           token: ${{ secrets.FACTORY_PAT }}
+
+      - name: Read the ticket's plan
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          set -euo pipefail
+          trusted='["OWNER","MEMBER","COLLABORATOR"]'
+          plans="$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/comments" \
+            --jq ".[] | select((.body // \"\" | startswith(\"<!-- factory:plan -->\")) and (.author_association as \$a | $trusted | index(\$a))) | .body | @json")"
+          delimiter="PLAN_$(openssl rand -hex 16)"
+          {
+            echo "plan<<$delimiter"
+            [ -z "$plans" ] || jq -r . <<<"${plans%%$'\n'*}"
+            echo "$delimiter"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Comment the failure on the issue
         if: failure()
@@ -136,12 +154,14 @@ jobs:
           ISSUE_TITLE: ${{ github.event.issue.title }}
           ISSUE_BODY: ${{ github.event.issue.body }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
+          PLAN: ${{ needs.gate.outputs.plan }}
         run: |
           mkdir -p .factory
           {
             printf '# Ticket #%s\n\n' "$ISSUE_NUMBER"
             printf '## Title\n%s\n\n' "$ISSUE_TITLE"
             printf '## Body\n%s\n' "$ISSUE_BODY"
+            [ -z "$PLAN" ] || printf '\n%s\n' "$PLAN"
           } > .factory/ticket.md
 
       - name: Implement

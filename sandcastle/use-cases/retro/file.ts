@@ -60,7 +60,7 @@ const notFiled = (reason: string, maybePosted: string | null): RetroFilingResult
   },
 });
 
-const failureIn = async (change: Promise<void>): Promise<Failure | undefined> => {
+const failureIn = async (change: Promise<unknown>): Promise<Failure | undefined> => {
   try {
     await change;
     return undefined;

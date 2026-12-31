@@ -133,11 +133,11 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   **draft PR** — never auto-ready, never auto-merge (the two human gates stay intact). The
   `sf:local` label on the PR is what makes the cloud `agent-review` gate skip it (T11 #66). The work starts at the latest `main` of
   `origin`, whatever the checkout is on. A ticket that doesn't exist, is closed, has open blockers, is really a PR or
-  belongs to another repo than the checkout's is **refused** before the agent runs. On a ticket with a "## PRs"
-  checklist, the branch's last closed PR is handled first, as the cloud's `close` step does: a merged one ticks its
+  belongs to another repo than the checkout's is **refused** before the agent runs. On a ticket with a plan (a
+  `<!-- factory:plan -->` comment holding its "## PRs" checklist), the branch's last closed PR is handled first, as the cloud's `close` step does: a merged one ticks its
   item, naming the PR, and a middle one closed without merging is **refused** once, with a comment and `agent:implement`
-  removed until a human adds it again. A post writes the agent's "## PRs" items into the ticket's checklist, after its
-  ticked items, before the PR carries its ticket label, `part-of-ticket:<N>` or `closes-ticket:<N>`. Uncommitted changes, no commits, or
+  removed until a human adds it again. A post moves the agent's "## PRs" items and views out of the PR body into the plan, after its
+  ticked items, before the PR links to it and carries its ticket label, `part-of-ticket:<N>` or `closes-ticket:<N>`. Uncommitted changes, no commits, or
   a changed protected path or brake setting fail the run, and nothing is pushed. Before its agent starts, implement
   prepares its own sandbox, and review its own copy of the same (ADR-0012): the caches sandboxes share under
   `~/.factory`, a pre-commit cache keyed by the commit the hub's `v0` points at (one unused for more than 24 hours is
@@ -307,7 +307,7 @@ use-cases/
   ├ local-setup.ts          a local run's settings and Claude credential
   ├ proposals.ts            how proposals and missing runs read
   ├ stage.ts, file.ts       the steps, one file each
-  ├ close.ts, prs-checklist.ts  the close step: ticks a merged PR's item in its ticket's PRs checklist
+  ├ close.ts, prs-checklist.ts  the close step: ticks a merged PR's item in its ticket's plan
   ├ runs.ts                 which runs belong to the cycle, and which are missing
   ├ cycle-files.ts          how the staged PR, ticket and list of runs read
   ├ tickets.ts              how the retro ticket and its sub-issues read

@@ -1,9 +1,11 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { IssueRef } from "../../adapters/github/client.ts";
+import { commentsOn } from "../../adapters/github/comments.ts";
 import { openBlockersOf, readIssue } from "../../adapters/github/issues.ts";
 import type { Issue } from "../../adapters/github/issues.ts";
 import { afterPreviousPr } from "./previous-pr.ts";
+import type { Plan } from "./prs-checklist.ts";
 import { ImplementStopped, reading } from "./stopped.ts";
 
 export async function stageTicket(
@@ -14,7 +16,7 @@ export async function stageTicket(
     branch,
     willPost,
   }: { github: typeof fetch; checkout: string; branch: string; willPost: boolean },
-): Promise<Issue> {
+): Promise<Issue & { plan: Plan | undefined }> {
   const name = `ticket #${ref.number}`;
   const refused = (reason: string) => new ImplementStopped("refused", reason);
   const ticket = await reading(name, readIssue(ref, github));
@@ -26,12 +28,13 @@ export async function stageTicket(
     const names = blockers.map(({ repo, number }) => `${repo}#${number}`).join(", ");
     throw refused(`${name} is blocked by ${names}`);
   }
-  const body = await afterPreviousPr(ref, { body: ticket.body, branch, willPost }, github);
+  const comments = await reading(`the comments on #${ref.number}`, commentsOn(ref, github));
+  const plan = await afterPreviousPr(ref, { comments, branch, willPost }, github);
   const folder = join(checkout, ".factory");
   mkdirSync(folder, { recursive: true });
   writeFileSync(
     join(folder, "ticket.md"),
-    `# Ticket #${ref.number}\n\n## Title\n${ticket.title}\n\n## Body\n${body}\n`,
+    `# Ticket #${ref.number}\n\n## Title\n${ticket.title}\n\n## Body\n${ticket.body}\n${plan ? `\n${plan.body}\n` : ""}`,
   );
-  return { ...ticket, body };
+  return { ...ticket, plan };
 }

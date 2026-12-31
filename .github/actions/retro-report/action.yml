@@ -7,7 +7,7 @@ inputs:
     required: false
     default: ""
   close-pr:
-    description: The closed PR whose ticket to update first. Ticks its PRs checklist item when it merged, hands the ticket back to implement while items remain, and stops it on a closed middle PR. Leave empty to skip.
+    description: The closed PR whose ticket to update first. Ticks its item in the ticket's plan comment when it merged, hands the ticket back to implement while items remain, and stops it on a closed middle PR. Leave empty to skip.
     required: false
     default: ""
   report:

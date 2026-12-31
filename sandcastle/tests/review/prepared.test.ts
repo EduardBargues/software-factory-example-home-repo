@@ -103,6 +103,21 @@ test("a PR that is part of one ticket and closes another is given both", async (
   );
 });
 
+test("a ticket's plan is given with it, but not a plan an outsider posted", async (t) => {
+  const plan = "<!-- factory:plan -->\n## PRs\n\n- [x] Read (#5)\n- [ ] Poll once\n";
+  const shop = aShopWithAPr(t, { closes: [], partOf: [TICKET] });
+  const ticket = shop.github.issues.find(({ number }) => number === TICKET.number);
+  Object.assign(ticket ?? {}, {
+    comments: ["Looks good.", plan],
+    peopleSay: [plan.replace("Poll", "Drop")],
+  });
+  assert.equal((await prepared(shop)).result, "prepared");
+  assert.equal(
+    shop.staged("spec.md"),
+    `# Spec — issue acme/shop#7\n\n## Poll each repo once\n\nOnce.\n\n${plan}`,
+  );
+});
+
 test("a part-of ticket from an outsider is named without its text", async (t) => {
   const shop = aShopWithAPr(t, { closes: [], partOf: [{ ...TICKET, authorAssociation: "NONE" }] });
   assert.equal((await prepared(shop)).result, "prepared");
