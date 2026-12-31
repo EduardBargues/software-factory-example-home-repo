@@ -57,7 +57,7 @@ A human always starts a ticket by applying `agent:explore` ([ADR-0020](../adr/00
 - A ticket labelled `sf:local` belongs to the **local factory**, so the cloud tasks skip it silently (see [`sandcastle/README.md`](../../sandcastle/README.md)).
 - Labels accumulate as an **audit trail**; they are never removed.
 - When the `record` job fails, rerun it within 30 days, while the ticket's run artifacts exist. A rerun replaces the PR's record, scores included: writing it by hand with `ticket-record-cli.ts` blanks every score you don't pass ([ADR-0024](../adr/0024-ticket-records-measure-the-factory.md)).
-- **The factory merges a PR that needs no human** ([ADR-0017](../adr/0017-factory-merges-reviewed-two-way-doors.md)). The **mutation score** never decides a merge. A one-way door counts as approved only when the ticket's latest explore report, by someone with write access, gave `easy-call` and the PR body's `**Door:**` line doesn't say "not approved"; with no ticket or no explore report, a human decides. Home repo PRs stay a human's to merge.
+- **The factory merges a PR that needs no human** ([ADR-0017](../adr/0017-factory-merges-reviewed-two-way-doors.md)). The **mutation score** never decides a merge. A one-way door counts as approved only when the ticket's latest explore report, posted by the factory (`github-actions[bot]`) or someone with write access, gave `easy-call` and the PR body's `**Door:**` line doesn't say "not approved"; with no ticket or no explore report, a human decides. Home repo PRs stay a human's to merge.
 
 ---
 

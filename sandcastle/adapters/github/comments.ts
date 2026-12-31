@@ -7,9 +7,13 @@ import {
 } from "./client.ts";
 import type { IssueRef } from "./client.ts";
 
-export type Comment = { id: number; body: string; byBot: boolean; trusted: boolean };
-
-const TRUSTED_ASSOCIATIONS: readonly string[] = ["OWNER", "MEMBER", "COLLABORATOR"];
+export type Comment = {
+  id: number;
+  body: string;
+  byBot: boolean;
+  author: string;
+  association: string;
+};
 
 export async function commentsOn(
   issue: IssueRef,
@@ -23,7 +27,8 @@ export async function commentsOn(
     id,
     body: body ?? "",
     byBot: user?.type === "Bot",
-    trusted: TRUSTED_ASSOCIATIONS.includes(author_association),
+    author: user?.login ?? "",
+    association: author_association,
   }));
 }
 

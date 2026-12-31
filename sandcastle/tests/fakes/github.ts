@@ -32,6 +32,7 @@ export type FakeIssue = {
   blockers: { repo: string; number: number }[];
   comments: string[];
   peopleSay: string[];
+  ownerSays: string[];
   createdAt: string;
   authorAssociation: string;
 };
@@ -85,6 +86,7 @@ export const newIssue = (
   blockers: [],
   comments: [],
   peopleSay: [],
+  ownerSays: [],
   createdAt: "2026-11-01T00:00:00Z",
   authorAssociation: "OWNER",
   ...issue,
@@ -302,14 +304,20 @@ export function fakeGithub(
             ...target.peopleSay.map((body, index) => ({
               id: index + 1,
               body,
-              user: { type: "User" },
+              user: { type: "User", login: "someone" },
               author_association: "NONE",
+            })),
+            ...target.ownerSays.map((body, index) => ({
+              id: target.peopleSay.length + index + 1,
+              body,
+              user: { type: "User", login: "the-owner" },
+              author_association: "OWNER",
             })),
             ...target.comments.map((body, index) => ({
               id: commentIdOf(target, index),
               body,
-              user: { type: "Bot" },
-              author_association: "OWNER",
+              user: { type: "Bot", login: "github-actions[bot]" },
+              author_association: "NONE",
             })),
           ];
           const { shown, headers } = pageOf(said, String(input));

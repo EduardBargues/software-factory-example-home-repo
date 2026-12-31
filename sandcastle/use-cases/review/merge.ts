@@ -2,6 +2,7 @@ import { checkRunsOf } from "../../adapters/github/actions.ts";
 import { GithubError } from "../../adapters/github/client.ts";
 import type { IssueRef } from "../../adapters/github/client.ts";
 import { commentOn, commentsOn } from "../../adapters/github/comments.ts";
+import type { Comment } from "../../adapters/github/comments.ts";
 import { filesOf, readPull, squashMerge } from "../../adapters/github/pulls.ts";
 import { protectedOf } from "./protected-paths.ts";
 import { readCiGrading } from "./ci-grading.ts";
@@ -31,17 +32,23 @@ const EXPLORE_DOOR = /^## Door\r?\n\*\*(one-way|two-way)\*\*/m;
 const EXPLORE_VERDICT = /^VERDICT: (easy-call|needs-a-human|blocked)\b/m;
 const NOT_APPROVED = /^\*\*Door:\*\*.*\bnot approved\b/im;
 
+const FACTORY_BOT = "github-actions[bot]";
+const TRUSTED_ASSOCIATIONS: readonly string[] = ["OWNER", "MEMBER", "COLLABORATOR"];
+
 const NEW_PUSH = "a new push came after the review";
 
 type ChecksState = { checks: RequiredChecks; failed: string[] };
 
+const isTrusted = ({ byBot, author, association }: Comment): boolean =>
+  (byBot && author === FACTORY_BOT) || TRUSTED_ASSOCIATIONS.includes(association);
+
+const isExploreReport = ({ body }: Comment): boolean =>
+  EXPLORE_DOOR.test(body) && EXPLORE_VERDICT.test(body);
+
 async function doorOf(ticket: IssueRef | null, body: string, github: typeof fetch): Promise<Door> {
   if (!ticket) return UNAPPROVED;
   const comments = await commentsOn(ticket, github);
-  const explored = comments
-    .filter(({ trusted, body: said }) => trusted && EXPLORE_DOOR.test(said))
-    .filter(({ body: said }) => EXPLORE_VERDICT.test(said))
-    .at(-1)?.body;
+  const explored = comments.filter((c) => isTrusted(c) && isExploreReport(c)).at(-1)?.body;
   if (!explored) return UNAPPROVED;
   if (EXPLORE_DOOR.exec(explored)?.[1] === "two-way") return { type: "two-way" };
   const easyCall = EXPLORE_VERDICT.exec(explored)?.[1] === "easy-call";

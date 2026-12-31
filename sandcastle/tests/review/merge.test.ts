@@ -77,6 +77,13 @@ test("an explore report from someone outside the repo doesn't count", async (t) 
   assert.match((await world.merge()).detail, UNAPPROVED);
 });
 
+test("an explore report a repo owner posted from the local factory counts", async (t) => {
+  const world = aMergeablePr(t);
+  world.ticket.comments.splice(0);
+  world.ticket.ownerSays.push(exploreReport("two-way"));
+  assert.equal((await world.merge()).outcome, "merged");
+});
+
 test("a ticket never explored counts as an unapproved one-way door", async (t) => {
   const world = aMergeablePr(t);
   world.ticket.comments.splice(0);
