@@ -22,27 +22,18 @@ START_DRIVER = (
 )
 TESTS_FAILED = ("failed to collect stats", "Failed to run clean test")
 NO_TEST_RUNS_A_MUTANT = "could not find any test case for any mutant"
-
-
-def break_a_python_copy(
-    repo: Path, python: Path, settings: RepoSettings, lines: Lines | None, scope: Scope
-) -> list[Mutant] | Stopped:
-    return _mutmut(repo, python, settings, lines, scope)
+Listing = Literal["list"]
 
 
 def count_python_mutants(
     repo: Path, python: Path, settings: RepoSettings, lines: Lines
 ) -> int | Stopped:
-    listed = _mutmut(repo, python, settings, lines, "list")
+    listed = break_a_python_copy(repo, python, settings, lines, "list")
     return listed if isinstance(listed, Stopped) else len(listed)
 
 
-def _mutmut(
-    repo: Path,
-    python: Path,
-    settings: RepoSettings,
-    lines: Lines | None,
-    scope: Scope | Literal["list"],
+def break_a_python_copy(
+    repo: Path, python: Path, settings: RepoSettings, lines: Lines | None, scope: Scope | Listing
 ) -> list[Mutant] | Stopped:
     with TemporaryDirectory(prefix="mutation-run-") as scratch:
         copy = Path(scratch).resolve() / "repo"
