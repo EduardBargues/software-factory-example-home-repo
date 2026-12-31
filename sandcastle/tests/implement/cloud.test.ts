@@ -167,6 +167,7 @@ for (const [left, plan, newline, says] of [
     "Part of #12",
   ],
   ["only its last PR", "- [x] Read the config\n- [ ] Poll once", "\n", "Closes #12"],
+  ["every PR ticked", "- [x] Read the config\n- [x] Poll once", "\n", "Closes #12"],
 ] as const) {
   test(`a ticket with ${left} gets a PR that says ${says}`, async (t) => {
     const shop = aShopWithWork(t);
