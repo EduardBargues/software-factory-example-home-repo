@@ -116,3 +116,10 @@ test("when an earlier PR was closed unmerged, the time until the next run waits 
     between_runs: 50,
   });
 });
+
+test("when no run was kept, a closed earlier PR doesn't split the time", async (t) => {
+  const scenario = given.a_merged_pr(t, CYCLE);
+  given.an_earlier_pr(scenario, { pr: 8, merged: false, at: "2026-12-27T09:00:00Z" });
+  await when.the_ticket_is_recorded(scenario);
+  then.the_time_was_spent(scenario, null);
+});

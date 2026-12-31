@@ -284,10 +284,11 @@ const run: RecordTicket = async (pr, { github }) => {
   tasks.implement.stops += closedPrStops.length;
   const allCosted = runs.every(({ cost_usd }) => cost_usd !== undefined);
 
-  const beforeTheEnd = [
-    ...[...explore, ...implement, ...review].map((each) => ({ ...each, isStop: isStop(each) })),
-    ...closedPrStops,
-  ];
+  const keptBeforeTheEnd = [...explore, ...implement, ...review].map((each) => ({
+    ...each,
+    isStop: isStop(each),
+  }));
+  const beforeTheEnd = keptBeforeTheEnd.length === 0 ? [] : [...keptBeforeTheEnd, ...closedPrStops];
 
   const record: TicketRecord = {
     ticket,
