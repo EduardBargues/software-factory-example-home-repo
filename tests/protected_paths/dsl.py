@@ -86,6 +86,12 @@ class _Given:
         repo.git("branch", "--quiet", "-D", trunk)
         repo.base = repo.git("rev-parse", "HEAD")
 
+    def the_agent_drops_every_ref_to_the_mark(self, repo: Repo) -> None:
+        trunk = repo.git("branch", "--show-current")
+        repo.git("checkout", "--quiet", "--orphan", "agent")
+        repo.commit({HOME_REPO_MARK: None})
+        repo.git("branch", "--quiet", "-D", trunk)
+
     def a_person_has_the_brakes(self, repo: Repo) -> None:
         hook = repo.root / ".git" / "hooks" / "pre-commit"
         hook.parent.mkdir(exist_ok=True)
