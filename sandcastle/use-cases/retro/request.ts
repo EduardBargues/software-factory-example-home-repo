@@ -17,7 +17,7 @@ const STEP_USAGE =
 
 export const REPO = /^[\w-]+\/(?!\.{1,2}$)[\w.-]+$/;
 
-const isPositiveNumber = (text: string): boolean =>
+const isPrNumber = (text: string): boolean =>
   /^[1-9]\d*$/.test(text) && Number.isSafeInteger(Number(text));
 
 const refused = (reason: string): { kind: "refused"; reason: string } => ({
@@ -38,7 +38,7 @@ export function readRetroRequest(args: readonly string[]): RetroRequest {
       if (!REPO.test(repo)) return refused(`--repo needs an owner/name, not ${repo}`);
       repos.push(repo);
     } else if (!/^\d+$/.test(arg)) return refused(`unknown argument: ${arg}`);
-    else if (!isPositiveNumber(arg)) return refused(`${arg} is not a PR number`);
+    else if (!isPrNumber(arg)) return refused(`${arg} is not a PR number`);
     else prs.push(arg);
   }
   const [pr] = prs;
@@ -59,7 +59,7 @@ const STEP_READERS = new Map<string, StepReader>([
       takes: 3,
       read(args) {
         const [pr, repo, cycleFile] = args as [string, string, string];
-        if (!isPositiveNumber(pr)) return refused(`${pr} is not a PR number`);
+        if (!isPrNumber(pr)) return refused(`${pr} is not a PR number`);
         if (!REPO.test(repo)) return refused(`${repo} is not an owner/name`);
         return { kind: "stage", pr: Number(pr), repo, cycleFile };
       },
@@ -71,7 +71,7 @@ const STEP_READERS = new Map<string, StepReader>([
       takes: 4,
       read(args) {
         const [ticket, repo, reportFile, cycleFile] = args as [string, string, string, string];
-        if (!isPositiveNumber(ticket)) return refused(`${ticket} is not a ticket number`);
+        if (!isPrNumber(ticket)) return refused(`${ticket} is not a ticket number`);
         if (!REPO.test(repo)) return refused(`${repo} is not an owner/name`);
         return { kind: "stage-explore", ticket: Number(ticket), repo, reportFile, cycleFile };
       },
@@ -93,7 +93,7 @@ const STEP_READERS = new Map<string, StepReader>([
       takes: 2,
       read(args) {
         const [pr, repo] = args as [string, string];
-        if (!isPositiveNumber(pr)) return refused(`${pr} is not a PR number`);
+        if (!isPrNumber(pr)) return refused(`${pr} is not a PR number`);
         if (!REPO.test(repo)) return refused(`${repo} is not an owner/name`);
         return { kind: "close", pr: Number(pr), repo };
       },
