@@ -1,0 +1,211 @@
+name: test-gaps
+
+on:
+  schedule:
+    - cron: "0 5 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-gaps
+  cancel-in-progress: false
+
+jobs:
+  close:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      id-token: write
+      issues: write
+      pull-requests: read
+    env:
+      PIP_CONFIG_FILE: ${{ github.workspace }}/.config/pip/pip.conf
+      STATE_BRANCH: test-gaps-graded
+    steps:
+      - name: Skip while a test-gaps PR is open
+        id: open
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          open="$(gh pr list --repo "$REPO" --state open --limit 500 --json headRefName \
+            --jq 'map(select(.headRefName | startswith("test-gaps/"))) | length')"
+          if [ "$open" -gt 0 ]; then
+            echo "A test-gaps PR is still open. Nothing to grade."
+            exit 0
+          fi
+          echo "free=true" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: steps.open.outputs.free == 'true'
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install uv
+        if: steps.open.outputs.free == 'true'
+        uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          python-version: "3.12"
+          enable-cache: false
+
+      - name: Install Node
+        if: steps.open.outputs.free == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v5
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      - name: Install the brakes
+        if: steps.open.outputs.free == 'true'
+        run: |
+          set -euo pipefail
+          uv sync --locked
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+          npm ci --prefix sandcastle
+          .venv/bin/pre-commit install --install-hooks
+          git config user.name "software-factory"
+          git config user.email "software-factory@users.noreply.github.com"
+
+      - name: Pick the file graded longest ago
+        id: pick
+        if: steps.open.outputs.free == 'true'
+        env:
+          FACTORY_PAT: ${{ secrets.FACTORY_PAT }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          graded="$RUNNER_TEMP/graded.json"
+          parent=()
+          if git ls-remote --exit-code -q origin "refs/heads/$STATE_BRANCH" >/dev/null; then
+            git fetch -q origin "refs/heads/$STATE_BRANCH"
+            git show FETCH_HEAD:graded.json > "$graded"
+            parent=(-p FETCH_HEAD)
+          fi
+          path="$(test-gaps-file "$graded")"
+          if [ -z "$path" ]; then
+            echo "No code that coverage counts. Nothing to grade."
+            exit 0
+          fi
+          blob="$(git hash-object -w "$graded")"
+          tree="$(printf '100644 blob %s\tgraded.json\n' "$blob" | git mktree)"
+          commit="$(git commit-tree "$tree" "${parent[@]}" -m "Graded the tests of $path")"
+          git push -q "https://x-access-token:${FACTORY_PAT}@github.com/${REPO}.git" "$commit:refs/heads/$STATE_BRANCH"
+          echo "Grading $path"
+          echo "path=$path" >> "$GITHUB_OUTPUT"
+
+      - name: Grade the file
+        id: before
+        if: steps.pick.outputs.path != ''
+        env:
+          FILE: ${{ steps.pick.outputs.path }}
+        run: |
+          set -euo pipefail
+          mutation-run --file "$FILE" | tee "$RUNNER_TEMP/before.txt"
+          if grep -q ' no test \(caught\|runs\) this' "$RUNNER_TEMP/before.txt"; then
+            echo "survivors=true" >> "$GITHUB_OUTPUT"
+          fi
+          echo "BASE_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          branch="test-gaps/$(tr -c 'a-zA-Z0-9\n' - <<<"$FILE")"
+          echo "BRANCH=$branch" >> "$GITHUB_ENV"
+          git switch -q -c "$branch"
+
+      - name: Close the gaps
+        id: close
+        if: steps.before.outputs.survivors == 'true'
+        uses: EduardBargues/software-factory-example-home-repo/.github/actions/run-agent@v0
+        env:
+          GH_TOKEN: ${{ github.token }}
+        with:
+          federation-rule-id: ${{ secrets.ANTHROPIC_FEDERATION_RULE_ID }}
+          organization-id: ${{ secrets.ANTHROPIC_ORGANIZATION_ID }}
+          service-account-id: ${{ secrets.ANTHROPIC_SERVICE_ACCOUNT_ID }}
+          workspace-id: ${{ secrets.ANTHROPIC_WORKSPACE_ID }}
+          claude-auth: ${{ vars.CLAUDE_AUTH }}
+          oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          model: claude-sonnet-5-5
+          permission-mode: acceptEdits
+          allowed-tools: Read Grep Glob Edit Write Bash
+          disallowed-tools: WebFetch WebSearch
+          json-schema: >-
+            {"type":"object","additionalProperties":false,"required":["closed","noise","bugs"],
+            "properties":{
+            "closed":{"type":"array","items":{"type":"string"},"description":"One line per real gap closed: the survivor's file:line and the scenario that now catches it."},
+            "noise":{"type":"array","items":{"type":"string"},"description":"One line per survivor left as noise: its file:line and why."},
+            "bugs":{"type":"array","items":{"type":"string"},"description":"One line per ticket filed for a bug a scenario exposed: its number and title."}}}
+          prompt: |
+            Write scenarios for the real gaps among the surviving mutants of ${{ steps.pick.outputs.path }}. The mutation run graded the whole file; its report, with every surviving mutant, is in ${{ runner.temp }}/before.txt. Read CLAUDE.md and GLOSSARY.md, then the `tdd` skill (.claude/skills/tdd/SKILL.md), and sort every survivor as its "Grading the tests" says: a real gap or noise.
+
+            - For each real gap, add or change a scenario through the module's interface, and see it fail with the survivor's diff applied before you undo the diff. `uv run mutation-run --file ${{ steps.pick.outputs.path }}` grades the file again.
+            - Change only tests: files in a `tests/` folder, or named `*.test.ts`. Leave every other file as it is.
+            - When a scenario shows the code itself is wrong, leave the code and that scenario out of the change, and file a ticket with `gh issue create --repo ${{ github.repository }}`: what goes wrong, the scenario that shows it, and the survivor.
+            - Commit on the current branch through the pre-commit hook, never with `--no-verify`. When only noise is left, commit nothing.
+
+            Report every survivor once, in `closed`, `noise` or `bugs`.
+
+      - name: Verify the change
+        id: verify
+        if: steps.before.outputs.survivors == 'true'
+        run: |
+          set -euo pipefail
+          if [ "$(git branch --show-current)" != "$BRANCH" ]; then
+            echo "::error::the run left HEAD off $BRANCH"
+            exit 1
+          fi
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "::error::the run left uncommitted changes"
+            git status --short
+            exit 1
+          fi
+          if [ "$(git rev-parse HEAD)" = "$BASE_SHA" ]; then
+            echo "Only noise is left. No PR."
+            exit 0
+          fi
+          code="$(git diff --name-only "$BASE_SHA" HEAD | grep -v -E '(^|/)tests/|\.test\.ts$' || true)"
+          if [ -n "$code" ]; then
+            echo "::error::the run changed more than tests: $code"
+            exit 1
+          fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Grade the file again
+        if: steps.verify.outputs.changed == 'true'
+        env:
+          FILE: ${{ steps.pick.outputs.path }}
+        run: mutation-run --file "$FILE" | tee "$RUNNER_TEMP/after.txt"
+
+      - name: Push and open the PR
+        if: steps.verify.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+          FACTORY_PAT: ${{ secrets.FACTORY_PAT }}
+          REPO: ${{ github.repository }}
+          FILE: ${{ steps.pick.outputs.path }}
+          REPORT: ${{ steps.close.outputs.response }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          score() { sed -n 's/^Mutation score: //p' "$RUNNER_TEMP/$1.txt"; }
+          lines() { jq -r --arg key "$1" '.[$key] | if length == 0 then "- none" else map("- " + .) | join("\n") end' <<<"$REPORT"; }
+          closed="$(lines closed)"
+          noise="$(lines noise)"
+          bugs="$(lines bugs)"
+          before="$(score before)"
+          after="$(score after)"
+          code="\`$FILE\`"
+          body="$RUNNER_TEMP/body.md"
+          {
+            printf '## Summary\n\nScenarios that catch the real gaps among the surviving mutants of %s. Only tests change.\n\n%s\n\n' "$code" "$closed"
+            printf '## Evidence\n\nMutation score of %s:\n\n- before: %s\n- after: %s\n\n' "$code" "$before" "$after"
+            printf 'Left as noise:\n\n%s\n\nBugs filed, the code left as it is:\n\n%s\n\n' "$noise" "$bugs"
+            printf '## Merge Danger\n\nTwo-way door. Blast radius: the tests of %s.\n\n' "$code"
+            printf '🤖 Generated with [Claude Code](https://claude.com/claude-code)\n'
+          } > "$body"
+          git push --force "https://x-access-token:${FACTORY_PAT}@github.com/${REPO}.git" "HEAD:refs/heads/${BRANCH}"
+          gh pr create --repo "$REPO" --base "$DEFAULT_BRANCH" --head "$BRANCH" \
+            --title "Catch the surviving mutants of ${FILE}" --body-file "$body"

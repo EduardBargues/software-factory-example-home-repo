@@ -133,6 +133,13 @@ export async function rewriteIssue(
   await sendUntilReceived(() => rest.issues.update({ ...at(issue), body }));
 }
 
+export async function closeIssue(issue: IssueRef, fetch: typeof globalThis.fetch): Promise<void> {
+  const { rest } = octokitThrowingGithubErrors(fetch);
+  await sendUntilReceived(() =>
+    rest.issues.update({ ...at(issue), state: "closed", state_reason: "completed" }),
+  );
+}
+
 export async function readIssue(
   issue: IssueRef,
   fetch: typeof globalThis.fetch,

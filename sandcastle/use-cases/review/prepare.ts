@@ -2,11 +2,11 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { GitError, changesBetween, commitAt, fetchBranch, originIs } from "../../adapters/git.ts";
 import { GithubError } from "../../adapters/github/client.ts";
-import { ticketsClosedBy } from "../../adapters/github/histories.ts";
+import type { IssueRef } from "../../adapters/github/client.ts";
 import { readIssue } from "../../adapters/github/issues.ts";
-import type { ClosedTicket } from "../../adapters/github/histories.ts";
 import { readPull } from "../../adapters/github/pulls.ts";
 import type { Pull } from "../../adapters/github/pulls.ts";
+import { ticketsLabelled } from "../../adapters/github/ticket-labels.ts";
 import { reviewJsonSchema } from "./report.ts";
 
 export type ReviewedPr = { repo: string; number: number };
@@ -28,6 +28,8 @@ const NO_TICKET =
 
 const refused = (reason: string): ReviewStop => ({ result: "refused", reason });
 
+type LinkedTicket = IssueRef & { title: string; body: string; authorAssociation: string | null };
+
 const sameRepo = (one: string, other: string): boolean => one.toLowerCase() === other.toLowerCase();
 
 const TRUSTED_ASSOCIATIONS = ["OWNER", "MEMBER", "COLLABORATOR"];
@@ -35,9 +37,8 @@ const TRUSTED_ASSOCIATIONS = ["OWNER", "MEMBER", "COLLABORATOR"];
 const leftOut = (why: string, risk: string): string =>
   `_${why}, so its text is left out: it may ${risk}._\n`;
 
-function ticketSpec(ticket: ClosedTicket, prRepo: string): string {
+function ticketSpec(ticket: LinkedTicket): string {
   const heading = `# Spec — issue ${ticket.repo}#${ticket.number}\n\n`;
-  if (!sameRepo(ticket.repo, prRepo)) return heading + leftOut("In another repo", "be private");
   if (!TRUSTED_ASSOCIATIONS.some((trusted) => trusted === ticket.authorAssociation)) {
     return (
       heading +
@@ -50,19 +51,23 @@ function ticketSpec(ticket: ClosedTicket, prRepo: string): string {
   return `${heading}## ${ticket.title}\n\n${ticket.body}\n`;
 }
 
-const specOf = (tickets: ClosedTicket[], prRepo: string): string =>
-  tickets.length === 0 ? NO_TICKET : tickets.map((ticket) => ticketSpec(ticket, prRepo)).join("\n");
+const specOf = (tickets: LinkedTicket[]): string =>
+  tickets.length === 0 ? NO_TICKET : tickets.map(ticketSpec).join("\n");
 
-const TICKET_IN_BRANCH = /(?<![A-Za-z0-9])issue-(\d+)(?![A-Za-z0-9])/;
-
-async function ticketsPartOf(pull: Pull, github: typeof fetch): Promise<ClosedTicket[]> {
-  const named = TICKET_IN_BRANCH.exec(pull.branch)?.[1];
-  if (!named || !new RegExp(`\\bPart of #${named}(?!\\d)`).test(pull.body)) return [];
-  const ticket = { repo: pull.repo, number: Number(named) };
-  const issue = await readIssue(ticket, github);
-  if (!issue || issue.isPullRequest) return [];
-  const { title, body, authorAssociation } = issue;
-  return [{ ...ticket, title, body, authorAssociation }];
+async function ticketsOf({ repo, labels }: Pull, github: typeof fetch): Promise<LinkedTicket[]> {
+  const numbers = new Set([
+    ...ticketsLabelled(labels, "closes-ticket"),
+    ...ticketsLabelled(labels, "part-of-ticket"),
+  ]);
+  const tickets = await Promise.all(
+    [...numbers].map(async (number) => {
+      const issue = await readIssue({ repo, number }, github);
+      if (!issue || issue.isPullRequest) return [];
+      const { title, body, authorAssociation } = issue;
+      return [{ repo, number, title, body, authorAssociation }];
+    }),
+  );
+  return tickets.flat();
 }
 
 function refusalOf({ number }: ReviewedPr, pull: Pull): ReviewStop | undefined {
@@ -83,8 +88,7 @@ export async function stageReview(
       return refused(`${checkout} is not a checkout of ${pr.repo}`);
     }
     const pull = await readPull(pr, github);
-    const tickets = pull && (await ticketsClosedBy(pr, github));
-    if (!tickets) return refused(`${pr.repo} has no PR #${pr.number}, or you have no access to it`);
+    if (!pull) return refused(`${pr.repo} has no PR #${pr.number}, or you have no access to it`);
     const refusal = refusalOf(pr, pull);
     if (refusal) return refusal;
     if (runner === "cloud" && pull.labels.includes("sf:local")) {
@@ -100,10 +104,7 @@ export async function stageReview(
       "diff.patch": await changesBetween(checkout, base, head),
       "base.sha": `${base}\n`,
       "pr-body.md": pull.body,
-      "spec.md": specOf(
-        tickets.length > 0 ? tickets : await ticketsPartOf(pull, github),
-        pull.repo,
-      ),
+      "spec.md": specOf(await ticketsOf(pull, github)),
     };
     const folder = join(checkout, ".factory");
     mkdirSync(folder, { recursive: true });

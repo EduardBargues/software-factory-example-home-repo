@@ -9,7 +9,7 @@ import { fakeGh } from "../fakes/gh.ts";
 import type { FakeGh } from "../fakes/gh.ts";
 import { gitServerAskingForALogin } from "../fakes/git-server.ts";
 import { fakeGithub, newIssue } from "../fakes/github.ts";
-import type { FakeGithub } from "../fakes/github.ts";
+import type { FakeGithub, FakeIssue } from "../fakes/github.ts";
 import type { FakeRepo } from "../fakes/github-repo.ts";
 
 export const PR = { repo: "acme/shop", number: 9 };
@@ -69,9 +69,16 @@ export type Shop = {
   staged: (file: string) => string;
 };
 
+type Ticket = Pick<FakeIssue, "repo" | "number" | "title"> & Partial<FakeIssue>;
+
+type Linked = { closes?: Ticket[]; partOf?: Ticket[] };
+
 let builtRepos: { folder: string; head: string } | undefined;
 
-export function aShopWithAPr(t: TestContext, change: Partial<Pull> = {}): Shop {
+export function aShopWithAPr(
+  t: TestContext,
+  { closes = [TICKET], partOf = [], ...change }: Partial<Pull> & Linked = {},
+): Shop {
   const root = mkdtempSync(join(tmpdir(), "review-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const pull: Pull = {
@@ -83,7 +90,6 @@ export function aShopWithAPr(t: TestContext, change: Partial<Pull> = {}): Shop {
     title: "Poll once",
     body: "The poll skips repeats.",
     draft: true,
-    closes: [TICKET],
     ...change,
   };
   const repository: FakeRepo = {
@@ -101,9 +107,14 @@ export function aShopWithAPr(t: TestContext, change: Partial<Pull> = {}): Shop {
   );
   const gh = fakeGh(t, PR.repo);
   const issue = newIssue({ ...PR, title: "Poll once", isPullRequest: true });
-  issue.labels = ["agent:review", ...(pull.labels ?? [])];
+  issue.labels = [
+    "agent:review",
+    ...(pull.labels ?? []),
+    ...closes.map(({ number }) => `closes-ticket:${number}`),
+    ...partOf.map(({ number }) => `part-of-ticket:${number}`),
+  ];
   Object.defineProperty(pull, "labels", { get: () => issue.labels });
-  github.issues.push(issue);
+  github.issues.push(issue, ...[...closes, ...partOf].map(newIssue));
 
   for (const name of Object.keys(process.env)) {
     if (name.startsWith("GIT_")) delete process.env[name];

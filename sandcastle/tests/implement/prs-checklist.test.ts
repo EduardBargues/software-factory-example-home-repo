@@ -63,7 +63,7 @@ test("after the first of three PRs merges, its item is ticked before the next is
 test("after the second of three PRs merges, the next PR closes the ticket", async (t) => {
   const { shop } = await after(t, { body: PLAN(5), merged: true });
   assert.equal(shop.ticket.body, PLAN(5, 9));
-  assert.match(newPullBody(shop) ?? "", /^Closes #12 /);
+  assert.match(newPullBody(shop) ?? "", /^Finishes #12 /);
 });
 
 test("a dry run stages the ticked item and leaves the ticket as it was", async (t) => {

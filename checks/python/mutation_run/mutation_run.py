@@ -2,7 +2,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
-from checks.common.git_base import known_commit, known_merge_base
+from checks.common.git_base import git, known_commit, known_merge_base
 from checks.python.mutation_run.broken_copy import SURVIVED, Lines, Mutant, Scope, Stopped
 from checks.python.mutation_run.changed_lines import changed_lines
 from checks.python.mutation_run.earlier_scores import earlier_scores
@@ -52,12 +52,19 @@ class Failed:
 
 
 def mutation_run(
-    repo: Path, scope: Scope, base: str | None = None
+    repo: Path, scope: Scope | Path, base: str | None = None
 ) -> Graded | NothingToGrade | Failed:
     settings = repo_settings(repo)
     python_lines: Lines | None = None
     engine_lines: Lines = {file: [] for file in engine_code(repo)}
-    if scope != "all":
+    if isinstance(scope, Path):
+        file = scope.as_posix()
+        python_lines = {file: []} if settings.counts(file) else {}
+        engine_lines = {file: []} if file in engine_lines else {}
+        if not python_lines and not engine_lines:
+            return NothingToGrade("coverage doesn't count this file")
+        scope = "all"
+    elif scope != "all":
         base = known_merge_base(repo) if base is None else known_commit(base, repo)
         if base is None:
             return Failed("no base commit to compare the changes with", "")
@@ -78,6 +85,15 @@ def mutation_run(
         return NothingToGrade("nothing in this code can be broken")
     files = _file_scores(repo, base, mutants) if scope == "files" and base else ()
     return _graded(mutants, scope, files)
+
+
+def code_to_grade(repo: Path) -> list[str]:
+    settings = repo_settings(repo)
+    listed = git("ls-files", "-z", "--cached", "--others", "--exclude-standard", cwd=repo).stdout
+    python = [
+        file for file in listed.split("\0") if settings.counts(file) and (repo / file).is_file()
+    ]
+    return sorted([*python, *engine_code(repo)])
 
 
 def changed_code(repo: Path, base: str) -> ChangedCode:

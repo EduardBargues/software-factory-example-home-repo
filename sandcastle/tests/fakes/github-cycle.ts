@@ -10,7 +10,7 @@ type FakePull = FakeNumbered & {
   branch: string;
   state: "OPEN" | "CLOSED" | "MERGED";
   closedAt: string | null;
-  closes: { repo: string; number: number }[];
+  labels: string[];
   commits: { by: string; at: string; headline: string; helpedBy?: string }[];
   reviewComments: Fields[];
   timeline: Fields[];
@@ -64,7 +64,7 @@ export const newCycle = (): FakeCycle & { ticket: FakeTicket } => {
     branch: "agent/implement/issue-7",
     state: "MERGED",
     closedAt: at("15:00"),
-    closes: [],
+    labels: [],
     commits: [],
     reviewComments: [],
     timeline: [],
@@ -117,12 +117,7 @@ const pullAnswer = (repo: string, pull: FakePull): object => ({
   mergedAt: pull.state === "MERGED" ? pull.closedAt : null,
   closedAt: pull.closedAt,
   headRefName: pull.branch,
-  closingIssuesReferences: nodes(
-    pull.closes.map((ticket) => ({
-      number: ticket.number,
-      repository: { nameWithOwner: ticket.repo },
-    })),
-  ),
+  labels: nodes(pull.labels.map((name) => ({ name }))),
   commits: nodes(
     pull.commits.map(({ by, at, headline, helpedBy }, index) => ({
       commit: {

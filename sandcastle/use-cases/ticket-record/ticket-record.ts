@@ -8,7 +8,7 @@ import {
 import { GithubError } from "../../adapters/github/client.ts";
 import { createBranchWithOnly, readFileOn, replaceFileOn } from "../../adapters/github/files.ts";
 import { readIssue } from "../../adapters/github/issues.ts";
-import { readPull } from "../../adapters/github/pulls.ts";
+import { closedPullsFrom, readPull } from "../../adapters/github/pulls.ts";
 import type { Artifact, Job } from "../../adapters/github/actions.ts";
 import { elapsedOf } from "./elapsed.ts";
 import type { Elapsed } from "./elapsed.ts";
@@ -262,6 +262,12 @@ const run: RecordTicket = async (pr, { github }) => {
   const retro = await runsOf("retro", pr.number);
   const runs = [...explore, ...implement, ...review, ...retro];
 
+  const closed = await closedPullsFrom({ repo, branch: pull.branch }, github);
+  const closedPrStops = closed
+    .filter(({ number, merged }) => !merged && number !== pr.number)
+    .map(({ closedAt }) => ({ started_at: closedAt, duration_ms: 0, isStop: true }))
+    .filter(isOfThisPr);
+
   const from = new Date(Math.max(since, Date.parse(issue.createdAt)));
   const failuresOf = async (task: Task, target: number, kept: KeptRun[]): Promise<number> => {
     const jobs = await failedJobsOf(repo, task, target, from, github);
@@ -275,12 +281,14 @@ const run: RecordTicket = async (pr, { github }) => {
     review: numbersOf(review, await failuresOf("review", pr.number, review)),
     retro: numbersOf(retro, await failuresOf("retro", pr.number, retro)),
   };
+  tasks.implement.stops += closedPrStops.length;
   const allCosted = runs.every(({ cost_usd }) => cost_usd !== undefined);
 
-  const beforeTheEnd = [...explore, ...implement, ...review].map((each) => ({
+  const keptBeforeTheEnd = [...explore, ...implement, ...review].map((each) => ({
     ...each,
     isStop: isStop(each),
   }));
+  const beforeTheEnd = keptBeforeTheEnd.length === 0 ? [] : [...keptBeforeTheEnd, ...closedPrStops];
 
   const record: TicketRecord = {
     ticket,

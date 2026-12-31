@@ -105,12 +105,12 @@ export async function openPullFrom(
   return pull && { number: pull.number, url: pull.html_url };
 }
 
-export type ClosedPull = { number: number; merged: boolean };
+export type ClosedPull = { number: number; merged: boolean; closedAt: string };
 
-export async function lastClosedPullFrom(
+export async function closedPullsFrom(
   { repo, branch }: { repo: string; branch: string },
   fetch: typeof globalThis.fetch,
-): Promise<ClosedPull | undefined> {
+): Promise<ClosedPull[]> {
   const octokit = octokitReading(fetch);
   const at = ownerAndName(repo);
   const listed = await readUntilAnswered(() =>
@@ -121,8 +121,21 @@ export async function lastClosedPullFrom(
       per_page: 100,
     }),
   );
-  const [last] = listed.toSorted((a, b) => String(b.closed_at).localeCompare(String(a.closed_at)));
-  return last && { number: last.number, merged: last.merged_at !== null };
+  return listed
+    .map(({ number, merged_at, closed_at }) => ({
+      number,
+      merged: merged_at !== null,
+      closedAt: String(closed_at),
+    }))
+    .toSorted((a, b) => b.closedAt.localeCompare(a.closedAt));
+}
+
+export async function lastClosedPullFrom(
+  ref: { repo: string; branch: string },
+  fetch: typeof globalThis.fetch,
+): Promise<ClosedPull | undefined> {
+  const [last] = await closedPullsFrom(ref, fetch);
+  return last;
 }
 
 export type NewPull = {

@@ -31,7 +31,7 @@ async function errorsOf(t: TestContext, output: string): Promise<string[]> {
   return run.reason.replace("invalid report: ", "").split("; ");
 }
 
-test("a report that isn't ready lists its gaps, its risks and its split", async (t) => {
+test("a report that isn't ready lists its gaps, its risks and its PRs", async (t) => {
   const report = await reportOf(
     t,
     reporting({
@@ -169,7 +169,6 @@ for (const [name, report, errors] of [
   ],
   ["needs half a PR", { ...EASY_CALL, size: { prs: 1.5, note: "x" } }, [/^size\.prs: /]],
   ["needs no PR", { ...EASY_CALL, size: { prs: 0, note: "x" } }, [/^size\.prs: /]],
-  ["needs six PRs", { ...EASY_CALL, size: { prs: 6, note: "x" } }, [/^size\.prs: /]],
   ["says where nothing lands", { ...EASY_CALL, where: [] }, [/^where: /]],
   [
     "lists too much",
@@ -241,6 +240,11 @@ test("a report at every limit is valid", async (t) => {
   };
   await reportOf(t, JSON.stringify(full));
   await reportOf(t, reporting({ blast_radius: { level: "medium", note } }));
+});
+
+test("a ticket that needs ten PRs is valid", async (t) => {
+  const report = await reportOf(t, reporting({ size: { prs: 10, note: "ten PRs" } }));
+  assert.ok(report.includes("\n## Size\n**10 PRs** — ten PRs\n\n"), report);
 });
 
 test("the schema tells Claude the shape, the limits and what each field means", () => {

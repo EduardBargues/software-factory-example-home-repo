@@ -105,9 +105,6 @@ function ticketOf(prName: string, { repo, branch, closes }: PullHistory): IssueR
   if (others.length > 0) {
     return refuse(`${prName} closes several tickets and its branch names none: ${namesOf(closes)}`);
   }
-  if (ticket.repo !== repo) {
-    return refuse(`${prName} closes only a ticket in another repo: ${refTo(ticket)}`);
-  }
   return ticket;
 }
 

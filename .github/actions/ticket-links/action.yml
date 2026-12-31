@@ -1,0 +1,34 @@
+name: ticket-links
+description: A PR's link to its tickets, its part-of-ticket:<N> and closes-ticket:<N> labels (sandcastle/ticket-links-cli.ts). `check` fails unless the PR has at least one, each naming an issue of the repo; `close` closes, once the PR merged, every ticket a closes-ticket label names. Runs only this action's own code.
+
+inputs:
+  step:
+    description: check or close.
+    required: true
+  pr:
+    description: The PR whose labels to read.
+    required: true
+  github-token:
+    description: A token that reads the PR and its tickets, and for `close` can close issues.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Install Node
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v5
+      with:
+        node-version: "24"
+        package-manager-cache: false
+
+    - name: Read the ticket labels
+      shell: bash
+      env:
+        ENGINE_DIR: ${{ github.action_path }}/../../../sandcastle
+        GH_TOKEN: ${{ inputs.github-token }}
+        STEP: ${{ inputs.step }}
+        PR: ${{ inputs.pr }}
+      run: |
+        set -euo pipefail
+        npm ci --prefix "$ENGINE_DIR" --omit=dev --ignore-scripts --no-audit --no-fund
+        node "$ENGINE_DIR/ticket-links-cli.ts" "$STEP" "$PR" "$GITHUB_REPOSITORY" | tee -a "$GITHUB_STEP_SUMMARY"
