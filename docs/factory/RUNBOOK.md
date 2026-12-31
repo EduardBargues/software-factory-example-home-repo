@@ -67,7 +67,7 @@ A human always starts a ticket by applying `agent:explore` ([ADR-0020](../adr/00
 - **`run-agent`**: the single swappable agent harness, pulled from the hub at `@v0` (`EduardBargues/software-factory-example-home-repo/.github/actions/run-agent@v0`). Every task invokes Claude through it, so changing the CLI or auth is a one-file change in the hub. Each task's model, permission mode, tools and turn limit are in the hub's `sandcastle/claude-settings/settings.json`, which local runs read too. It runs the Claude Code CLI headless (`claude -p`).
 - **Shared skills**: loaded at run time by the hub's `load-shared-skills@v0` action (ADR-0002).
 - **Brakes**: the child's `pre-commit` hooks, which are its stack's linters, type checker, tests and security scanners plus the hub's **Shared checks**. The agents commit **through** the hook, and the PR's own `brakes` CI job re-runs them as the required status check.
-- **Branch protection on `main`**: PR-only, `enforce_admins`, required checks `brakes` and `tests / gaps`, `delete_branch_on_merge`.
+- **Branch protection on `main`**: PR-only, `enforce_admins`, required checks `brakes` and `tests / gaps`. The repo setting `delete_branch_on_merge` is on, so a merged PR's branch is deleted.
 
 ---
 
