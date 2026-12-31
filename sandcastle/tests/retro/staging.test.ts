@@ -615,5 +615,5 @@ test("staging stops when the token can't see the repo, giving GitHub's reason", 
 });
 
 test("staging fails with the file system's error when the staged files can't be written", async (t) => {
-  await assert.rejects(stage(t, undefined, { stageIsBlocked: true }), { code: "ENOTDIR" });
+  await assert.rejects(stage(t, undefined, { stagedFolderUnwritable: true }), { code: "ENOTDIR" });
 });

@@ -33,7 +33,7 @@ type Asked = {
   willPost?: boolean;
   failures?: FakeGithub["failures"];
   stageHolds?: Files;
-  stageIsBlocked?: boolean;
+  stagedFolderUnwritable?: boolean;
 };
 
 const AGENT_FILES: Files = { "run-summary.json": "{}", "transcript.jsonl": "{}\n" };
@@ -140,7 +140,7 @@ export async function stage(
     willPost = false,
     failures = [],
     stageHolds,
-    stageIsBlocked,
+    stagedFolderUnwritable,
   }: Asked = {},
 ): Promise<{ staging: RetroStaging; files: Files | undefined }> {
   const cycle = newStagedCycle();
@@ -148,7 +148,7 @@ export async function stage(
   const { github, root, stagedFilesFolder, localRunsFolder } = prepare(t, cycle);
   github.failures = failures;
   if (stageHolds) write(stagedFilesFolder, stageHolds);
-  if (stageIsBlocked) writeFileSync(dirname(stagedFilesFolder), "");
+  if (stagedFolderUnwritable) writeFileSync(dirname(stagedFilesFolder), "");
   const scratch = join(root, "tmp");
   mkdirSync(scratch);
   process.env.TMPDIR = scratch;
