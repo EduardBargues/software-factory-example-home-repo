@@ -5,10 +5,12 @@ import { readRetroStep, runRetroStep } from "../../interface.ts";
 import { fakeGithub, newIssue } from "../fakes/github.ts";
 import type { FakeIssue } from "../fakes/github.ts";
 
-const PLAN = (ticked: number) =>
+const PLAN = (...tickedBy: number[]) =>
   [
     "Build it.\n\n## PRs\n",
-    ...["Read", "Write", "Show"].map((item, i) => `- [${i < ticked ? "x" : " "}] ${item}`),
+    ...["Read", "Write", "Show"].map((item, i) =>
+      tickedBy[i] ? `- [x] ${item} (#${tickedBy[i]})` : `- [ ] ${item}`,
+    ),
     "\n## Out of scope\n\n- [ ] Not a PR",
   ].join("\n");
 
@@ -58,9 +60,9 @@ async function closed(
 }
 
 test("when the first of three PRs merges, its item is ticked and implement starts the next", async (t) => {
-  const { last, ticket, sent } = await closed(t, { body: PLAN(0), merged: true });
+  const { last, ticket, sent } = await closed(t, { body: PLAN(), merged: true });
   assert.equal(last, false);
-  assert.equal(ticket.body, PLAN(1));
+  assert.equal(ticket.body, PLAN(9));
   assert.deepEqual(sent.slice(-2), [
     "DELETE /repos/acme/shop/issues/7/labels/agent%3Aimplement",
     "POST /repos/acme/shop/issues/7/labels",
@@ -69,24 +71,33 @@ test("when the first of three PRs merges, its item is ticked and implement start
 });
 
 test("when the last PR merges, its item is ticked and the retro runs", async (t) => {
-  const { last, ticket, sent } = await closed(t, { body: PLAN(2), merged: true });
+  const { last, ticket, sent } = await closed(t, { body: PLAN(5, 6), merged: true });
   assert.equal(last, true);
-  assert.equal(ticket.body, PLAN(3));
+  assert.equal(ticket.body, PLAN(5, 6, 9));
   assert.deepEqual(sent, ["PATCH /repos/acme/shop/issues/7"]);
 });
 
 test("when a middle PR is closed without merging, the ticket waits for a human", async (t) => {
-  const { last, ticket, sent } = await closed(t, { body: PLAN(1), merged: false });
+  const { last, ticket, sent } = await closed(t, { body: PLAN(5), merged: false });
   assert.equal(last, false);
-  assert.equal(ticket.body, PLAN(1));
+  assert.equal(ticket.body, PLAN(5));
   assert.deepEqual(sent, ["POST /repos/acme/shop/issues/7/comments"]);
   assert.match(ticket.comments[0] ?? "", /PR #9 was closed without merging.*a human/s);
 });
 
 test("when the last PR is closed without merging, the retro runs", async (t) => {
-  const { last, sent } = await closed(t, { body: PLAN(2), merged: false });
+  const { last, sent } = await closed(t, { body: PLAN(5, 6), merged: false });
   assert.equal(last, true);
   assert.deepEqual(sent, []);
+});
+
+test("a close run again after its PR's item was ticked changes nothing", async (t) => {
+  const middle = await closed(t, { body: PLAN(9), merged: true });
+  assert.equal(middle.last, false);
+  assert.deepEqual(middle.sent, []);
+  const last = await closed(t, { body: PLAN(5, 6, 9), merged: true });
+  assert.equal(last.last, true);
+  assert.deepEqual(last.sent, []);
 });
 
 test("a ticket with no PRs checklist is closed by its single PR, as today", async (t) => {
