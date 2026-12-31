@@ -11,6 +11,8 @@ The human decides what is hard to undo, and a process they trust judges everythi
 
 Until the factory merges on its own (#274 "Spec: the factory runs a ticket from explore to merge on its own"), a human still merges.
 
+> **Update (2026-12-31):** a session may merge a PR for the human only when they hand it the merge explicitly, and never a PR that touches the brakes, a workflow or a one-way door: those stay the human's to merge. An interactive session checks its ticket for a one-way door before it builds and asks in the session, with `show-me`. Marking a door "not approved" is for factory runs, which can't ask. Both came from #383 "Spec: the factory's tests catch real bugs", where a session told to merge on green merged a brake change (#548 "The engine follows the same coverage rule as Python (#461)"), and built a one-way door before asking (#561 "A daily run closes the test gaps in one file (#424)").
+
 ## Considered options
 
 - **Keep PR stacks, without tests in the PR the human reads.** Rejected: the human still reviews after the build, and splitting, reviewing and rebasing stacks costs more than it returns.

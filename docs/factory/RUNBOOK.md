@@ -167,4 +167,4 @@ The factory improves by turning each miss into a durable guardrail. Don't just f
 ## 7. Known limitations
 
 - **No factory-wide concurrency cap.** A single shared `concurrency` group is *not* used: GitHub keeps only one *pending* run per group and cancels earlier pending ones, which would silently **drop** queued factory work. Per-item groups dedupe same-issue and same-PR runs. A hard cost cap needs a runner limit or an external queue, not Actions concurrency.
-- **Auto-merge is off.** A human merges every PR.
+- **Auto-merge is off.** A human merges every PR, or hands a session that merge (ADR-0025 says which).
