@@ -127,8 +127,8 @@ const tokensOf = (runs: KeptRun[], kind: keyof TaskNumbers["tokens"]): number =>
 
 const isStop = ({ detail }: KeptRun): boolean => STOPPING_VERDICTS.includes(detail);
 
-const numbersOf = (runs: KeptRun[], failedRuns: number, waits = 0): TaskNumbers => ({
-  stops: runs.filter(isStop).length + waits,
+const numbersOf = (runs: KeptRun[], failedRuns: number): TaskNumbers => ({
+  stops: runs.filter(isStop).length,
   runs: runs.length,
   models: [...new Set(runs.map(({ model }) => model))].toSorted(),
   failed_runs: failedRuns,
@@ -263,7 +263,7 @@ const run: RecordTicket = async (pr, { github }) => {
   const runs = [...explore, ...implement, ...review, ...retro];
 
   const closed = await closedPullsFrom({ repo, branch: pull.branch }, github);
-  const waits = closed
+  const closedPrStops = closed
     .filter(({ number, merged }) => !merged && number !== pr.number)
     .map(({ closedAt }) => ({ started_at: closedAt, duration_ms: 0, isStop: true }))
     .filter(isOfThisPr);
@@ -277,15 +277,16 @@ const run: RecordTicket = async (pr, { github }) => {
   };
   const tasks = {
     explore: numbersOf(explore, await failuresOf("explore", ticket, explore)),
-    implement: numbersOf(implement, await failuresOf("implement", ticket, implement), waits.length),
+    implement: numbersOf(implement, await failuresOf("implement", ticket, implement)),
     review: numbersOf(review, await failuresOf("review", pr.number, review)),
     retro: numbersOf(retro, await failuresOf("retro", pr.number, retro)),
   };
+  tasks.implement.stops += closedPrStops.length;
   const allCosted = runs.every(({ cost_usd }) => cost_usd !== undefined);
 
   const beforeTheEnd = [
     ...[...explore, ...implement, ...review].map((each) => ({ ...each, isStop: isStop(each) })),
-    ...waits,
+    ...closedPrStops,
   ];
 
   const record: TicketRecord = {
