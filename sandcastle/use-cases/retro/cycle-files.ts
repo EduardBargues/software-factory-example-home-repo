@@ -4,6 +4,7 @@ import type {
   LinkedIssue,
   TimelineEvent,
 } from "../../adapters/github/histories.ts";
+import type { ExploreReport } from "./step-files.ts";
 
 const REVIEW_MARKER = "## Automated review";
 const FACTORY_AUTHOR = "software-factory";
@@ -157,6 +158,47 @@ export function renderTicket(t: Ticket): string {
     ...(t.parent
       ? [`## Parent #${t.parent.number}: ${t.parent.title}`, "", t.parentBody || "None.", ""]
       : []),
+  ].join("\n");
+}
+
+const bulletsOf = (items: readonly string[]): string => list(items.map((i) => `- ${oneLine(i)}`));
+
+export function renderExplore(r: ExploreReport, runUrl: string): string {
+  return [
+    `# Explore verdict: ${r.verdict.value}`,
+    "",
+    `**Run:** ${runUrl}`,
+    "",
+    "## Reason",
+    "",
+    oneLine(r.verdict.reason),
+    "",
+    "## Request",
+    "",
+    oneLine(r.request),
+    "",
+    "## Readiness",
+    "",
+    r.readiness.ready ? "Ready." : "Not ready.",
+    "",
+    "### Gaps",
+    bulletsOf(r.readiness.gaps),
+    "",
+    "## Risks / open questions",
+    bulletsOf(r.risks),
+    "",
+    "## Possible duplicates",
+    bulletsOf(r.duplicates.map((d) => `${d.ticket}: ${d.reason}`)),
+    "",
+    "## Where",
+    bulletsOf(r.where.map((w) => `${w.path}: ${w.note}`)),
+    "",
+    "## Blast radius, door and size",
+    "",
+    `- Blast radius: ${r.blast_radius.level}, ${oneLine(r.blast_radius.note)}`,
+    `- Door: ${r.door.type}, ${oneLine(r.door.note)}`,
+    `- Size: ${r.size.prs} PRs, ${oneLine(r.size.note)}`,
+    "",
   ].join("\n");
 }
 

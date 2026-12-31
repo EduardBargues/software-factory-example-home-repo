@@ -39,6 +39,12 @@ async function implement(args: string[]): Promise<StepEnd> {
   return runImplementStep(step, SHARED);
 }
 
+function runUrlOf({ GITHUB_SERVER_URL, GITHUB_REPOSITORY, GITHUB_RUN_ID }: NodeJS.ProcessEnv) {
+  return GITHUB_SERVER_URL && GITHUB_REPOSITORY && GITHUB_RUN_ID
+    ? `${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}`
+    : "";
+}
+
 async function retro(args: string[]): Promise<StepEnd> {
   const step = readRetroStep(args);
   if (step.kind === "refused") return refuse(step.reason);
@@ -46,6 +52,7 @@ async function retro(args: string[]): Promise<StepEnd> {
     ...SHARED,
     stagedFilesFolder: join(".factory", "retro"),
     localRunsFolder: join(".sandcastle", "logs"),
+    runUrl: runUrlOf(process.env),
   });
 }
 

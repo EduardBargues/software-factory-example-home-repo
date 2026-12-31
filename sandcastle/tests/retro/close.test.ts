@@ -81,6 +81,7 @@ async function closed(
     home: "/srv/dev",
     stagedFilesFolder: ".factory/retro",
     localRunsFolder: ".sandcastle/logs",
+    runUrl: "",
   });
   assert.equal(end.result, "done");
   return { last: end.outputs.last, base: end.outputs.base, ticket, sent };

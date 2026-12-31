@@ -5,6 +5,7 @@ export type RetroRequest =
 export type RetroStepRequest =
   | { kind: "schema" }
   | { kind: "stage"; pr: number; repo: string; cycleFile: string }
+  | { kind: "stage-explore"; ticket: number; repo: string; reportFile: string; cycleFile: string }
   | { kind: "post"; reportFile: string; cycleFile: string }
   | { kind: "close"; pr: number; repo: string }
   | { kind: "refused"; reason: string };
@@ -12,11 +13,11 @@ export type RetroStepRequest =
 export type AcceptedRetroStep = Exclude<RetroStepRequest, { kind: "refused" }>;
 
 const STEP_USAGE =
-  "usage: cloud.ts retro schema | stage <pr> <owner/name> <cycle-file> | post <report-file> <cycle-file> | close <pr> <owner/name>";
+  "usage: cloud.ts retro schema | stage <pr> <owner/name> <cycle-file> | stage-explore <ticket> <owner/name> <explore-report-file> <cycle-file> | post <report-file> <cycle-file> | close <pr> <owner/name>";
 
 export const REPO = /^[\w-]+\/(?!\.{1,2}$)[\w.-]+$/;
 
-const isPrNumber = (text: string): boolean =>
+const isPositiveNumber = (text: string): boolean =>
   /^[1-9]\d*$/.test(text) && Number.isSafeInteger(Number(text));
 
 const refused = (reason: string): { kind: "refused"; reason: string } => ({
@@ -37,7 +38,7 @@ export function readRetroRequest(args: readonly string[]): RetroRequest {
       if (!REPO.test(repo)) return refused(`--repo needs an owner/name, not ${repo}`);
       repos.push(repo);
     } else if (!/^\d+$/.test(arg)) return refused(`unknown argument: ${arg}`);
-    else if (!isPrNumber(arg)) return refused(`${arg} is not a PR number`);
+    else if (!isPositiveNumber(arg)) return refused(`${arg} is not a PR number`);
     else prs.push(arg);
   }
   const [pr] = prs;
@@ -58,9 +59,21 @@ const STEP_READERS = new Map<string, StepReader>([
       takes: 3,
       read(args) {
         const [pr, repo, cycleFile] = args as [string, string, string];
-        if (!isPrNumber(pr)) return refused(`${pr} is not a PR number`);
+        if (!isPositiveNumber(pr)) return refused(`${pr} is not a PR number`);
         if (!REPO.test(repo)) return refused(`${repo} is not an owner/name`);
         return { kind: "stage", pr: Number(pr), repo, cycleFile };
+      },
+    },
+  ],
+  [
+    "stage-explore",
+    {
+      takes: 4,
+      read(args) {
+        const [ticket, repo, reportFile, cycleFile] = args as [string, string, string, string];
+        if (!isPositiveNumber(ticket)) return refused(`${ticket} is not a ticket number`);
+        if (!REPO.test(repo)) return refused(`${repo} is not an owner/name`);
+        return { kind: "stage-explore", ticket: Number(ticket), repo, reportFile, cycleFile };
       },
     },
   ],
@@ -80,7 +93,7 @@ const STEP_READERS = new Map<string, StepReader>([
       takes: 2,
       read(args) {
         const [pr, repo] = args as [string, string];
-        if (!isPrNumber(pr)) return refused(`${pr} is not a PR number`);
+        if (!isPositiveNumber(pr)) return refused(`${pr} is not a PR number`);
         if (!REPO.test(repo)) return refused(`${repo} is not an owner/name`);
         return { kind: "close", pr: Number(pr), repo };
       },

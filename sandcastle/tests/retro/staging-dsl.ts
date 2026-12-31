@@ -153,7 +153,7 @@ export async function stage(
   mkdirSync(scratch);
   process.env.TMPDIR = scratch;
   const staging = await stageRetro(
-    { repo, pr, willPost },
+    { kind: "pr", repo, pr, willPost },
     { github: github.fetch, stagedFilesFolder, localRunsFolder },
   );
   assert.deepEqual(readdirSync(scratch), []);
