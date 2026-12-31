@@ -26,7 +26,7 @@ Each PR leaves main working: every brake green, nothing that already works broke
 
 The plan can change as you learn the code. When the item you build turns out over the budget, split it in two and build the first part.
 
-Write the plan, and every change to it, as the PR body's "## PRs" section (the `pr` skill). The runner writes it into the ticket. By hand, write the same section into the ticket's body yourself (`gh issue edit`), keeping its ticked items.
+Write the plan, and every change to it, as the PR body's "## PRs" section (the `pr` skill). The runner writes it into the ticket. By hand, show the person the plan first (call the Skill tool with "show-me" and follow its "Showing an interface or a plan"), then write the same section into the ticket's body yourself (`gh issue edit`), keeping its ticked items.
 
 Done when you know the one item this run builds, and the plan holds every item left.
 
