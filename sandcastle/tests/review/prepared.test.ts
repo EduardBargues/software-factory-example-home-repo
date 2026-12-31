@@ -136,6 +136,15 @@ test("a local implement branch names the ticket its PR is Part of", async (t) =>
   assert.match(shop.staged("spec.md"), /## Poll each repo once\n\nOnce\.\n/);
 });
 
+test("a Part of PR whose branch names no ticket has no ticket", async (t) => {
+  const shop = aShopWithAPr(t, { closes: [], body: "Part of #7" });
+  shop.github.issues.push(newIssue(TICKET));
+  shop.git("push", "--quiet", "origin", `${BRANCH}:poll-once`);
+  shop.pull.branch = "poll-once";
+  assert.equal((await prepared(shop)).result, "prepared");
+  assert.match(shop.staged("spec.md"), /^# Spec\n\n_No linked issue found/);
+});
+
 for (const [what, body, ticket] of [
   ["another ticket than its branch names", "Part of #8", TICKET],
   ["a longer number", "Part of #70", TICKET],
