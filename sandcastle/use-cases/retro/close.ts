@@ -2,7 +2,7 @@ import { commentOn } from "../../adapters/github/comments.ts";
 import { addLabels, readIssue, removeLabel, rewriteIssue } from "../../adapters/github/issues.ts";
 import type { PullRef } from "../../adapters/github/pulls.ts";
 import { readPull } from "../../adapters/github/pulls.ts";
-import { hasTicked, prsLeftIn, tickNextPr } from "./prs-checklist.ts";
+import { hasTicked, prsLeftIn, prsSectionOf, tickNextPr } from "./prs-checklist.ts";
 import { TICKET_IN_BRANCH } from "./stage.ts";
 
 const IMPLEMENT = "agent:implement";
@@ -15,8 +15,10 @@ export async function wasLastPrAfterClosing(pr: PullRef, github: typeof fetch): 
   const ticket = { repo: pr.repo, number: Number(named) };
   const found = await readIssue(ticket, github);
   if (!found) throw new Error(`${pr.repo} has no ticket #${named}, which PR #${pr.number} names`);
-  const left = prsLeftIn(found.body);
-  if (hasTicked(found.body, pr.number)) return left === 0;
+  const section = prsSectionOf(found.body);
+  if (section === undefined) return true;
+  const left = prsLeftIn(section);
+  if (hasTicked(section, pr.number)) return left === 0;
   if (left === 0) return true;
   if (!pull.merged) {
     if (left === 1) return true;

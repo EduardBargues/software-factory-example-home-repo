@@ -16,9 +16,15 @@ const PLAN = (...tickedBy: number[]) =>
 
 async function closed(
   t: TestContext,
-  { body, merged }: { body: string; merged: boolean },
+  {
+    body,
+    merged,
+    branch = "agent/implement/issue-7",
+    pr = "9",
+    ticketNumber = 7,
+  }: { body: string; merged: boolean; branch?: string; pr?: string; ticketNumber?: number },
 ): Promise<{ last: unknown; ticket: FakeIssue; sent: string[] }> {
-  const pull = { number: 9, branch: "agent/implement/issue-7", state: "closed" as const, merged };
+  const pull = { number: 9, branch, state: "closed" as const, merged };
   const github = fakeGithub(
     t,
     ["GET issue", "PATCH issue", "POST issue/comments", "POST issue/labels", "DELETE issue/labels"],
@@ -34,14 +40,14 @@ async function closed(
   );
   const ticket = newIssue({
     repo: "acme/shop",
-    number: 7,
+    number: ticketNumber,
     title: "Poll",
     body,
     labels: ["agent:implement"],
   });
   github.issues.push(ticket);
   const sent: string[] = [];
-  const step = readRetroStep(["close", "9", "acme/shop"]);
+  const step = readRetroStep(["close", pr, "acme/shop"]);
   if (step.kind !== "close") return assert.fail(`close was refused: ${JSON.stringify(step)}`);
   const end = await runRetroStep(step, {
     async github(input, init) {
@@ -110,6 +116,35 @@ test("a ticket with no PRs checklist is closed by its single PR, as today", asyn
   assert.deepEqual(sent, []);
 });
 
+test("a PR closed after every item was ticked is its ticket's last", async (t) => {
+  const { last, sent } = await closed(t, { body: PLAN(4, 5, 6), merged: true });
+  assert.equal(last, true);
+  assert.deepEqual(sent, []);
+});
+
+test("a PR whose branch names no ticket is its ticket's last", async (t) => {
+  const { last, sent } = await closed(t, { body: PLAN(), merged: true, branch: "fix-poll" });
+  assert.equal(last, true);
+  assert.deepEqual(sent, []);
+});
+
+test("a close of a PR that isn't there stops", async (t) => {
+  await assert.rejects(closed(t, { body: PLAN(), merged: true, pr: "8" }), {
+    message: "acme/shop has no PR #8",
+  });
+});
+
+test("a close of a PR whose ticket isn't there stops", async (t) => {
+  await assert.rejects(closed(t, { body: PLAN(), merged: true, ticketNumber: 6 }), {
+    message: "acme/shop has no ticket #7, which PR #9 names",
+  });
+});
+
 test("close needs a PR number and an owner/name", () => {
-  assert.equal(readRetroStep(["close", "nine", "acme/shop"]).kind, "refused");
+  const usage = /\nusage: cloud\.ts retro schema \|/;
+  const nine = readRetroStep(["close", "nine", "acme/shop"]);
+  assert.match(nine.kind === "refused" ? nine.reason : "", /^nine is not a PR number/);
+  assert.match(nine.kind === "refused" ? nine.reason : "", usage);
+  const shop = readRetroStep(["close", "9", "shop"]);
+  assert.match(shop.kind === "refused" ? shop.reason : "", /^shop is not an owner\/name/);
 });
