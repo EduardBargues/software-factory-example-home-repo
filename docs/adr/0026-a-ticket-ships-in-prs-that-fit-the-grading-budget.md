@@ -6,8 +6,8 @@ This narrows ADR-0025's "One ticket, one PR". That rule came from dropping PR st
 
 - **One at a time.** A ticket's PRs land in order, each started from main after the previous one merges. They are never stacked, so nothing is rebased onto a squashed branch.
 - **Each PR leaves main working**, with every brake green and nothing that already works broken. A **skeleton** is allowed: an interface merged before its implementation, which answers every call with "not built yet". A new interface is still a one-way door and is approved first (ADR-0025).
-- **Explore estimates, implement plans.** Explore counts one PR per **deep module** the change lands in (such as a use case, a shared adapter or a check), plus one that removes the old code, and a module over the budget counts as several. Implement's first run writes the plan into the ticket, and each later run builds the next PR.
-- **Tickets still split by behaviour.** Size decides the number of PRs, not the number of tickets.
+- **Explore estimates, implement plans.** Explore estimates the PRs from the changed lines against the budget, cut at **deep module** boundaries (such as a use case, a shared adapter or a check). Implement's first run writes the plan into the ticket, and each later run builds the next PR.
+- **A ticket is never split for size.** Tickets define unique, self-contained behaviours. Only a ticket's PRs split, and for two reasons: one PR would make CI take too long (over the budget), or it holds a part a human must review, such as a change to the brakes or workflows (ADR-0025).
 - **Once per PR, once per ticket.** Review runs on every PR. The retro and the **ticket record** run once, after the last PR, and only that PR closes the ticket.
 
 ## Considered options

@@ -39,19 +39,13 @@ Each part below is a field of the explore report schema; use these names exactly
 - **`door`** — `door.type`: `two-way` (cheap to revert) or `one-way` (hard to reverse: creating or changing a deep module's interface, breaking a consumer outside the repo, data, destructive actions, published artefacts). `door.note` names each one-way door and whether the ticket records its design as approved.
   - An approved design is a block in the ticket between `<!-- one-way-door:approved -->` and `<!-- /one-way-door:approved -->`, under `## Approved design: <door>`. A door is approved only when a block's heading names that same change, in any wording, and the change matches the design the block records. Quote neither marker in the report: it holds no HTML.
   - Each one-way door with no approved design goes in `risks`: name the door and what the owner has to decide.
-- **`size`** — state the behaviour as ONE user-facing verb. `size.prs` estimates the PRs it needs, each fitting the **grading budget** (ADR-0026): one per **deep module** in `where` (a use case, a shared adapter, a check), plus one that removes the old code; a module whose change exceeds the budget counts as several. `size.note` holds the verb, and the planned PRs in order when `size.prs` > 1. Too big means several behaviours, which split into tickets, whatever the size: first propose the smallest sensible split into behaviours, and keep it one ticket only if every piece would be too trivial to stand alone. Too-big signals:
-  - a sequence in the title or what-to-build: "and", "+", "→", "then", "/", verbs joined by commas;
-  - it stands up a new long-lived mechanism (thread, daemon, scheduler, queue) AND uses it;
-  - it spans several layers for separate reasons;
-  - it mixes a robustness or scale concern (concurrency, dedup, retries, caching) into the core behaviour.
-
-  When too big, put the proposed tickets, with their blocking edges, in `risks`.
+- **`size`** — state the behaviour as ONE user-facing verb. `size.prs` estimates the PRs it needs (ADR-0026). A ticket's PRs split for two reasons only: one PR would exceed the **grading budget**, or it holds a part a human must review, such as a change to the brakes or workflows (ADR-0025). Estimate from the changed lines against the budget, cut at **deep module** boundaries in `where` (a use case, a shared adapter, a check). `size.note` holds the verb, and the planned PRs in order when `size.prs` > 1. Size never splits the ticket: never propose more tickets.
 - **`readiness`** — `readiness.ready` is true only when the ticket meets the ticket-quality bar: a clear user-facing *what to build*, verifiable acceptance criteria, out-of-scope named, settled decisions where they matter, glossary terms, and no stale file paths. Otherwise list each missing piece in `readiness.gaps` (at least one, at most 5). A thin or ambiguous ticket is not ready: it needs a human to grill it into shape, not your guess.
 - **`risks`** — up to 5 things a human must settle before implement starts: an open question, a cost to accept. Empty when there are none. A note that needs no decision (a side effect to expect, something to check after the change) goes in `blast_radius.note` or `door.note`.
 - **`duplicates`** — up to 5 tickets this one likely duplicates, from step 3, each a `ticket` reference (`#12`) and a `reason` naming the shared root cause; empty when none. You never close a ticket or mark it as a duplicate: a human does that after confirming.
 - **`verdict`** — `verdict.value` is one of:
   - `easy-call`: well-scoped, ready, one behaviour, low risk, and every one-way door approved (a two-way door needs nothing). Requires `readiness.ready` true and `risks` empty.
-  - `needs-a-human`: judgment, ambiguity, security sensitivity, not ready, a decision left in `risks`, too big (the proposed tickets are in `risks`), a one-way door with no approved design, or a likely duplicate (any entry in `duplicates`).
+  - `needs-a-human`: judgment, ambiguity, security sensitivity, not ready, a decision left in `risks`, a one-way door with no approved design, or a likely duplicate (any entry in `duplicates`).
   - `blocked`: missing information or a hard blocker, such as a prerequisite that hasn't landed.
 
   `verdict.reason` says why; for `blocked`, what is needed.

@@ -31,7 +31,7 @@ async function errorsOf(t: TestContext, output: string): Promise<string[]> {
   return run.reason.replace("invalid report: ", "").split("; ");
 }
 
-test("a report that isn't ready lists its gaps, its risks and its split", async (t) => {
+test("a report that isn't ready lists its gaps, its risks and its PRs", async (t) => {
   const report = await reportOf(
     t,
     reporting({
