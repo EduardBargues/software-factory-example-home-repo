@@ -1,3 +1,4 @@
+import re
 from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
@@ -6,6 +7,7 @@ from checks.common.git_base import git
 from checks.python.mutation_run.interface import Failed, count_mutants
 
 LIMIT = Fraction(9, 5)
+REPO_NAME = re.compile(r"[:/]([^:/]+/[^:/]+?)(?:\.git)?$")
 
 
 @dataclass(frozen=True)
@@ -63,8 +65,8 @@ def pr_size(repo: Path, base: str) -> PrSize | Failed:
 
 def budget_of(repo: Path) -> Budget:
     origin = git("remote", "get-url", "origin", cwd=repo).stdout.strip()
-    name = "/".join(origin.removesuffix(".git").split("/")[-2:])
-    return BUDGETS.get(name, HUB)
+    named = REPO_NAME.search(origin)
+    return BUDGETS.get(named.group(1), HUB) if named else HUB
 
 
 def _over(language: str, mutants: int, budget: int) -> str:

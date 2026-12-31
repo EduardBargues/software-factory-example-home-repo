@@ -106,8 +106,16 @@ def test_a_pr_over_the_limit_in_both_names_both(scenario: Scenario) -> None:
     )
 
 
-def test_each_repo_has_its_own_budget(scenario: Scenario) -> None:
-    outcome = checked(scenario, {"src/shop/stock.py": python_mutants(244)}, origin=GRILL_BOT)
+@pytest.mark.parametrize(
+    "origin",
+    [
+        GRILL_BOT,
+        "https://github.com/EduardBargues/software-factory-example-grill-bot",
+        "git@github.com:EduardBargues/software-factory-example-grill-bot.git",
+    ],
+)
+def test_each_repo_has_its_own_budget(scenario: Scenario, origin: str) -> None:
+    outcome = checked(scenario, {"src/shop/stock.py": python_mutants(244)}, origin=origin)
 
     assert outcome == Outcome(
         0,
