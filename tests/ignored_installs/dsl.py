@@ -26,7 +26,8 @@ class Checkout:
         )
 
     def listed(self, *patterns: str) -> list[str]:
-        return self.git("ls-files", "--others", "--exclude-standard", *patterns).stdout.split()
+        listed = self.git("ls-files", "-z", "--others", "--exclude-standard", *patterns).stdout
+        return list(filter(None, listed.split("\0")))
 
 
 class _Given:
