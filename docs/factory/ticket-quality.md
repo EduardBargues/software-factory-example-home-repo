@@ -98,6 +98,14 @@ Every build ticket has:
 - **Out of scope** — what's deferred, *explicitly* the robustness/scale layer that simplest-first holds back.
 - **Blocked by** — native `blocked-by` edges, or "None".
 
+A ticket that ships as several PRs also carries a **PRs** section, written by implement's first run
+([ADR-0026](../adr/0026-a-ticket-ships-in-prs-that-fit-the-grading-budget.md)): a `## PRs` checklist,
+one `- [ ] <item>` per PR in landing order. When an item's PR merges, it is ticked with the PR's
+number, `- [x] <item> (#<pr>)`, and implement builds the next unchecked item. A PR says `Part of #N`
+while an item is left after its own, and only the PR of the last item says `Closes #N`. A ticket with
+no checklist is one PR. The checklist is the plan's single record: change it by hand only to re-plan
+the items left.
+
 Two rules across all of it:
 
 - **Domain language** — glossary terms, one word per concept, no synonyms (see [`GLOSSARY.md`](../../GLOSSARY.md)).

@@ -1,6 +1,7 @@
-import { addLabels } from "../../adapters/github/issues.ts";
+import type { IssueRef } from "../../adapters/github/client.ts";
+import { addLabels, rewriteIssue } from "../../adapters/github/issues.ts";
 import { createDraftPull, openPullFrom } from "../../adapters/github/pulls.ts";
-import { hasLaterPrs } from "./prs-checklist.ts";
+import { hasLaterPrs, withPlan } from "./prs-checklist.ts";
 import { publishing } from "./stopped.ts";
 
 type PullRequestText = { title: string; body: string };
@@ -28,6 +29,20 @@ export function pullRequestText(
       `Draft — the commits went through the pre-commit brakes${brakesRanIn}. Review before marking ready.${signature}`,
     ].join("\n"),
   };
+}
+
+export async function writePlan(
+  ticket: IssueRef,
+  { body, summary }: { body: string; summary: string },
+  github: typeof fetch,
+): Promise<string> {
+  const planned = withPlan(body, summary);
+  if (planned !== body) {
+    await publishing("write the PRs checklist", { done: [], pullRequest: null }, () =>
+      rewriteIssue(ticket, planned, github),
+    );
+  }
+  return planned;
 }
 
 export async function publish(

@@ -178,6 +178,96 @@ for (const [left, plan, newline, says] of [
   });
 }
 
+const PLANNED = (plan: string) => `${SUMMARY}\n\n## PRs\n\n${plan}\n`;
+
+function publishPlanned(shop: ReturnType<typeof aShopWithWork>, plan: string) {
+  const file = join(shop.root, "planned.md");
+  writeFileSync(file, PLANNED(plan));
+  return publish(shop, file);
+}
+
+test("a first run writes its plan into the ticket, and its PR says Part of", async (t) => {
+  const shop = aShopWithWork(t);
+  shop.ticket.body = "Skip the repeats.\n";
+  await publishPlanned(shop, "- [ ] Read the config\n- [ ] Poll once");
+  assert.equal(
+    shop.ticket.body,
+    "Skip the repeats.\n\n## PRs\n\n- [ ] Read the config\n- [ ] Poll once\n",
+  );
+  assert.ok(shop.repository.pulls[0]?.body?.startsWith("Part of #12 (implemented via"));
+});
+
+test("a later run's plan replaces the items left and keeps the ticked ones", async (t) => {
+  const shop = aShopWithWork(t);
+  const ticket = (trailing: string, left: string) =>
+    `## PRs\n\n- [x] Read the config (#5)${trailing}\n${left}\n\n## Out of scope\n\n- [ ] Retries\n`;
+  shop.ticket.body = ticket("  ", "- [ ] Poll once");
+  await publishPlanned(shop, "- [x] Read (#5)\n- [ ] Poll one repo  \n- [ ] Poll the rest");
+  assert.equal(shop.ticket.body, ticket("", "- [ ] Poll one repo\n- [ ] Poll the rest"));
+  assert.ok(shop.repository.pulls[0]?.body?.startsWith("Part of #12 (implemented via"));
+});
+
+test("a run's plan replaces a checklist with nothing ticked", async (t) => {
+  const shop = aShopWithWork(t);
+  shop.ticket.body = "## PRs\n\n- [ ] Poll once\n";
+  await publishPlanned(shop, "- [ ] Read the config\n- [ ] Poll once");
+  assert.equal(shop.ticket.body, "## PRs\n\n- [ ] Read the config\n- [ ] Poll once\n");
+});
+
+test("a plan after an example of one in the PR body is the one written", async (t) => {
+  const shop = aShopWithWork(t);
+  shop.ticket.body = "Skip the repeats.\n";
+  const example = "```markdown\n## PRs\n\n- [ ] An example\n- [ ] Another\n```";
+  const file = join(shop.root, "planned.md");
+  writeFileSync(
+    file,
+    `${SUMMARY}\n\n${example}\n\n## PRs\n\n- [ ] Read the config\n- [ ] Poll once\n`,
+  );
+  await publish(shop, file);
+  assert.equal(
+    shop.ticket.body,
+    "Skip the repeats.\n\n## PRs\n\n- [ ] Read the config\n- [ ] Poll once\n",
+  );
+});
+
+test("a plan of one PR writes no checklist into the ticket", async (t) => {
+  const shop = aShopWithWork(t);
+  shop.ticket.body = "Skip the repeats.\n";
+  await publishPlanned(shop, "- [ ] Poll once");
+  assert.equal(shop.ticket.body, "Skip the repeats.\n");
+  assert.ok(shop.repository.pulls[0]?.body?.startsWith("Closes #12 (implemented via"));
+});
+
+test("a re-plan keeps an item ticked by hand with a capital X", async (t) => {
+  const shop = aShopWithWork(t);
+  shop.ticket.body = "## PRs\n\n- [X] Read the config (#5)\n- [ ] Poll once\n";
+  await publishPlanned(shop, "- [ ] Poll one repo\n- [ ] Poll the rest");
+  assert.equal(
+    shop.ticket.body,
+    "## PRs\n\n- [X] Read the config (#5)\n- [ ] Poll one repo\n- [ ] Poll the rest\n",
+  );
+});
+
+test("a plan of one item left closes the ticket", async (t) => {
+  const shop = aShopWithWork(t);
+  shop.ticket.body = "## PRs\n\n- [x] Read the config (#5)\n- [ ] Poll once\n- [ ] Poll twice\n";
+  await publishPlanned(shop, "- [ ] Poll once and twice");
+  assert.equal(
+    shop.ticket.body,
+    "## PRs\n\n- [x] Read the config (#5)\n- [ ] Poll once and twice\n",
+  );
+  assert.ok(shop.repository.pulls[0]?.body?.startsWith("Closes #12 (implemented via"));
+});
+
+test("a plan that can't be written into the ticket opens no PR", async (t) => {
+  const shop = aShopWithWork(t);
+  shop.github.failures = [null, "refused"];
+  const { end } = await publishPlanned(shop, "- [ ] Read the config\n- [ ] Poll once");
+  const detail = `can't write the PRs checklist: ${REFUSED}; already done: nothing`;
+  assert.deepEqual(end, failed(detail, "can't write the PRs checklist"));
+  assert.deepEqual([shop.pushed(CLOUD_BRANCH), shop.repository.pulls], [undefined, []]);
+});
+
 test("a ticket that is gone opens no PR", async (t) => {
   const shop = aShopWithWork(t);
   shop.github.issues.splice(shop.github.issues.indexOf(shop.ticket), 1);
