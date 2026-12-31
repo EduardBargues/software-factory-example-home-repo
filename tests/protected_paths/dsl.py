@@ -71,6 +71,16 @@ class _Given:
         repo.commit({"src/later.py": "x = 1\n"})
         repo.base = repo.git("rev-parse", "HEAD")
 
+    def the_pr_rewrites_its_history_without_the_mark(self, repo: Repo, shape: str) -> None:
+        trunk = repo.git("branch", "--show-current")
+        repo.git("checkout", "--quiet", "--orphan", "pr")
+        repo.commit({HOME_REPO_MARK: None})
+        if shape == "merge":
+            repo.git(
+                "merge", "--quiet", "--allow-unrelated-histories", "-s", "ours", "-m", "m", trunk
+            )
+        repo.base = repo.git("rev-parse", "HEAD")
+
     def a_person_has_the_brakes(self, repo: Repo) -> None:
         hook = repo.root / ".git" / "hooks" / "pre-commit"
         hook.parent.mkdir(exist_ok=True)

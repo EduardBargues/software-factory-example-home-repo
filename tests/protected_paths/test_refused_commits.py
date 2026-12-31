@@ -148,3 +148,14 @@ def test_when_the_pr_moves_the_home_repo_mark_away_the_commit_is_still_refused(
     given.a_factory_run_has_the_brakes(repo)
     when.a_commit_is_made(repo, {"scripts/hook.sh": "x\n"})
     then.the_commit_was_refused_naming(repo, "scripts/hook.sh")
+
+
+@pytest.mark.parametrize("shape", ["squash", "merge"])
+def test_when_the_pr_rewrites_its_history_without_the_mark_the_commit_is_still_refused(
+    tmp_path: Path, shape: str
+) -> None:
+    repo = given.the_home_repo(tmp_path, FILES)
+    given.the_pr_rewrites_its_history_without_the_mark(repo, shape)
+    given.a_factory_run_has_the_brakes(repo)
+    when.a_commit_is_made(repo, {"scripts/hook.sh": "x\n"})
+    then.the_commit_was_refused_naming(repo, "scripts/hook.sh")

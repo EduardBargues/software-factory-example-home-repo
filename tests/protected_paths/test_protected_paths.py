@@ -194,6 +194,17 @@ def test_when_the_pr_moves_the_home_repo_mark_away_the_trusted_paths_still_fail(
     then.it_failed_naming(repo, "scripts/hook.sh")
 
 
+@pytest.mark.parametrize("shape", ["squash", "merge"])
+def test_when_the_pr_rewrites_its_history_without_the_mark_the_trusted_paths_still_fail(
+    tmp_path: Path, shape: str
+) -> None:
+    repo = given.the_home_repo(tmp_path, TRUSTED_BY_CHILDREN)
+    given.the_pr_rewrites_its_history_without_the_mark(repo, shape)
+    given.the_agent_will_commit(repo, {"scripts/hook.sh": "changed\n"})
+    when.the_check_runs(repo)
+    then.it_failed_naming(repo, "scripts/hook.sh")
+
+
 def test_when_the_agent_edits_a_path_every_repo_protects_in_the_home_repo_it_fails(
     tmp_path: Path,
 ) -> None:
