@@ -3,7 +3,7 @@ from fractions import Fraction
 from pathlib import Path
 
 from checks.common.git_base import git
-from checks.python.mutation_run.interface import Failed, mutants_to_grade
+from checks.python.mutation_run.interface import Failed, count_mutants
 
 LIMIT = Fraction(9, 5)
 
@@ -55,7 +55,7 @@ class PrSize:
 
 
 def pr_size(repo: Path, base: str) -> PrSize | Failed:
-    count = mutants_to_grade(repo, base)
+    count = count_mutants(repo, base)
     if isinstance(count, Failed):
         return count
     return PrSize(engine=count.engine, python=count.python, budget=budget_of(repo))
