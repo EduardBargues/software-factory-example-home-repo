@@ -27,13 +27,13 @@
     <p><b>What this ticket adds:</b> HOW IT HELPS SOLVE THE PROBLEM.</p>
     <p><b>What it doesn't do:</b> WHAT IS LEFT, AND WHICH TICKET DOES IT.</p>
 
-    <h2>1. Data flow and gates</h2>
-    <p>ONE SENTENCE: where the data starts, where it ends up, and which gate can stop it.</p>
+    <h2>1. Data flow</h2>
+    <p>ONE SENTENCE: where the data starts, where it ends up, and which brake or approval can stop it.</p>
     <div class="diagram"><pre class="mermaid">
 flowchart LR
   start["What starts it"] --> data["name.json<br/>what it is, where it is kept"]
   data --> added["operation()"]
-  added --> gate{{"gate: automated check<br/>blocks"}}
+  added --> gate{{"brake: automated check<br/>blocks"}}
   gate --> user["Who uses it"]
   user --> result["What you see"]
   result --> next["What builds on it"]

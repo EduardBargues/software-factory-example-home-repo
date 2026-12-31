@@ -128,10 +128,10 @@ Bash(open path/to/show-me-{description}.html)
 
 ### Showing an interface or a plan
 
-An interface (a one-way door) or a plan (implement's PRs plan) gets three views, in this order. Take every name from the code, the ticket or the workflow file.
+A deep module's interface (a one-way door) or implement's plan of PRs gets three views, in this order. Take every code name from the code, the ticket or the workflow file.
 
-1. **Data flow**: where the data starts, each step that changes it, and where it ends up, in about seven boxes. Say what the data really is and where it is kept ("a JSON file attached to the CI run, kept 30 days"). Mark each **gate** on the step it guards: the tests, the grading, an automated check, automated review, a human's approval, human review. Label each gate `blocks` or `informs`.
-2. **Files**: a tree of every file the change creates (`+`) or changes (`~`), each with one line on what it owns. For a plan, put each file under the PR item that touches it.
+1. **Data flow**: where the data starts, each step that changes it, and where it ends up, in about seven boxes. Label each box by what it does, with its code name beside it. Say what the data really is and where it is kept ("a JSON file attached to the CI run, kept 30 days"), in a plain box: a cylinder claims a database. Mark on the step it guards each **brake** (an automated check such as the tests or the grading's test-gaps check, automated review, human review) and each human approval, labelled `blocks` or `informs`.
+2. **Files**: a tree of every file the change creates (`+`) or changes (`~`), each with one line on what it owns. Tests and docs that only follow the code can share one line per folder. For a plan, put each file under the PR item that touches it.
 3. **Calls**: the consumer, the interface, the implementation and its dependencies, left to right. Name the function the consumer calls with its input and output types, what the interface hands its implementation, and each adapter or external it calls with what comes back.
 
 Draw them for where they are read:
@@ -146,35 +146,48 @@ A worked example, in the terminal, for `grading_budget` (#562 "CI refuses a PR o
 
 ```text
 DATA FLOW
-push ─> grade-tests action ─> budget.sh ─> grading-budget <base> ─> PrSize(engine, python)
-  fits      ─> stdout message ─> grade the tests ─> test-grading.json (CI artifact, 30 days)
-  over 1.8x ─> test-grading.json {result: too-big} ─> check-test-gaps   [automated check: blocks]
-                                                  ─> "Too big to grade" PR comment   [informs]
+PR opened or pushed ─> count changed lines (budget.sh ─> grading-budget BASE) ─> PrSize
+  within 1.8x ─> grade the tests (mutation run) ─> test-grading.json: graded
+  over 1.8x   ─> test-grading.json: too-big
+                   (both: a JSON file attached to the CI run, kept 30 days)
+test-grading.json ─> check-test-gaps   [automated check: blocks too-big or an unanswered gap]
+                  ─> its PR comment     [informs]
 
 FILES
-checks/python/grading_budget/
-+ interface.py       # exposes main, the grading-budget command
-+ command.py         # parses <base>, prints the message, exits 0 or 1
-+ grading_budget.py  # counts changed lines against the budget
-~ checks/python/mutation_run/mutation_run.py  # changed_code splits Python from engine lines
-+ .github/actions/grade-tests/budget.sh       # writes too-big before grading
-+ tests/grading_budget/test_grading_budget.py # within, over each limit, moved lines
-~ sandcastle/use-cases/test-gaps/check.ts     # too-big blocks the PR
+checks/python/
+├── grading_budget/
+│   + interface.py       # exposes main, the grading-budget command
+│   + command.py         # parses BASE, prints the message, exits 0 or 1
+│   + grading_budget.py  # counts changed lines against the budget
+└── mutation_run/
+    ~ interface.py, mutation_run.py  # changed_code splits Python from engine lines
+~ pyproject.toml                    # registers the grading-budget command
+.github/actions/grade-tests/
++ budget.sh              # writes too-big before grading
+~ action.yml             # runs budget.sh before the grading
+sandcastle/use-cases/
+~ test-gaps/             # too-big blocks the PR, "Too big to grade" comment
+~ review/                # the review report says "too big to grade"
++ tests/grading_budget/, tests/grade_tests_action/  # within, over each limit, moved lines
+~ sandcastle/tests/review/, sandcastle/tests/test-gaps/  # too-big in the report and the comment
+~ GLOSSARY.md, RUNBOOK.md, ADR-0026  # define the grading budget
 
 CALLS
 budget.sh (consumer)
-  grading-budget <base> -> exit 0 | 1, message on stdout       (interface.py: main)
-    pr_size(repo: Path, base: str) -> PrSize                   (grading_budget.py)
-      changed_code(repo, base) -> ChangedCode{python, engine}  (mutation_run)
-        git diff <base>                                        (external)
+  grading-budget BASE -> exit 0 | 1, message on stdout          (interface.py re-exports command.main)
+    pr_size(repo: Path, base: str) -> PrSize{engine, python}    (grading_budget.py)
+      changed_code(repo, base) -> ChangedCode{python, engine}   (mutation_run)
+        git diff BASE                                           (external)
 ```
+
+Done when every name in the views is in the code or the ticket, every file the change touches is in the tree, and every brake and approval says `blocks` or `informs`.
 
 ### Approving a one-way door
 
 The user knows neither the ticket's reason nor where the pieces live. Orient them first, then ask:
 
 1. **Why**: the problem in plain words, what this change contributes to solving it, and what it leaves to other tickets.
-2. **The three views** ("Showing an interface or a plan"). Colour means one thing only: exists today, new, or comes later. Name each data-flow box by what it does for the user.
+2. **The three views** ("Showing an interface or a plan"). Colour means one thing only: exists today, new, or comes later.
 3. **The decision**: exactly what a yes covers. For an interface, its types, its field table (the `codebase-design` skill's DESIGN-AN-INTERFACE.md, "Name and explain every field", says how to write it) and its "when / feedback" table; for anything else, what becomes hard to undo and who it affects.
 
 Draw the page in a copy of [map-template.html](map-template.html), outside the repo. Render it, look at it, and open it once every diagram draws without an error. In the reply, put the why in one or two sentences, the three views in their terminal form, then the decision and the question.
