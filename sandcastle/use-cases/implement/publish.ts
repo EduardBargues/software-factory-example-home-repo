@@ -1,6 +1,6 @@
 import { addLabels } from "../../adapters/github/issues.ts";
 import { createDraftPull, openPullFrom } from "../../adapters/github/pulls.ts";
-import { prsLeftIn } from "./plan.ts";
+import { hasLaterPrs } from "./plan.ts";
 import { publishing } from "./stopped.ts";
 
 type PullRequestText = { title: string; body: string };
@@ -22,7 +22,7 @@ export function pullRequestText(
   return {
     title: `Implement #${ticket.number}: ${ticket.title}`,
     body: [
-      `${prsLeftIn(ticket.body) > 1 ? "Part of" : "Closes"} #${ticket.number} (implemented via ${startedBy}).\n`,
+      `${hasLaterPrs(ticket.body) ? "Part of" : "Closes"} #${ticket.number} (implemented via ${startedBy}).\n`,
       `${summary.trim()}\n`,
       "---",
       `Draft — the commits went through the pre-commit brakes${brakesRanIn}. Review before marking ready.${signature}`,

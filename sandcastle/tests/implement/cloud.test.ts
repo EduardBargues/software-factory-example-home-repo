@@ -158,13 +158,20 @@ Draft — the commits went through the pre-commit brakes. Review before marking 
   assert.deepEqual(shop.labelsOf(30), ["agent:review"]);
 });
 
-for (const [plan, says] of [
-  ["- [ ] Read the config\n- [ ] Poll once", "Part of #12"],
-  ["- [x] Read the config\n- [ ] Poll once", "Closes #12"],
+for (const [left, plan, newline, says] of [
+  ["later PRs", "- [ ] Read the config\n- [ ] Poll once", "\n", "Part of #12"],
+  [
+    "later PRs in a body edited on the web",
+    "- [ ] Read the config\n- [ ] Poll once",
+    "\r\n",
+    "Part of #12",
+  ],
+  ["only its last PR", "- [x] Read the config\n- [ ] Poll once", "\n", "Closes #12"],
 ] as const) {
-  test(`a ticket whose PRs checklist reads ${JSON.stringify(plan)} gets a PR that says ${says}`, async (t) => {
+  test(`a ticket with ${left} gets a PR that says ${says}`, async (t) => {
     const shop = aShopWithWork(t);
-    shop.ticket.body = `Skip the repeats.\n\n## PRs\n\n${plan}\n\n## Out of scope\n\n- [ ] Retries\n`;
+    const body = `Skip the repeats.\n\n## PRs \n\n${plan}\n\n## Out of scope\n\n- [ ] Retries\n`;
+    shop.ticket.body = body.replaceAll("\n", newline);
     await publish(shop);
     assert.ok(shop.repository.pulls[0]?.body?.startsWith(`${says} (implemented via`));
   });
