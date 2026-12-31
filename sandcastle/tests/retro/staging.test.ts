@@ -47,13 +47,13 @@ const cycleIn = (staging: RetroStaging): StagedRetroCycle => {
 
 const prOriginOf = (staging: RetroStaging) => {
   const { origin } = cycleIn(staging);
-  assert.equal(origin.kind, "pr");
-  return origin.kind === "pr" ? origin : null;
+  assert.ok(origin.kind === "pr", JSON.stringify(origin));
+  return origin;
 };
 
-const prDiffOf = (staging: RetroStaging) => prOriginOf(staging)?.prDiff;
+const prDiffOf = (staging: RetroStaging) => prOriginOf(staging).prDiff;
 
-const prOf = (staging: RetroStaging) => prOriginOf(staging)?.pr;
+const prOf = (staging: RetroStaging) => prOriginOf(staging).pr;
 
 const ticketIn = (staging: RetroStaging): object => cycleIn(staging).ticket;
 

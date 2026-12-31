@@ -253,6 +253,16 @@ for (const [name, cycle, reason] of [
     /^the cycle file is malformed: ticket\.number: /,
   ],
   [
+    "names an easy-call explore verdict",
+    { ...CYCLE, origin: { kind: "explore", verdict: "easy-call", reason: "r", runUrl: "u" } },
+    /^the cycle file is malformed: origin\.verdict: /,
+  ],
+  [
+    "names an explore verdict without its reason or run",
+    { ...CYCLE, origin: { kind: "explore", verdict: "blocked" } },
+    /^the cycle file is malformed: origin\.reason: .+; origin\.runUrl: /,
+  ],
+  [
     "names no real PR or missing run",
     {
       ...CYCLE,
@@ -284,8 +294,19 @@ test("every outcome, missing run and diff that a stage step can keep is filed", 
       { task: "review", reason: "still-running" },
     ],
   };
-  const { end } = await post(t, { cycle: JSON.stringify(closed) });
+  const { github, cycleFile, reportFile, run } = runner(t);
+  writeFileSync(cycleFile, JSON.stringify(closed));
+  writeFileSync(reportFile, REPORT);
+  const { end } = await run({ kind: "post", reportFile, cycleFile });
   assert.equal(end.result, "done", JSON.stringify(end));
+  const body = github.issues[0]?.body ?? "";
+  for (const line of [
+    'PR acme/shop#9 "Skip closed issues" (closed).',
+    "- PR: https://github.com/acme/shop/pull/9 (closed)",
+    "- Diff: not staged, GitHub says it is too large",
+  ]) {
+    assert.ok(body.includes(line), `${line}\n\nis not in\n\n${body}`);
+  }
 });
 
 for (const missing of ["cycle", "report"] as const) {
@@ -304,7 +325,7 @@ for (const missing of ["cycle", "report"] as const) {
 for (const verdict of ["needs-a-human", "blocked"] as const) {
   test(`a cycle that stopped at a ${verdict} explore verdict is filed naming the verdict and its explore run, with no PR`, async (t) => {
     const runUrl = "https://github.com/acme/shop/actions/runs/501";
-    const reason = "The ticket names no acceptance criteria.";
+    const reason = "The ticket names no acceptance criteria.\nAsk @owner.";
     const explored: StagedRetroCycle = {
       ...CYCLE,
       origin: { kind: "explore", verdict, reason, runUrl },
@@ -317,7 +338,7 @@ for (const verdict of ["needs-a-human", "blocked"] as const) {
     assert.equal(end.result, "done", JSON.stringify(end));
     const body = github.issues[0]?.body ?? "";
     for (const line of [
-      `- **Origin:** the retro of acme/shop#7 "Poll skips closed issues" (explore verdict ${verdict}: ${reason}).`,
+      `- **Origin:** the retro of acme/shop#7 "Poll skips closed issues" (explore verdict ${verdict}: The ticket names no acceptance criteria. Ask @\u200bowner).`,
       `- Explore run: ${runUrl} (${verdict})`,
     ]) {
       assert.ok(body.includes(line), `${line}\n\nis not in\n\n${body}`);
