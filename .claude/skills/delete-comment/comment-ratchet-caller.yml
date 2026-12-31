@@ -22,9 +22,12 @@ jobs:
       issues: write
       pull-requests: read
     uses: EduardBargues/software-factory-example-home-repo/.github/workflows/comment-ratchet.yml@v0
+    with:
+      claude-auth: ${{ vars.CLAUDE_AUTH }}
     secrets:
       FACTORY_PAT: ${{ secrets.FACTORY_PAT }}
       ANTHROPIC_FEDERATION_RULE_ID: ${{ secrets.ANTHROPIC_FEDERATION_RULE_ID }}
       ANTHROPIC_ORGANIZATION_ID: ${{ secrets.ANTHROPIC_ORGANIZATION_ID }}
       ANTHROPIC_SERVICE_ACCOUNT_ID: ${{ secrets.ANTHROPIC_SERVICE_ACCOUNT_ID }}
       ANTHROPIC_WORKSPACE_ID: ${{ secrets.ANTHROPIC_WORKSPACE_ID }}
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}

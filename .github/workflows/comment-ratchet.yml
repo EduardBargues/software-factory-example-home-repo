@@ -4,7 +4,7 @@ on:
   workflow_call:
     inputs:
       claude-auth:
-        description: The caller repo's Claude credential (its CLAUDE_AUTH variable); empty means federation.
+        description: The caller repo's Claude credential (its CLAUDE_AUTH variable); empty means oauth-token.
         type: string
         default: ""
       model:
