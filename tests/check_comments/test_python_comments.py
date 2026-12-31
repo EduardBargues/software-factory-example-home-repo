@@ -101,6 +101,7 @@ def test_when_the_opening_lines_are_not_a_script_metadata_block(
         "# @ts-expect-error",
         "# SPDX-License-Identifier: MIT OR Apache-2.0",
         "# type: ignore  # noqa: E501",
+        "# noqa: E501  # pragma: no mutate",
     ],
 )
 def test_when_a_directive_has_only_its_own_syntax(scenario: Scenario, directive: str) -> None:
@@ -116,6 +117,8 @@ def test_when_a_directive_has_only_its_own_syntax(scenario: Scenario, directive:
         "# pragma: no mutate: a reworded log message",
         "# pragma: no mutate  # a reworded log message",
         "# pragma:  no  mutate",
+        "# pragma: no mutate because it is noise",
+        "# noise pragma: no mutate",
         "# noqa: E501 the line is long",
         "# nosec B603 trusted input",
         "# @ts-expect-error the types are wrong",
