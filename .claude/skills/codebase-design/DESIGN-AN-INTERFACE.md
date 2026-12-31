@@ -104,4 +104,6 @@ def open_session(thread: SlackThread) -> OpenedSession:
     raise NotImplementedError("not built yet")
 ```
 
+The fields of a new output type need a reader too: a test that builds the type and checks each field.
+
 Done when the interface is committed with its implementation, or as a skeleton that passes every automated check.
