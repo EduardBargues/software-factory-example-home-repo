@@ -126,3 +126,14 @@ def test_when_the_home_repo_mark_is_deleted_but_not_staged_the_commit_is_still_r
     given.a_factory_run_has_the_brakes(repo)
     when.a_commit_leaves_unstaged(repo, {"scripts/hook.sh": "x\n"}, {HOME_REPO_MARK: None})
     then.the_commit_was_refused_naming(repo, "scripts/hook.sh")
+
+
+@pytest.mark.parametrize("to", [None, "check.sh"], ids=["delete", "move"])
+def test_when_the_pr_moves_the_home_repo_mark_away_the_commit_is_still_refused(
+    tmp_path: Path, to: str | None
+) -> None:
+    repo = given.the_home_repo(tmp_path, FILES)
+    given.the_pr_moves_the_home_repo_mark(repo, to)
+    given.a_factory_run_has_the_brakes(repo)
+    when.a_commit_is_made(repo, {"scripts/hook.sh": "x\n"})
+    then.the_commit_was_refused_naming(repo, "scripts/hook.sh")

@@ -183,6 +183,17 @@ def test_when_the_agents_commits_delete_the_home_repo_mark_the_trusted_paths_sti
     then.it_failed_naming(repo, HOME_REPO_MARK, "scripts/hook.sh")
 
 
+@pytest.mark.parametrize("to", [None, "check.sh"], ids=["delete", "move"])
+def test_when_the_pr_moves_the_home_repo_mark_away_the_trusted_paths_still_fail(
+    tmp_path: Path, to: str | None
+) -> None:
+    repo = given.the_home_repo(tmp_path, TRUSTED_BY_CHILDREN)
+    given.the_pr_moves_the_home_repo_mark(repo, to)
+    given.the_agent_will_commit(repo, {"scripts/hook.sh": "changed\n"})
+    when.the_check_runs(repo)
+    then.it_failed_naming(repo, "scripts/hook.sh")
+
+
 def test_when_the_agent_edits_a_path_every_repo_protects_in_the_home_repo_it_fails(
     tmp_path: Path,
 ) -> None:

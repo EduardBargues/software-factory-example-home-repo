@@ -64,6 +64,12 @@ class _Given:
     def the_home_repo(self, tmp_path: Path, files: Mapping[str, str | None]) -> Repo:
         return self.a_repo(tmp_path, {HOME_REPO_MARK: "#!/usr/bin/env bash\n", **files})
 
+    def the_pr_moves_the_home_repo_mark(self, repo: Repo, to: str | None) -> None:
+        mark = repo.root / HOME_REPO_MARK
+        text = mark.read_text(encoding="utf-8")
+        repo.commit({HOME_REPO_MARK: None, **({to: text} if to else {})})
+        repo.base = repo.git("rev-parse", "HEAD")
+
     def a_person_has_the_brakes(self, repo: Repo) -> None:
         hook = repo.root / ".git" / "hooks" / "pre-commit"
         hook.parent.mkdir(exist_ok=True)
