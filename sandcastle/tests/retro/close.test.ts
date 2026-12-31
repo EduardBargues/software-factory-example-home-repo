@@ -229,3 +229,12 @@ test("a checklist ticked by hand with no PR tags scores the last PR alone", asyn
   assert.equal(last, true);
   assert.equal(base, "HEAD^");
 });
+
+test("a first item with spaces after its PR tag still scores from before that PR", async (t) => {
+  const { base } = await closed(t, {
+    body: "## PRs\n\n- [x] Read (#5)  \n- [ ] Write",
+    merged: true,
+    earlier: [mergedPr(5)],
+  });
+  assert.equal(base, "c5^");
+});
