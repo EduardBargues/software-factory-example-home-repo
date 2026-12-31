@@ -51,9 +51,8 @@ const shape = z
         prs: z
           .int()
           .min(1)
-          .max(5)
           .describe(
-            "How many PRs within the grading budget the ticket needs: one per deep module it lands in, plus one that removes the old code.",
+            "How many PRs the ticket needs: more than one only when one would exceed the grading budget or a part needs a human's review.",
           ),
         note: text(
           300,
@@ -73,9 +72,7 @@ const shape = z
     risks: z
       .array(text(300, "One thing a human must settle before implement."))
       .max(5)
-      .describe(
-        "What a human must settle before implement; the proposed tickets when it holds several behaviours. Non-empty rules out easy-call.",
-      ),
+      .describe("What a human must settle before implement. Non-empty rules out easy-call."),
     duplicates: z
       .array(
         z.strictObject({

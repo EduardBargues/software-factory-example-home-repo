@@ -20,7 +20,7 @@ Each PR fits the **grading budget** (ADR-0026), and CI refuses one over 1.8 time
 
 - **The ticket has a "## PRs" checklist**: build its first unchecked item, from the latest main. The ticked items are merged: leave them as they are.
 - **It fits one PR**: build it all and write no PRs section.
-- **It needs several**: plan one item per PR in landing order, then build the first. Count one PR per **deep module** the change lands in, plus one that removes the old code, and a module over the budget counts as several. Start from explore's `size.prs` and `size.note` when you have them.
+- **It needs several**: plan one item per PR in landing order, then build the first. Split only where one PR would exceed the budget, or to put a part a human must review (such as a change to the brakes or workflows) in a PR of its own (ADR-0025). Cut at **deep module** boundaries where you can. Start from explore's `size.prs` and `size.note` when you have them.
 
 Each PR leaves main working: every brake green, nothing that already works broken. Order the items so that each builds only on what has merged before it. A **skeleton** is allowed when a later item needs an interface before its implementation: it answers every call with "not built yet", its tests check that answer, and nothing that already works calls it. Its interface is a one-way door (step 3), written as the `codebase-design` skill's DESIGN-AN-INTERFACE.md says.
 

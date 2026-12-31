@@ -4,7 +4,7 @@ A good **ticket** is one a run can act on without re-grilling. This is the singl
 ticket quality — **shape, size, anatomy, and readiness**. The ticket-creators (grilling →
 [`to-spec`](../../.claude/skills/to-spec/SKILL.md), [`wayfinder`](../../.claude/skills/wayfinder/SKILL.md),
 [`to-tickets`](../../.claude/skills/to-tickets/SKILL.md)) author to it; the **explore** gate enforces
-it, bouncing or splitting a ticket back to a human before implement runs.
+it, bouncing a ticket back to a human before implement runs.
 
 > "Ticket", not "issue": a ticket is the unit of work (see [`GLOSSARY.md`](../../GLOSSARY.md)); an
 > "issue" is the GitHub object it happens to live in.
@@ -49,18 +49,17 @@ The parent is settled when the ticket is filed. Explore doesn't judge it.
   only describe it as a chain ("poll *and* resolve *and* open *and* register"), each link is a
   candidate behaviour.
 - **module** — each deep module the change lands in. Touching several layers (adapter + domain +
-  entry point) for *separate* reasons is a split signal.
+  entry point) for *separate* reasons is a sign of several behaviours.
 - **PR** — each PR fits the **grading budget**
   ([ADR-0026](../adr/0026-a-ticket-ships-in-prs-that-fit-the-grading-budget.md)); a ticket may need
-  several. Explore estimates one PR per deep module the change lands in, plus one that removes the
-  old code, and a module over the budget counts as several. Several PRs are not a reason to split the
-  ticket: only the behaviour signals below are. When it holds a one-way door, the ticket also records
-  the design a human approved
+  several. Its PRs split only for the two reasons ADR-0026 names; size never splits a ticket. When
+  it holds a one-way door, the ticket also records the design a human approved
   ([ADR-0025](../adr/0025-one-way-doors-are-approved-before-they-are-built.md)).
 
-### Too-big signals
+### Several-behaviour signals
 
-Split when any of these fire:
+When cutting a spec into tickets, give each behaviour its own ticket. A ticket holds several when any
+of these fire:
 
 - **A sequence in the title or what-to-build** — `and`, `+`, `→`, `then`, `/`, or verbs joined by
   commas. A title that reads as a pipeline (`poll → open`) *is* a pipeline of behaviours.
@@ -69,9 +68,7 @@ Split when any of these fire:
   *and* uses it. That is two tickets: build the mechanism, then the behaviour that rides it.
 - **It mixes in the robustness/scale layer** (see Simplest first, below).
 
-**Split-first, not size-last.** Don't ask "can I call this one behaviour?" — propose the smallest sensible
-split *first*, then keep it one ticket only if every piece would be too trivial to stand alone.
-Default to splitting; justify *not* splitting.
+Wire **blocking edges** between a spec's tickets so they land in order.
 
 ### Simplest first
 
@@ -82,10 +79,6 @@ the ticket that first makes a behaviour work.
 > Grill-bot **#6** bundled the Claude turn **and** a concurrency guard (executor, per-thread lock,
 > event dedup). The guard was torn back out into **#18** mid-implementation. The turn should have been
 > the ticket; concurrency its follow-up.
-
-When a ticket is too big, split it: name the behaviours, give each its own ticket, and wire
-**blocking edges** so they land in order. Prefer several small tickets with dependencies over one fat
-ticket.
 
 ## Anatomy — the parts
 
