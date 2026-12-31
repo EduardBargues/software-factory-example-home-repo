@@ -52,9 +52,8 @@ The parent is settled when the ticket is filed. Explore doesn't judge it.
   entry point) for *separate* reasons is a sign of several behaviours.
 - **PR** — each PR fits the **grading budget**
   ([ADR-0026](../adr/0026-a-ticket-ships-in-prs-that-fit-the-grading-budget.md)); a ticket may need
-  several. A ticket's PRs split for two reasons only: one PR would exceed the budget, or it holds
-  a part a human must review, such as a change to the brakes or workflows (ADR-0025). Size never splits a ticket. When it holds a one-way door, the ticket also records
-  the design a human approved
+  several. Its PRs split only for the two reasons ADR-0026 names; size never splits a ticket. When
+  it holds a one-way door, the ticket also records the design a human approved
   ([ADR-0025](../adr/0025-one-way-doors-are-approved-before-they-are-built.md)).
 
 ### Several-behaviour signals
@@ -69,6 +68,8 @@ of these fire:
   *and* uses it. That is two tickets: build the mechanism, then the behaviour that rides it.
 - **It mixes in the robustness/scale layer** (see Simplest first, below).
 
+Wire **blocking edges** between a spec's tickets so they land in order.
+
 ### Simplest first
 
 Build the simplest thing that works; defer the **robustness/scale layer** to its own ticket.
@@ -78,8 +79,6 @@ the ticket that first makes a behaviour work.
 > Grill-bot **#6** bundled the Claude turn **and** a concurrency guard (executor, per-thread lock,
 > event dedup). The guard was torn back out into **#18** mid-implementation. The turn should have been
 > the ticket; concurrency its follow-up.
-
-Wire **blocking edges** between the tickets so they land in order.
 
 ## Anatomy — the parts
 
