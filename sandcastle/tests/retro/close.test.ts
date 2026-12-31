@@ -177,9 +177,12 @@ test("the last PR's tests are scored from before the ticket's first PR merged", 
   assert.equal(base, "c5^");
 });
 
-test("a single PR's tests are scored from its own parent", async (t) => {
-  const plain = await closed(t, { body: "Build it.", merged: true });
-  assert.equal(plain.base, "HEAD^");
-  const once = await closed(t, { body: "## PRs\n\n- [ ] Read", merged: true });
-  assert.equal(once.base, "c9^");
+test("a ticket with no PRs checklist scores its PR's tests from its parent", async (t) => {
+  const { base } = await closed(t, { body: "Build it.", merged: true });
+  assert.equal(base, "HEAD^");
+});
+
+test("a ticket whose checklist has one PR scores its tests from its parent", async (t) => {
+  const { base } = await closed(t, { body: "## PRs\n\n- [ ] Read", merged: true });
+  assert.equal(base, "HEAD^");
 });

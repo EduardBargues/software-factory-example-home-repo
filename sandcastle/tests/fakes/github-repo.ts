@@ -14,7 +14,7 @@ export type FakePull = {
   baseBranch?: string;
   headCommit?: string;
   headRepo?: string | null;
-  mergeCommit?: string;
+  mergeCommit?: string | null;
   closes?: {
     repo: string;
     number: number;
