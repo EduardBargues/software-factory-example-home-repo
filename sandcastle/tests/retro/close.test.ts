@@ -213,3 +213,19 @@ test("a first item ticked by a PR that never merged scores the last PR alone", a
   });
   assert.equal(base, "HEAD^");
 });
+
+test("a middle PR's tests are not scored, so its base stays its parent", async (t) => {
+  const { last, base } = await closed(t, {
+    body: PLAN(5),
+    merged: true,
+    earlier: [mergedPr(5)],
+  });
+  assert.equal(last, false);
+  assert.equal(base, "HEAD^");
+});
+
+test("a checklist ticked by hand with no PR tags scores the last PR alone", async (t) => {
+  const { last, base } = await closed(t, { body: "## PRs\n\n- [x] Read", merged: true });
+  assert.equal(last, true);
+  assert.equal(base, "HEAD^");
+});
