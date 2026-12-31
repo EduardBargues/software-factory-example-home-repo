@@ -71,6 +71,13 @@ def test_when_a_changed_protected_path_is_not_in_the_commit_the_brakes_run(
     then.the_commit_was_made_through_the_brakes(factory_repo)
 
 
+def test_when_the_agent_commits_a_path_only_the_home_repo_protects_in_a_child_the_brakes_run(
+    factory_repo: Repo,
+) -> None:
+    when.a_commit_is_made(factory_repo, {"scripts/hook.sh": "x\n"})
+    then.the_commit_was_made_through_the_brakes(factory_repo)
+
+
 @pytest.mark.parametrize("workflow", ["agent-implement.yml", "agent-review.yml"])
 def test_when_a_cloud_run_starts_its_agent_the_hook_has_the_rule(workflow: str) -> None:
     then.the_agent_starts_with_the_rule(workflow)
