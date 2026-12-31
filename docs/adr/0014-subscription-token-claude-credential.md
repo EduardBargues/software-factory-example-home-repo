@@ -1,6 +1,6 @@
 # Cloud agent runs use a subscription token by default
 
-A repo's cloud agent runs reach Claude through one **Claude credential**, chosen per repo by the `CLAUDE_AUTH` variable: a **subscription token** (`oauth-token`, the default when unset; from `claude setup-token`, subscription billing) or **federation** (`federation`; keyless, API billing). The subscription token is the default so the factory runs on the owner's Claude plan, with no API billing. It is an exception to the "no long-lived secrets" stance of OIDC federation. Federation stays as an explicit opt-in for a repo that wants API billing. Each run uses only the chosen credential and fails before the agent starts if that credential's secret is missing.
+A repo's cloud agent runs reach Claude through one **Claude credential**, chosen per repo by the `CLAUDE_AUTH` variable: a **subscription token** (`oauth-token`, the default when unset; from `claude setup-token`, subscription billing) or **federation** (`federation`; keyless, API billing). The subscription token is the default so the factory runs on the owner's Claude plan, with no API billing. It gives up the "no long-lived secrets" stance of OIDC federation for a year-long token. Federation stays as an explicit opt-in for a repo that wants API billing. Each run uses only the chosen credential and fails before the agent starts if that credential's secret is missing.
 
 ## Considered options
 
@@ -16,5 +16,5 @@ A repo's cloud agent runs reach Claude through one **Claude credential**, chosen
 - **One owner, one repo.** The token belongs to the person who ran `claude setup-token` and is stored as that repo's `CLAUDE_CODE_OAUTH_TOKEN` secret, never as an org-wide secret shared across people. Anthropic's terms forbid sharing it, and its GitHub Actions docs recommend an API key for secrets shared across repositories.
 - **Exposure.** The token is in the agent's environment for the run, as the federation token is, but it lasts a year instead of hours. Run logs mask it as a secret, and run-agent's log redaction matches `sk-ant-` tokens.
 - **Rotation and revocation.** The token expires after a year: regenerate it with `claude setup-token` and update the secret. If it may have leaked, do the same at once, which replaces it.
-- **Usage limits.** Subscription limits assume ordinary individual use and are shared with the owner's own Claude Code sessions. A run that hits them fails; re-apply the label later.
+- **Usage limits.** Every agent run of the repo goes through one account. Subscription limits assume ordinary individual use and are shared with the owner's own Claude Code sessions. A run that hits them fails; re-apply the label later.
 - **Terms.** On a personal plan (Consumer Terms) this relies on the unmodified Claude Code CLI, which Anthropic documents for GitHub Actions with a subscription token. It does not extend to the Agent SDK or other tools.
