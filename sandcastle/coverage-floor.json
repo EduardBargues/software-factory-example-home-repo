@@ -12,6 +12,7 @@
     "run-review.ts",
     "sweep-report-cli.ts",
     "task-skills-cli.ts",
+    "ticket-links-cli.ts",
     "ticket-record-cli.ts"
   ]
 }

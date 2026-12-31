@@ -31,7 +31,7 @@ export function pullRequestText(
     ticketLabel: ticketLabel(link, ticket.number),
     staleLabel: ticketLabel(other, ticket.number),
     body: [
-      `${later ? "Part of" : "Closes"} #${ticket.number} (implemented via ${startedBy}).\n`,
+      `${later ? "Part of" : "Finishes"} #${ticket.number} (implemented via ${startedBy}).\n`,
       `${summary.trim()}\n`,
       "---",
       `Draft — the commits went through the pre-commit brakes${brakesRanIn}. Review before marking ready.${signature}`,

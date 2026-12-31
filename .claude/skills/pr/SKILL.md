@@ -38,6 +38,10 @@ Use this template for writing the PR body:
 <only for a ticket that ships as several PRs: this PR's item, then the items left>
 ```
 
+## Ticket labels
+
+Label the PR with its **ticket labels** (`GLOSSARY.md`): `part-of-ticket:<N>` while the ticket has PRs left after this one, `closes-ticket:<N>` for its last or only PR, or both. A CI check refuses a PR without one, and the factory closes a `closes-ticket` ticket on merge. By hand: `gh label create "closes-ticket:<N>" --force`, then `gh pr edit --add-label "closes-ticket:<N>"`. In the body, name the ticket as a plain link (`#N`), never `Closes #N`.
+
 ## Sections
 
 Skip all preambles and keep prose brief. Use the user's domain language from `GLOSSARY.md`.

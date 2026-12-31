@@ -1,0 +1,40 @@
+name: ticket-links
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    steps:
+      - name: Check the PR names its tickets
+        uses: EduardBargues/software-factory-example-home-repo/.github/actions/ticket-links@v0
+        with:
+          step: check
+          pr: ${{ github.event.pull_request.number }}
+          github-token: ${{ github.token }}
+
+  close:
+    if: github.event.action == 'closed' && github.event.pull_request.merged
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    steps:
+      - name: Close the tickets the PR closes
+        uses: EduardBargues/software-factory-example-home-repo/.github/actions/ticket-links@v0
+        with:
+          step: close
+          pr: ${{ github.event.pull_request.number }}
+          github-token: ${{ github.token }}

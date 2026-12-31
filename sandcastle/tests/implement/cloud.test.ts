@@ -146,7 +146,7 @@ test("the checked commit is pushed and opened as a draft PR that starts review",
       branch: CLOUD_BRANCH,
       baseBranch: "main",
       title: "Implement #12: Poll once",
-      body: `Closes #12 (implemented via an agent:implement run).
+      body: `Finishes #12 (implemented via an agent:implement run).
 
 ${SUMMARY}
 
@@ -166,8 +166,8 @@ for (const [left, plan, newline, says] of [
     "\r\n",
     "Part of #12",
   ],
-  ["only its last PR", "- [x] Read the config\n- [ ] Poll once", "\n", "Closes #12"],
-  ["every PR ticked", "- [x] Read the config\n- [x] Poll once", "\n", "Closes #12"],
+  ["only its last PR", "- [x] Read the config\n- [ ] Poll once", "\n", "Finishes #12"],
+  ["every PR ticked", "- [x] Read the config\n- [x] Poll once", "\n", "Finishes #12"],
 ] as const) {
   test(`a ticket with ${left} gets a PR that says ${says}`, async (t) => {
     const shop = aShopWithWork(t);
@@ -237,7 +237,7 @@ test("a plan of one PR writes no checklist into the ticket", async (t) => {
   shop.ticket.body = "Skip the repeats.\n";
   await publishPlanned(shop, "- [ ] Poll once");
   assert.equal(shop.ticket.body, "Skip the repeats.\n");
-  assert.ok(shop.repository.pulls[0]?.body?.startsWith("Closes #12 (implemented via"));
+  assert.ok(shop.repository.pulls[0]?.body?.startsWith("Finishes #12 (implemented via"));
 });
 
 test("a re-plan keeps an item ticked by hand with a capital X", async (t) => {
@@ -258,7 +258,7 @@ test("a plan of one item left closes the ticket", async (t) => {
     shop.ticket.body,
     "## PRs\n\n- [x] Read the config (#5)\n- [ ] Poll once and twice\n",
   );
-  assert.ok(shop.repository.pulls[0]?.body?.startsWith("Closes #12 (implemented via"));
+  assert.ok(shop.repository.pulls[0]?.body?.startsWith("Finishes #12 (implemented via"));
 });
 
 test("a plan that can't be written into the ticket opens no PR", async (t) => {

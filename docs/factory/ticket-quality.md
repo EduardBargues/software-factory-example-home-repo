@@ -94,8 +94,9 @@ Every build ticket has:
 A ticket that ships as several PRs also carries a **PRs** section, written by implement's first run
 ([ADR-0026](../adr/0026-a-ticket-ships-in-prs-that-fit-the-grading-budget.md)): a `## PRs` checklist,
 one `- [ ] <item>` per PR in landing order. When an item's PR merges, it is ticked with the PR's
-number, `- [x] <item> (#<pr>)`, and implement builds the next unchecked item. A PR says `Part of #N`
-while an item is left after its own, and only the PR of the last item says `Closes #N`. A ticket with
+number, `- [x] <item> (#<pr>)`, and implement builds the next unchecked item. A PR carries the label
+`part-of-ticket:N` while an item is left after its own, and only the PR of the last item carries
+`closes-ticket:N`, which closes the ticket when it merges. A ticket with
 no checklist is one PR. The checklist is the plan's single record: change it by hand only to re-plan
 the items left.
 
