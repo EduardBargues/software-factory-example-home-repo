@@ -45,3 +45,11 @@ def test_python_mutants_cant_be_counted_when_mutmut_fails(scenario: Scenario) ->
     assert isinstance(counted, Failed)
     assert counted.reason == "mutmut failed"
     assert "broken python" in counted.output
+
+
+def test_mutants_cant_be_counted_against_an_unknown_base(scenario: Scenario) -> None:
+    given.a_merged_line_no_test_checks(scenario)
+
+    counted = when.the_mutants_are_counted(scenario, "no-such-commit")
+
+    assert counted == Failed("no base commit to compare the changes with", "")

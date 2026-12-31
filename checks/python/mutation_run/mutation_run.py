@@ -17,6 +17,8 @@ from checks.python.mutation_run.stryker_copy import (
 )
 from checks.python.repo_python import python_of
 
+NO_BASE = "no base commit to compare the changes with"
+
 
 @dataclass(frozen=True)
 class Survivor:
@@ -77,7 +79,7 @@ def mutation_run(
     elif scope != "all":
         base = known_merge_base(repo) if base is None else known_commit(base, repo)
         if base is None:
-            return Failed("no base commit to compare the changes with", "")
+            return Failed(NO_BASE, "")
         changed = changed_code(repo, base)
         python_lines, engine_lines = changed.python, changed.engine
         if scope == "changes":
@@ -98,7 +100,10 @@ def mutation_run(
 
 
 def mutants_to_grade(repo: Path, base: str) -> MutantCount | Failed:
-    changed = changed_code(repo, base)
+    known = known_commit(base, repo)
+    if known is None:
+        return Failed(NO_BASE, "")
+    changed = changed_code(repo, known)
     engine = {file: lines for file, lines in changed.engine.items() if lines}
     python = {file: lines for file, lines in changed.python.items() if lines}
     engine_mutants = list_engine_mutants(repo, engine_packages(repo), engine) if engine else []
