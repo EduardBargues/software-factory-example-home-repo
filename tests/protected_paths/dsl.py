@@ -73,25 +73,29 @@ class _Given:
         repo.commit({"src/later.py": "x = 1\n"})
         repo.base = repo.git("rev-parse", "HEAD")
 
+    def _the_trunk_gives_way_to_an_orphan_without_the_mark(
+        self, repo: Repo, *, keeping_it_as: str | None
+    ) -> None:
+        trunk = repo.git("branch", "--show-current")
+        repo.git("checkout", "--quiet", "--orphan", "orphan")
+        repo.commit({HOME_REPO_MARK: None})
+        if keeping_it_as is not None:
+            repo.git("update-ref", keeping_it_as, trunk)
+        repo.git("branch", "--quiet", "-D", trunk)
+
     def the_pr_rewrites_its_history_without_the_mark(
         self, repo: Repo, shape: Literal["orphan", "orphan-merged"]
     ) -> None:
-        trunk = repo.git("branch", "--show-current")
-        repo.git("checkout", "--quiet", "--orphan", "pr")
-        repo.commit({HOME_REPO_MARK: None})
+        trunk = "refs/remotes/origin/main"
+        self._the_trunk_gives_way_to_an_orphan_without_the_mark(repo, keeping_it_as=trunk)
         if shape == "orphan-merged":
             repo.git(
                 "merge", "--quiet", "--allow-unrelated-histories", "-s", "ours", "-m", "m", trunk
             )
-        repo.git("update-ref", "refs/remotes/origin/main", trunk)
-        repo.git("branch", "--quiet", "-D", trunk)
         repo.base = repo.git("rev-parse", "HEAD")
 
     def the_agent_drops_every_ref_to_the_mark(self, repo: Repo) -> None:
-        trunk = repo.git("branch", "--show-current")
-        repo.git("checkout", "--quiet", "--orphan", "agent")
-        repo.commit({HOME_REPO_MARK: None})
-        repo.git("branch", "--quiet", "-D", trunk)
+        self._the_trunk_gives_way_to_an_orphan_without_the_mark(repo, keeping_it_as=None)
 
     def the_clone_has_only_the_pr_branch(self, repo: Repo) -> None:
         repo.git("update-ref", "-d", "refs/remotes/origin/main")
