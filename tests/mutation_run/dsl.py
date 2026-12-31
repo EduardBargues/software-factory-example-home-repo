@@ -155,6 +155,25 @@ class _Given:
         self.tax_is_added()
         scenario.commit()
 
+    def a_changed_line_marked_not_worth_a_test(self, scenario: Scenario) -> None:
+        self.a_shop_on_a_branch(scenario, test="total(100)")
+        PRICE.write_text(
+            TOTAL.replace("return price + 5", "return price + 21  # pragma: no mutate"),
+            encoding="utf-8",
+        )
+        scenario.commit()
+
+    def a_changed_engine_line_marked_not_worth_a_test(self, scenario: Scenario) -> None:
+        self.an_engine_on_a_branch(scenario, test="total(100)")
+        ENGINE_PRICE.write_text(
+            ENGINE_TOTAL.replace(
+                "  return price + 5",
+                "  // Stryker disable next-line all: the tax is noise\n  return price + 21",
+            ),
+            encoding="utf-8",
+        )
+        scenario.commit()
+
     def a_changed_engine_line_no_test_checks(self, scenario: Scenario) -> None:
         self.an_engine_on_a_branch(scenario, test="total(100)")
         self.tax_is_added(ENGINE_PRICE)

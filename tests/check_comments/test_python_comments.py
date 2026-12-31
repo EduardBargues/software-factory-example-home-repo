@@ -91,6 +91,7 @@ def test_when_the_opening_lines_are_not_a_script_metadata_block(
         "# nosec",
         "# nosec B603",
         "# pragma: no cover",
+        "# pragma: no mutate",
         "# eslint-disable-next-line no-console",
         "# oxlint-disable",
         "# biome-ignore lint/style/useConst: the reason Biome requires",
@@ -100,6 +101,7 @@ def test_when_the_opening_lines_are_not_a_script_metadata_block(
         "# @ts-expect-error",
         "# SPDX-License-Identifier: MIT OR Apache-2.0",
         "# type: ignore  # noqa: E501",
+        "# noqa: E501  # pragma: no mutate",
     ],
 )
 def test_when_a_directive_has_only_its_own_syntax(scenario: Scenario, directive: str) -> None:
@@ -112,6 +114,11 @@ def test_when_a_directive_has_only_its_own_syntax(scenario: Scenario, directive:
     "comment",
     [
         "# pragma: no cover - PIPE guarantees both",
+        "# pragma: no mutate: a reworded log message",
+        "# pragma: no mutate  # a reworded log message",
+        "# pragma:  no  mutate",
+        "# pragma: no mutate because it is noise",
+        "# noise pragma: no mutate",
         "# noqa: E501 the line is long",
         "# nosec B603 trusted input",
         "# @ts-expect-error the types are wrong",
@@ -126,7 +133,14 @@ def test_when_prose_follows_a_directive(scenario: Scenario, comment: str) -> Non
 
 @pytest.mark.parametrize(
     "comment",
-    ["# @ts-ignore", "# @ts-nocheck", "# fmt: off", "# fmt: skip", "# shellcheck source=x"],
+    [
+        "# @ts-ignore",
+        "# @ts-nocheck",
+        "# fmt: off",
+        "# fmt: skip",
+        "# shellcheck source=x",
+        "# Stryker disable next-line all: Stryker never reads Python",
+    ],
 )
 def test_when_a_directive_is_not_on_the_list(scenario: Scenario, comment: str) -> None:
     given.a_repo_with(scenario, files={"a.py": f"value = 1  {comment}\n"})
