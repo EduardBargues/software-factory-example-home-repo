@@ -54,7 +54,15 @@ def test_when_the_subscription_token_secret_is_missing_it_fails() -> None:
     then.it_failed_saying(repo, "the CLAUDE_CODE_OAUTH_TOKEN secret is not set")
 
 
-@pytest.mark.parametrize("missing", ["ANTHROPIC_FEDERATION_RULE_ID", "ANTHROPIC_WORKSPACE_ID"])
+@pytest.mark.parametrize(
+    "missing",
+    [
+        "ANTHROPIC_FEDERATION_RULE_ID",
+        "ANTHROPIC_ORGANIZATION_ID",
+        "ANTHROPIC_SERVICE_ACCOUNT_ID",
+        "ANTHROPIC_WORKSPACE_ID",
+    ],
+)
 def test_when_a_federation_secret_is_missing_it_fails_naming_it(missing: str) -> None:
     repo = given.a_repo()
     given.it_will_choose(repo, "federation")
