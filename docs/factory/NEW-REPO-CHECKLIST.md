@@ -74,16 +74,7 @@ gh label delete wontfix --repo <owner>/<name> --yes
 gh secret set FACTORY_PAT               --repo <owner>/<name>   # fine-grained, THIS repo only: Actions/Contents/Issues/PRs/Workflows = R/W
 ```
 
-Each repo ships a `scripts/setup-*-secrets.sh` wizard that automates this. The Claude credential's secret is in section 4.
-
-Only if the repo opts in to federation (section 4):
-
-```bash
-gh secret set ANTHROPIC_FEDERATION_RULE_ID  --repo <owner>/<name>
-gh secret set ANTHROPIC_ORGANIZATION_ID     --repo <owner>/<name>
-gh secret set ANTHROPIC_SERVICE_ACCOUNT_ID  --repo <owner>/<name>
-gh secret set ANTHROPIC_WORKSPACE_ID        --repo <owner>/<name>
-```
+Each repo ships a `scripts/mint-factory-pat.sh` wizard that automates this. The Claude credential's secrets are in section 4.
 
 ## 4. The Claude credential — REQUIRED
 
@@ -98,9 +89,13 @@ Pick the repo's **Claude credential** (ADR-0014). Every cloud agent run uses it.
 
   The token expires after a year: regenerate it and run `gh secret set` again. A run that hits the plan's usage limit fails; re-apply the label later.
 
-- **Federation** (opt-in; API billing, no stored secret): switch the repo over, then set the four `ANTHROPIC_*` secrets of section 3 and do the federation setup below.
+- **Federation** (opt-in; API billing, no stored secret): do the federation setup below, set the four `ANTHROPIC_*` secrets, then switch the repo over.
 
   ```bash
+  gh secret set ANTHROPIC_FEDERATION_RULE_ID  --repo <owner>/<name>
+  gh secret set ANTHROPIC_ORGANIZATION_ID     --repo <owner>/<name>
+  gh secret set ANTHROPIC_SERVICE_ACCOUNT_ID  --repo <owner>/<name>
+  gh secret set ANTHROPIC_WORKSPACE_ID        --repo <owner>/<name>
   gh variable set CLAUDE_AUTH -R <owner>/<name> --body federation
   ```
 
