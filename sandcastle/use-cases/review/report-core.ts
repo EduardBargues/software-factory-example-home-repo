@@ -2,7 +2,8 @@ import { z } from "zod";
 
 const HOST_LEAK_RE =
   /(?:^|[\s`'"(<>|])(?:\/Users\/|\/home\/|\/private\/|\/var\/folders\/|~\/)|\.sandcastle\/worktrees/;
-const HTML_RE = /<\/?[A-Za-z!][^>]*>/;
+const TAG_START_RE = /<\/?[A-Za-z!]/;
+const CODE_SPAN_RE = /(?<!`)`[^`]+`(?!`)/g;
 const PATH_RE = /^(?!\/)(?!~)(?!.*(?:^|\/)\.\.(?:\/|$))[A-Za-z0-9_.\-/]+(?::\d+(?:-\d+)?)?$/;
 
 type Parsed = { data: unknown; error?: undefined } | { data?: undefined; error: string };
@@ -32,7 +33,7 @@ export function parseJson(stdout: string): Parsed {
 
 function leakIn(v: string, { repoRoot, home }: CheckerOptions): string[] {
   const errors: string[] = [];
-  if (HTML_RE.test(v)) errors.push("HTML/tags are not allowed");
+  if (TAG_START_RE.test(v.replace(CODE_SPAN_RE, ""))) errors.push("HTML/tags are not allowed");
   if (HOST_LEAK_RE.test(v) || [repoRoot, home].some((p) => p && v.includes(p))) {
     errors.push("contains a local/absolute path");
   }

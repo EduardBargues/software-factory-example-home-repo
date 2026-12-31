@@ -180,6 +180,26 @@ test("a report that would publish a local path or HTML is refused", async (t) =>
   ]);
 });
 
+test("a placeholder quoted in a code span passes and shows as text", async (t) => {
+  const note = "run `gh pr view <number>` on `<path>`";
+  const { end, comment } = await reviewed(t, report({ left: [risk(note)] }));
+  assert.equal(end.detail, "good-as-is");
+  assert.ok(comment.includes(`\n- **risk** ${note}\n`), comment);
+});
+
+for (const note of [
+  "run gh pr view <number>",
+  "`<path>` then <b>",
+  "`x`` <b> ``y`",
+  '<a title="`">`',
+]) {
+  test(`a tag outside a code span is refused: ${note}`, async (t) => {
+    assert.deepEqual(await errorsIn(t, report({ left: [risk(note)] })), [
+      "left[0].note: HTML/tags are not allowed",
+    ]);
+  });
+}
+
 test("a report that names the checkout's folder is refused", async (t) => {
   const shop = aShopWithAPr(t);
   const { end } = await published(shop, report({ left: [risk(`in:${shop.checkout}/x`)] }));
