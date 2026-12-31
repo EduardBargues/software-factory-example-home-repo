@@ -19,7 +19,7 @@ Usage:
 
   --stack       the stack template to start from: a directory under templates/ (python)
   --dir         where to create the repo (default: ../<name>, next to the hub)
-  --local-only  scaffold and commit locally; skip GitHub (create, push, protection, labels)
+  --local-only  scaffold and commit locally; skip GitHub (create, push, protection, settings, labels)
 
 Example:
   scripts/new-factory-repo.sh software-factory-example-grill-bot --stack python \
@@ -136,6 +136,9 @@ run gh api -X PUT "repos/$OWNER/$NAME/branches/main/protection" \
   "allow_deletions": false
 }
 EOF
+
+echo "==> 1a. Repo settings (delete a PR's branch on merge)"
+run gh api -X PATCH "repos/$OWNER/$NAME" -F delete_branch_on_merge=true --silent
 
 echo "==> 2. Factory labels"
 while IFS='|' read -r label color desc; do
