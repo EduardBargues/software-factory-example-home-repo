@@ -408,7 +408,7 @@ test("a closed PR's file says it was not merged", async (t) => {
   const { staging, files } = await stage(t, ({ pull }) => {
     pull.state = "CLOSED";
   });
-  assert.equal(prOf(staging)?.outcome, "closed");
+  assert.equal(prOf(staging).outcome, "closed");
   assertHolds(files?.["pr.md"], "**Outcome:** closed without merging at 2026-12-23T15:00:00Z");
 });
 

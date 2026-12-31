@@ -253,6 +253,11 @@ for (const [name, cycle, reason] of [
     /^the cycle file is malformed: ticket\.number: /,
   ],
   [
+    "names a PR outcome or diff that staging never keeps",
+    { ...CYCLE, origin: { ...PR_ORIGIN, pr: { ...PR_ORIGIN.pr, outcome: "open" }, prDiff: "?" } },
+    /^the cycle file is malformed: origin\.pr\.outcome: .+; origin\.prDiff: /,
+  ],
+  [
     "names an easy-call explore verdict",
     { ...CYCLE, origin: { kind: "explore", verdict: "easy-call", reason: "r", runUrl: "u" } },
     /^the cycle file is malformed: origin\.verdict: /,
@@ -339,7 +344,7 @@ for (const verdict of ["needs-a-human", "blocked"] as const) {
     const body = github.issues[0]?.body ?? "";
     for (const line of [
       `- **Origin:** the retro of acme/shop#7 "Poll skips closed issues" (explore verdict ${verdict}: The ticket names no acceptance criteria. Ask @\u200bowner).`,
-      `- Explore run: ${runUrl} (${verdict})`,
+      `- Ticket: acme/shop#7 "Poll skips closed issues"\n- Explore run: ${runUrl} (${verdict})\n- Kept runs:`,
     ]) {
       assert.ok(body.includes(line), `${line}\n\nis not in\n\n${body}`);
     }

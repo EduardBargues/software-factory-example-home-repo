@@ -27,32 +27,33 @@ export type RetroKey = { kind: RetroOrigin["kind"]; url: string };
 
 const KEY_NAMES: Record<RetroKey["kind"], string> = { pr: "PR", explore: "Explore run" };
 
-const keyLine = ({ kind, url }: RetroKey): string => `- ${KEY_NAMES[kind]}: ${url} (`;
+const keyPrefix = ({ kind, url }: RetroKey): string => `- ${KEY_NAMES[kind]}: ${url} (`;
 
 export const isRetroTicketOf = (key: RetroKey, { body }: { body: string }): boolean =>
-  body.split("\n").some((line) => line.startsWith(keyLine(key)));
+  body.split("\n").some((line) => line.startsWith(keyPrefix(key)));
 
-type OriginText = { names: string; endsIn: string; keyLine: string };
+type OriginText = { refs: string; ending: string; keyLine: string; notes: string[] };
 
 function originText({ repo, ticket, origin }: StagedRetroCycle): OriginText {
   const ticketRef = ref(repo, ticket.number, ticket.title);
   if (origin.kind === "pr") {
     const { number, title, url, outcome } = origin.pr;
     return {
-      names: `${ticketRef}, PR ${ref(repo, number, title)}`,
-      endsIn: outcome,
-      keyLine: `${keyLine({ kind: "pr", url })}${outcome})`,
+      refs: `${ticketRef}, PR ${ref(repo, number, title)}`,
+      ending: outcome,
+      keyLine: `${keyPrefix({ kind: "pr", url })}${outcome})`,
+      notes:
+        origin.prDiff === "too-large" ? ["- Diff: not staged, GitHub says it is too large"] : [],
     };
   }
   const { verdict, reason, runUrl } = origin;
   return {
-    names: ticketRef,
-    endsIn: `explore verdict ${verdict}: ${inline(reason).replace(/\.$/, "")}`,
-    keyLine: `${keyLine({ kind: "explore", url: runUrl })}${verdict})`,
+    refs: ticketRef,
+    ending: `explore verdict ${verdict}: ${inline(reason).replace(/\.$/, "")}`,
+    keyLine: `${keyPrefix({ kind: "explore", url: runUrl })}${verdict})`,
+    notes: [],
   };
 }
-
-const originRef = (cycle: StagedRetroCycle): string => originText(cycle).names;
 
 const IMPACT_PREFIX = "impact:";
 
@@ -94,7 +95,7 @@ export function renderSubIssue(p: RetroProposal, cycle: StagedRetroCycle): NewIs
           ]
         : []),
       "",
-      `From the retro of ${originRef(cycle)}.`,
+      `From the retro of ${originText(cycle).refs}.`,
     ].join("\n"),
     labels: retroLabels(p),
   };
@@ -128,7 +129,7 @@ export function renderRecurrence(
   ticket: CreatedIssue,
 ): string {
   return [
-    `Seen again in the retro of ${originRef(cycle)}, listed in ${ticket.url}.`,
+    `Seen again in the retro of ${originText(cycle).refs}, listed in ${ticket.url}.`,
     "",
     ...renderEvidence(p),
   ].join("\n");
@@ -180,7 +181,7 @@ function renderTicket(
 ): NewIssue {
   const size = goalSize(splitByWorth(proposals, (p) => p).worth);
   const { repo, ticket, keptCloudRuns, localRunSummaryFiles, missingRuns } = cycle;
-  const origin = originText(cycle);
+  const text = originText(cycle);
   return {
     repo,
     title: `Retro: #${ticket.number} "${inline(ticket.title)}"`,
@@ -188,7 +189,7 @@ function renderTicket(
       "## Why",
       "",
       `- **Problem:** ${inline(summary)}`,
-      `- **Origin:** the retro of ${origin.names} (${origin.endsIn}).`,
+      `- **Origin:** the retro of ${text.refs} (${text.ending}).`,
       ...(size
         ? [
             `- **Impact:** ${size.impact}`,
@@ -201,7 +202,7 @@ function renderTicket(
       "## Origin",
       "",
       `- Ticket: ${ref(repo, ticket.number, ticket.title)}`,
-      origin.keyLine,
+      text.keyLine,
       "- Kept runs:",
       ...(keptCloudRuns.length
         ? keptCloudRuns.map(
@@ -215,9 +216,7 @@ function renderTicket(
       ...(missingRuns.length
         ? ["- Missing runs:", ...missingRuns.map((run) => `  - ${describeMissing(run)}`)]
         : []),
-      ...(cycle.origin.kind === "pr" && cycle.origin.prDiff === "too-large"
-        ? ["- Diff: not staged, GitHub says it is too large"]
-        : []),
+      ...text.notes,
     ].join("\n"),
     labels: goalLabels(size),
   };
