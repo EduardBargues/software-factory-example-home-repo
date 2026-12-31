@@ -613,3 +613,7 @@ test("staging stops when the token can't see the repo, giving GitHub's reason", 
   const reason = "can't read PR #9: Could not resolve to a Repository with the name 'acme/shop'.";
   assert.deepEqual(staged, unreadable(reason));
 });
+
+test("staging fails with the file system's error when the staged files can't be written", async (t) => {
+  await assert.rejects(stage(t, undefined, { stageIsBlocked: true }), { code: "ENOTDIR" });
+});

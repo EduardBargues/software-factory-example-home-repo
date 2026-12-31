@@ -53,6 +53,14 @@ export function finishedExploreRun(t: TestContext) {
         artifactFolder,
         now: () => new Date("2026-12-23T00:05:00Z"),
       }),
+    keepWithBrokenClock: (error: Error): RunRetention =>
+      keepRun(END, {
+        recordedRunFolder,
+        artifactFolder,
+        now: () => {
+          throw error;
+        },
+      }),
     keptSummary: () => JSON.parse(readFileSync(join(artifactFolder, "run-summary.json"), "utf8")),
     keptTranscript: () => readFileSync(join(artifactFolder, "transcript.jsonl"), "utf8"),
   };

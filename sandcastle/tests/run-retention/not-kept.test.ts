@@ -125,3 +125,10 @@ test("a run whose artifact folder is gone is not kept", (t) => {
   assert.ok(retention.result === "failed", JSON.stringify(retention));
   assert.equal(retention.failure.reason, "unwritable-artifact");
 });
+
+test("an error keeping a run that no check expects is thrown, and nothing is kept", (t) => {
+  const run = finishedExploreRun(t);
+  run.recordAgent({ exit_code: undefined, duration_ms: undefined });
+  assert.throws(() => run.keepWithBrokenClock(new Error("the clock broke")), /the clock broke/);
+  assert.deepEqual(readdirSync(run.artifactFolder), []);
+});
