@@ -71,7 +71,7 @@ export async function publish(
     ));
   done.push(`${found ? "reuse" : "open"} the draft PR ${pull.url}`);
   await publishing("start review", { done, pullRequest: pull.url }, async () => {
-    if (found) await removeLabel({ repo, number: pull.number }, staleLabel, github);
+    await removeLabel({ repo, number: pull.number }, staleLabel, github);
     await addLabels({ repo, number: pull.number }, [linked, ...labels], github);
   });
   return pull.url;

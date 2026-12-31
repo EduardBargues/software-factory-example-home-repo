@@ -6,7 +6,7 @@ export const ticketLabel = (link: TicketLink, ticket: number): string => `${link
 
 export function ticketsLabelled(labels: string[], link: TicketLink): number[] {
   return labels.flatMap((label) => {
-    const [, found, ticket] = TICKET_LABEL.exec(label) ?? [];
-    return found === link ? [Number(ticket)] : [];
+    const found = TICKET_LABEL.exec(label);
+    return found?.[1] === link ? [Number(found[2])] : [];
   });
 }
