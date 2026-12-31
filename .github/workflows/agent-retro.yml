@@ -37,6 +37,12 @@ jobs:
     outputs:
       last: ${{ steps.close.outputs.last }}
     steps:
+      - name: Install Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v5
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
       - name: Update the closed PR's ticket
         id: close
         uses: EduardBargues/software-factory-example-home-repo/.github/actions/retro-report@v0
@@ -139,7 +145,7 @@ jobs:
 
   record:
     needs: [close, retro, score]
-    if: always() && needs.close.outputs.last == 'true'
+    if: always() && needs.close.outputs.last != 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
