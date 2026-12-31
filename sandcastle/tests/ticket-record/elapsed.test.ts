@@ -102,3 +102,24 @@ test("when explore ran again after implement, the time follows the order of the 
     between_runs: 140,
   });
 });
+
+test("when an earlier PR was closed unmerged, the time until the next run waits for a human", async (t) => {
+  const scenario = given.a_merged_pr(t, CYCLE);
+  given.a_kept_run(scenario, "implement", { minutes: 10, at: "2026-12-27T08:00:00Z" });
+  given.an_earlier_pr(scenario, { pr: 8, merged: false, at: "2026-12-27T09:00:00Z" });
+  given.a_kept_run(scenario, "implement", { minutes: 10, at: "2026-12-27T10:00:00Z" });
+  await when.the_ticket_is_recorded(scenario);
+  then.the_time_was_spent(scenario, {
+    before_start: 0,
+    working: 20,
+    waiting_for_human: 60 + 110,
+    between_runs: 50,
+  });
+});
+
+test("when no run was kept, a closed earlier PR doesn't split the time", async (t) => {
+  const scenario = given.a_merged_pr(t, CYCLE);
+  given.an_earlier_pr(scenario, { pr: 8, merged: false, at: "2026-12-27T09:00:00Z" });
+  await when.the_ticket_is_recorded(scenario);
+  then.the_time_was_spent(scenario, null);
+});
