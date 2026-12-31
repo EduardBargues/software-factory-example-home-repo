@@ -103,6 +103,24 @@ export async function openPullFrom(
   return pull && { number: pull.number, url: pull.html_url };
 }
 
+export async function lastClosedPullFrom(
+  { repo, branch }: { repo: string; branch: string },
+  fetch: typeof globalThis.fetch,
+): Promise<{ number: number; merged: boolean } | undefined> {
+  const octokit = octokitReading(fetch);
+  const at = ownerAndName(repo);
+  const listed = await readUntilAnswered(() =>
+    octokit.paginate(octokit.rest.pulls.list, {
+      ...at,
+      state: "closed",
+      head: `${at.owner}:${branch}`,
+      per_page: 100,
+    }),
+  );
+  const [last] = listed.toSorted((a, b) => (b.closed_at ?? "").localeCompare(a.closed_at ?? ""));
+  return last && { number: last.number, merged: last.merged_at !== null };
+}
+
 export type NewPull = {
   repo: string;
   branch: string;
