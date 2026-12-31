@@ -44,9 +44,9 @@ Skip all preambles and keep prose brief. Use the user's domain language from `GL
 
 ### Summary
 
-Draw the views with the `show-me` skill (call the Skill tool with "show-me"), in the form it gives for GitHub, and aim them at the diff: pick the smallest view that makes the key point clear. A PR body holds Markdown only, so leave out its HTML page.
+Draw it with the `show-me` skill (call the Skill tool with "show-me"), aimed at the diff and written in Markdown, since a PR body holds no HTML page.
 
-A one-way door's Summary shows its three views (`show-me`'s "Showing an interface or a plan": data flow with each brake marked, files with `+` and `~`, calls from consumer to dependencies), then what the human's yes covered (its "Approving a one-way door", step 3): for an interface, its types, its field table and its "when / feedback" table.
+A one-way door's Summary shows `show-me`'s three views ("Showing an interface or a plan", in its GitHub form), then what the human's yes covered ("Approving a one-way door", step 3).
 
 ### Evidence
 
