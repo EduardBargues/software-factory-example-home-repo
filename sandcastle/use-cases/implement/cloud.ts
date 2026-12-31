@@ -46,10 +46,10 @@ async function publishStep(
 ): Promise<Outputs> {
   const branch = `agent/implement/issue-${ticket}`;
   const name = `ticket #${ticket}`;
-  const read = await reading(name, readIssue({ repo, number: ticket }, github));
-  if (!read) throw new ImplementStopped("failed", `${name} was not found in ${repo}`);
+  const found = await reading(name, readIssue({ repo, number: ticket }, github));
+  if (!found) throw new ImplementStopped("failed", `${name} was not found in ${repo}`);
   const text = pullRequestText(
-    { number: ticket, title: ticketTitle, body: read.body },
+    { number: ticket, title: ticketTitle, body: found.body },
     summaryIn(summaryFile),
     WORDING,
   );
