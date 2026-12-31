@@ -1,7 +1,8 @@
 import { GithubError } from "../../adapters/github/client.ts";
 import type { IssueRef } from "../../adapters/github/client.ts";
-import { ticketsClosedBy } from "../../adapters/github/histories.ts";
+import { readPull } from "../../adapters/github/pulls.ts";
 import type { PullRef } from "../../adapters/github/pulls.ts";
+import { ticketsLabelled } from "../../adapters/github/ticket-labels.ts";
 import type { ReviewVerdict } from "./report.ts";
 
 export type PrRef = PullRef;
@@ -22,13 +23,11 @@ const VERDICTS: readonly string[] = ["good-as-is", "fixed", "changes-required"];
 
 const USAGE = "usage: merge <owner/name> <pr> <head> <verdict>";
 
-const sameRepo = (one: string, other: string): boolean => one.toLowerCase() === other.toLowerCase();
-
 async function ticketOf(pr: PrRef, github: typeof fetch): Promise<IssueRef | null> {
-  const closed = (await ticketsClosedBy(pr, github)) ?? [];
-  const here = closed.filter(({ repo }) => sameRepo(repo, pr.repo));
-  const [ticket] = here;
-  return here.length === 1 && ticket ? { repo: ticket.repo, number: ticket.number } : null;
+  const pull = await readPull(pr, github);
+  if (!pull) return null;
+  const [number, ...others] = ticketsLabelled(pull.labels, "closes-ticket");
+  return number !== undefined && others.length === 0 ? { repo: pr.repo, number } : null;
 }
 
 export async function readMergeStep(

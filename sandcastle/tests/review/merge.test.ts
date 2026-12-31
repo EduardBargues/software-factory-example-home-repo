@@ -7,7 +7,6 @@ import type { FakePull } from "../fakes/github-repo.ts";
 
 const REPO = "acme/shop";
 const HEAD = "a".repeat(40);
-const TICKET = { repo: REPO, number: 7, title: "Poll once", body: "Once." };
 
 function aReviewedPr(t: TestContext, change: Partial<FakePull> = {}) {
   const pull: FakePull = {
@@ -17,7 +16,7 @@ function aReviewedPr(t: TestContext, change: Partial<FakePull> = {}) {
     closedAt: null,
     merged: false,
     headCommit: HEAD,
-    closes: [TICKET],
+    labels: ["closes-ticket:7"],
     ...change,
   };
   const repository = {
@@ -60,14 +59,14 @@ test("wrong arguments refuse the step", async (t) => {
   }
 });
 
-test("a ticket in another repo isn't the PR's ticket", async (t) => {
-  const world = aReviewedPr(t, { closes: [{ ...TICKET, repo: "acme/other" }] });
+test("a PR only part of its ticket has no ticket", async (t) => {
+  const world = aReviewedPr(t, { labels: ["part-of-ticket:7"] });
   const read = await world.read();
   assert.ok(!("refused" in read) && read.ticket === null);
 });
 
 test("a PR that closes several tickets has no ticket", async (t) => {
-  const world = aReviewedPr(t, { closes: [TICKET, { ...TICKET, number: 8 }] });
+  const world = aReviewedPr(t, { labels: ["closes-ticket:7", "closes-ticket:8"] });
   const read = await world.read();
   assert.ok(!("refused" in read) && read.ticket === null);
 });
