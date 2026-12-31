@@ -103,6 +103,8 @@ def test_when_a_file_is_scanned(scenario: Scenario, path: str, text: str, lines:
     [
         ("a.ts", "// @ts-expect-error\nlet a: number = 'x';\n"),
         ("a.ts", "// biome-ignore lint/style/useConst: the reason Biome requires\nlet a = 1;\n"),
+        ("a.ts", "// Stryker disable next-line all: a reworded log message\nlog('hi');\n"),
+        ("a.ts", "// Stryker disable next-line StringLiteral, Regex: the text is noise\nf('x');\n"),
         ("a.ts", "/* oxlint-disable */\n"),
         ("a.mjs", "// eslint-disable-next-line no-console\n"),
         ("a.sh", "# shellcheck disable=SC2086\necho $x\n"),
@@ -122,6 +124,11 @@ def test_when_a_directive_is_in_another_language(scenario: Scenario, path: str, 
     [
         ("a.ts", "// @ts-expect-error the types are wrong\n"),
         ("a.ts", "// @ts-ignore\n"),
+        ("a.ts", "// Stryker disable next-line all\nlog('hi');\n"),
+        ("a.ts", "// Stryker disable next-line all:\nlog('hi');\n"),
+        ("a.ts", "// Stryker disable next-line all: noise // more prose\nlog('hi');\n"),
+        ("a.ts", "// Stryker disable next-line all of them: noise\nlog('hi');\n"),
+        ("a.ts", "// Stryker disable all: the whole file is noise\nlog('hi');\n"),
         ("a.sh", "# shellcheck disable=SC2086 quoting is fine here\n"),
     ],
 )

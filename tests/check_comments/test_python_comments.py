@@ -91,6 +91,7 @@ def test_when_the_opening_lines_are_not_a_script_metadata_block(
         "# nosec",
         "# nosec B603",
         "# pragma: no cover",
+        "# pragma: no mutate",
         "# eslint-disable-next-line no-console",
         "# oxlint-disable",
         "# biome-ignore lint/style/useConst: the reason Biome requires",
@@ -112,6 +113,8 @@ def test_when_a_directive_has_only_its_own_syntax(scenario: Scenario, directive:
     "comment",
     [
         "# pragma: no cover - PIPE guarantees both",
+        "# pragma: no mutate: a reworded log message",
+        "# pragma: no mutate  # a reworded log message",
         "# noqa: E501 the line is long",
         "# nosec B603 trusted input",
         "# @ts-expect-error the types are wrong",
