@@ -349,6 +349,7 @@ for (const verdict of ["needs-a-human", "blocked"] as const) {
       assert.ok(body.includes(line), `${line}\n\nis not in\n\n${body}`);
     }
     assert.ok(!body.includes("- PR:"), body);
+    assert.ok(body.endsWith("- Local runs (not uploaded):\n  - `run-explore-7-3.json`"), body);
     assert.match(
       github.issues[1]?.body ?? "",
       /From the retro of acme\/shop#7 "Poll skips closed issues"\.$/,
