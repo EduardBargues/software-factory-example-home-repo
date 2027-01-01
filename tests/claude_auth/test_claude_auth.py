@@ -1,6 +1,6 @@
 import pytest
 
-from tests.claude_auth.dsl import given, then, when
+from tests.claude_auth.dsl import FEDERATION, given, then, when
 
 
 def test_when_a_repo_chose_nothing_it_uses_the_subscription_token() -> None:
@@ -77,3 +77,30 @@ def test_when_the_choice_is_unknown_it_fails() -> None:
     given.it_will_have_federation_secrets(repo)
     when.the_credential_is_resolved(repo)
     then.it_failed_saying(repo, "unknown CLAUDE_AUTH 'api-key'")
+
+
+@pytest.mark.parametrize(
+    ("mode", "held"),
+    [
+        ("oauth-token", {"CLAUDE_CODE_OAUTH_TOKEN": "sk-ant-oat01-Fake_Token-123"}),
+        (
+            "federation",
+            {
+                "ANTHROPIC_IDENTITY_TOKEN_FILE": "/tmp/oidc-token",
+                **{name: f"{name.lower()}-value" for name in FEDERATION},
+            },
+        ),
+    ],
+)
+def test_the_agent_gets_only_its_credential_and_scrubs_it_from_its_commands(
+    mode: str, held: dict[str, str]
+) -> None:
+    repo = given.a_repo()
+    given.the_agent_step_will_get_every_credential(repo, mode)
+    when.the_agent_starts(repo)
+    then.claude_code_was_told_to_scrub_its_commands(repo)
+    then.claude_code_holds_only(repo, held)
+
+
+def test_the_agent_step_sets_the_scrub_before_claude_code_starts() -> None:
+    then.the_agent_step_starts_claude_code_after_its_env()
