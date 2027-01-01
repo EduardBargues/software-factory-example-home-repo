@@ -11,6 +11,16 @@ const REPO = "acme/shop";
 const HEAD = "abc1234def5678";
 const BASELINE = "mutation-baseline.json";
 
+type CiRun = {
+  commit?: string;
+  workflow?: string;
+  unfinished?: boolean;
+  grading?: object;
+  of?: string;
+  file?: string;
+  expired?: boolean;
+};
+
 function aMergedPr(t: TestContext, grading: object | null, { merged = true, baseline = "" } = {}) {
   const pull = { number: 7, branch: "feature", state: "closed" as const, closedAt: "2027-01-01" };
   const repository: FakeRepo = {
@@ -34,6 +44,17 @@ function aMergedPr(t: TestContext, grading: object | null, { merged = true, base
   }
   return {
     repository,
+    ran({ commit = HEAD, workflow = "grade-tests.yml", unfinished = false, ...run }: CiRun) {
+      const id = 600 + repository.workflowRuns.length;
+      const conclusion = unfinished ? null : "success";
+      const createdAt = "2027-01-01T11:00:00Z";
+      repository.workflowRuns.push({ id, workflow, commit, createdAt, conclusion, jobs: [] });
+      if (run.grading === undefined) return;
+      const name = `test-grading-${run.of ?? commit}-base${id}`;
+      repository.artifacts.push({ id: id * 10, name, runId: id, expired: run.expired ?? false });
+      const text = JSON.stringify(run.grading);
+      gh.keep({ id, artifact: name, files: { [run.file ?? "test-grading.json"]: text } });
+    },
     raise: () => raiseMutationBaseline({ repo: REPO, number: 7 }, { github: github.fetch }),
     baseline: () => JSON.parse(repository.branches["mutation-baseline"]?.[BASELINE] ?? "null"),
   };
@@ -162,4 +183,47 @@ test("a raise that GitHub refuses for another reason than a race isn't tried aga
     delete pr.repository.branches["mutation-baseline"];
   };
   assert.equal((await pr.raise()).result, "failed");
+});
+
+const POLL_GRADED = graded(scored("src/poll.py", 9, 10));
+const raisedPoll = { result: "raised", files: ["src/poll.py"] };
+
+test("the raise reads only the grading workflows' artifacts of the PR's head", async (t) => {
+  const pr = aMergedPr(t, null);
+  pr.ran({ workflow: "ci.yml", grading: POLL_GRADED });
+  pr.ran({ commit: "other", grading: POLL_GRADED, of: HEAD });
+  pr.ran({ grading: POLL_GRADED, of: "other" });
+  assert.deepEqual(await pr.raise(), {
+    result: "unchanged",
+    reason: "CI has no grading of this commit",
+  });
+});
+
+test("the raise reads the newest grading, from the hub's own caller too", async (t) => {
+  const pr = aMergedPr(t, null);
+  pr.ran({ grading: graded(scored("src/poll.py", 1, 10)) });
+  pr.ran({ workflow: "grade-tests-caller.yml", grading: POLL_GRADED });
+  assert.deepEqual(await pr.raise(), raisedPoll);
+  assert.deepEqual(pr.baseline().files["src/poll.py"], { caught: 9, total: 10 });
+});
+
+test("a grading still running or expired leaves the baseline as it is, and says so", async (t) => {
+  const running = aMergedPr(t, null);
+  running.ran({ unfinished: true });
+  assert.deepEqual(await running.raise(), {
+    result: "unchanged",
+    reason: "CI hasn't finished grading",
+  });
+  const expired = aMergedPr(t, null);
+  expired.ran({ grading: POLL_GRADED, expired: true });
+  assert.deepEqual(await expired.raise(), {
+    result: "unchanged",
+    reason: "CI's grading has expired",
+  });
+});
+
+test("an artifact without the grading file can't be read", async (t) => {
+  const pr = aMergedPr(t, null);
+  pr.ran({ grading: POLL_GRADED, file: "other.json" });
+  assert.deepEqual(await pr.raise(), { result: "unchanged", reason: "the grading can't be read" });
 });
