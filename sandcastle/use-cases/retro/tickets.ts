@@ -10,7 +10,7 @@ import {
 } from "./proposals.ts";
 import type { GoalSize } from "./proposals.ts";
 import type { RetroProposal } from "./report.ts";
-import type { StagedRetroCycle } from "./stage.ts";
+import type { RetroOrigin, StagedRetroCycle } from "./stage.ts";
 
 export type RetroFilingRequest = {
   cycle: StagedRetroCycle;
@@ -23,13 +23,41 @@ export const RETRO_LABEL = "retro";
 const ref = (repo: string, number: number, title: string): string =>
   `${repo}#${number} "${inline(title)}"`;
 
-const originRef = ({ repo, ticket, pr }: StagedRetroCycle): string =>
-  `${ref(repo, ticket.number, ticket.title)}, PR ${ref(repo, pr.number, pr.title)}`;
+export type SecondPostKey = { kind: RetroOrigin["kind"]; url: string };
 
-const prLine = (url: string): string => `- PR: ${url} (`;
+const SECOND_POST_KEY_NAMES: Record<SecondPostKey["kind"], string> = {
+  pr: "PR",
+  explore: "Explore run",
+};
 
-export const isRetroTicketOf = (prUrl: string, { body }: { body: string }): boolean =>
-  body.split("\n").some((line) => line.startsWith(prLine(prUrl)));
+const keyPrefix = ({ kind, url }: SecondPostKey): string =>
+  `- ${SECOND_POST_KEY_NAMES[kind]}: ${url} (`;
+
+export const isRetroTicketOf = (key: SecondPostKey, { body }: { body: string }): boolean =>
+  body.split("\n").some((line) => line.startsWith(keyPrefix(key)));
+
+type OriginText = { refs: string; outcome: string; keyLine: string; notes: string[] };
+
+function originText({ repo, ticket, origin }: StagedRetroCycle): OriginText {
+  const ticketRef = ref(repo, ticket.number, ticket.title);
+  if (origin.kind === "pr") {
+    const { number, title, url, outcome } = origin.pr;
+    return {
+      refs: `${ticketRef}, PR ${ref(repo, number, title)}`,
+      outcome,
+      keyLine: `${keyPrefix({ kind: "pr", url })}${outcome})`,
+      notes:
+        origin.prDiff === "too-large" ? ["- Diff: not staged, GitHub says it is too large"] : [],
+    };
+  }
+  const { verdict, reason, runUrl } = origin;
+  return {
+    refs: ticketRef,
+    outcome: `explore verdict ${verdict}: ${inline(reason).replace(/\.$/, "")}`,
+    keyLine: `${keyPrefix({ kind: "explore", url: runUrl })}${verdict})`,
+    notes: [],
+  };
+}
 
 const IMPACT_PREFIX = "impact:";
 
@@ -71,7 +99,7 @@ export function renderSubIssue(p: RetroProposal, cycle: StagedRetroCycle): NewIs
           ]
         : []),
       "",
-      `From the retro of ${originRef(cycle)}.`,
+      `From the retro of ${originText(cycle).refs}.`,
     ].join("\n"),
     labels: retroLabels(p),
   };
@@ -105,7 +133,7 @@ export function renderRecurrence(
   ticket: CreatedIssue,
 ): string {
   return [
-    `Seen again in the retro of ${originRef(cycle)}, listed in ${ticket.url}.`,
+    `Seen again in the retro of ${originText(cycle).refs}, listed in ${ticket.url}.`,
     "",
     ...renderEvidence(p),
   ].join("\n");
@@ -156,7 +184,8 @@ function renderTicket(
   list: readonly string[],
 ): NewIssue {
   const size = goalSize(splitByWorth(proposals, (p) => p).worth);
-  const { repo, ticket, pr, keptCloudRuns, localRunSummaryFiles, missingRuns, prDiff } = cycle;
+  const { repo, ticket, keptCloudRuns, localRunSummaryFiles, missingRuns } = cycle;
+  const text = originText(cycle);
   return {
     repo,
     title: `Retro: #${ticket.number} "${inline(ticket.title)}"`,
@@ -164,7 +193,7 @@ function renderTicket(
       "## Why",
       "",
       `- **Problem:** ${inline(summary)}`,
-      `- **Origin:** the retro of ${originRef(cycle)} (${pr.outcome}).`,
+      `- **Origin:** the retro of ${text.refs} (${text.outcome}).`,
       ...(size
         ? [
             `- **Impact:** ${size.impact}`,
@@ -177,7 +206,7 @@ function renderTicket(
       "## Origin",
       "",
       `- Ticket: ${ref(repo, ticket.number, ticket.title)}`,
-      `${prLine(pr.url)}${pr.outcome})`,
+      text.keyLine,
       "- Kept runs:",
       ...(keptCloudRuns.length
         ? keptCloudRuns.map(
@@ -191,7 +220,7 @@ function renderTicket(
       ...(missingRuns.length
         ? ["- Missing runs:", ...missingRuns.map((run) => `  - ${describeMissing(run)}`)]
         : []),
-      ...(prDiff === "too-large" ? ["- Diff: not staged, GitHub says it is too large"] : []),
+      ...text.notes,
     ].join("\n"),
     labels: goalLabels(size),
   };

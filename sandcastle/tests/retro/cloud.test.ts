@@ -4,7 +4,12 @@ import assert from "node:assert/strict";
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readRetroStep, retroJsonSchema, runRetroStep } from "../../interface.ts";
-import type { AcceptedRetroStep, RetroStepEnd, StagedRetroCycle } from "../../interface.ts";
+import type {
+  AcceptedRetroStep,
+  RetroOrigin,
+  RetroStepEnd,
+  StagedRetroCycle,
+} from "../../interface.ts";
 import type { FakeGithub } from "../fakes/github.ts";
 import { LINT, reporting } from "./run-dsl.ts";
 import { filesIn, newStagedCycle, prepare, retroTicketOf } from "./staging-dsl.ts";
@@ -15,15 +20,21 @@ const USAGE =
 const RETRO_TICKET = "https://github.com/acme/shop/issues/100";
 const REPORT = reporting("One catch.", LINT);
 
-const CYCLE: StagedRetroCycle = {
-  repo: "acme/shop",
-  ticket: { number: 7, title: "Poll skips closed issues" },
+const PR_ORIGIN: Extract<RetroOrigin, { kind: "pr" }> = {
+  kind: "pr",
   pr: {
     number: 9,
     title: "Skip closed issues",
     url: "https://github.com/acme/shop/pull/9",
     outcome: "merged",
   },
+  prDiff: "staged",
+};
+
+const CYCLE: StagedRetroCycle = {
+  repo: "acme/shop",
+  ticket: { number: 7, title: "Poll skips closed issues" },
+  origin: PR_ORIGIN,
   keptCloudRuns: [
     {
       artifactName: "run-review-9-1-2",
@@ -33,7 +44,6 @@ const CYCLE: StagedRetroCycle = {
   ],
   localRunSummaryFiles: ["run-explore-7-3.json"],
   missingRuns: [{ task: "implement", reason: "none-kept" }],
-  prDiff: "staged",
 };
 
 type Runner = {
@@ -79,7 +89,7 @@ function runner(t: TestContext, change: (cycle: Cycle) => void = () => {}): Runn
   };
 }
 
-function post(
+async function post(
   t: TestContext,
   { report = REPORT, cycle = JSON.stringify(CYCLE), failures = [] as FakeGithub["failures"] } = {},
 ) {
@@ -87,7 +97,7 @@ function post(
   github.failures = failures;
   writeFileSync(cycleFile, cycle);
   writeFileSync(reportFile, report);
-  return run({ kind: "post", reportFile, cycleFile });
+  return { github, ...(await run({ kind: "post", reportFile, cycleFile })) };
 }
 
 for (const [args, expected] of [
@@ -243,13 +253,28 @@ for (const [name, cycle, reason] of [
     /^the cycle file is malformed: ticket\.number: /,
   ],
   [
+    "names a PR outcome or diff that staging never keeps",
+    { ...CYCLE, origin: { ...PR_ORIGIN, pr: { ...PR_ORIGIN.pr, outcome: "open" }, prDiff: "?" } },
+    /^the cycle file is malformed: origin\.pr\.outcome: .+; origin\.prDiff: /,
+  ],
+  [
+    "names an easy-call explore verdict",
+    { ...CYCLE, origin: { kind: "explore", verdict: "easy-call", reason: "r", runUrl: "u" } },
+    /^the cycle file is malformed: origin\.verdict: /,
+  ],
+  [
+    "names an explore verdict without its reason or run",
+    { ...CYCLE, origin: { kind: "explore", verdict: "blocked" } },
+    /^the cycle file is malformed: origin\.reason: .+; origin\.runUrl: /,
+  ],
+  [
     "names no real PR or missing run",
     {
       ...CYCLE,
-      pr: { ...CYCLE.pr, number: 0 },
+      origin: { ...PR_ORIGIN, pr: { ...PR_ORIGIN.pr, number: 0 } },
       missingRuns: [{ task: "retro", reason: "expired" }],
     },
-    /^the cycle file is malformed: pr\.number: .+; missingRuns\[0\]\.task: /,
+    /^the cycle file is malformed: origin\.pr\.number: .+; missingRuns\[0\]\.task: /,
   ],
 ] as const) {
   test(`nothing is filed when the cycle file ${name}`, async (t) => {
@@ -267,16 +292,23 @@ for (const [name, cycle, reason] of [
 test("every outcome, missing run and diff that a stage step can keep is filed", async (t) => {
   const closed: StagedRetroCycle = {
     ...CYCLE,
-    pr: { ...CYCLE.pr, outcome: "closed" },
+    origin: { ...PR_ORIGIN, pr: { ...PR_ORIGIN.pr, outcome: "closed" }, prDiff: "too-large" },
     missingRuns: [
       { task: "explore", reason: "none-kept" },
       { task: "implement", reason: "expired" },
       { task: "review", reason: "still-running" },
     ],
-    prDiff: "too-large",
   };
-  const { end } = await post(t, { cycle: JSON.stringify(closed) });
+  const { github, end } = await post(t, { cycle: JSON.stringify(closed) });
   assert.equal(end.result, "done", JSON.stringify(end));
+  const body = github.issues[0]?.body ?? "";
+  for (const line of [
+    'PR acme/shop#9 "Skip closed issues" (closed).',
+    "- PR: https://github.com/acme/shop/pull/9 (closed)",
+    "- Diff: not staged, GitHub says it is too large",
+  ]) {
+    assert.ok(body.includes(line), `${line}\n\nis not in\n\n${body}`);
+  }
 });
 
 for (const missing of ["cycle", "report"] as const) {
@@ -289,5 +321,32 @@ for (const missing of ["cycle", "report"] as const) {
     assert.deepEqual(outputs, { outcome: "failure", posted: false, "ticket-url": "" });
     assert.match(String(detail), new RegExp(`^can't read the ${missing} file: ENOENT`));
     assert.equal(requests, 0);
+  });
+}
+
+for (const verdict of ["needs-a-human", "blocked"] as const) {
+  test(`a cycle that stopped at a ${verdict} explore verdict is filed naming the verdict and its explore run, with no PR`, async (t) => {
+    const runUrl = "https://github.com/acme/shop/actions/runs/501";
+    const reason = "The ticket names no acceptance criteria.\nAsk @owner.";
+    const explored: StagedRetroCycle = {
+      ...CYCLE,
+      origin: { kind: "explore", verdict, reason, runUrl },
+      missingRuns: [],
+    };
+    const { github, end } = await post(t, { cycle: JSON.stringify(explored) });
+    assert.equal(end.result, "done", JSON.stringify(end));
+    const body = github.issues[0]?.body ?? "";
+    for (const line of [
+      `- **Origin:** the retro of acme/shop#7 "Poll skips closed issues" (explore verdict ${verdict}: The ticket names no acceptance criteria. Ask @\u200bowner).`,
+      `- Ticket: acme/shop#7 "Poll skips closed issues"\n- Explore run: ${runUrl} (${verdict})\n- Kept runs:`,
+    ]) {
+      assert.ok(body.includes(line), `${line}\n\nis not in\n\n${body}`);
+    }
+    assert.ok(!body.includes("- PR:"), body);
+    assert.ok(body.endsWith("- Local runs (not uploaded):\n  - `run-explore-7-3.json`"), body);
+    assert.match(
+      github.issues[1]?.body ?? "",
+      /From the retro of acme\/shop#7 "Poll skips closed issues"\.$/,
+    );
   });
 }

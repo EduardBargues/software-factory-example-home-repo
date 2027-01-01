@@ -91,6 +91,7 @@ export type {
 } from "./use-cases/retro/retro.ts";
 export { stageRetro } from "./use-cases/retro/stage.ts";
 export type {
+  RetroOrigin,
   RetroStaging,
   RetroStagingDependencies,
   RetroStagingRequest,

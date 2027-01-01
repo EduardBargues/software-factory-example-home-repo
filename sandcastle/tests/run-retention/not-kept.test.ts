@@ -31,11 +31,18 @@ test("an outcome the task can't end in is refused, even when the agent failed", 
   assertRefused(run, retention, "invalid-run-end", "reportedOutcome");
 });
 
-test("a target of the wrong kind for the task is refused", (t) => {
-  const run = finishedExploreRun(t);
-  const retention = run.keep({ target: { kind: "pr", number: 30 } });
-  assertRefused(run, retention, "invalid-run-end", "target.kind");
-});
+for (const [task, kind, reportedOutcome] of [
+  ["explore", "pr", "verdict"],
+  ["implement", "pr", "committed"],
+  ["review", "issue", "review-ready"],
+] as const) {
+  test(`${task} on a ${kind} is refused as a target of the wrong kind`, (t) => {
+    const run = finishedExploreRun(t);
+    run.recordAgent({ task });
+    const retention = run.keep({ target: { kind, number: 30 }, reportedOutcome });
+    assertRefused(run, retention, "invalid-run-end", `target.kind: ${task} can't run on a ${kind}`);
+  });
+}
 
 test("an agent record that is not JSON is refused", (t) => {
   const run = finishedExploreRun(t);

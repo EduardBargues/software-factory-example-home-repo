@@ -10,12 +10,24 @@ const issueNumber = z.number().int().positive();
 const cycleShape: z.ZodType<StagedRetroCycle> = z.object({
   repo: z.string().regex(REPO, "must be owner/name"),
   ticket: z.object({ number: issueNumber, title: z.string() }),
-  pr: z.object({
-    number: issueNumber,
-    title: z.string(),
-    url: z.string(),
-    outcome: z.enum(["merged", "closed"]),
-  }),
+  origin: z.discriminatedUnion("kind", [
+    z.object({
+      kind: z.literal("pr"),
+      pr: z.object({
+        number: issueNumber,
+        title: z.string(),
+        url: z.string(),
+        outcome: z.enum(["merged", "closed"]),
+      }),
+      prDiff: z.enum(["staged", "too-large"]),
+    }),
+    z.object({
+      kind: z.literal("explore"),
+      verdict: z.enum(["needs-a-human", "blocked"]),
+      reason: z.string(),
+      runUrl: z.string(),
+    }),
+  ]),
   keptCloudRuns: z.array(
     z.object({ artifactName: z.string(), workflowRunUrl: z.string(), artifactUrl: z.string() }),
   ),
@@ -26,7 +38,6 @@ const cycleShape: z.ZodType<StagedRetroCycle> = z.object({
       reason: z.enum(["none-kept", "expired", "still-running"]),
     }),
   ),
-  prDiff: z.enum(["staged", "too-large"]),
 });
 
 export class UnusableFile extends Error {}
