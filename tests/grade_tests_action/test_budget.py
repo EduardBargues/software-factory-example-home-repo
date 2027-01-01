@@ -59,3 +59,10 @@ def test_an_earlier_grading_is_kept(tmp_path: Path) -> None:
     earlier = json.dumps({"result": "skipped", "commit": "abc", "reason": "slow"})
 
     assert checked(tmp_path, "exit 1", earlier)[0] == earlier
+
+
+def test_why_the_mutants_cant_be_counted_reaches_the_log(tmp_path: Path) -> None:
+    grading, output = checked(tmp_path, "echo 'The mutants could not be listed: no mutmut'; exit 2")
+
+    assert grading == ""
+    assert "The mutants could not be listed: no mutmut\n::warning::" in output
