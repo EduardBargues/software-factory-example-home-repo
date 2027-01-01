@@ -6,7 +6,7 @@ from pygments.lexer import include, inherit
 from pygments.lexers.javascript import JavascriptLexer
 from pygments.token import Comment, Error, Punctuation, String, is_token_subtype
 
-from checks.common.lexed_comments import lexer_tokens
+from checks.common.lexed_tokens import lexer_tokens
 
 
 class EngineLexer(JavascriptLexer):
