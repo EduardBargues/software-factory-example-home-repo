@@ -1,6 +1,6 @@
 import pytest
 
-from tests.claude_auth.dsl import given, then, when
+from tests.claude_auth.dsl import FEDERATION, given, then, when
 
 
 def test_when_a_repo_chose_nothing_it_uses_the_subscription_token() -> None:
@@ -77,3 +77,25 @@ def test_when_the_choice_is_unknown_it_fails() -> None:
     given.it_will_have_federation_secrets(repo)
     when.the_credential_is_resolved(repo)
     then.it_failed_saying(repo, "unknown CLAUDE_AUTH 'api-key'")
+
+
+def test_when_the_agent_runs_on_the_subscription_token_its_commands_cannot_read_it() -> None:
+    repo = given.a_repo()
+    given.it_will_have_federation_secrets(repo)
+    given.it_will_have_a_subscription_token(repo)
+    given.it_will_have_a_stray_api_key(repo)
+    given.it_will_run_the_agent_with(repo, "oauth-token")
+    when.the_agent_starts(repo)
+    then.its_commands_get_a_scrubbed_environment(repo)
+    then.the_agent_holds_only(repo, "CLAUDE_CODE_OAUTH_TOKEN")
+
+
+def test_when_the_agent_runs_on_federation_its_commands_cannot_read_it() -> None:
+    repo = given.a_repo()
+    given.it_will_have_federation_secrets(repo)
+    given.it_will_have_a_subscription_token(repo)
+    given.it_will_have_a_stray_api_key(repo)
+    given.it_will_run_the_agent_with(repo, "federation")
+    when.the_agent_starts(repo)
+    then.its_commands_get_a_scrubbed_environment(repo)
+    then.the_agent_holds_only(repo, "ANTHROPIC_IDENTITY_TOKEN_FILE", *FEDERATION)

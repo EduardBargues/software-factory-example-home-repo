@@ -51,7 +51,7 @@ inputs:
     required: false
     default: Bash Edit Write WebFetch WebSearch NotebookEdit
   permission-mode:
-    description: Claude Code permission mode. `plan` enforces read-only. With `prompt` only.
+    description: Claude Code permission mode. With `prompt` only. The credential scrub (agent-env.sh) makes the CLI run in `default` mode whatever is set, so the allowed and disallowed tools decide what the agent may do.
     required: false
     default: plan
   json-schema:
@@ -187,7 +187,7 @@ runs:
         OIDC_AUDIENCE: https://api.anthropic.com
       run: |
         set +e -uo pipefail
-        unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN CLAUDE_CODE_OAUTH_TOKEN || true
+        source "$ACTION_DIR/agent-env.sh"
         refresh_oidc() {
           while true; do
             sleep 180
@@ -202,14 +202,9 @@ runs:
           done
         }
         refresher_pid=""
-        if [ "$CLAUDE_AUTH_MODE" = "oauth-token" ]; then
-          unset ANTHROPIC_IDENTITY_TOKEN_FILE ANTHROPIC_FEDERATION_RULE_ID ANTHROPIC_ORGANIZATION_ID \
-            ANTHROPIC_SERVICE_ACCOUNT_ID ANTHROPIC_WORKSPACE_ID
-          export CLAUDE_CODE_OAUTH_TOKEN="$OAUTH_TOKEN"
-        else
+        if [ "$CLAUDE_AUTH_MODE" != "oauth-token" ]; then
           refresh_oidc & refresher_pid=$!
         fi
-        unset OAUTH_TOKEN
         out="$(mktemp)"; err="$(mktemp)"
         run_dir="$RUNNER_TEMP/factory-run"
         mkdir -p "$run_dir"
