@@ -30,7 +30,7 @@ import { runsOfCycle } from "./runs.ts";
 import type { CycleRuns, MissingRun } from "./runs.ts";
 import type { ExploreReport } from "./step-files.ts";
 import { RETRO_LABEL, isRetroTicketOf } from "./tickets.ts";
-import type { RetroKey } from "./tickets.ts";
+import type { SecondPostKey } from "./tickets.ts";
 
 export type RetroStagingRequest =
   | { kind: "pr"; repo: string; pr: number; willPost: boolean }
@@ -136,7 +136,7 @@ const commentIn = ({ actor, body, at }: TimelineEvent): Comment => ({
 
 async function refuseSecondPost(
   name: string,
-  { repo, key }: { repo: string; key: RetroKey },
+  { repo, key }: { repo: string; key: SecondPostKey },
   github: typeof fetch,
 ): Promise<void> {
   const open = await openIssuesLabelled(repo, RETRO_LABEL, github);
