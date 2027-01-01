@@ -34,7 +34,9 @@ test("every ADR that isn't superseded is linked from a node of the factory map",
 });
 
 test("every node links only ADRs that exist and aren't superseded", () => {
-  const live = new Set(onDisk.filter((adr) => !adr.supersededBy).map((adr) => adr.number));
+  const live = new Set(
+    onDisk.filter((adr) => adr.supersededBy === undefined).map((adr) => adr.number),
+  );
   const broken = [...CLOUD_STEPS, RELEASE].flatMap((panel) =>
     panel.adrs.filter((number) => !live.has(number)).map((number) => `${panel.id}: ${number}`),
   );

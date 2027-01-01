@@ -439,7 +439,7 @@ td.text {
   padding-left: 1.1rem;
 }
 
-.muted {
+#panel .muted {
   margin: 0;
   color: var(--muted);
 }
