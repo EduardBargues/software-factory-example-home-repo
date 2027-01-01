@@ -63,7 +63,10 @@ test("likely duplicates come before where the change lands", async (t) => {
   assert.ok(report.includes(section), report);
 });
 
-const BUILT = [{ path: "src/poll.py:3-9", note: "polls each repo once" }];
+const BUILT = [
+  { path: "src/poll.py:3-9", note: "polls each repo once" },
+  { path: "src/repos.py", note: "dedupes the list" },
+];
 const ALREADY_BUILT = { value: "already-built", reason: "it exists" } as const;
 
 test("an already-built ticket points to where the behaviour lives", async (t) => {
@@ -71,6 +74,7 @@ test("an already-built ticket points to where the behaviour lives", async (t) =>
   const section = `
 ## Already built
 - \`src/poll.py:3-9\` — polls each repo once
+- \`src/repos.py\` — dedupes the list
 
 ## Where
 `;
