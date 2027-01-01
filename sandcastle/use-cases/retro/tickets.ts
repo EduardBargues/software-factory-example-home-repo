@@ -1,6 +1,6 @@
 import type { CreatedIssue, NewIssue } from "../../adapters/github/issues.ts";
 import { protectedOf } from "./protected-paths.ts";
-import { codeList, inline } from "./report-core.ts";
+import { codeList, inline, shown } from "./report-core.ts";
 import {
   describeMissing,
   goalSize,
@@ -21,7 +21,7 @@ export type RetroFilingRequest = {
 export const RETRO_LABEL = "retro";
 
 const ref = (repo: string, number: number, title: string): string =>
-  `${repo}#${number} "${inline(title)}"`;
+  `${repo}#${number} "${shown(title)}"`;
 
 export type SecondPostKey = { kind: RetroOrigin["kind"]; url: string };
 
@@ -118,7 +118,7 @@ const entry = ({ proposal: p, filed, recurred }: InTicket): string =>
 
 const unfiled = (p: RetroProposal): string[] => [
   "",
-  `<details><summary>${inline(p.title)} — ${price(p)}</summary>`,
+  `<details><summary>${shown(p.title)} — ${price(p)}</summary>`,
   "",
   renderProposalBody(p),
   "",

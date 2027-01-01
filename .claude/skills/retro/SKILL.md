@@ -67,7 +67,7 @@ Each part below is a field of the retro report schema; use these names exactly. 
 
 Proposals rank by impact over effort: those worth building first, then higher impact per unit of effort (`low`/`medium`/`high` = 1/2/3, `S`/`M`/`L` = 1/2/3), ties to the higher impact. The rest follow under "Not worth building".
 
-Each text value is one plain line under 300 characters (`title` under 120, `summary` under 500): no headings, no HTML, no absolute or `~` paths, nothing secret.
+Each text value is one plain line under 300 characters (`title` under 120, `summary` under 500): no headings, no HTML, no absolute or `~` paths, nothing secret. Quote a code placeholder like `<number>` inside a code span; outside one, `<` before a letter, `</` before a letter, or `<!` fails the check.
 
 Done when every candidate from step 2 is a proposal with every field filled, or is named or counted in `summary` as fixed or as matching a record.
 

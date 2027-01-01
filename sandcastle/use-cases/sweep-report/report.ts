@@ -4,7 +4,8 @@ const LOCATION = /^(.+):(\d+)(?:-(\d+))?$/;
 const ADR_FILE = /^docs\/adr\/(?!.*\.\.\/)[A-Za-z0-9_.\-/]+\.md$/;
 const LOCAL_PATH =
   /(?:^|[\s`'"(])(?:\/Users\/|\/home\/|\/private\/|\/var\/folders\/|~\/)|\.sandcastle\/worktrees/;
-const HTML = /<\/?[A-Za-z!][^>]*>/;
+const TAG_START_RE = /<\/?[A-Za-z!]/;
+const ESCAPE_OR_BACKTICKS_RE = /\\[\s\S]|`+/g;
 const SHOWN_AS_CODE = ["location", "comment", "quote", "sketch"];
 const LINE = "One plain line: no markdown headings, no HTML, no absolute or ~ paths.";
 
@@ -173,12 +174,29 @@ function inventoryErrors(
   ];
 }
 
+function outsideCodeSpans(v: string): string {
+  let kept = "";
+  let from = 0;
+  for (const m of v.matchAll(ESCAPE_OR_BACKTICKS_RE)) {
+    if (m.index < from || m[0][0] !== "`") continue;
+    const closer = new RegExp(`(?<!\`)${m[0]}(?!\`)`, "g");
+    closer.lastIndex = m.index + m[0].length;
+    const close = closer.exec(v);
+    if (!close) continue;
+    kept += `${v.slice(from, m.index)} `;
+    from = close.index + m[0].length;
+  }
+  return kept + v.slice(from);
+}
+
 function leakErrors(value: unknown, localFolders: readonly string[], field = ""): string[] {
   if (typeof value === "string") {
     const isLocal =
       LOCAL_PATH.test(value) || localFolders.some((folder) => folder && value.includes(folder));
     return [
-      ...(HTML.test(value) ? [`${field}: HTML/tags are not allowed`] : []),
+      ...(TAG_START_RE.test(outsideCodeSpans(value))
+        ? [`${field}: HTML/tags are not allowed`]
+        : []),
       ...(isLocal ? [`${field}: contains a local/absolute path`] : []),
     ];
   }

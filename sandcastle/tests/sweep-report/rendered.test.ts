@@ -80,6 +80,30 @@ test("lines the sweep adds count against the lines it sheds", async (t) => {
   assert.ok(body.includes("Ask @\u200bada first."), body);
 });
 
+for (const note of [
+  "``<b>``",
+  "`x`` <b> ``y`",
+  "\\` `<path>`",
+  "``a`<b>`b``",
+  "`` x `<b>`",
+  "a <`x`b",
+  "a <`x`/b",
+  "\\\\`<b>`",
+  "`<path>\\`",
+]) {
+  test(`a tag inside a code span passes: ${note}`, async (t) => {
+    const merge_danger = { door: "two-way", blast_radius: "none", note };
+    const rendering = await aSweptBranch(t).render(report({ merge_danger }));
+    assert.equal(rendering.result, "rendered", JSON.stringify(rendering));
+  });
+}
+
+test("a placeholder quoted in a code span passes and can't render as a tag", async (t) => {
+  const evidence = { before: "failed on x `", after: "`<b>` passes" };
+  const body = bodyOf(await aSweptBranch(t).render(report({ evidence })));
+  assert.ok(body.includes("**After:** `<\u200bb>` passes"), body);
+});
+
 test("comments that share their line with code can be swept", async (t) => {
   const code = Array.from({ length: 9 }, (_, i) => `echo ${i}\n`).join("");
   const step = "step # was @@ -1 +1 @@\n";
