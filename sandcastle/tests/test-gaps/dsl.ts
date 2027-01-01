@@ -25,6 +25,24 @@ export const gradedWith = (gaps: Gap[], caught = 8, coverage: number | null = 96
   gaps,
 });
 
+export type Scored = { file: string; caught: number; total: number };
+
+export const scored = (file: string, caught: number, total: number): Scored => ({
+  file,
+  caught,
+  total,
+});
+
+export const gradedWhole = (files: Scored[] | null, gaps: Gap[] = []): object => ({
+  ...gradedWith(gaps, files?.reduce((sum, { caught }) => sum + caught, 0) ?? 8),
+  files,
+});
+
+export const baselineOf = (...files: Scored[]): string =>
+  JSON.stringify({
+    files: Object.fromEntries(files.map(({ file, caught, total }) => [file, { caught, total }])),
+  });
+
 export type OpenPr = {
   github: FakeGithub;
   comments: string[];
@@ -33,10 +51,13 @@ export type OpenPr = {
   check: (grading: object | string | null, number?: number) => Promise<TestGapsCheck>;
 };
 
-export function anOpenPr(t: TestContext, body = ""): OpenPr {
+export function anOpenPr(t: TestContext, body = "", baseline?: string): OpenPr {
   const pull = { number: NUMBER, branch: "feature", state: "open" as const, closedAt: null };
   const pulls = [{ ...pull, merged: false, body }];
-  const repository = { pulls, artifacts: [], workflows: [], workflowRuns: [], branches: {} };
+  const branches: Record<string, Record<string, string>> = baseline
+    ? { "mutation-baseline": { "mutation-baseline.json": baseline } }
+    : {};
+  const repository = { pulls, artifacts: [], workflows: [], workflowRuns: [], branches };
   const github = fakeGithub(t, ["GET issue/comments", "POST issue/comments", "PATCH comment"], {
     repository,
   });

@@ -169,6 +169,7 @@ export type {
   CheckTestGaps,
   GapLocation,
   GradedPr,
+  LoweredFile,
   TestGapsCheck,
   TestGapsDependencies,
 } from "./use-cases/test-gaps/check.ts";

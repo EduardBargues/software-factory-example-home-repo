@@ -18,6 +18,7 @@ const gradingFile = z.discriminatedUnion("result", [
     commit: z.string(),
     caught: z.number(),
     gaps: z.array(z.unknown()),
+    files: z.array(z.object({ caught: z.number(), total: z.number() })).nullish(),
   }),
   z.object({ result: z.literal("nothing-to-grade"), commit: z.string() }),
   z.object({ result: z.literal("skipped"), commit: z.string(), reason }),
@@ -55,8 +56,15 @@ function gradingIn(text: string, commit: string): TestGrading {
   if (grading.result === "nothing-to-grade") return { result: "nothing-to-grade" };
   if (grading.result === "skipped") return skipped(grading.reason);
   if (grading.result === "too-big") return { result: "too-big", reason: grading.reason };
-  const { caught, gaps } = grading;
-  return { result: "graded", score: Math.floor((caught * 100) / (caught + gaps.length)) };
+  const { caught, gaps, files } = grading;
+  const graded = files
+    ? files.reduce(
+        (sum, file) => ({ caught: sum.caught + file.caught, total: sum.total + file.total }),
+        { caught: 0, total: 0 },
+      )
+    : { caught, total: caught + gaps.length };
+  const score = graded.total === 0 ? 100 : Math.floor((graded.caught * 100) / graded.total);
+  return { result: "graded", score };
 }
 
 async function findGrading(

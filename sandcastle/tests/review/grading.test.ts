@@ -54,6 +54,24 @@ test("the review shows CI's mutation score, rounded down", async (t) => {
   assert.equal(await ci.shown(), "graded, mutation score 83%");
 });
 
+test("the review shows the score of the files CI graded whole", async (t) => {
+  const ci = ciOf(t);
+  const files = [
+    { file: "src/poll.py", caught: 5, total: 10 },
+    { file: "src/git.py", caught: 3, total: 4 },
+  ];
+  ci.ran({ grading: { ...ci.graded(6, GAP), files } });
+  assert.equal(await ci.shown(), "graded, mutation score 57%");
+});
+
+test("touched files with no mutants score 100%", async (t) => {
+  const ci = ciOf(t);
+  ci.ran({
+    grading: { ...ci.graded(6, GAP), files: [{ file: "src/poll.py", caught: 0, total: 0 }] },
+  });
+  assert.equal(await ci.shown(), "graded, mutation score 100%");
+});
+
 test("a review with fixes shows the grading of the commit it reviewed", async (t) => {
   const ci = ciOf(t);
   ci.ran({ grading: ci.graded(8) });
