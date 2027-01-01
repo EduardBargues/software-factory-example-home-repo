@@ -1,4 +1,4 @@
-export type Step = {
+export type MapNode = {
   id: string;
   name: string;
   column: number;
@@ -12,13 +12,13 @@ export type Step = {
   adrs: number[];
 };
 
-export type Panel = Omit<Step, "column" | "row">;
+export type Panel = Omit<MapNode, "column" | "row">;
 
 export type Edge = { from: string; to: string; label?: string };
 
 const TASK_RUN_ADRS = [2, 3, 7, 14, 15];
 
-export const CLOUD_STEPS: Step[] = [
+export const CLOUD_NODES: MapNode[] = [
   {
     id: "drafted",
     name: "Drafted",

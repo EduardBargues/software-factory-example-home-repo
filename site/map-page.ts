@@ -1,6 +1,6 @@
 import { byId, html } from "./elements.ts";
-import { ADRS, CLOUD_EDGES, CLOUD_STEPS, RELEASE } from "./map/interface.ts";
-import type { Edge, Panel, Step } from "./map/interface.ts";
+import { ADRS, CLOUD_EDGES, CLOUD_NODES, RELEASE } from "./map/interface.ts";
+import type { Edge, MapNode, Panel } from "./map/interface.ts";
 
 const NODE_WIDTH = 196;
 const NODE_HEIGHT = 88;
@@ -24,8 +24,8 @@ function svg(
   return element;
 }
 
-const leftOf = (step: Step): number => MARGIN + step.column * (NODE_WIDTH + COLUMN_GAP);
-const topOf = (step: Step): number => MARGIN + step.row * (NODE_HEIGHT + ROW_GAP);
+const leftOf = (node: MapNode): number => MARGIN + node.column * (NODE_WIDTH + COLUMN_GAP);
+const topOf = (node: MapNode): number => MARGIN + node.row * (NODE_HEIGHT + ROW_GAP);
 
 function adrName(number: number): string {
   return `ADR-${String(number).padStart(4, "0")}`;
@@ -70,9 +70,9 @@ function openPanel(content: Panel): void {
 
 type Anchor = Point & { dx: number; dy: number };
 
-function anchors(from: Step, to: Step): [Anchor, Anchor] {
-  const middle = (step: Step): number => topOf(step) + NODE_HEIGHT / 2;
-  const centre = (step: Step): number => leftOf(step) + NODE_WIDTH / 2;
+function anchors(from: MapNode, to: MapNode): [Anchor, Anchor] {
+  const middle = (node: MapNode): number => topOf(node) + NODE_HEIGHT / 2;
+  const centre = (node: MapNode): number => leftOf(node) + NODE_WIDTH / 2;
   if (to.column > from.column) {
     return [
       { x: leftOf(from) + NODE_WIDTH, y: middle(from), dx: 1, dy: 0 },
@@ -91,15 +91,15 @@ function anchors(from: Step, to: Step): [Anchor, Anchor] {
   ];
 }
 
-function stepOf(steps: Step[], id: string): Step {
-  const step = steps.find((each) => each.id === id);
-  if (!step) throw new Error(`the map has no step ${id}`);
-  return step;
+function nodeOf(nodes: MapNode[], id: string): MapNode {
+  const node = nodes.find((each) => each.id === id);
+  if (!node) throw new Error(`the map has no node ${id}`);
+  return node;
 }
 
-function arrow(edge: Edge, steps: Step[]): SVGElement {
-  const from = stepOf(steps, edge.from);
-  const to = stepOf(steps, edge.to);
+function arrow(edge: Edge, nodes: MapNode[]): SVGElement {
+  const from = nodeOf(nodes, edge.from);
+  const to = nodeOf(nodes, edge.to);
   const [start, end] = anchors(from, to);
   const pull = Math.max(COLUMN_GAP, Math.hypot(end.x - start.x, end.y - start.y) / 2);
   const path = svg("path", {
@@ -121,10 +121,10 @@ function arrow(edge: Edge, steps: Step[]): SVGElement {
   return svg("g", {}, path, label);
 }
 
-function node(step: Step): SVGElement {
-  const x = leftOf(step);
-  const y = topOf(step);
-  const chips = step.labels.map((label, index) =>
+function nodeShape(node: MapNode): SVGElement {
+  const x = leftOf(node);
+  const y = topOf(node);
+  const chips = node.labels.map((label, index) =>
     svg(
       "text",
       { class: "chip", x: x + NODE_WIDTH / 2, y: y + 50 + index * 20, "text-anchor": "middle" },
@@ -133,12 +133,12 @@ function node(step: Step): SVGElement {
   );
   const group = svg(
     "g",
-    { class: "node", tabindex: 0, role: "button", "aria-label": step.name },
+    { class: "node", tabindex: 0, role: "button", "aria-label": node.name },
     svg("rect", { x, y, width: NODE_WIDTH, height: NODE_HEIGHT, rx: 10 }),
     svg(
       "text",
       { class: "name", x: x + NODE_WIDTH / 2, y: y + 26, "text-anchor": "middle" },
-      step.name,
+      node.name,
     ),
     ...chips,
   );
@@ -146,7 +146,7 @@ function node(step: Step): SVGElement {
     for (const each of document.querySelectorAll(".node.selected"))
       each.classList.remove("selected");
     group.classList.add("selected");
-    openPanel(step);
+    openPanel(node);
   };
   group.addEventListener("click", open);
   group.addEventListener("keydown", (event) => {
@@ -158,9 +158,9 @@ function node(step: Step): SVGElement {
   return group;
 }
 
-function diagram(steps: Step[], edges: Edge[]): SVGElement {
-  const columns = Math.max(...steps.map((step) => step.column)) + 1;
-  const rows = Math.max(...steps.map((step) => step.row)) + 1;
+function diagram(nodes: MapNode[], edges: Edge[]): SVGElement {
+  const columns = Math.max(...nodes.map((node) => node.column)) + 1;
+  const rows = Math.max(...nodes.map((node) => node.row)) + 1;
   const width = 2 * MARGIN + columns * NODE_WIDTH + (columns - 1) * COLUMN_GAP;
   const height = 2 * MARGIN + rows * NODE_HEIGHT + (rows - 1) * ROW_GAP;
   const head = svg(
@@ -184,8 +184,8 @@ function diagram(steps: Step[], edges: Edge[]): SVGElement {
       "aria-label": "A ticket's cycle through the cloud factory",
     },
     svg("defs", {}, head),
-    ...edges.map((edge) => arrow(edge, steps)),
-    ...steps.map(node),
+    ...edges.map((edge) => arrow(edge, nodes)),
+    ...nodes.map(nodeShape),
   );
 }
 
@@ -204,6 +204,6 @@ function adrIndex(): HTMLElement {
   );
 }
 
-byId("diagram", HTMLDivElement).append(diagram(CLOUD_STEPS, CLOUD_EDGES));
+byId("diagram", HTMLDivElement).append(diagram(CLOUD_NODES, CLOUD_EDGES));
 byId("release", HTMLButtonElement).addEventListener("click", () => openPanel(RELEASE));
 byId("adrs", HTMLElement).append(adrIndex());
