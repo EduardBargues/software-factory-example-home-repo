@@ -151,10 +151,12 @@ for (const tag of ["<b>", '<a href="https://example.com">x</a>', "<https://examp
   });
 }
 
-test("a placeholder quoted in a code span passes and shows as code", async (t) => {
-  const report = await reportOf(t, reporting({ request: "run `gh pr view <number>` first" }));
-  assert.ok(report.includes("## Request\nrun `gh pr view <number>` first\n"), report);
-});
+for (const request of ["run `gh pr view <number>` first", "run ``a`<path>`b`` or `x`` <b> ``y`"]) {
+  test(`a placeholder quoted in a code span passes and shows as code: ${request}`, async (t) => {
+    const report = await reportOf(t, reporting({ request }));
+    assert.ok(report.includes(`## Request\n${request}\n`), report);
+  });
+}
 
 for (const request of [
   "``<b>``",
