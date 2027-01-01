@@ -6,7 +6,7 @@ import { MARKER, gradedComment, ungradedComment } from "./comment.ts";
 import { judged, verdictOn } from "./gap-verdict.ts";
 import { gradingOf } from "./grading.ts";
 import type { Score } from "./grading.ts";
-import { judgedFiles } from "./lowered-files.ts";
+import { judgedFiles } from "./judged-files.ts";
 import { reasonsIn } from "./reasons.ts";
 
 export type GapLocation = { file: string; line: number };

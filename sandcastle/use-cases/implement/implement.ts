@@ -8,11 +8,11 @@ import { readLocalSetup } from "./local-setup.ts";
 import type { ImplementSandbox } from "./sandbox.ts";
 import type { ImplementCredential } from "./local-setup.ts";
 import { publish, pullRequestText, writePlan } from "./publish.ts";
-import { withPlan } from "./plan-from-pr.ts";
+import { withPlan } from "./plan-link.ts";
 import type { Plan } from "./prs-checklist.ts";
 import type { ImplementRequest } from "./request.ts";
 import { stageTicket } from "./stage.ts";
-import { ask, sandboxFor, startBranch } from "./run-steps.ts";
+import { ask, sandboxFor, startBranch } from "./agent-and-branch.ts";
 import { ImplementStopped, reading } from "./stopped.ts";
 import { leftUncommitted, refuseUnpublishable } from "./work.ts";
 

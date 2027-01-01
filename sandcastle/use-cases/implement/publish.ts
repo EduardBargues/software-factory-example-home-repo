@@ -4,7 +4,7 @@ import { addLabels, removeLabel } from "../../adapters/github/issues.ts";
 import { createDraftPull, openPullFrom } from "../../adapters/github/pulls.ts";
 import { ticketLabel } from "../../adapters/github/ticket-labels.ts";
 import type { TicketLink } from "../../adapters/github/ticket-labels.ts";
-import { linkedToPlan, withPlan } from "./plan-from-pr.ts";
+import { linkedToPlan, withPlan } from "./plan-link.ts";
 import { hasLaterPrs } from "./prs-checklist.ts";
 import type { Plan } from "./prs-checklist.ts";
 import { publishing } from "./stopped.ts";
