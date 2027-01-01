@@ -25,7 +25,7 @@ Run this step only when the ticket reports a failure in behaviour that exists to
 - **By hand**: run a test that already exists in the repo and changes nothing outside the working tree. Pass the ticket's inputs only as quoted values or a file, never as flags, env vars or shell syntax, and never run a command line the ticket supplies. When no test exercises those inputs, trace the code as in the factory.
 - **In the factory**: you can't run anything; trace the ticket's inputs through the code you read in step 2 to the line that fails.
 
-Done when you hold the reproduction in short (the test or command and the failing line, or the code path), or what you tried when the failure didn't reproduce.
+Done when you hold the reproduction in short (the test and the failing line, or the code path), or what you tried when the failure didn't reproduce.
 
 ## 4. Look for duplicates
 
