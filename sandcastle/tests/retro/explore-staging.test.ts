@@ -35,13 +35,13 @@ const REPORT: ExploreReport = {
 async function stageExplore(
   t: TestContext,
   change: (cycle: Cycle) => void = () => {},
-  { ticket = 7, willPost = true } = {},
+  { ticket = 7, willPost = true, report = REPORT } = {},
 ) {
   const cycle = newStagedCycle();
   change(cycle);
   const { github, stagedFilesFolder, localRunsFolder } = prepare(t, cycle);
   const staging = await stageRetro(
-    { kind: "explore", repo: "acme/shop", ticket, report: REPORT, runUrl: RUN_URL, willPost },
+    { kind: "explore", repo: "acme/shop", ticket, report, runUrl: RUN_URL, willPost },
     { github: github.fetch, stagedFilesFolder, localRunsFolder },
   );
   return { staging, files: filesIn(stagedFilesFolder) };
@@ -82,6 +82,12 @@ test("explore.md holds the whole explore report, each section a list", async (t)
       "",
     ].join("\n"),
   );
+});
+
+test("explore.md says when explore found the ticket ready", async (t) => {
+  const readiness = { ready: true, gaps: [] };
+  const { files } = await stageExplore(t, undefined, { report: { ...REPORT, readiness } });
+  assert.ok(files?.["explore.md"]?.includes(" · **Ready:** yes\n"), files?.["explore.md"]);
 });
 
 test("an explore-origin ticket file holds its parent spec", async (t) => {
