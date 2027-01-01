@@ -349,3 +349,102 @@ th.text,
 td.text {
   text-align: left;
 }
+
+#diagram {
+  overflow-x: auto;
+  padding: 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+}
+
+#diagram svg {
+  min-width: 64rem;
+  margin-top: 0;
+}
+
+.node {
+  cursor: pointer;
+}
+
+.node rect {
+  fill: var(--page);
+  stroke: var(--line);
+  stroke-width: 1.5;
+}
+
+.node:hover rect,
+.node:focus-visible rect,
+.node.selected rect {
+  stroke: var(--series-0);
+  stroke-width: 2.5;
+}
+
+.node:focus {
+  outline: none;
+}
+
+.node .name {
+  fill: var(--ink);
+  font-weight: 600;
+  font-size: 16px;
+}
+
+.node .chip {
+  fill: var(--series-0);
+  font: 13px ui-monospace, monospace;
+}
+
+.edge {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.5;
+}
+
+#arrowhead path {
+  fill: var(--muted);
+}
+
+.edge-label {
+  fill: var(--muted);
+  font-size: 14px;
+}
+
+#panel {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  width: min(24rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  box-shadow: 0 4px 24px rgb(0 0 0 / 35%);
+  overflow-y: auto;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  font-size: 0.9rem;
+}
+
+#panel header {
+  flex-wrap: nowrap;
+}
+
+#panel h3 {
+  margin: 0.75rem 0 0.25rem;
+  font-size: 0.95rem;
+}
+
+#panel ul {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.muted {
+  margin: 0;
+  color: var(--muted);
+}
+
+#adrs li.superseded,
+#adrs li.superseded a {
+  color: var(--muted);
+}

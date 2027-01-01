@@ -1,0 +1,202 @@
+import { byId, html } from "./elements.ts";
+import { ADRS, CLOUD_EDGES, CLOUD_STEPS, RELEASE } from "./map/interface.ts";
+import type { Edge, Panel, Step } from "./map/interface.ts";
+
+const NODE_WIDTH = 196;
+const NODE_HEIGHT = 88;
+const COLUMN_GAP = 52;
+const ROW_GAP = 44;
+const MARGIN = 16;
+const ADR_FOLDER =
+  "https://github.com/EduardBargues/software-factory-example-home-repo/blob/main/docs/adr/";
+const SVG = "http://www.w3.org/2000/svg";
+
+type Point = { x: number; y: number };
+
+function svg(
+  tag: string,
+  attributes: Record<string, string | number>,
+  ...children: (Node | string)[]
+): SVGElement {
+  const element = document.createElementNS(SVG, tag);
+  for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, String(value));
+  element.append(...children);
+  return element;
+}
+
+const leftOf = (step: Step): number => MARGIN + step.column * (NODE_WIDTH + COLUMN_GAP);
+const topOf = (step: Step): number => MARGIN + step.row * (NODE_HEIGHT + ROW_GAP);
+
+function adrName(number: number): string {
+  return `ADR-${String(number).padStart(4, "0")}`;
+}
+
+function adrLink(number: number): HTMLElement {
+  const adr = ADRS.find((each) => each.number === number);
+  const link = html("a", "", `${adrName(number)}: ${adr?.title ?? ""}`);
+  link.href = `${ADR_FOLDER}${adr?.file ?? ""}`;
+  return link;
+}
+
+function list(items: (Node | string)[]): HTMLElement {
+  if (items.length === 0) return html("p", "muted", "None");
+  return html("ul", "", ...items.map((item) => html("li", "", item)));
+}
+
+const panel = byId("panel", HTMLElement);
+
+function openPanel(content: Panel, labels: string[]): void {
+  const sections: [string, (Node | string)[]][] = [
+    ["Labels that move it", labels.map((label) => html("code", "", label))],
+    ["Task skill", [content.skill]],
+    ["Brakes", content.brakes],
+    ["Gates", content.gates],
+    ["Exit conditions", content.exits],
+    ["Glossary terms", content.terms],
+    ["ADRs", content.adrs.map(adrLink)],
+  ];
+  const close = html("button", "close", "Close");
+  close.type = "button";
+  close.addEventListener("click", () => {
+    panel.hidden = true;
+  });
+  panel.replaceChildren(
+    html("header", "", html("h2", "", content.name), close),
+    ...sections.flatMap(([title, items]) => [html("h3", "", title), list(items)]),
+  );
+  panel.hidden = false;
+}
+
+type Anchor = Point & { dx: number; dy: number };
+
+function anchors(from: Step, to: Step): [Anchor, Anchor] {
+  const middle = (step: Step): number => topOf(step) + NODE_HEIGHT / 2;
+  const centre = (step: Step): number => leftOf(step) + NODE_WIDTH / 2;
+  if (to.column > from.column) {
+    return [
+      { x: leftOf(from) + NODE_WIDTH, y: middle(from), dx: 1, dy: 0 },
+      { x: leftOf(to), y: middle(to), dx: -1, dy: 0 },
+    ];
+  }
+  if (to.column === from.column) {
+    return [
+      { x: centre(from), y: topOf(from) + NODE_HEIGHT, dx: 0, dy: 1 },
+      { x: centre(to), y: topOf(to), dx: 0, dy: -1 },
+    ];
+  }
+  return [
+    { x: leftOf(from), y: middle(from), dx: -1, dy: 0 },
+    { x: centre(to), y: topOf(to) + NODE_HEIGHT, dx: 0, dy: 1 },
+  ];
+}
+
+function arrow(edge: Edge, steps: Step[]): SVGElement {
+  const from = steps.find((step) => step.id === edge.from) as Step;
+  const to = steps.find((step) => step.id === edge.to) as Step;
+  const [start, end] = anchors(from, to);
+  const pull = Math.max(COLUMN_GAP, Math.hypot(end.x - start.x, end.y - start.y) / 2);
+  const path = svg("path", {
+    class: "edge",
+    d: `M${start.x},${start.y} C${start.x + start.dx * pull},${start.y + start.dy * pull} ${end.x + end.dx * pull},${end.y + end.dy * pull} ${end.x},${end.y}`,
+    "marker-end": "url(#arrowhead)",
+  });
+  if (!edge.label) return path;
+  const label = svg(
+    "text",
+    {
+      class: "edge-label",
+      x: (start.x + end.x) / 2,
+      y: (start.y + end.y) / 2 - 6,
+      "text-anchor": "middle",
+    },
+    edge.label,
+  );
+  return svg("g", {}, path, label);
+}
+
+function node(step: Step): SVGElement {
+  const x = leftOf(step);
+  const y = topOf(step);
+  const chips = step.labels.map((label, index) =>
+    svg(
+      "text",
+      { class: "chip", x: x + NODE_WIDTH / 2, y: y + 50 + index * 20, "text-anchor": "middle" },
+      label,
+    ),
+  );
+  const group = svg(
+    "g",
+    { class: "node", tabindex: 0, role: "button", "aria-label": step.name },
+    svg("rect", { x, y, width: NODE_WIDTH, height: NODE_HEIGHT, rx: 10 }),
+    svg(
+      "text",
+      { class: "name", x: x + NODE_WIDTH / 2, y: y + 26, "text-anchor": "middle" },
+      step.name,
+    ),
+    ...chips,
+  );
+  const open = (): void => {
+    for (const each of document.querySelectorAll(".node.selected"))
+      each.classList.remove("selected");
+    group.classList.add("selected");
+    openPanel(step, step.labels);
+  };
+  group.addEventListener("click", open);
+  group.addEventListener("keydown", (event) => {
+    if (event instanceof KeyboardEvent && (event.key === "Enter" || event.key === " ")) {
+      event.preventDefault();
+      open();
+    }
+  });
+  return group;
+}
+
+function diagram(steps: Step[], edges: Edge[]): SVGElement {
+  const columns = Math.max(...steps.map((step) => step.column)) + 1;
+  const rows = Math.max(...steps.map((step) => step.row)) + 1;
+  const width = 2 * MARGIN + columns * NODE_WIDTH + (columns - 1) * COLUMN_GAP;
+  const height = 2 * MARGIN + rows * NODE_HEIGHT + (rows - 1) * ROW_GAP;
+  const head = svg(
+    "marker",
+    {
+      id: "arrowhead",
+      viewBox: "0 0 10 10",
+      refX: 9,
+      refY: 5,
+      markerWidth: 8,
+      markerHeight: 8,
+      orient: "auto",
+    },
+    svg("path", { d: "M0,0 L10,5 L0,10 z" }),
+  );
+  return svg(
+    "svg",
+    {
+      viewBox: `0 0 ${width} ${height}`,
+      role: "img",
+      "aria-label": "A ticket's cycle through the cloud factory",
+    },
+    svg("defs", {}, head),
+    ...edges.map((edge) => arrow(edge, steps)),
+    ...steps.map(node),
+  );
+}
+
+function adrIndex(): HTMLElement {
+  return html(
+    "ol",
+    "",
+    ...ADRS.map((adr) => {
+      const item = html("li", "", adrLink(adr.number));
+      if (adr.supersededBy !== undefined) {
+        item.className = "superseded";
+        item.append(" (superseded by ", adrLink(adr.supersededBy), ")");
+      }
+      return item;
+    }),
+  );
+}
+
+byId("diagram", HTMLDivElement).append(diagram(CLOUD_STEPS, CLOUD_EDGES));
+byId("release", HTMLButtonElement).addEventListener("click", () => openPanel(RELEASE, []));
+byId("adrs", HTMLElement).append(adrIndex());
