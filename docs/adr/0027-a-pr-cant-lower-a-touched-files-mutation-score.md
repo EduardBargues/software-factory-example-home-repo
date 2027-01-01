@@ -19,5 +19,6 @@ CI grades only the **changed lines** for **test gaps**, so a PR that deletes or 
 
 - A PR that touches files with more mutants than the grading budget's limit, together, isn't checked against the baseline. In the hub, 7 of about 150 code files were over the limit on their own on 2027-01-01.
 - A file renamed gets a new baseline under its new path; the old entry stays, unused.
-- Two PRs merged at the same moment can race on the baseline file; the loser's raise fails and its files keep their older, lower scores.
+- Two PRs merged at the same moment race on the baseline file; the loser reads it again and writes once more, and fails only if it loses twice.
+- The raise sets the score the PR's last push was graded with, not its merge result: a PR not rebased onto a later merge that touched the same file can set that file's baseline lower than the later merge left it. An unreadable baseline file is never overwritten; the raise fails instead.
 - The baseline starts empty, so the ratchet starts as PRs merge.
