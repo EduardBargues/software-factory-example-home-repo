@@ -5,6 +5,7 @@ export type RetroRequest =
 export type RetroStepRequest =
   | { kind: "schema" }
   | { kind: "stage"; pr: number; repo: string; cycleFile: string }
+  | { kind: "stage-explore"; ticket: number; repo: string; reportFile: string; cycleFile: string }
   | { kind: "post"; reportFile: string; cycleFile: string }
   | { kind: "close"; pr: number; repo: string }
   | { kind: "refused"; reason: string };
@@ -12,7 +13,7 @@ export type RetroStepRequest =
 export type AcceptedRetroStep = Exclude<RetroStepRequest, { kind: "refused" }>;
 
 const STEP_USAGE =
-  "usage: cloud.ts retro schema | stage <pr> <owner/name> <cycle-file> | post <report-file> <cycle-file> | close <pr> <owner/name>";
+  "usage: cloud.ts retro schema | stage <pr> <owner/name> <cycle-file> | stage-explore <ticket> <owner/name> <explore-report-file> <cycle-file> | post <report-file> <cycle-file> | close <pr> <owner/name>";
 
 export const REPO = /^[\w-]+\/(?!\.{1,2}$)[\w.-]+$/;
 
@@ -61,6 +62,18 @@ const STEP_READERS = new Map<string, StepReader>([
         if (!isPrNumber(pr)) return refused(`${pr} is not a PR number`);
         if (!REPO.test(repo)) return refused(`${repo} is not an owner/name`);
         return { kind: "stage", pr: Number(pr), repo, cycleFile };
+      },
+    },
+  ],
+  [
+    "stage-explore",
+    {
+      takes: 4,
+      read(args) {
+        const [ticket, repo, reportFile, cycleFile] = args as [string, string, string, string];
+        if (!isPrNumber(ticket)) return refused(`${ticket} is not a ticket number`);
+        if (!REPO.test(repo)) return refused(`${repo} is not an owner/name`);
+        return { kind: "stage-explore", ticket: Number(ticket), repo, reportFile, cycleFile };
       },
     },
   ],

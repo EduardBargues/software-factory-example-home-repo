@@ -6,17 +6,19 @@ import { join } from "node:path";
 import { readRetroStep, retroJsonSchema, runRetroStep } from "../../interface.ts";
 import type {
   AcceptedRetroStep,
+  ExploreReport,
   RetroOrigin,
   RetroStepEnd,
   StagedRetroCycle,
+  Verdict,
 } from "../../interface.ts";
 import type { FakeGithub } from "../fakes/github.ts";
 import { LINT, reporting } from "./run-dsl.ts";
-import { filesIn, newStagedCycle, prepare, retroTicketOf } from "./staging-dsl.ts";
+import { filesIn, keptRun, newStagedCycle, prepare, retroTicketOf } from "./staging-dsl.ts";
 import type { Cycle } from "./staging-dsl.ts";
 
 const USAGE =
-  "usage: cloud.ts retro schema | stage <pr> <owner/name> <cycle-file> | post <report-file> <cycle-file> | close <pr> <owner/name>";
+  "usage: cloud.ts retro schema | stage <pr> <owner/name> <cycle-file> | stage-explore <ticket> <owner/name> <explore-report-file> <cycle-file> | post <report-file> <cycle-file> | close <pr> <owner/name>";
 const RETRO_TICKET = "https://github.com/acme/shop/issues/100";
 const REPORT = reporting("One catch.", LINT);
 
@@ -56,7 +58,13 @@ type Runner = {
   ) => Promise<{ end: RetroStepEnd; printed: string[]; requests: number }>;
 };
 
-function runner(t: TestContext, change: (cycle: Cycle) => void = () => {}): Runner {
+const RUN_URL = "https://github.com/acme/shop/actions/runs/501";
+
+function runner(
+  t: TestContext,
+  change: (cycle: Cycle) => void = () => {},
+  runUrl = RUN_URL,
+): Runner {
   const cycle = newStagedCycle();
   change(cycle);
   const { github, root, stagedFilesFolder, localRunsFolder } = prepare(t, cycle, [
@@ -83,6 +91,7 @@ function runner(t: TestContext, change: (cycle: Cycle) => void = () => {}): Runn
         home: "/srv/dev",
         stagedFilesFolder,
         localRunsFolder,
+        runUrl,
       });
       return { end, printed, requests };
     },
@@ -105,6 +114,16 @@ for (const [args, expected] of [
   [
     "stage 120 acme/shop cycle.json",
     { kind: "stage", pr: 120, repo: "acme/shop", cycleFile: "cycle.json" },
+  ],
+  [
+    "stage-explore 7 acme/shop report.json cycle.json",
+    {
+      kind: "stage-explore",
+      ticket: 7,
+      repo: "acme/shop",
+      reportFile: "report.json",
+      cycleFile: "cycle.json",
+    },
   ],
   [
     "post report.json cycle.json",
@@ -131,6 +150,9 @@ for (const [args, reason] of [
   [["stage", "9a", "acme/shop", "cycle.json"], "9a is not a PR number"],
   [["stage", "1e3", "acme/shop", "cycle.json"], "1e3 is not a PR number"],
   [["stage", "9", "shop", "cycle.json"], "shop is not an owner/name"],
+  [["stage-explore", "7", "acme/shop", "cycle.json"], "stage-explore takes 4 arguments, not 3"],
+  [["stage-explore", "07", "acme/shop", "r.json", "c.json"], "07 is not a ticket number"],
+  [["stage-explore", "7", "shop", "r.json", "c.json"], "shop is not an owner/name"],
   [["post", "report.json"], "post takes 2 arguments, not 1"],
   [["post", "report.json", "cycle.json", "extra"], "post takes 2 arguments, not 3"],
   [["post", "report.json", ""], "post was given an empty argument"],
@@ -350,3 +372,138 @@ for (const verdict of ["needs-a-human", "blocked"] as const) {
     );
   });
 }
+const exploreReport = (value: Verdict): ExploreReport => ({
+  request: "Skip closed issues in the poll.",
+  where: [{ path: "poll.py", note: "the filter" }],
+  blast_radius: { level: "small", note: "one module" },
+  door: { type: "two-way", note: "reversible" },
+  size: { prs: 1, note: "skips closed issues" },
+  readiness: { ready: false, gaps: ["no acceptance criteria"] },
+  risks: ["which states count as closed"],
+  duplicates: [],
+  verdict: { value, reason: "The ticket names no acceptance criteria." },
+});
+
+function stageExplore(
+  t: TestContext,
+  {
+    verdict = "needs-a-human" as Verdict,
+    report = JSON.stringify(exploreReport(verdict)),
+    change = (() => {}) as (cycle: Cycle) => void,
+    runUrl = RUN_URL,
+  } = {},
+) {
+  const it = runner(t, change, runUrl);
+  writeFileSync(it.reportFile, report);
+  const step = { kind: "stage-explore", ticket: 7, repo: "acme/shop" } as const;
+  const staged = it.run({ ...step, reportFile: it.reportFile, cycleFile: it.cycleFile });
+  return { ...it, staged };
+}
+
+for (const verdict of ["needs-a-human", "blocked"] as const) {
+  test(`a ${verdict} explore verdict stages its ticket and explore run with no PR, and its retro names the verdict`, async (t) => {
+    const { github, cycleFile, reportFile, stagedFilesFolder, run, staged } = stageExplore(t, {
+      verdict,
+    });
+    const { end, printed } = await staged;
+    assert.deepEqual(end, { result: "done", outputs: { "origin-file": cycleFile } });
+    assert.deepEqual(printed, []);
+    const files = filesIn(stagedFilesFolder) ?? {};
+    assert.deepEqual(Object.keys(files).toSorted(), [
+      "explore.md",
+      "runs.md",
+      "runs/run-explore-7-501-1/run-summary.json",
+      "runs/run-explore-7-501-1/transcript.jsonl",
+      "ticket.md",
+    ]);
+    assert.match(files["explore.md"] ?? "", new RegExp(`^# Explore verdict: ${verdict}\n`));
+    assert.ok(files["explore.md"]?.includes("The ticket names no acceptance criteria."));
+    assert.ok(files["explore.md"]?.includes("- no acceptance criteria"));
+    assert.ok(files["ticket.md"]?.includes("# Ticket #7: Poll skips closed issues"));
+    assert.ok(files["runs.md"]?.includes("## Missing runs\nNone."));
+
+    writeFileSync(reportFile, REPORT);
+    const posted = await run({ kind: "post", reportFile, cycleFile });
+    assert.equal(posted.end.result, "done", JSON.stringify(posted.end));
+    const body = github.issues[0]?.body ?? "";
+    assert.ok(
+      body.includes(
+        `- **Origin:** the retro of acme/shop#7 "Poll skips closed issues" (explore verdict ${verdict}: The ticket names no acceptance criteria).`,
+      ),
+      body,
+    );
+    assert.ok(body.includes(`- Explore run: ${RUN_URL} (${verdict})`), body);
+    assert.ok(!body.includes("- PR:"), body);
+    assert.ok(!body.includes("Missing runs"), body);
+    assert.match(
+      github.issues[1]?.body ?? "",
+      /From the retro of acme\/shop#7 "Poll skips closed issues"\.$/,
+    );
+  });
+}
+
+const stopsWith = async (
+  staged: Promise<{ end: RetroStepEnd; printed: string[] }>,
+  reason: string,
+): Promise<void> => {
+  const { end, printed } = await staged;
+  assert.deepEqual(end, { result: "failed", outputs: {} });
+  assert.deepEqual(printed, [`the retro stopped before its agent ran: ${reason}`]);
+};
+
+test("an easy-call explore verdict starts no retro", async (t) => {
+  const { staged, cycleFile } = stageExplore(t, { verdict: "easy-call" });
+  await stopsWith(staged, "ticket #7's explore verdict is easy-call: it starts no retro");
+  assert.ok(!existsSync(cycleFile));
+});
+
+test("an explore run whose open retro ticket would be filed twice is refused", async (t) => {
+  const earlier = retroTicketOf(9, {
+    body: `## Origin\n\n- Ticket: acme/shop#7\n- Explore run: ${RUN_URL} (blocked)`,
+  });
+  const { staged } = stageExplore(t, {
+    change: (cycle) => {
+      cycle.issues = [earlier];
+    },
+  });
+  await stopsWith(
+    staged,
+    `ticket #7 already has an open retro ticket, ${RETRO_TICKET}: close it to post another`,
+  );
+});
+
+test("an open retro ticket of another explore run of the ticket does not stop the retro", async (t) => {
+  const earlier = retroTicketOf(9, {
+    body: `## Origin\n\n- Explore run: https://github.com/acme/shop/actions/runs/400 (blocked)`,
+  });
+  const { staged } = stageExplore(t, {
+    change: (cycle) => {
+      cycle.issues = [earlier];
+    },
+  });
+  assert.equal((await staged).end.result, "done");
+});
+
+test("an explore verdict with no kept explore run is refused", async (t) => {
+  const { staged } = stageExplore(t, {
+    change: (cycle) => {
+      cycle.keptRuns = [keptRun("run-implement-7-502-1"), keptRun("run-review-9-503-1")];
+    },
+  });
+  await stopsWith(
+    staged,
+    "ticket #7's explore has no kept run, in the cloud or locally: explore: no run was kept",
+  );
+});
+
+test("an explore report file that is not an explore report stages nothing", async (t) => {
+  const { staged, stagedFilesFolder } = stageExplore(t, { report: '{"verdict":"blocked"}' });
+  const { printed } = await staged;
+  assert.match(printed[0] ?? "", /: the explore report file is malformed: request: /);
+  assert.equal(filesIn(stagedFilesFolder), undefined);
+});
+
+test("an explore verdict outside a workflow run stages nothing", async (t) => {
+  const { staged } = stageExplore(t, { runUrl: "" });
+  await stopsWith(staged, "no workflow run names the explore run");
+});

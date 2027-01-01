@@ -10,7 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { artifactsOf, downloadArtifact, workflowRunsOn } from "../../adapters/github/actions.ts";
-import type { Artifact } from "../../adapters/github/actions.ts";
+import type { Artifact, WorkflowRun } from "../../adapters/github/actions.ts";
 import { GithubError } from "../../adapters/github/client.ts";
 import type { IssueRef } from "../../adapters/github/client.ts";
 import {
@@ -22,15 +22,26 @@ import {
 import type { PullHistory, TimelineEvent } from "../../adapters/github/histories.ts";
 import { openIssuesLabelled } from "../../adapters/github/issues.ts";
 import { readPullDiff } from "../../adapters/github/pulls.ts";
-import { renderPr, renderRunsIndex, renderTicket } from "./cycle-files.ts";
+import { renderExplore, renderPr, renderRunsIndex, renderTicket } from "./cycle-files.ts";
 import type { Comment } from "./cycle-files.ts";
 import { describeMissing } from "./proposals.ts";
 import { transcriptOf } from "./run-summary.ts";
 import { runsOfCycle } from "./runs.ts";
 import type { CycleRuns, MissingRun } from "./runs.ts";
+import type { ExploreReport } from "./step-files.ts";
 import { RETRO_LABEL, isRetroTicketOf } from "./tickets.ts";
+import type { SecondPostKey } from "./tickets.ts";
 
-export type RetroStagingRequest = { repo: string; pr: number; willPost: boolean };
+export type RetroStagingRequest =
+  | { kind: "pr"; repo: string; pr: number; willPost: boolean }
+  | {
+      kind: "explore";
+      repo: string;
+      ticket: number;
+      report: ExploreReport;
+      runUrl: string;
+      willPost: boolean;
+    };
 
 export type RetroOrigin =
   | {
@@ -124,37 +135,46 @@ const commentIn = ({ actor, body, at }: TimelineEvent): Comment => ({
 });
 
 async function refuseSecondPost(
-  prName: string,
-  { repo, url }: PullHistory,
+  name: string,
+  { repo, key }: { repo: string; key: SecondPostKey },
   github: typeof fetch,
 ): Promise<void> {
   const open = await openIssuesLabelled(repo, RETRO_LABEL, github);
   if (open.kind === "not-read") {
     throw new StagingStopped("unreadable", `can't read the open retro issues: ${open.reason}`);
   }
-  const earlier = open.issues.find((issue) => isRetroTicketOf({ kind: "pr", url }, issue));
+  const earlier = open.issues.find((issue) => isRetroTicketOf(key, issue));
   if (earlier) {
-    refuse(`${prName} already has an open retro ticket, ${earlier.url}: close it to post another`);
+    refuse(`${name} already has an open retro ticket, ${earlier.url}: close it to post another`);
   }
 }
 
-async function findRuns(
-  { ticket, pr }: { ticket: number; pr: number },
-  { repo, branch, closedAt }: { repo: string; branch: string; closedAt: string },
-  { github, localRunsFolder }: RetroStagingDependencies,
-): Promise<CycleRuns> {
-  const branchReviewRuns =
+type ReviewedBranch = { branch: string; closedAt: string };
+
+async function reviewRunsOf(
+  repo: string,
+  { branch, closedAt }: ReviewedBranch,
+  github: typeof fetch,
+): Promise<WorkflowRun[]> {
+  const runs =
     (await reading("the review runs", workflowRunsOn({ repo, branch }, REVIEW_WORKFLOW, github))) ??
     [];
-  const reviewRuns = branchReviewRuns.filter(
-    ({ createdAt }) => Date.parse(createdAt) <= Date.parse(closedAt),
-  );
+  return runs.filter(({ createdAt }) => Date.parse(createdAt) <= Date.parse(closedAt));
+}
+
+async function findRuns(
+  { repo, ticket, pr }: { repo: string; ticket: number; pr: number | null },
+  reviewed: ReviewedBranch | null,
+  { github, localRunsFolder }: RetroStagingDependencies,
+): Promise<CycleRuns> {
+  const reviewRuns = reviewed ? await reviewRunsOf(repo, reviewed, github) : [];
   const artifacts = await reading("the kept runs", artifactsOf(repo, github));
   const localRunsFolderFileNames = existsSync(localRunsFolder) ? readdirSync(localRunsFolder) : [];
   const runs = runsOfCycle({ ticket, pr }, { artifacts, reviewRuns, localRunsFolderFileNames });
   if (runs.keptArtifacts.length + runs.localRunSummaryFiles.length > 0) return runs;
   const missing = runs.missingRuns.map(describeMissing).join(", ");
-  return refuse(`PR #${pr}'s cycle has no kept run, in the cloud or locally: ${missing}`);
+  const cycle = pr === null ? `ticket #${ticket}'s explore` : `PR #${pr}'s cycle`;
+  return refuse(`${cycle} has no kept run, in the cloud or locally: ${missing}`);
 }
 
 async function writeRuns(
@@ -208,12 +228,55 @@ async function writeStagedFiles(
   }
 }
 
-async function stage(
-  { repo: askedRepo, pr: number, willPost }: RetroStagingRequest,
+const cycleOf = (
+  repo: string,
+  ticket: { number: number; title: string },
+  origin: RetroOrigin,
+  runs: CycleRuns,
+): StagedRetroCycle => ({
+  repo,
+  ticket: { number: ticket.number, title: ticket.title },
+  origin,
+  keptCloudRuns: runs.keptArtifacts.map((artifact) => keptCloudRun(repo, artifact)),
+  localRunSummaryFiles: runs.localRunSummaryFiles,
+  missingRuns: runs.missingRuns,
+});
+
+async function stageExplore(
+  {
+    repo,
+    ticket: ticketNumber,
+    report,
+    runUrl,
+    willPost,
+  }: Extract<RetroStagingRequest, { kind: "explore" }>,
   dependencies: RetroStagingDependencies,
 ): Promise<StagedRetroCycle> {
-  const { github, stagedFilesFolder } = dependencies;
-  rmSync(stagedFilesFolder, { recursive: true, force: true });
+  const { github } = dependencies;
+  const name = `ticket #${ticketNumber}`;
+  const { value: verdict, reason } = report.verdict;
+  if (verdict === "easy-call")
+    return refuse(`${name}'s explore verdict is easy-call: it starts no retro`);
+  if (willPost)
+    await refuseSecondPost(name, { repo, key: { kind: "explore", url: runUrl } }, github);
+  const ref = { repo, number: ticketNumber };
+  const ticket =
+    (await reading(name, readIssueHistory(ref, github))) ?? refuse(`${repo} has no ${name}`);
+  const runs = await findRuns({ repo, ticket: ticketNumber, pr: null }, null, dependencies);
+  const timeline = await reading(`the timeline of ${name}`, timelineOf(ref, github));
+  const files = {
+    "explore.md": renderExplore(report, runUrl),
+    "ticket.md": renderTicket({ ...ticket, parentBody: ticket.parent?.body ?? null, timeline }),
+  };
+  await writeStagedFiles(repo, { files, runs }, dependencies);
+  return cycleOf(repo, ticket, { kind: "explore", verdict, reason, runUrl }, runs);
+}
+
+async function stagePr(
+  { repo: askedRepo, pr: number, willPost }: Extract<RetroStagingRequest, { kind: "pr" }>,
+  dependencies: RetroStagingDependencies,
+): Promise<StagedRetroCycle> {
+  const { github } = dependencies;
   const prName = `PR #${number}`;
   const pull =
     (await reading(prName, readPullHistory({ repo: askedRepo, number }, github))) ??
@@ -221,7 +284,9 @@ async function stage(
   const { repo } = pull;
   const { closedAt } = pull;
   if (!closedAt) return refuse(`${prName} is still open`);
-  if (willPost) await refuseSecondPost(prName, pull, github);
+  if (willPost) {
+    await refuseSecondPost(prName, { repo, key: { kind: "pr", url: pull.url } }, github);
+  }
   const ref = ticketOf(prName, pull);
   const ticket =
     (await reading(`ticket #${ref.number}`, readIssueHistory(ref, github))) ??
@@ -229,8 +294,8 @@ async function stage(
 
   const { title, url, branch, mergedAt } = pull;
   const runs = await findRuns(
-    { ticket: ref.number, pr: number },
-    { repo, branch, closedAt },
+    { repo, ticket: ref.number, pr: number },
+    { branch, closedAt },
     dependencies,
   );
 
@@ -272,18 +337,19 @@ async function stage(
   };
   await writeStagedFiles(repo, { files, runs }, dependencies);
 
-  return {
-    repo,
-    ticket: { number: ticket.number, title: ticket.title },
-    origin: {
-      kind: "pr",
-      pr: { number, title, url, outcome: mergedAt ? "merged" : "closed" },
-      prDiff: diff.kind === "read" ? "staged" : "too-large",
-    },
-    keptCloudRuns: runs.keptArtifacts.map((artifact) => keptCloudRun(repo, artifact)),
-    localRunSummaryFiles: runs.localRunSummaryFiles,
-    missingRuns: runs.missingRuns,
-  };
+  const pr = { number, title, url, outcome: mergedAt ? "merged" : "closed" } as const;
+  const prDiff = diff.kind === "read" ? "staged" : "too-large";
+  return cycleOf(repo, ticket, { kind: "pr", pr, prDiff }, runs);
+}
+
+async function stage(
+  request: RetroStagingRequest,
+  dependencies: RetroStagingDependencies,
+): Promise<StagedRetroCycle> {
+  rmSync(dependencies.stagedFilesFolder, { recursive: true, force: true });
+  return request.kind === "pr"
+    ? stagePr(request, dependencies)
+    : stageExplore(request, dependencies);
 }
 
 export async function stageRetro(

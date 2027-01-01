@@ -4,6 +4,7 @@ import type {
   LinkedIssue,
   TimelineEvent,
 } from "../../adapters/github/histories.ts";
+import type { ExploreReport } from "./step-files.ts";
 
 const REVIEW_MARKER = "## Automated review";
 const FACTORY_AUTHOR = "software-factory";
@@ -159,6 +160,37 @@ export function renderTicket(t: Ticket): string {
       : []),
   ].join("\n");
 }
+
+const section = (title: string, items: readonly string[]): string[] => [
+  `## ${title}`,
+  list(items.map((i) => `- ${oneLine(i)}`)),
+  "",
+];
+
+export const renderExplore = (r: ExploreReport, runUrl: string): string =>
+  [
+    `# Explore verdict: ${r.verdict.value}`,
+    "",
+    `**Run:** ${runUrl} · **Ready:** ${r.readiness.ready ? "yes" : "no"}`,
+    "",
+    ...section("Reason", [r.verdict.reason]),
+    ...section("Request", [r.request]),
+    ...section("Gaps", r.readiness.gaps),
+    ...section("Risks / open questions", r.risks),
+    ...section(
+      "Possible duplicates",
+      r.duplicates.map((d) => `${d.ticket}: ${d.reason}`),
+    ),
+    ...section(
+      "Where",
+      r.where.map((w) => `${w.path}: ${w.note}`),
+    ),
+    ...section("Blast radius, door and size", [
+      `blast radius ${r.blast_radius.level}: ${r.blast_radius.note}`,
+      `door ${r.door.type}: ${r.door.note}`,
+      `${r.size.prs} PRs: ${r.size.note}`,
+    ]),
+  ].join("\n");
 
 const localLine = ({ summary, transcript }: LocalRun): string =>
   `- runs/local/${summary} · ${transcript ? `runs/local/${transcript}` : "no transcript kept"}`;

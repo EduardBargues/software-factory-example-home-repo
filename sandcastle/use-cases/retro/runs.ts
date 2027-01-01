@@ -27,8 +27,9 @@ export type CycleRuns = {
   missingRuns: MissingRun[];
 };
 
-function cycleTargets(ticket: number, pr: number): { task: CycleTask; prefix: string }[] {
-  return CYCLE_TASKS.map((task) => {
+function cycleTargets(ticket: number, pr: number | null): { task: CycleTask; prefix: string }[] {
+  const tasks = pr === null ? CYCLE_TASKS.filter((task) => task === "explore") : CYCLE_TASKS;
+  return tasks.map((task) => {
     const target = TARGET_KIND[task] === "pr" ? pr : ticket;
     return { task, prefix: `run-${task}-${target}-` };
   });
@@ -37,7 +38,7 @@ function cycleTargets(ticket: number, pr: number): { task: CycleTask; prefix: st
 const RUN_AND_ATTEMPT = /^\d+-\d+$/;
 
 export function runsOfCycle(
-  { ticket, pr }: { ticket: number; pr: number },
+  { ticket, pr }: { ticket: number; pr: number | null },
   { artifacts, reviewRuns, localRunsFolderFileNames }: RunsFound,
 ): CycleRuns {
   const runs = cycleTargets(ticket, pr).map(({ task, prefix }) => {

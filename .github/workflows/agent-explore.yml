@@ -80,6 +80,9 @@ jobs:
       contents: read
       issues: write
       id-token: write
+    outputs:
+      verdict: ${{ steps.report.outputs.verdict }}
+      report: ${{ steps.explore.outputs.response }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -173,4 +176,66 @@ jobs:
           outcome: ${{ steps.report.outputs.outcome }}
           detail: ${{ steps.hand-off.outputs.detail || steps.report.outputs.detail || 'no valid explore report' }}
           posted: ${{ steps.report.outputs.posted == 'true' }}
+          job-status: ${{ job.status }}
+
+  retro:
+    name: "retro #${{ github.event.issue.number }}"
+    needs: explore
+    if: always() && (needs.explore.outputs.verdict == 'needs-a-human' || needs.explore.outputs.verdict == 'blocked')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - uses: EduardBargues/software-factory-example-home-repo/.github/actions/load-shared-skills@v0
+
+      - name: Install Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v5
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      - name: Stage the cycle and get the retro report schema
+        id: contract
+        uses: EduardBargues/software-factory-example-home-repo/.github/actions/retro-report@v0
+        with:
+          ticket: ${{ github.event.issue.number }}
+          explore-report: ${{ needs.explore.outputs.report }}
+          github-token: ${{ secrets.FACTORY_PAT }}
+
+      - name: Retro
+        id: retro
+        uses: EduardBargues/software-factory-example-home-repo/.github/actions/run-agent@v0
+        with:
+          federation-rule-id: ${{ secrets.ANTHROPIC_FEDERATION_RULE_ID }}
+          organization-id: ${{ secrets.ANTHROPIC_ORGANIZATION_ID }}
+          service-account-id: ${{ secrets.ANTHROPIC_SERVICE_ACCOUNT_ID }}
+          workspace-id: ${{ secrets.ANTHROPIC_WORKSPACE_ID }}
+          claude-auth: ${{ inputs.claude-auth }}
+          oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          task: retro
+          stack: ${{ inputs.stack }}
+          json-schema: ${{ steps.contract.outputs.json-schema }}
+
+      - name: Validate and file the retro report
+        id: post
+        uses: EduardBargues/software-factory-example-home-repo/.github/actions/retro-report@v0
+        with:
+          report: ${{ steps.retro.outputs.response }}
+          origin-file: ${{ steps.contract.outputs.origin-file }}
+          github-token: ${{ secrets.FACTORY_PAT }}
+
+      - name: Keep the run
+        if: always()
+        uses: EduardBargues/software-factory-example-home-repo/.github/actions/keep-run@v0
+        with:
+          outcome: ${{ steps.post.outputs.outcome || 'failure' }}
+          detail: ${{ steps.post.outputs.detail || 'no retro ticket filed' }}
+          posted: ${{ steps.post.outputs.posted == 'true' }}
           job-status: ${{ job.status }}

@@ -1,9 +1,17 @@
 name: retro-report
-description: The retro report contract (sandcastle/cloud.ts retro). Outputs its JSON Schema; given a PR, stages its cycle in .factory/retro/ as the local runner does; given a report, validates it and files the retro ticket, with a sub-issue for each proposal worth building.
+description: The retro report contract (sandcastle/cloud.ts retro). Outputs its JSON Schema; given a PR, stages its cycle in .factory/retro/ as the local runner does; given a ticket and its explore report, stages the cycle that stopped at explore, with no PR; given a report, validates it and files the retro ticket, with a sub-issue for each proposal worth building.
 
 inputs:
   pr:
     description: The closed PR whose cycle to stage. Leave empty to skip staging.
+    required: false
+    default: ""
+  ticket:
+    description: The explored ticket whose cycle stopped at a needs-a-human or blocked verdict, staged with `explore-report` and no PR. Leave empty to skip.
+    required: false
+    default: ""
+  explore-report:
+    description: The explore report as JSON, from the explore job. Required with `ticket`.
     required: false
     default: ""
   close-pr:
@@ -19,7 +27,7 @@ inputs:
     required: false
     default: ""
   github-token:
-    description: The token that reads the cycle and files the retro ticket. Required with `close-pr`, `pr` or `report`.
+    description: The token that reads the cycle and files the retro ticket. Required with `close-pr`, `pr`, `ticket` or `report`.
     required: false
     default: ""
 
@@ -34,8 +42,8 @@ outputs:
     description: The retro report's JSON Schema, for run-agent's `json-schema` input.
     value: ${{ steps.schema.outputs.json-schema }}
   origin-file:
-    description: The staged cycle's origin file, when `pr` is set, for the filing call's `origin-file` input.
-    value: ${{ steps.stage.outputs.origin-file }}
+    description: The staged cycle's origin file, when `pr` or `ticket` is set, for the filing call's `origin-file` input.
+    value: ${{ steps.stage.outputs.origin-file || steps.stage-explore.outputs.origin-file }}
   ticket-url:
     description: The filed retro ticket's URL, when `report` is set and valid and the ticket was created, even if filing then stopped part-way and the action failed.
     value: ${{ steps.post.outputs.ticket-url }}
@@ -91,6 +99,21 @@ runs:
       run: |
         set -euo pipefail
         node "$ENGINE_DIR/cloud.ts" retro stage "$PR" "$GITHUB_REPOSITORY" "$RUNNER_TEMP/retro-origin.json" >> "$GITHUB_OUTPUT"
+
+    - name: Stage the cycle that stopped at explore as data
+      id: stage-explore
+      if: inputs.ticket != ''
+      shell: bash
+      env:
+        ENGINE_DIR: ${{ github.action_path }}/../../../sandcastle
+        GH_TOKEN: ${{ inputs.github-token }}
+        TICKET: ${{ inputs.ticket }}
+        EXPLORE_REPORT: ${{ inputs.explore-report }}
+      run: |
+        set -euo pipefail
+        report="$(mktemp)"
+        printf '%s' "$EXPLORE_REPORT" > "$report"
+        node "$ENGINE_DIR/cloud.ts" retro stage-explore "$TICKET" "$GITHUB_REPOSITORY" "$report" "$RUNNER_TEMP/retro-origin.json" >> "$GITHUB_OUTPUT"
 
     - id: post
       if: inputs.report != ''

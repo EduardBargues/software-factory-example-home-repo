@@ -443,7 +443,10 @@ the run before Claude starts.
   and file through `fileRetroReport`, both in `interface.ts`. In the cloud the workflow runs the agent between two
   steps of `runRetroStep` (`cloud.ts retro stage` and `cloud.ts retro post`, through the `retro-report` action), after
   `cloud.ts retro close`, which says whether the PR was its ticket's last; `post`
-  files nothing when the staged cycle it is given is unreadable or malformed. Locally
+  files nothing when the staged cycle it is given is unreadable or malformed. The `retro` job in
+  `agent-explore.yml` runs the same agent after a `needs-a-human` or `blocked` verdict, staged by
+  `cloud.ts retro stage-explore` from the explore report with no PR: `ticket.md`, `explore.md` and the ticket's
+  explore runs. Its retro ticket names the explore run in place of a PR, and an open one stops a second. Locally
   `runRetro` chains the whole retro and `local.ts` only wires it to the real GitHub, sandbox and terminal. It is
   a dry run unless `--post`; the cloud always files. Bad arguments or settings, no Claude credential or two of them
   are refused before GitHub is contacted. Every refusal, a cycle that can't be retroed included, exits with 2. A crash, 10 silent minutes and the turn limit all end as

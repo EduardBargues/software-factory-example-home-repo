@@ -108,7 +108,7 @@ async function retroOver(
   };
   const { github, claude, print, checkout, home, hubFolder } = dependencies;
   const willPost = request.kind === "post";
-  const staging = await stageRetro({ repo, pr: request.pr, willPost }, dependencies);
+  const staging = await stageRetro({ kind: "pr", repo, pr: request.pr, willPost }, dependencies);
   if (staging.kind !== "staged") {
     return stopped(staging.kind === "refused" ? "refused" : "failed", staging.reason);
   }
