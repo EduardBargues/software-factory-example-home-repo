@@ -1,0 +1,59 @@
+name: review-check
+description: The review check, `review / verdict`, a required check on main. With `find`, reads whether the PR's head already has one, so a push review made itself isn't reviewed twice. Otherwise posts it, as GitHub Actions so nobody can post it by hand. Success on the commit review left when the review needs no changes, failure when it requires changes, failed or didn't finish.
+
+inputs:
+  find:
+    description: "'true' to only read whether `pr-head` already has the check."
+    required: false
+    default: "false"
+  pr-head:
+    description: The PR's head when the run started. A failed or unfinished review fails the check here.
+    required: true
+  outcome:
+    description: The publishing job's `outcome` (review-ready, review-blocked or failure); empty when the review didn't finish.
+    required: false
+    default: ""
+  detail:
+    description: The publishing job's verdict, or why the review failed.
+    required: false
+    default: ""
+  reviewed-head:
+    description: The commit review left on the PR. A finished review posts the check here.
+    required: false
+    default: ""
+  token:
+    description: The job's GITHUB_TOKEN, with `checks` read to find, write to post.
+    required: true
+
+outputs:
+  reviewed:
+    description: "With `find`: 'true' when `pr-head` already has the check, else 'false'."
+    value: ${{ steps.find.outputs.reviewed }}
+
+runs:
+  using: composite
+  steps:
+    - id: find
+      if: inputs.find == 'true'
+      shell: bash
+      env:
+        FIND: ${{ github.action_path }}/find.sh
+        GH_TOKEN: ${{ inputs.token }}
+        PR_HEAD: ${{ inputs.pr-head }}
+      run: |
+        set -euo pipefail
+        bash "$FIND" "$GITHUB_REPOSITORY" "$PR_HEAD" >> "$GITHUB_OUTPUT"
+
+    - if: inputs.find != 'true'
+      shell: bash
+      env:
+        POST: ${{ github.action_path }}/post.sh
+        GH_TOKEN: ${{ inputs.token }}
+        PR_HEAD: ${{ inputs.pr-head }}
+        OUTCOME: ${{ inputs.outcome }}
+        DETAIL: ${{ inputs.detail }}
+        REVIEWED_HEAD: ${{ inputs.reviewed-head }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      run: |
+        set -euo pipefail
+        bash "$POST" "$GITHUB_REPOSITORY" "$PR_HEAD" "$RUN_URL" >> "$GITHUB_STEP_SUMMARY"

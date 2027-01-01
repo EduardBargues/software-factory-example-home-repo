@@ -1,0 +1,67 @@
+from pathlib import Path
+
+from tests.review_check.dsl import PR_HEAD, REVIEWED_HEAD, given, then, when
+
+
+def test_a_review_that_needs_no_changes_passes_the_check_on_the_commit_it_left(
+    tmp_path: Path,
+) -> None:
+    pr = given.a_pr(tmp_path)
+    when.the_review_ends(pr, "review-ready", "fixed")
+    then.the_check_passed_on(pr, REVIEWED_HEAD, "The review passed: fixed")
+
+
+def test_a_review_that_requires_changes_fails_the_check_on_the_commit_it_left(
+    tmp_path: Path,
+) -> None:
+    pr = given.a_pr(tmp_path)
+    when.the_review_ends(pr, "review-blocked", "changes-required")
+    then.the_check_failed_on(pr, REVIEWED_HEAD, "The review requires changes")
+
+
+def test_a_failed_review_fails_the_check_on_the_pr_head(tmp_path: Path) -> None:
+    pr = given.a_pr(tmp_path)
+    when.the_review_ends(pr, "failure", "the agent failed: usage limit reached")
+    then.the_check_failed_on(
+        pr, PR_HEAD, "The review failed: the agent failed: usage limit reached"
+    )
+
+
+def test_a_review_that_did_not_finish_fails_the_check_on_the_pr_head(tmp_path: Path) -> None:
+    pr = given.a_pr(tmp_path)
+    when.the_review_ends(pr, "")
+    then.the_check_failed_on(pr, PR_HEAD, "The review didn't finish")
+
+
+def test_when_the_check_cannot_be_posted_it_fails_with_the_error(tmp_path: Path) -> None:
+    pr = given.a_pr(tmp_path)
+    given.github_will_fail(pr, "gh: Forbidden (HTTP 403)")
+    when.the_review_ends(pr, "review-ready", "good-as-is")
+    then.it_failed_with(pr, "gh: Forbidden (HTTP 403)")
+
+
+def test_a_push_to_a_head_the_review_checked_is_already_reviewed(tmp_path: Path) -> None:
+    pr = given.a_pr(tmp_path)
+    given.its_head_has_checks(pr, "github-actions")
+    when.a_push_asks_for_a_review(pr)
+    then.the_head_was(pr, reviewed=True)
+
+
+def test_a_push_to_a_head_without_the_check_needs_a_review(tmp_path: Path) -> None:
+    pr = given.a_pr(tmp_path)
+    when.a_push_asks_for_a_review(pr)
+    then.the_head_was(pr, reviewed=False)
+
+
+def test_a_check_of_that_name_from_another_app_does_not_count(tmp_path: Path) -> None:
+    pr = given.a_pr(tmp_path)
+    given.its_head_has_checks(pr, "some-other-app")
+    when.a_push_asks_for_a_review(pr)
+    then.the_head_was(pr, reviewed=False)
+
+
+def test_when_the_head_cannot_be_read_it_fails_with_the_error(tmp_path: Path) -> None:
+    pr = given.a_pr(tmp_path)
+    given.github_will_fail(pr, "gh: Server Error (HTTP 502)")
+    when.a_push_asks_for_a_review(pr)
+    then.it_failed_with(pr, "gh: Server Error (HTTP 502)")

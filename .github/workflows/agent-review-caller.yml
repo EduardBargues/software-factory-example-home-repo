@@ -2,7 +2,7 @@ name: agent-review-caller
 
 on:
   pull_request:
-    types: [opened, labeled]
+    types: [opened, synchronize, labeled]
 
 permissions:
   contents: read
@@ -11,13 +11,15 @@ jobs:
   review:
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository &&
-      ((github.event.action == 'opened' &&
+      (github.event.action == 'synchronize' ||
+      (github.event.action == 'opened' &&
       !contains(github.event.pull_request.labels.*.name, 'agent:review')) ||
       (github.event.action == 'labeled' && github.event.label.name == 'agent:review'))
     concurrency:
       group: agent-review-${{ github.event.pull_request.number }}
       cancel-in-progress: false
     permissions:
+      checks: write
       contents: read
       id-token: write
       pull-requests: write

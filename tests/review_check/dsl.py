@@ -1,0 +1,121 @@
+import json
+import os
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+
+ACTION = Path(__file__).resolve().parents[2] / ".github" / "actions" / "review-check"
+REPO = "acme/app"
+PR_HEAD = "a" * 40
+REVIEWED_HEAD = "b" * 40
+RUN_URL = "https://github.com/acme/app/actions/runs/9"
+FAKE_GH = """#!/usr/bin/env python3
+import json, os, sys
+from pathlib import Path
+
+root = Path(os.environ["FAKE_GH_ROOT"])
+args = sys.argv[1:]
+if (root / "error").exists():
+    sys.exit((root / "error").read_text())
+with (root / "calls.jsonl").open("a") as log:
+    log.write(json.dumps(args) + "\\n")
+if "--method" not in args:
+    runs = json.loads((root / "runs.json").read_text())
+    print(json.dumps({"total_count": len(runs), "check_runs": runs}))
+"""
+
+
+@dataclass
+class Pr:
+    root: Path
+    code: int = 0
+    output: str = ""
+    error: str = ""
+
+    def calls(self) -> list[list[str]]:
+        log = self.root / "calls.jsonl"
+        return [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
+
+    def posted(self) -> dict[str, str]:
+        [call] = [call for call in self.calls() if "--method" in call]
+        assert call[:4] == ["api", "--method", "POST", f"repos/{REPO}/check-runs"]
+        fields = [call[i + 1] for i, arg in enumerate(call) if arg == "-f"]
+        return dict(field.split("=", 1) for field in fields)
+
+
+class _Given:
+    def a_pr(self, tmp_path: Path) -> Pr:
+        gh = tmp_path / "bin" / "gh"
+        gh.parent.mkdir()
+        gh.write_text(FAKE_GH, encoding="utf-8")
+        gh.chmod(0o755)
+        (tmp_path / "runs.json").write_text("[]", encoding="utf-8")
+        return Pr(tmp_path)
+
+    def its_head_has_checks(self, pr: Pr, *apps: str) -> None:
+        runs = [{"name": "review / verdict", "app": {"slug": app}} for app in apps]
+        (pr.root / "runs.json").write_text(json.dumps(runs), encoding="utf-8")
+
+    def github_will_fail(self, pr: Pr, error: str) -> None:
+        (pr.root / "error").write_text(error, encoding="utf-8")
+
+
+class _When:
+    def _run(self, pr: Pr, script: str, *args: str, env: dict[str, str]) -> None:
+        done = subprocess.run(
+            ["bash", str(ACTION / script), REPO, *args],
+            env={
+                "PATH": f"{pr.root / 'bin'}{os.pathsep}{os.environ['PATH']}",
+                "FAKE_GH_ROOT": str(pr.root),
+                **env,
+            },
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        pr.code, pr.output, pr.error = done.returncode, done.stdout, done.stderr
+
+    def the_review_ends(self, pr: Pr, outcome: str, detail: str = "") -> None:
+        env = {"OUTCOME": outcome, "DETAIL": detail, "REVIEWED_HEAD": REVIEWED_HEAD}
+        self._run(pr, "post.sh", PR_HEAD, RUN_URL, env=env)
+
+    def a_push_asks_for_a_review(self, pr: Pr) -> None:
+        self._run(pr, "find.sh", PR_HEAD, env={})
+
+
+class _Then:
+    def the_check_passed_on(self, pr: Pr, head: str, title: str) -> None:
+        assert pr.code == 0, pr.error
+        assert pr.posted() == {
+            "name": "review / verdict",
+            "head_sha": head,
+            "status": "completed",
+            "conclusion": "success",
+            "details_url": RUN_URL,
+            "output[title]": title,
+            "output[summary]": title,
+        }
+
+    def the_check_failed_on(self, pr: Pr, head: str, title: str) -> None:
+        assert pr.code == 0, pr.error
+        posted = pr.posted()
+        assert (posted["head_sha"], posted["conclusion"]) == (head, "failure")
+        assert posted["output[title]"] == title
+        assert "Label the PR `agent:review` to run the review again." in posted["output[summary]"]
+
+    def the_head_was(self, pr: Pr, *, reviewed: bool) -> None:
+        assert (pr.code, pr.error) == (0, "")
+        assert pr.output == f"reviewed={str(reviewed).lower()}\n"
+        [call] = pr.calls()
+        assert (
+            f"repos/{REPO}/commits/{PR_HEAD}/check-runs?check_name=review%20%2F%20verdict" in call
+        )
+
+    def it_failed_with(self, pr: Pr, error: str) -> None:
+        assert pr.code != 0
+        assert error in pr.error
+
+
+given = _Given()
+when = _When()
+then = _Then()

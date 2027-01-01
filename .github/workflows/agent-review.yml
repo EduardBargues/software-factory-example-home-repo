@@ -29,8 +29,28 @@ permissions:
   contents: read
 
 jobs:
+  fresh:
+    name: "fresh #${{ github.event.pull_request.number }}"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      checks: read
+    outputs:
+      reviewed: ${{ steps.head.outputs.reviewed }}
+    steps:
+      - name: Skip a push that review made itself
+        id: head
+        if: github.event.action == 'synchronize'
+        uses: EduardBargues/software-factory-example-home-repo/.github/actions/review-check@v0
+        with:
+          find: "true"
+          pr-head: ${{ github.event.pull_request.head.sha }}
+          token: ${{ github.token }}
+
   prepare:
     name: "prepare #${{ github.event.pull_request.number }}"
+    needs: fresh
+    if: needs.fresh.outputs.reviewed != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -242,9 +262,27 @@ jobs:
           job-status: ${{ job.status }}
           hand-off: receive
 
+  check:
+    name: "check #${{ github.event.pull_request.number }}"
+    needs: [fresh, prepare, review, publish]
+    if: always() && needs.fresh.outputs.reviewed != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      checks: write
+    steps:
+      - name: Post the review check
+        uses: EduardBargues/software-factory-example-home-repo/.github/actions/review-check@v0
+        with:
+          pr-head: ${{ github.event.pull_request.head.sha }}
+          outcome: ${{ needs.publish.outputs.outcome }}
+          detail: ${{ needs.publish.outputs.verdict }}
+          reviewed-head: ${{ needs.publish.outputs.head }}
+          token: ${{ github.token }}
+
   merge:
     name: "merge #${{ github.event.pull_request.number }}"
-    needs: publish
+    needs: [publish, check]
     if: >-
       !cancelled() &&
       github.repository != 'EduardBargues/software-factory-example-home-repo' &&
