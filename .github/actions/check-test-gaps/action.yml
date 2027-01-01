@@ -46,7 +46,7 @@ runs:
           jq -r '
             "**Grading: \(.result)**\(if .reason then ", \(.reason)" else "" end)", "",
             if .result == "graded" then
-              "\(.caught) mutants caught, \(.gaps | length) left. Coverage of changed lines: \(.coverage // "not measured")", "",
+              "\(.caught) mutants caught, \(.gaps | length) left on changed lines. Coverage of changed lines: \(.coverage // "not measured")", "",
               (.gaps[] | "`\(.file):\(.line)`\n\n````diff\n\(.diff)\n````\n")
             else empty end' "$GRADING" >> "$GITHUB_STEP_SUMMARY" || true
         fi

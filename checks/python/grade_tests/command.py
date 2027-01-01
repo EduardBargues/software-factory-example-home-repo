@@ -46,16 +46,7 @@ def _as_json(grading: Grading) -> dict[str, object]:
                     }
                     for gap in gaps
                 ],
-                "files": None
-                if files is None
-                else [
-                    {
-                        "file": score.file.as_posix(),
-                        "caught": score.now.caught,
-                        "total": score.now.total,
-                    }
-                    for score in files
-                ],
+                "files": None if files is None else [_file_score(score) for score in files],
             }
         case NothingGraded(commit, reason):
             return {"result": "nothing-to-grade", "commit": commit, "reason": reason}

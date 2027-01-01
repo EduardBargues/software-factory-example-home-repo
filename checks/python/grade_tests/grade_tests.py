@@ -61,6 +61,6 @@ def _mutation_run(repo: Path, base: str | None) -> tuple[Graded | NothingToGrade
     if base is not None:
         also = covered_code(repo, base)
         size = whole_file_size(repo, base, also)
-        if isinstance(size, PrSize) and size.fits:
+        if isinstance(size, PrSize) and size.times_the_budget <= 1:
             return grade_whole_files(repo, base, also), True
     return mutation_run(repo, "changes", base), False
