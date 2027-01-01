@@ -7,8 +7,9 @@ import {
 } from "../../adapters/github/histories.ts";
 import type { TimelineEvent } from "../../adapters/github/histories.ts";
 import { readPullDiff } from "../../adapters/github/pulls.ts";
-import { renderExplore, renderPr, renderTicket } from "./cycle-files.ts";
+import { renderPr } from "./cycle-files.ts";
 import type { Comment } from "./cycle-files.ts";
+import { renderExplore, renderTicket } from "./ticket-file.ts";
 import type { MissingRun } from "./runs.ts";
 import { cycleOf, findRuns, writeStagedFiles } from "./staged-runs.ts";
 import type { ExploreReport } from "./step-files.ts";
