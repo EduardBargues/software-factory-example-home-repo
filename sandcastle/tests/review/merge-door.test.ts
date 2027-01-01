@@ -6,7 +6,6 @@ import { HEAD, OTHER_COMMIT, REPO, aMergeablePr, exploreReport } from "./merge-d
 
 const LEFT = "The PR stays as review left it, for a human.";
 const UNAPPROVED = /one-way door no human approved/;
-const NOT_BUILT = "the merge step can't read the checks and the grading yet";
 
 test("changes-required is left for a human and says so", async (t) => {
   const world = aMergeablePr(t);
@@ -17,19 +16,28 @@ test("changes-required is left for a human and says so", async (t) => {
     `## Factory merge\n\nNot merged: review requires changes. ${LEFT}`,
   ]);
   assert.deepEqual(world.printed, ["review requires changes"]);
+  assert.deepEqual(world.waits, []);
 });
 
-test("a two-way door passes on to the checks, which aren't read yet", async (t) => {
+test("a reviewed two-way door with green checks and graded tests is squash-merged", async (t) => {
   const world = aMergeablePr(t);
-  assert.deepEqual(await world.merge(), { outcome: "failure", detail: NOT_BUILT, posted: false });
-  assert.deepEqual(world.prComments, []);
-  assert.deepEqual(world.printed, [NOT_BUILT]);
+  assert.deepEqual(await world.merge(), {
+    outcome: "merged",
+    detail: "every condition is met",
+    posted: true,
+  });
+  assert.deepEqual(world.pull.mergedWith, { sha: HEAD, merge_method: "squash" });
+  assert.deepEqual(world.prComments, ["## Factory merge\n\nMerged: every condition is met."]);
+  assert.deepEqual(world.printed, ["every condition is met"]);
+  assert.deepEqual(world.waits, []);
 });
 
-test("an approved one-way door passes on to the checks", async (t) => {
+test("an approved one-way door merges", async (t) => {
   const world = aMergeablePr(t);
   world.ticket.actionsSay.push(exploreReport("one-way"));
-  assert.equal((await world.merge()).detail, NOT_BUILT);
+  const end = await world.merge();
+  assert.equal(end.outcome, "merged");
+  assert.match(end.detail, /one-way door was approved/);
 });
 
 test("a one-way door whose PR says not approved is left", async (t) => {
@@ -50,7 +58,7 @@ test("only the latest explore report counts", async (t) => {
   const world = aMergeablePr(t);
   world.ticket.actionsSay.splice(0, 1, exploreReport("one-way", "needs-a-human"));
   world.ticket.actionsSay.push("The next step: implement.", exploreReport("two-way"));
-  assert.equal((await world.merge()).detail, NOT_BUILT);
+  assert.equal((await world.merge()).outcome, "merged");
 });
 
 test("an explore report from someone outside the repo doesn't count", async (t) => {
@@ -64,7 +72,7 @@ test("an explore report a repo owner posted from the local factory counts", asyn
   const world = aMergeablePr(t);
   world.ticket.actionsSay.splice(0);
   world.ticket.ownerSays.push(exploreReport("two-way"));
-  assert.equal((await world.merge()).detail, NOT_BUILT);
+  assert.equal((await world.merge()).outcome, "merged");
 });
 
 test("a ticket never explored counts as an unapproved one-way door", async (t) => {
@@ -121,7 +129,7 @@ test("GitHub failing to answer ends the step as a failure", async (t) => {
 test("an explore report with Windows line ends counts", async (t) => {
   const world = aMergeablePr(t);
   world.ticket.actionsSay.splice(0, 1, exploreReport("two-way").replaceAll("\n", "\r\n"));
-  assert.equal((await world.merge()).detail, NOT_BUILT);
+  assert.equal((await world.merge()).outcome, "merged");
 });
 
 test("a Door line saying Not approved in any case is left", async (t) => {
@@ -133,7 +141,7 @@ test("a Door line saying Not approved in any case is left", async (t) => {
 test("a comment after the explore report doesn't replace it", async (t) => {
   const world = aMergeablePr(t);
   world.ticket.actionsSay.push("The next step: implement.");
-  assert.equal((await world.merge()).detail, NOT_BUILT);
+  assert.equal((await world.merge()).outcome, "merged");
 });
 
 test("a comment with a door but no verdict isn't an explore report", async (t) => {
@@ -145,7 +153,7 @@ test("a comment with a door but no verdict isn't an explore report", async (t) =
 
 test("a two-way door merges on, whatever the PR's Door line says", async (t) => {
   const world = aMergeablePr(t, { body: "**Door:** one-way; not approved" });
-  assert.equal((await world.merge()).detail, NOT_BUILT);
+  assert.equal((await world.merge()).outcome, "merged");
 });
 
 test("a PR GitHub doesn't know is left", async (t) => {
@@ -176,5 +184,5 @@ for (const file of [
 
 test("the root pyproject.toml isn't a protected path", async (t) => {
   const world = aMergeablePr(t, { files: [{ filename: "pyproject.toml" }] });
-  assert.equal((await world.merge()).detail, NOT_BUILT);
+  assert.equal((await world.merge()).outcome, "merged");
 });

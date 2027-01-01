@@ -234,3 +234,19 @@ export async function filesOf(
     previous_filename ? [previous_filename, filename] : [filename],
   );
 }
+
+export async function squashMerge(
+  { repo, number }: PullRef,
+  head: string,
+  fetch: typeof globalThis.fetch,
+): Promise<void> {
+  const { rest } = octokitReading(fetch);
+  await sendUntilReceived(() =>
+    rest.pulls.merge({
+      ...ownerAndName(repo),
+      pull_number: number,
+      sha: head,
+      merge_method: "squash",
+    }),
+  );
+}

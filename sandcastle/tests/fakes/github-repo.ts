@@ -16,11 +16,12 @@ export type FakePull = {
   headRepo?: string | null;
   mergeCommit?: string | null;
   files?: { filename: string; previous_filename?: string }[];
+  mergedWith?: { sha: string; merge_method: string };
 };
 
 type FakeArtifact = { id: number; name: string; runId: number; expired: boolean };
 
-type Conclusion = "success" | "failure" | "cancelled" | "timed_out" | "skipped" | null;
+type Conclusion = "success" | "failure" | "cancelled" | "timed_out" | "skipped" | "neutral" | null;
 
 type FakeJob = {
   name: string;
@@ -40,6 +41,14 @@ type FakeWorkflowRun = {
   jobs: FakeJob[];
 };
 
+type FakeCheckRun = {
+  id: number;
+  commit: string;
+  name: string;
+  status: "queued" | "in_progress" | "completed";
+  conclusion: Conclusion;
+};
+
 type Files = Record<string, string>;
 
 export type FakeRepo = {
@@ -50,6 +59,8 @@ export type FakeRepo = {
   workflows: string[];
   workflowRuns: FakeWorkflowRun[];
   branches: Record<string, Files>;
+  checkRuns?: FakeCheckRun[];
+  mergeRefusal?: { status: number; message: string };
   onceContentsAreRead?: () => void;
   afterOpening?: (pull: FakePull) => void;
 };
@@ -57,7 +68,7 @@ export type FakeRepo = {
 type Request = { method: string; url: string; sent: any };
 
 export const REPO_PATH =
-  /^\/repos\/([^/]+\/[^/]+)\/(pulls|actions\/artifacts|actions\/workflows|actions\/runs|contents|git\/trees|git\/commits|git\/refs)(?:\/(.+))?$/;
+  /^\/repos\/([^/]+\/[^/]+)\/(pulls|commits|actions\/artifacts|actions\/workflows|actions\/runs|contents|git\/trees|git\/commits|git\/refs)(?:\/(.+))?$/;
 
 const MAX_SENT_BYTES = 1024 * 1024;
 
@@ -133,6 +144,29 @@ export function repoAnswers(repo: FakeRepo): typeof answer {
           return Response.json(shown, { headers });
         }
         return Response.json(pullAnswer(pull, repo.renamedTo));
+      }
+      case "PUT pulls": {
+        const pull = repo.pulls.find(({ number }) => `${number}/merge` === rest);
+        if (!pull) return error(404, "Not Found");
+        if (repo.mergeRefusal) return error(repo.mergeRefusal.status, repo.mergeRefusal.message);
+        if (pull.state !== "open") return error(405, "Pull Request is not mergeable");
+        if (sent.sha !== pull.headCommit) return error(409, "Head branch was modified");
+        Object.assign(pull, { state: "closed", merged: true, closedAt: "2026-12-31T12:00:00Z" });
+        pull.mergedWith = { sha: sent.sha, merge_method: sent.merge_method };
+        return Response.json({ merged: true, sha: "merge-commit" });
+      }
+      case "GET commits": {
+        const [commit, part] = rest.split("/");
+        assert.equal(part, "check-runs");
+        const runs = (repo.checkRuns ?? []).filter((run) => run.commit === commit);
+        const { shown, headers } = pageOf(runs, url);
+        const check_runs = shown.map(({ id, name, status, conclusion }) => ({
+          id,
+          name,
+          status,
+          conclusion,
+        }));
+        return Response.json({ total_count: runs.length, check_runs }, { headers });
       }
       case "POST pulls": {
         const { title, body, head, base, draft } = sent;
