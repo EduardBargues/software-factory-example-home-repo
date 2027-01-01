@@ -5,10 +5,8 @@ from pathlib import Path
 from checks.python.mutation_run.interface import (
     Failed,
     Graded,
-    MutantCount,
     NothingToGrade,
     Scope,
-    count_mutants,
     main,
     mutation_run,
 )
@@ -118,12 +116,6 @@ class _Given:
         python = Path(".venv/bin/python")
         used = scenario.tmp_path / "own-python-used"
         scenario.write({str(python): f'#!/bin/sh\ntouch "{used}"\nexec "{sys.executable}" "$@"\n'})
-        python.chmod(0o755)
-
-    def a_changed_line_in_a_repo_whose_python_cannot_run(self, scenario: Scenario) -> None:
-        self.a_changed_line_no_test_checks(scenario)
-        python = Path(".venv/bin/python")
-        scenario.write({str(python): "#!/bin/sh\necho broken python\nexit 1\n"})
         python.chmod(0o755)
 
     def no_code_change(self, scenario: Scenario) -> None:
@@ -465,16 +457,6 @@ class _When:
         result = mutation_run(repo, scope, base)
         scenario.monkeypatch.chdir(repo)
         return result
-
-    def the_mutants_are_counted(
-        self, scenario: Scenario, base: str = "origin/main"
-    ) -> MutantCount | Failed:
-        remember_working_tree(scenario)
-        repo = Path.cwd()
-        scenario.monkeypatch.chdir(scenario.tmp_path)
-        counted = count_mutants(repo, base)
-        scenario.monkeypatch.chdir(repo)
-        return counted
 
     def the_command_runs(self, scenario: Scenario, *args: str) -> None:
         scenario.run(main, list(args))
