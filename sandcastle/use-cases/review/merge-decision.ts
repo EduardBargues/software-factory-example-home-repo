@@ -17,6 +17,8 @@ export type MergeDecision = { merge: boolean; reason: string };
 
 export const CHECKS_WAIT_MINUTES = 30;
 
+export const CHECK_FAILED = "a required check failed";
+
 export type BeforeCi = Pick<MergeInputs, "verdict" | "door" | "protectedPaths">;
 
 export function blockBeforeCi({ verdict, door, protectedPaths }: BeforeCi): string | null {
@@ -34,7 +36,7 @@ function blockByCi({ grading, checks }: MergeInputs): string | null {
   if (grading.result === "skipped" || grading.result === "too-big") {
     return `its tests weren't graded: ${grading.reason}`;
   }
-  if (checks === "failed") return "a required check failed";
+  if (checks === "failed") return CHECK_FAILED;
   if (checks === "pending") {
     return `the required checks didn't finish in ${CHECKS_WAIT_MINUTES} minutes, so a human merges`;
   }
