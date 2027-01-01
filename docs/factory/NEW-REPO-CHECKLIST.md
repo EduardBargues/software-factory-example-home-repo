@@ -136,6 +136,8 @@ and add it to [`GLOSSARY-MAP.md`](../../GLOSSARY-MAP.md) if it has its own vocab
 
 Add it to [`site/child-repos.ts`](../../site/child-repos.ts), so the ticket records page shows it. The page only reads public repos.
 
+The repo gets the hub's **grading budget** (135 engine or 135 Python mutants). If its tests grade much faster or slower, time a graded run and add its own numbers to `BUDGETS` in [`checks/python/grading_budget/grading_budget.py`](../../checks/python/grading_budget/grading_budget.py).
+
 ## 7. Smoke test
 
 Open one trivial issue ("add a line to the README") and confirm it auto-chains
