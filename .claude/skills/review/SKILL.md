@@ -37,7 +37,7 @@ Done when every finding is routed.
 Make each fix its own commit, so a human can scan or revert fixes one by one. The repo's pre-commit hook runs **brakes** on every `git commit`. Some repos leave the test suites out of it.
 
 - When the hook blocks a commit, read its output and fix the real problem. When a brake auto-fixed files, `git add` them and commit again.
-- When the hook refuses a fix because it touches a protected path, the fix is one you cannot make safely: restore the path, commit the rest, and route the finding again as BLOCK or LEAVE by the rules in step 3. Its `left` entry's `path` is the refused file and its `note` names the fix a human has to make.
+- When the hook refuses a fix because it touches a protected path, you cannot make that fix: restore the path, commit the rest, and put the finding in `left`. Its kind is `blocking`, `security` or `impact` when step 3 forbids LEAVE for it, else `judgment`. The finding's `note` names the fix a human has to make, and its `path` is the refused file unless its kind's rule in step 5 names another.
 - Every commit goes through the hook: keep `--no-verify` and `core.hooksPath` untouched, and leave the brakes and their config as they are.
 - Stage only your fixes, never `.factory/` (a git-ignored scratch dir).
 
