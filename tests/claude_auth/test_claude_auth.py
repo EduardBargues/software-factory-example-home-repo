@@ -79,23 +79,28 @@ def test_when_the_choice_is_unknown_it_fails() -> None:
     then.it_failed_saying(repo, "unknown CLAUDE_AUTH 'api-key'")
 
 
-def test_when_the_agent_runs_on_the_subscription_token_its_commands_cannot_read_it() -> None:
+@pytest.mark.parametrize(
+    ("mode", "held"),
+    [
+        ("oauth-token", {"CLAUDE_CODE_OAUTH_TOKEN": "sk-ant-oat01-Fake_Token-123"}),
+        (
+            "federation",
+            {
+                "ANTHROPIC_IDENTITY_TOKEN_FILE": "/tmp/oidc-token",
+                **{name: f"{name.lower()}-value" for name in FEDERATION},
+            },
+        ),
+    ],
+)
+def test_the_agent_gets_only_its_credential_and_scrubs_it_from_its_commands(
+    mode: str, held: dict[str, str]
+) -> None:
     repo = given.a_repo()
-    given.it_will_have_federation_secrets(repo)
-    given.it_will_have_a_subscription_token(repo)
-    given.it_will_have_a_stray_api_key(repo)
-    given.it_will_run_the_agent_with(repo, "oauth-token")
+    given.the_agent_step_will_get_every_credential(repo, mode)
     when.the_agent_starts(repo)
-    then.its_commands_get_a_scrubbed_environment(repo)
-    then.the_agent_holds_only(repo, "CLAUDE_CODE_OAUTH_TOKEN")
+    then.claude_code_was_told_to_scrub_its_commands(repo)
+    then.claude_code_holds_only(repo, held)
 
 
-def test_when_the_agent_runs_on_federation_its_commands_cannot_read_it() -> None:
-    repo = given.a_repo()
-    given.it_will_have_federation_secrets(repo)
-    given.it_will_have_a_subscription_token(repo)
-    given.it_will_have_a_stray_api_key(repo)
-    given.it_will_run_the_agent_with(repo, "federation")
-    when.the_agent_starts(repo)
-    then.its_commands_get_a_scrubbed_environment(repo)
-    then.the_agent_holds_only(repo, "ANTHROPIC_IDENTITY_TOKEN_FILE", *FEDERATION)
+def test_the_agent_step_sets_the_scrub_before_claude_code_starts() -> None:
+    then.the_agent_step_starts_claude_code_after_its_env()
