@@ -152,7 +152,7 @@ test("one issue described in two ways is invalid", async (t) => {
   }
 });
 
-test("a Rationale moved to an ADR the branch doesn't have is invalid", async (t) => {
+test("a Decision record moved to an ADR the branch doesn't have is invalid", async (t) => {
   const movedTo = (ref: string) => ({ ...rationale, destination: { kind: "adr", ref } });
   const [first, second] = ["docs/adr/0002-missing.md", "docs/adr/0003-missing.md"];
   const missing = [movedTo(first), { ...movedTo(second), location: `${SWEPT}:2` }, excuse];

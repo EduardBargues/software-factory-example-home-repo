@@ -30,14 +30,14 @@ All three: **public**, personal account (`EduardBargues`), Claude-only (`CLAUDE.
 - **Skills: home-repo source of truth, runtime checkout in child CI, pinned ref** — home ADR-0002.
 - **Single public module over private internals, pinned git-source distribution, repo-wide tags** — terraform ADR-0001.
 - **Testing: layered** — native `terraform test` + mocks in per-PR brakes; real-apply e2e (native apply + Terratest) **on-demand via `run-e2e` label**, ephemeral in a sandbox, **never nightly, never a default merge gate**.
-- **Local factory runner: hub-owned engine, pulled at a moving tag into a per-ref cache; thin child seed** — home ADR-0009 (the local analogue of ADR-0002/0003; decided in grill-bot wayfinder T2 #54).
+- **Local factory engine: hub-owned, pulled at a moving tag into a per-ref cache; thin child seed** — home ADR-0009 (the local analogue of ADR-0002/0003; decided in grill-bot wayfinder T2 #54).
 
 ## 4. Home repo mechanics
 
 - **Pointers** live in `CLAUDE.md`: name, purpose, local path, clone-from-remote fallback. No submodules.
 - **Shared skills**: first-party, in `.claude/skills/`. Any `course-*` skills stay git-ignored.
 - **`settings.json`**: versioned shared agent config (later iteration may expand this).
-- **Local runner engine**: lives in `sandcastle/`. Children carry only a thin `.sandcastle/` seed and pull the engine at `@v0` into `~/.factory/sandcastle/<ref>/` on first use (home ADR-0009). Like shared skills, it is authored once here; a fix lands once and every child inherits it.
+- **Local factory engine**: lives in `sandcastle/`. Children carry only a thin `.sandcastle/` seed and pull the engine at `@v0` into `~/.factory/sandcastle/<ref>/` on first use (home ADR-0009). Like shared skills, it is authored once here; a fix lands once and every child inherits it.
 - **No ticket pipeline.** The home repo runs no explore, implement or retro; besides the CI for its own code, each PR gets the released review run when it opens and on each push (`agent-review-caller.yml`).
 
 ## 5. Terraform repo factory

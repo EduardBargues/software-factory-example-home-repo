@@ -14,14 +14,14 @@ from checks.common.check_comments.directives import EXEMPT_DIRECTIVES
 
 FIX = f"""How to fix: code comments are banned, docstrings included (home repo ADR-0011).
 There is no exception for WHY: comments. Decide what each comment is; the first match wins:
-  Excuse     -> delete it, and file one `tech-debt` issue per underlying hack
-  Rationale  -> move it to the first that fits:
-                  1. an ADR (hard to reverse, surprising without context, a real trade-off)
-                  2. the code or a test (a better name, a type, a test that pins the behaviour)
-                  3. the commit message or PR body
-                  4. nowhere: delete it
-  Stale      -> delete it
-  Tautology  -> delete it
+  Excuse           -> delete it, and file one `tech-debt` issue per underlying hack
+  Decision record  -> move it to the first that fits:
+      1. an ADR (hard to reverse, surprising without context, a real trade-off)
+      2. the code or a test (a better name, a type, a test that pins the behaviour)
+      3. the commit message or PR body
+      4. nowhere: delete it
+  Stale            -> delete it
+  Tautology        -> delete it
 Exempt tool directives (their own syntax only; any prose after them counts):
   {", ".join(EXEMPT_DIRECTIVES)}
 Never edit the baseline to make room: counts may only go down."""

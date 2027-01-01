@@ -185,7 +185,7 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   `.github/actions/keep-run@v0`: it redacts secrets from the summary and the transcript `run-agent`
   recorded, and uploads both as an artifact for 30 days (ADR-0015). Implement and review publish in a later job, so their
   agent's job sends the redacted run there (`hand-off: send`) and that job keeps it with its outcome (`hand-off: receive`).
-- **Sweep report** → `use-cases/sweep-report/` (+ `sweep-report-cli.ts`) — not a local runner: the cloud
+- **Sweep report** → `use-cases/sweep-report/` (+ `sweep-report-cli.ts`) — not a local task: the cloud
   **Lint rule ratchet** uses it through the hub's `.github/actions/sweep-report@v0`. The same
   pattern: one Zod schema → the JSON Schema `run-agent` passes to `--json-schema` → re-check
   (no overlapping comments) → checks against the branch (every comment in the swept file, the comments
@@ -389,9 +389,9 @@ reviewed, tagged ref.
 
 ## Faithful to the cloud tasks
 
-Each runner mirrors its child-repo cloud workflow, changing only *where* it runs. Both read the task's
+Each local task mirrors its child-repo cloud workflow, changing only *where* it runs. Both read the task's
 model, permission mode, allowed and denied tools and turn limit from
-[`claude-settings/settings.json`](claude-settings/settings.json): the local runners through
+[`claude-settings/settings.json`](claude-settings/settings.json): the local tasks through
 the `local-setup.ts` of their use case, the cloud's `run-agent` through `claude-settings-cli.ts`. Where the two runs differ
 on purpose, a task's `model` names one for `local` and one for `cloud`. Missing or invalid settings stop
 the run before Claude starts.

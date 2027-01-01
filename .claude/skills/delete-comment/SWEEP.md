@@ -10,7 +10,7 @@ Delete every comment in one file, send each one where its category says, lower t
 
 3. **Classify.** Give each comment one category. The first match wins, so a comment that hints at a hack is an Excuse even if it also explains a why:
    1. **Excuse**: justifies a hacky implementation (a workaround, a "for now", a known-wrong shortcut).
-   2. **Rationale**: explains a non-obvious *why* the code cannot say.
+   2. **Decision record**: explains a non-obvious *why* the code cannot say.
    3. **Stale**: describes code, history or plans that no longer hold.
    4. **Tautology**: repeats what the code already says.
 
@@ -19,10 +19,10 @@ Delete every comment in one file, send each one where its category says, lower t
 4. **Act** on each comment by category:
    - **Tautology, Stale**: delete it.
    - **Excuse**: delete it, and group Excuses by the underlying hack. For each hack, read the open issues (`gh issue list --label tech-debt --state open`). If one already covers the hack, comment on it with the new locations. Otherwise file one issue labelled `tech-debt` in this repo: the hack, every location it was excused (old `path:line`, comment text), and why it is a hack. If the hacked code was copied from a home-repo file (the wizard template, a `templates/<stack>/` file), add "Source is in the home repo: `<hub path>`" so a person moves the issue there.
-   - **Rationale**: move it to the first destination that fits:
+   - **Decision record**: move it to the first destination that fits:
      1. **An ADR**, when the decision is hard to reverse, surprising without context and the result of a real trade-off. Draft it in this PR in `docs/adr/`, following the `domain-modeling` skill's `ADR-FORMAT.md` and continuing the repo's numbering.
      2. **The code**: a name, a type, a test that pins the behaviour, or the doc that tells agents how to use this file (the skill that ships a template). If that doc already says it, record the doc as the destination.
-     3. **The PR body**: quoted in the "Rationale moved" section.
+     3. **The PR body**: quoted in the "Decision records moved" section.
      4. **Nowhere**: delete it.
 
    Removing a comment changes no behaviour. Where a comment trails code, delete only the comment. Where a docstring is a body's only statement, leave `...` in its place. Where another file points at a comment (a marker, a section banner), repoint it at code in the same PR: `git grep` each deleted marker's words.
@@ -38,15 +38,15 @@ Delete every comment in one file, send each one where its category says, lower t
 
    | Old location | Comment | Category |
    |---|---|---|
-   | `path:line` | first line of the comment | Tautology / Stale / Excuse / Rationale |
+   | `path:line` | first line of the comment | Tautology / Stale / Excuse / Decision record |
 
-   ## Rationale moved
+   ## Decision records moved
 
    | Old location | Destination |
    |---|---|
    | `path:line` | ADR-NNNN / `symbol` or test / this PR / deleted |
 
-   <each Rationale whose destination is this PR, quoted in full under its old location>
+   <each Decision record whose destination is this PR, quoted in full under its old location>
 
    ## Excuses
 
@@ -57,6 +57,6 @@ Delete every comment in one file, send each one where its category says, lower t
    `<path>`: N lines shed (D deleted, A added). ADR lines added: M.
    ```
 
-   Leave out the "Rationale moved" or "Excuses" section when it has no rows. Done when the PR exists and its body accounts for every inventory line.
+   Leave out the "Decision records moved" or "Excuses" section when it has no rows. Done when the PR exists and its body accounts for every inventory line.
 
    **AFK** (the `CI` environment variable is set): you have no push credentials and write no PR body. Commit and stay on the branch with a clean tree, then end with the sweep report, the structured output the task asks for; its field descriptions say what goes where. The Lint rule ratchet task validates the report against the branch, renders the PR body from it, pushes the branch and opens the labelled PR. An invalid report opens nothing.

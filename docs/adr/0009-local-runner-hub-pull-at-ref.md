@@ -1,4 +1,4 @@
-# ADR-0009 — Local factory runner: hub-owned engine, pulled at a moving tag
+# ADR-0009 — Local factory engine: hub-owned engine, pulled at a moving tag
 
 - **Status:** Accepted
 - **Date:** 2026-12-09
@@ -11,10 +11,10 @@ The factory now has a **local** runner — a developer can run a factory **task*
 with the cloud runner (grill-bot wayfinder map
 [#49](https://github.com/EduardBargues/software-factory-example-grill-bot/issues/49)). The pilot
 built it as files committed inside grill-bot (`.sandcastle/run-explore.mjs`,
-`poll-explore.mjs`, `package.json` + lock). But the map's destination is a runner **any factory
-repo can adopt**, and a runner living only in grill-bot contradicts the whole DRY-the-pipeline
+`poll-explore.mjs`, `package.json` + lock). But the map's destination is an engine **any factory
+repo can adopt**, and an engine living only in grill-bot contradicts the whole DRY-the-pipeline
 premise (ADR-0003): every repo would **copy** the files in and they would drift. We must decide
-how a shared local runner is distributed. Decided in grill-bot T2
+how a shared local factory engine is distributed. Decided in grill-bot T2
 [#54](https://github.com/EduardBargues/software-factory-example-grill-bot/issues/54); built in
 home-repo [#28](https://github.com/EduardBargues/software-factory-example-home-repo/issues/28).
 
@@ -31,7 +31,7 @@ home-repo [#28](https://github.com/EduardBargues/software-factory-example-home-r
 
 ## Choice
 
-**(b) Pull-at-ref.** The **hub is the single source of truth** for the local runner engine
+**(b) Pull-at-ref.** The **hub is the single source of truth** for the local factory engine
 (`sandcastle/`: `run-explore.mjs`, `poll-explore.mjs`, `bootstrap.mjs`, `package.json` + lock,
 README). Each child carries only:
 
@@ -55,7 +55,7 @@ it with no child-side change; a breaking change cuts `v1`, adopted per child.
 
 - **One source of truth, no duplication** — the engine is authored once; a fix lands once and
   every child inherits it at the pin. The same benefit ADR-0003 cites for `run-agent`, now for the
-  local runner. It is a **rail** the later local implement/review runners (grill-bot T6/T7) ride,
+  local factory engine. It is a **rail** the later local implement/review tasks (grill-bot T6/T7) ride,
   not a one-off.
 - **A moving tag, not `main`, specifically because of `npm ci`.** The engine's npm **lifecycle
   scripts run un-sandboxed on the host** (before any Seatbelt boundary exists). The dependency tree

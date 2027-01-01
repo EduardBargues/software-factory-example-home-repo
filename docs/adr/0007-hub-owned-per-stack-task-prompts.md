@@ -14,9 +14,9 @@ The instruction text that drives each **task** — the explore / implement / rev
 
 - **A new axis, `stack`, enters the model.** It names the toolchain family a repo belongs to and selects its prompt set. It is declared per child in `factory-lock.json` and read by both runners. New shared vocabulary: **Task prompt**, **Stack** (see `GLOSSARY.md`).
 - **`skills-lock.json` is renamed to `factory-lock.json`.** It had outgrown its name once it carried more than the skills pin; the glossary term **Skills pin** becomes **Factory pin**. The rename touches the privileged `load-shared-skills` action and every child repo — mechanical, a two-way door, landed with the build rather than ahead of it.
-- **No new fetch mechanism.** Prompts ride the existing hub-pull rails: cloud stages `prompts/<stack>/` the way skills are staged; the local runner reads them straight out of the hub clone it already pulls. The build therefore **couples to the local-runner hub-clone work** (software-factory-example-home-repo#28) and is best done as part of it.
+- **No new fetch mechanism.** Prompts ride the existing hub-pull rails: cloud stages `prompts/<stack>/` the way skills are staged; the local factory engine reads them straight out of the hub clone it already pulls. The build therefore **couples to the local-runner hub-clone work** (software-factory-example-home-repo#28) and is best done as part of it.
 - **Safety gates are a per-stack invariant, not boilerplate.** When `prompts/terraform/*` are authored, Terraform's safety constraints must be carried **verbatim** — they are the reason this is per-stack rather than one-generic, and must never be genericized away.
-- **Scope.** Explore migrates first (it has a live local consumer and the latent double-copy); implement/review adopt the same path when their local runners are built. The pattern is decided for all three now.
+- **Scope.** Explore migrates first (it has a live local consumer and the latent double-copy); implement/review adopt the same path when their local factory support is built. The pattern is decided for all three now.
 
 See the wayfinder decision: software-factory-example-grill-bot#52 (T4 · Single source of truth for the three factory prompts).
 
