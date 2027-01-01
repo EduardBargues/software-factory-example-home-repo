@@ -1,0 +1,53 @@
+name: merge-reviewed-pr
+description: The factory merge after a review run (runMergeStep in sandcastle/interface.ts). Squash-merges the PR at the commit review left when no human is needed, waiting up to 30 minutes for its required checks, and comments its reason on the PR whether it merged or not.
+
+inputs:
+  pr:
+    description: The reviewed PR's number.
+    required: true
+  head:
+    description: The commit review left on the PR; the merge happens only at this commit.
+    required: true
+  verdict:
+    description: The review verdict (good-as-is, fixed or changes-required).
+    required: true
+  github-token:
+    description: The token that reads the PR, its ticket and CI, merges the PR and comments on it. A merge with it fires the retro.
+    required: true
+
+outputs:
+  outcome:
+    description: merged, left or failure.
+    value: ${{ steps.merge.outputs.outcome }}
+  detail:
+    description: The step's reason.
+    value: ${{ steps.merge.outputs.detail }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install the engine
+      shell: bash
+      env:
+        ENGINE_DIR: ${{ github.action_path }}/../../../sandcastle
+      run: |
+        set -euo pipefail
+        [ -d "$ENGINE_DIR/node_modules/zod" ] || npm ci --prefix "$ENGINE_DIR" --omit=dev --ignore-scripts --no-audit --no-fund
+
+    - name: Merge the PR, or say why not
+      id: merge
+      shell: bash
+      env:
+        ENGINE_DIR: ${{ github.action_path }}/../../../sandcastle
+        GH_TOKEN: ${{ inputs.github-token }}
+        PR: ${{ inputs.pr }}
+        HEAD: ${{ inputs.head }}
+        VERDICT: ${{ inputs.verdict }}
+      run: |
+        set -euo pipefail
+        outputs="$(mktemp)"
+        status=0
+        node "$ENGINE_DIR/review-report-cli.ts" merge "$GITHUB_REPOSITORY" "$PR" "$HEAD" "$VERDICT" > "$outputs" || status=$?
+        cat "$outputs" >> "$GITHUB_OUTPUT"
+        sed -n 's/^detail=/Merge: /p' "$outputs" >> "$GITHUB_STEP_SUMMARY"
+        exit "$status"

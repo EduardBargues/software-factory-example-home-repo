@@ -40,7 +40,7 @@ ticket published (drafted)
 | review | `agent-review.yml` (a thin caller of the hub's `agent-review.yml`) | `review` | `pull_request: labeled` | marks the PR ready, or labels it `review:changes-required` and keeps it draft |
 | grade | `grade-tests.yml` (a thin caller of the hub's `grade-tests.yml`) | — (plain code) | every push to a PR, and every edit of its body | its required check `tests / gaps` fails while a **test gap** is unanswered, or when the PR is over the grading budget |
 | ticket links | `ticket-links.yml` (a thin caller of the hub's `ticket-links.yml`; the hub's own is `ticket-links-caller.yml`) | — (plain code) | a PR opens, is pushed to, or gains or loses a label | its `check` fails unless the PR carries `part-of-ticket:N` or `closes-ticket:N`, each naming an issue of the repo |
-| merge | — | — | human | — |
+| merge | the `merge` job in the hub's `agent-review.yml` (skipped in the home repo) | — (plain code) | the review run published a verdict | squash-merges the PR at the commit review left when the verdict is `good-as-is` or `fixed`, its `closes-ticket:N` ticket's door is two-way or approved before the build, it touches no protected path, its tests were graded and `brakes` and `tests / gaps` pass, waiting up to 30 minutes for those checks; otherwise leaves it for a human. Either way it comments its reason on the PR |
 | close tickets | the `close` job in the hub's `ticket-links.yml` | — (plain code) | `pull_request: closed`, merged | closes every ticket a `closes-ticket:N` label names |
 | close | the `close` job in the hub's `agent-retro.yml` | — (plain code) | `pull_request: closed` on an `agent/implement/` branch | on a ticket with a plan comment: ticks the merged PR's item there, naming the PR, and removes and adds `agent:implement` again while items remain, or comments that a closed middle PR waits for a human; the retro, score and record jobs run only at the ticket's last PR, and record also when close failed; the local factory does the same before its next implement run of the ticket, and removes `agent:implement` when it stops |
 | retro | `agent-retro.yml` (a thin caller of the hub's `agent-retro.yml`), and the `retro` job in the hub's `agent-explore.yml` | `retro` | `pull_request: closed` on an `agent/implement/` branch, merged or not; or an explore verdict of `needs-a-human` or `blocked` (no PR: it stages the ticket and the explore report, and aims at ticket writing) | files the retro ticket, with a sub-issue for each proposal worth building |
@@ -59,7 +59,7 @@ A human always starts a ticket by applying `agent:explore` ([ADR-0020](../adr/00
 - A ticket labelled `sf:local` belongs to the **local factory**, so the cloud tasks skip it silently (see [`sandcastle/README.md`](../../sandcastle/README.md)).
 - Labels accumulate as an **audit trail**; they are never removed.
 - When the `record` job fails, rerun it within 30 days, while the ticket's run artifacts exist. A rerun replaces the PR's record, scores included: writing it by hand with `ticket-record-cli.ts` blanks every score you don't pass ([ADR-0024](../adr/0024-ticket-records-measure-the-factory.md)).
-- **Human merge is the final gate.** Auto-merge is off.
+- **The factory merges a PR that needs no human** ([ADR-0017](../adr/0017-factory-merges-reviewed-two-way-doors.md)). The **mutation score** never decides a merge. A one-way door counts as approved only when the latest explore report on the PR's `closes-ticket:N` ticket, posted by the factory (`github-actions[bot]`) or someone with write access, gave `easy-call` and the PR body's `**Door:**` line doesn't say "not approved". With no such ticket or no explore report, a human decides, so a `part-of-ticket:N` PR waits for a human. Home repo PRs stay a human's to merge.
 
 ---
 
@@ -90,7 +90,7 @@ The token mechanisms worth knowing when debugging a run. Setting them up is in [
 - **Override a stage**: apply `agent:implement` or `agent:review` by hand to run that stage directly, e.g. after a `needs-a-human` verdict you judge safe.
 - **Re-run a stage**: remove, then re-add its label. Re-adding a label that is already there fires no event. A cloud re-run of implement can't replace the commits of an earlier run: close its PR and delete the `agent/implement/issue-<n>` branch first.
 - **Rebase a PR now**: add `agent:rebase` to the PR. The scheduled job rebases all open PRs each morning. A PR that conflicts is left as it is, with a comment.
-- **Merge**: review marks the PR ready, and you merge.
+- **Merge**: after review, the `merge` job merges the PR or comments why it didn't. You merge the PRs it leaves.
 
 ---
 
@@ -169,4 +169,4 @@ The factory improves by turning each miss into a durable guardrail. Don't just f
 ## 7. Known limitations
 
 - **No factory-wide concurrency cap.** A single shared `concurrency` group is *not* used: GitHub keeps only one *pending* run per group and cancels earlier pending ones, which would silently **drop** queued factory work. Per-item groups dedupe same-issue and same-PR runs. A hard cost cap needs a runner limit or an external queue, not Actions concurrency.
-- **Auto-merge is off.** A human merges every PR, or hands a session that merge (ADR-0025 says which).
+- **The factory merges only after a review run.** A PR it left that a later push makes mergeable waits for a human, or for `agent:review` added again. In the home repo a human merges every PR, or hands a session that merge (ADR-0025 says which).
