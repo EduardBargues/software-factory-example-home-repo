@@ -54,7 +54,7 @@ Each part below is a field of the explore report schema; use these names exactly
   - `easy-call`: well-scoped, ready, one behaviour, low risk, and every one-way door approved (a two-way door needs nothing). Requires `readiness.ready` true and `risks` empty.
   - `needs-a-human`: judgment, ambiguity, security sensitivity, not ready, a decision left in `risks`, a one-way door with no approved design, a likely duplicate (any entry in `duplicates`), or a match with an out-of-scope record from step 4. A match is always `needs-a-human`, even when the ticket is also blocked; name each matched record's path in `reason`, as many as its length limit fits.
   - `blocked`: missing information or a hard blocker, such as a prerequisite that hasn't landed.
-  - `already-built`: the behaviour already exists, and `built` points to it. Requires `built` non-empty; any other verdict requires it empty. It is the one case where a ticket is closed: the runner closes it as completed, with the report as its comment. It writes no out-of-scope record.
+  - `already-built`: the behaviour already exists, and `built` points to it. The explore run then closes the ticket as completed, with the report as its comment.
 
   `verdict.reason` says why; for `blocked`, what is needed.
 

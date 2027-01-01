@@ -53,7 +53,7 @@ To run a stage by hand, run its task skill in a Claude Code session (`/explore <
 
 A human always starts a ticket by applying `agent:explore` ([ADR-0020](../adr/0020-no-triage-labels.md)). From there an `easy-call` ticket advances to a reviewed PR on its own ([ADR-0017](../adr/0017-factory-merges-reviewed-two-way-doors.md)).
 
-- Only `easy-call` advances. `needs-a-human` and `blocked` stop at the explore comment.
+- Only `easy-call` advances. `needs-a-human` and `blocked` stop at the explore comment. `already-built` closes the ticket as completed, the report pointing to where the behaviour lives.
 - An `easy-call` ticket whose report names a protected path (listed above) under **Where** doesn't advance either. The next-step comment names the path, and a human builds it.
 - Explore and implement skip a ticket with open blockers and say so in a comment. Once they close, remove the stage's label and add it again. Implement fails when it can't read the blockers.
 - A ticket labelled `sf:local` belongs to the **local factory**, so the cloud tasks skip it silently (see [`sandcastle/README.md`](../../sandcastle/README.md)).
