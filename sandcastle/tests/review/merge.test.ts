@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { TestContext } from "node:test";
-import { readMergeStep, runMergeStep } from "../../interface.ts";
+import { readMergeStep } from "../../interface.ts";
 import { fakeGithub } from "../fakes/github.ts";
 import type { FakePull } from "../fakes/github-repo.ts";
 
@@ -82,19 +82,4 @@ test("a ticket that can't be read refuses the step", async (t) => {
   world.github.outage = { status: 403, message: "Resource not accessible" };
   const read = await world.read();
   assert.ok("refused" in read && /can't read the ticket PR #9 closes/.test(read.refused));
-});
-
-test("the merge step says it is not built yet", async (t) => {
-  const world = aReviewedPr(t);
-  const printed: string[] = [];
-  const end = await runMergeStep(
-    { pr: { repo: REPO, number: 9 }, head: HEAD, verdict: "fixed", ticket: null },
-    { github: world.github.fetch, wait: async () => {}, print: (text) => printed.push(text) },
-  );
-  assert.deepEqual(end, {
-    outcome: "failure",
-    detail: "the merge step is not built yet",
-    posted: false,
-  });
-  assert.deepEqual(printed, ["the merge step is not built yet"]);
 });

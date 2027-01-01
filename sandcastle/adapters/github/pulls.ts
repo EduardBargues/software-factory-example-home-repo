@@ -217,3 +217,20 @@ export async function setDraftState(
   const [error] = parsed(queryAnswer, answer.data).errors ?? [];
   if (error) throw new GithubError(undefined, error.message);
 }
+
+export async function filesOf(
+  { repo, number }: PullRef,
+  fetch: typeof globalThis.fetch,
+): Promise<string[]> {
+  const octokit = octokitReading(fetch);
+  const listed = await readUntilAnswered(() =>
+    octokit.paginate(octokit.rest.pulls.listFiles, {
+      ...ownerAndName(repo),
+      pull_number: number,
+      per_page: 100,
+    }),
+  );
+  return listed.flatMap(({ filename, previous_filename }) =>
+    previous_filename ? [previous_filename, filename] : [filename],
+  );
+}
