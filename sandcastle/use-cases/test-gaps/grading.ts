@@ -35,8 +35,8 @@ export type FileGrade = z.infer<typeof fileGrade>;
 
 const baselineFile = z.object({ files: z.record(z.string(), score) });
 
-export const baselineIn = (text: string): Record<string, Score> =>
-  baselineFile.safeParse(parsedJson(text)).data?.files ?? {};
+export const baselineIn = (text: string): Record<string, Score> | null =>
+  baselineFile.safeParse(parsedJson(text)).data?.files ?? null;
 
 export type Grading = z.infer<typeof grading>;
 

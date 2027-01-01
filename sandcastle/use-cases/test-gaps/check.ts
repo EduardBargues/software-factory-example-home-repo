@@ -72,7 +72,7 @@ async function judgedFiles(
   github: typeof fetch,
 ): Promise<JudgedFile[]> {
   const stored = await readFileOn({ repo, ...BASELINE }, github);
-  const baseline = stored ? baselineIn(stored.text) : {};
+  const baseline = (stored && baselineIn(stored.text)) ?? {};
   return files.flatMap(({ file, caught, total }) => {
     const before = baseline[file];
     const answered = gaps.filter((gap) => gap.file === file && gap.reason !== undefined).length;
