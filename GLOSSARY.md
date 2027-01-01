@@ -42,7 +42,7 @@ Canonical, repo-independent vocabulary for the factory. Shared across every repo
 - **Ticket** — one behaviour a **cycle** can build. It always has a parent: a **goal** or a **milestone**. Work too small to deserve a goal gets a **fix now** instead. _Avoid: issue (the GitHub object it lives in)._
 - **Fix now** — work too small to deserve a **goal**, done without a **ticket**: inside the work in progress, or in a new session through a handoff. _Avoid: one-off ticket, chore._
 - **Task** — a kind of work the factory performs, defined once and run many times (a GitHub Actions workflow): explore, implement, review, retro, deploy. _Avoid: job, workflow (in prose), action._
-- **Trigger** — the event that starts a run: a label change, a clock, or another run.
+- **Trigger** — the event that starts a run: a label change, a push to a PR, a clock, or another run.
 - **Run** — one execution of a task on one runner, from trigger to finish, treated as a black box. A run never waits for a human. _Avoid: session._
 - **Verdict** — the explore run's classification of a ticket: `easy-call`, `needs-a-human`, `blocked`, or `already-built` (the behaviour exists; the explore run closes the ticket as completed, ADR-0029).
 - **Review verdict** — the review run's outcome for a PR: `good-as-is` (nothing to fix), `fixed` (it committed fixes), or `changes-required` (a blocking, security or impact finding, or an unmet spec criterion, it would not fix). _Avoid: verdict alone (that is explore's)._
@@ -64,7 +64,7 @@ A PR moves **draft → in review → merged by the factory**, **ready for human 
 - **Brake settings** — the settings in `pyproject.toml` that decide how strict an **automated check** is: coverage, pytest, ruff, mypy, import-linter and vulture. An implement or review **run** can only raise the coverage floor; a human changes the rest. _Avoid: brake config, lint config._
 - **Accelerator** — a mechanism that raises throughput, used only once the brakes are trusted (*accelerate only once you can brake*): the explore→implement→review pipeline and its auto-chaining, the reusable workflows, `dev-setup`, and the trust ladder. _Counterpart of: brake._
 - **Automated check** — the first brake; deterministic. Fails the same way every time. Push every mechanizable rule down to this layer.
-- **Automated review** — the second brake; the review run that `agent:review` starts, or, in the home repo, opening a PR. Probabilistic (it is an agent).
+- **Automated review** — the second brake; the review run that `agent:review` or a push to a PR carrying it starts, or, in the home repo, opening a PR or any push to it. It posts the required check `review / verdict`, which passes only when its review verdict is `good-as-is` or `fixed`. Probabilistic (it is an agent).
 - **Human review** — the third brake; a person before the merge. The most expensive; use `/retro` to move its catches to a lower brake.
 - **Bug** — a wrong change. _Avoid: defect._
 - **Lint rule** — an automated check that encodes a rule the built-in checks cannot express. The preferred home for a mechanizable rule.

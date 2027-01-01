@@ -2,21 +2,24 @@ name: agent-review
 
 on:
   pull_request:
-    types: [labeled]
+    types: [synchronize, labeled]
 
 permissions:
   contents: read
 
-concurrency:
-  group: agent-review-${{ github.event.pull_request.number }}
-  cancel-in-progress: false
-
 jobs:
   review:
     if: >-
-      github.event.label.name == 'agent:review' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      ((github.event.action == 'synchronize' &&
+      contains(github.event.pull_request.labels.*.name, 'agent:review')) ||
+      github.event.label.name == 'agent:review') &&
       !contains(github.event.pull_request.labels.*.name, 'sf:local')
+    concurrency:
+      group: agent-review-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
     permissions:
+      checks: write
       contents: read
       id-token: write
       pull-requests: write

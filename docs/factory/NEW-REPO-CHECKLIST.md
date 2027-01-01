@@ -31,7 +31,7 @@ gh repo create <owner>/<name> --public --source=. --remote=origin --push
 
 ## 1. Branch protection and repo settings (match the other repos)
 
-Require the `brakes` and `tests / gaps` status checks (**strict**), PRs before merge, **enforce admins**,
+Require the `brakes`, `tests / gaps` and `review / verdict` status checks (**strict**), PRs before merge, **enforce admins**,
 no force-push, no deletions.
 
 Delete a PR's branch when it merges:
