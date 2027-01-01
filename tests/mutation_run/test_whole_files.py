@@ -7,8 +7,8 @@ from checks.python.mutation_run.interface import (
     NoEarlierScore,
     NothingToGrade,
     Score,
-    count_mutants,
-    mutation_run,
+    count_whole_file_mutants,
+    grade_whole_files,
 )
 from tests.mutation_run.dsl import ENGINE_PRICE, PRICE, given, remember_working_tree, then
 from tests.workdir import Scenario
@@ -20,16 +20,17 @@ def graded_whole(scenario: Scenario, *also: Path) -> Graded | NothingToGrade:
     remember_working_tree(scenario)
     repo = Path.cwd()
     scenario.monkeypatch.chdir(scenario.tmp_path)
-    result = mutation_run(repo, "files", whole=[str(file) for file in also])
+    result = grade_whole_files(repo, None, [str(file) for file in also])
     scenario.monkeypatch.chdir(repo)
     assert isinstance(result, Graded | NothingToGrade), result
     return result
 
 
 def counted_whole(scenario: Scenario, *files: Path) -> MutantCount:
+    remember_working_tree(scenario)
     repo = Path.cwd()
     scenario.monkeypatch.chdir(scenario.tmp_path)
-    counted = count_mutants(repo, "origin/main", [str(file) for file in files])
+    counted = count_whole_file_mutants(repo, "origin/main", [str(file) for file in files])
     scenario.monkeypatch.chdir(repo)
     assert isinstance(counted, MutantCount), counted
     return counted
@@ -88,12 +89,24 @@ def test_every_mutant_of_a_touched_file_is_counted(scenario: Scenario) -> None:
     assert counted_whole(scenario) == MutantCount(engine=0, python=4)
 
 
-def test_a_file_deleted_by_the_branch_counts_no_mutants(scenario: Scenario) -> None:
+def test_a_deleted_file_is_neither_counted_nor_graded(scenario: Scenario) -> None:
     given.a_shop_on_a_branch(scenario, test="assert True")
     scenario.git("rm", "-q", str(PRICE))
     scenario.commit()
 
-    assert counted_whole(scenario) == MutantCount(engine=0, python=0)
+    assert counted_whole(scenario, PRICE) == MutantCount(engine=0, python=0)
+    assert graded_whole(scenario, PRICE) == NothingToGrade("no changed code that coverage counts")
+
+
+def test_the_count_matches_the_mutants_the_whole_grading_runs(scenario: Scenario) -> None:
+    given.a_changed_python_line_and_engine_line_no_test_checks(scenario)
+
+    counted = counted_whole(scenario)
+    result = graded_whole(scenario)
+
+    assert isinstance(result, Graded)
+    assert counted.engine + counted.python == result.caught + len(result.survivors)
+    then.the_working_tree_was_unchanged(scenario)
 
 
 def test_every_mutant_of_a_named_engine_file_is_counted(scenario: Scenario) -> None:

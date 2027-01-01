@@ -64,7 +64,19 @@ class Failed:
 
 
 def mutation_run(
-    repo: Path, scope: Scope | Path, base: str | None = None, whole: Collection[str] | None = None
+    repo: Path, scope: Scope | Path, base: str | None = None
+) -> Graded | NothingToGrade | Failed:
+    return _mutation_run(repo, scope, base, None)
+
+
+def grade_whole_files(
+    repo: Path, base: str | None, also: Collection[str]
+) -> Graded | NothingToGrade | Failed:
+    return _mutation_run(repo, "files", base, also)
+
+
+def _mutation_run(
+    repo: Path, scope: Scope | Path, base: str | None, whole: Collection[str] | None
 ) -> Graded | NothingToGrade | Failed:
     settings = repo_settings(repo)
     python_lines: Lines | None = None
@@ -97,15 +109,22 @@ def mutation_run(
     return _graded(mutants, scope, files)
 
 
-def count_mutants(
-    repo: Path, base: str, whole: Collection[str] | None = None
-) -> MutantCount | Failed:
+def count_mutants(repo: Path, base: str) -> MutantCount | Failed:
+    return _count_mutants(repo, base, None)
+
+
+def count_whole_file_mutants(repo: Path, base: str, also: Collection[str]) -> MutantCount | Failed:
+    return _count_mutants(repo, base, also)
+
+
+def _count_mutants(repo: Path, base: str, whole: Collection[str] | None) -> MutantCount | Failed:
     known = known_commit(base, repo)
     if known is None:
         return Failed("no base commit to compare the changes with", "")
     changed = changed_code(repo, known, whole or ())
-    engine, python = _only_changed(changed.engine), _only_changed(changed.python)
-    if whole is not None:
+    if whole is None:
+        engine, python = _only_changed(changed.engine), _only_changed(changed.python)
+    else:
         engine, python = _every_line(repo, changed.engine), _every_line(repo, changed.python)
     engine_count = count_engine_mutants(repo, engine_packages(repo), engine) if engine else 0
     if isinstance(engine_count, Stopped):
@@ -129,7 +148,8 @@ def code_to_grade(repo: Path) -> list[str]:
 
 def changed_code(repo: Path, base: str, whole: Collection[str] = ()) -> ChangedCode:
     settings = repo_settings(repo)
-    changed = {**{file: list[int]() for file in whole}, **changed_lines(repo, base)}
+    named = {file: list[int]() for file in whole if (repo / file).is_file()}
+    changed = {**named, **changed_lines(repo, base)}
     return ChangedCode(
         python={file: changed[file] for file in changed if settings.counts(file)},
         engine={file: changed[file] for file in engine_code(repo) if file in changed},
@@ -138,9 +158,7 @@ def changed_code(repo: Path, base: str, whole: Collection[str] = ()) -> ChangedC
 
 def _every_line(repo: Path, lines: Lines) -> Lines:
     return {
-        file: list(range(1, len((repo / file).read_bytes().splitlines()) + 1))
-        for file in lines
-        if (repo / file).is_file()
+        file: list(range(1, len((repo / file).read_bytes().splitlines()) + 1)) for file in lines
     }
 
 
