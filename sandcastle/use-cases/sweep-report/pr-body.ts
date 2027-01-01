@@ -1,4 +1,4 @@
-import type { SweepReport, SweptComment } from "./report.ts";
+import type { SweepReport, SweptComment } from "./shape.ts";
 
 export type LinesShed = { deleted: number; added: number; adrAdded: number };
 

@@ -164,7 +164,7 @@ export type {
   SweepRendering,
   SweepRequest,
 } from "./use-cases/sweep-report/render.ts";
-export { sweepJsonSchema } from "./use-cases/sweep-report/report.ts";
+export { sweepJsonSchema } from "./use-cases/sweep-report/shape.ts";
 export { checkTestGaps } from "./use-cases/test-gaps/check.ts";
 export { raiseMutationBaseline } from "./use-cases/test-gaps/raise.ts";
 export type { BaselineRaise, RaiseMutationBaseline } from "./use-cases/test-gaps/raise.ts";

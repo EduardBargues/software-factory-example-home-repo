@@ -1,8 +1,6 @@
 import { z } from "zod";
 import { WHOLE_REPORT } from "./report-leaks.ts";
 
-export { leakErrors } from "./report-leaks.ts";
-
 export const OWNER_REPO = String.raw`[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+`;
 const PATH_RE = /^(?!\/)(?!~)(?!.*(?:^|\/)\.\.(?:\/|$))[A-Za-z0-9_.\-/]+(?::\d+(?:-\d+)?)?$/;
 

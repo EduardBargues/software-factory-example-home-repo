@@ -8,8 +8,6 @@ import { refuse } from "./stop.ts";
 import { answerTo } from "./terminal.ts";
 import type { Terminal } from "./terminal.ts";
 
-export { withoutClaudeCredentials } from "./known-credentials.ts";
-
 const HEADER = "# Sandbox credential: gitignored, per-dev. NEVER commit. Sourced by the runner.";
 const OLD_LINE =
   /^\s*(?:export\s+)?(?:CLAUDE_CODE_OAUTH_TOKEN|ANTHROPIC_API_KEY)\s*=|^# Sandbox credential/;

@@ -1,6 +1,7 @@
 import { parseEnv } from "node:util";
 import type { LocalCommand } from "./command-line.ts";
-import { setUpCredential, withoutClaudeCredentials } from "./credential.ts";
+import { setUpCredential } from "./credential.ts";
+import { withoutClaudeCredentials } from "./known-credentials.ts";
 import { setUpGithubCli } from "./github-cli.ts";
 import { installPackages } from "./packages.ts";
 import { programsWith } from "./programs.ts";

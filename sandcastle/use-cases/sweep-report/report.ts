@@ -3,9 +3,6 @@ import { inventoryErrors, placesOf, rangeErrors } from "./places.ts";
 import { shape } from "./shape.ts";
 import type { CheckedSweepReport, SweepReport, Swept } from "./shape.ts";
 
-export { sweepJsonSchema } from "./shape.ts";
-export type { CheckedSweepReport, SweepReport, SweptComment, Swept } from "./shape.ts";
-
 function issueErrors({ comments }: SweepReport): string[] {
   const firsts = new Map<number, { index: number; title: string; action: string }>();
   return comments.flatMap((swept, index) => {

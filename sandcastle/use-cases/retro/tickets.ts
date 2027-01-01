@@ -15,8 +15,6 @@ import { renderList } from "./ticket-list.ts";
 import type { Listed } from "./ticket-list.ts";
 import { originText, ref } from "./ticket-origin.ts";
 
-export type { Listed } from "./ticket-list.ts";
-
 export type RetroFilingRequest = {
   cycle: StagedRetroCycle;
   summary: string;
