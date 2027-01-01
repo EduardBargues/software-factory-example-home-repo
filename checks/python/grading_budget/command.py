@@ -13,7 +13,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("base", help="the commit the PR is compared with")
     size = pr_size(Path.cwd(), parser.parse_args(argv).base)
     if isinstance(size, Failed):
-        print(f"The mutants could not be listed: {size.reason}\n{size.output}")
+        print(f"The mutants could not be listed: {size.reason}\n{size.output}".rstrip())
         return 2
     print(size.message)
     return 0 if size.fits else 1
