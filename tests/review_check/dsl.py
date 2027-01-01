@@ -55,8 +55,11 @@ class _Given:
         (tmp_path / "runs.json").write_text("[]", encoding="utf-8")
         return Pr(tmp_path)
 
-    def its_head_has_checks(self, pr: Pr, *apps: str) -> None:
-        runs = [{"name": "review / verdict", "app": {"slug": app}} for app in apps]
+    def its_head_has_checks(self, pr: Pr, *apps: str, conclusion: str = "success") -> None:
+        runs = [
+            {"name": "review / verdict", "conclusion": conclusion, "app": {"slug": app}}
+            for app in apps
+        ]
         (pr.root / "runs.json").write_text(json.dumps(runs), encoding="utf-8")
 
     def github_will_fail(self, pr: Pr, error: str) -> None:

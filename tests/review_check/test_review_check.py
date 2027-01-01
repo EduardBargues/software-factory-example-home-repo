@@ -55,6 +55,13 @@ def test_a_push_to_a_head_the_review_checked_is_already_reviewed(tmp_path: Path)
     then.the_head_was(pr, reviewed=True)
 
 
+def test_a_push_to_a_head_whose_check_failed_is_already_reviewed(tmp_path: Path) -> None:
+    pr = given.a_pr(tmp_path)
+    given.its_head_has_checks(pr, "github-actions", conclusion="failure")
+    when.a_push_asks_for_a_review(pr)
+    then.the_head_was(pr, reviewed=True)
+
+
 def test_a_push_to_a_head_without_the_check_needs_a_review(tmp_path: Path) -> None:
     pr = given.a_pr(tmp_path)
     when.a_push_asks_for_a_review(pr)
