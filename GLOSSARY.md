@@ -64,7 +64,7 @@ A PR moves **draft → in review → merged by the factory**, **ready for human 
 - **Brake settings** — the settings in `pyproject.toml` that decide how strict an **automated check** is: coverage, pytest, ruff, mypy, import-linter and vulture. An implement or review **run** can only raise the coverage floor; a human changes the rest. _Avoid: brake config, lint config._
 - **Accelerator** — a mechanism that raises throughput, used only once the brakes are trusted (*accelerate only once you can brake*): the explore→implement→review pipeline and its auto-chaining, the reusable workflows, `dev-setup`, and the trust ladder. _Counterpart of: brake._
 - **Automated check** — the first brake; deterministic. Fails the same way every time. Push every mechanizable rule down to this layer.
-- **Automated review** — the second brake; the review run that `agent:review` starts, or, in the home repo, opening a PR. Probabilistic (it is an agent).
+- **Automated review** — the second brake; the review run that `agent:review` or a push to the PR starts, or, in the home repo, also opening a PR. It posts the required check `review / verdict`, which passes only when its review verdict is `good-as-is` or `fixed`. Probabilistic (it is an agent).
 - **Human review** — the third brake; a person before the merge. The most expensive; use `/retro` to move its catches to a lower brake.
 - **Bug** — a wrong change. _Avoid: defect._
 - **Lint rule** — an automated check that encodes a rule the built-in checks cannot express. The preferred home for a mechanizable rule.
