@@ -20,19 +20,21 @@ const USAGE =
 const RETRO_TICKET = "https://github.com/acme/shop/issues/100";
 const REPORT = reporting("One catch.", LINT);
 
+const PR_ORIGIN: Extract<RetroOrigin, { kind: "pr" }> = {
+  kind: "pr",
+  pr: {
+    number: 9,
+    title: "Skip closed issues",
+    url: "https://github.com/acme/shop/pull/9",
+    outcome: "merged",
+  },
+  prDiff: "staged",
+};
+
 const CYCLE: StagedRetroCycle = {
   repo: "acme/shop",
   ticket: { number: 7, title: "Poll skips closed issues" },
-  origin: {
-    kind: "pr",
-    pr: {
-      number: 9,
-      title: "Skip closed issues",
-      url: "https://github.com/acme/shop/pull/9",
-      outcome: "merged",
-    },
-    prDiff: "staged",
-  },
+  origin: PR_ORIGIN,
   keptCloudRuns: [
     {
       artifactName: "run-review-9-1-2",
@@ -43,8 +45,6 @@ const CYCLE: StagedRetroCycle = {
   localRunSummaryFiles: ["run-explore-7-3.json"],
   missingRuns: [{ task: "implement", reason: "none-kept" }],
 };
-
-const PR_ORIGIN = CYCLE.origin as Extract<RetroOrigin, { kind: "pr" }>;
 
 type Runner = {
   github: FakeGithub;
@@ -89,7 +89,7 @@ function runner(t: TestContext, change: (cycle: Cycle) => void = () => {}): Runn
   };
 }
 
-function post(
+async function post(
   t: TestContext,
   { report = REPORT, cycle = JSON.stringify(CYCLE), failures = [] as FakeGithub["failures"] } = {},
 ) {
@@ -97,7 +97,7 @@ function post(
   github.failures = failures;
   writeFileSync(cycleFile, cycle);
   writeFileSync(reportFile, report);
-  return run({ kind: "post", reportFile, cycleFile });
+  return { github, ...(await run({ kind: "post", reportFile, cycleFile })) };
 }
 
 for (const [args, expected] of [
@@ -299,10 +299,7 @@ test("every outcome, missing run and diff that a stage step can keep is filed", 
       { task: "review", reason: "still-running" },
     ],
   };
-  const { github, cycleFile, reportFile, run } = runner(t);
-  writeFileSync(cycleFile, JSON.stringify(closed));
-  writeFileSync(reportFile, REPORT);
-  const { end } = await run({ kind: "post", reportFile, cycleFile });
+  const { github, end } = await post(t, { cycle: JSON.stringify(closed) });
   assert.equal(end.result, "done", JSON.stringify(end));
   const body = github.issues[0]?.body ?? "";
   for (const line of [
@@ -336,10 +333,7 @@ for (const verdict of ["needs-a-human", "blocked"] as const) {
       origin: { kind: "explore", verdict, reason, runUrl },
       missingRuns: [],
     };
-    const { github, cycleFile, reportFile, run } = runner(t);
-    writeFileSync(cycleFile, JSON.stringify(explored));
-    writeFileSync(reportFile, REPORT);
-    const { end } = await run({ kind: "post", reportFile, cycleFile });
+    const { github, end } = await post(t, { cycle: JSON.stringify(explored) });
     assert.equal(end.result, "done", JSON.stringify(end));
     const body = github.issues[0]?.body ?? "";
     for (const line of [

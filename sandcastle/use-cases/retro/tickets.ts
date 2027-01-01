@@ -23,16 +23,20 @@ export const RETRO_LABEL = "retro";
 const ref = (repo: string, number: number, title: string): string =>
   `${repo}#${number} "${inline(title)}"`;
 
-export type RetroKey = { kind: RetroOrigin["kind"]; url: string };
+export type SecondPostKey = { kind: RetroOrigin["kind"]; url: string };
 
-const KEY_NAMES: Record<RetroKey["kind"], string> = { pr: "PR", explore: "Explore run" };
+const SECOND_POST_KEY_NAMES: Record<SecondPostKey["kind"], string> = {
+  pr: "PR",
+  explore: "Explore run",
+};
 
-const keyPrefix = ({ kind, url }: RetroKey): string => `- ${KEY_NAMES[kind]}: ${url} (`;
+const keyPrefix = ({ kind, url }: SecondPostKey): string =>
+  `- ${SECOND_POST_KEY_NAMES[kind]}: ${url} (`;
 
-export const isRetroTicketOf = (key: RetroKey, { body }: { body: string }): boolean =>
+export const isRetroTicketOf = (key: SecondPostKey, { body }: { body: string }): boolean =>
   body.split("\n").some((line) => line.startsWith(keyPrefix(key)));
 
-type OriginText = { refs: string; ending: string; keyLine: string; notes: string[] };
+type OriginText = { refs: string; outcome: string; keyLine: string; notes: string[] };
 
 function originText({ repo, ticket, origin }: StagedRetroCycle): OriginText {
   const ticketRef = ref(repo, ticket.number, ticket.title);
@@ -40,7 +44,7 @@ function originText({ repo, ticket, origin }: StagedRetroCycle): OriginText {
     const { number, title, url, outcome } = origin.pr;
     return {
       refs: `${ticketRef}, PR ${ref(repo, number, title)}`,
-      ending: outcome,
+      outcome,
       keyLine: `${keyPrefix({ kind: "pr", url })}${outcome})`,
       notes:
         origin.prDiff === "too-large" ? ["- Diff: not staged, GitHub says it is too large"] : [],
@@ -49,7 +53,7 @@ function originText({ repo, ticket, origin }: StagedRetroCycle): OriginText {
   const { verdict, reason, runUrl } = origin;
   return {
     refs: ticketRef,
-    ending: `explore verdict ${verdict}: ${inline(reason).replace(/\.$/, "")}`,
+    outcome: `explore verdict ${verdict}: ${inline(reason).replace(/\.$/, "")}`,
     keyLine: `${keyPrefix({ kind: "explore", url: runUrl })}${verdict})`,
     notes: [],
   };
@@ -189,7 +193,7 @@ function renderTicket(
       "## Why",
       "",
       `- **Problem:** ${inline(summary)}`,
-      `- **Origin:** the retro of ${text.refs} (${text.ending}).`,
+      `- **Origin:** the retro of ${text.refs} (${text.outcome}).`,
       ...(size
         ? [
             `- **Impact:** ${size.impact}`,

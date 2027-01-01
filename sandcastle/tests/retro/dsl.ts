@@ -122,6 +122,7 @@ export const given = {
   },
 
   the_diff_was_too_large({ cycle }: FilingScenario): void {
+    assert.equal(cycle.origin.kind, "pr");
     if (cycle.origin.kind === "pr") cycle.origin = { ...cycle.origin, prDiff: "too-large" };
   },
 
