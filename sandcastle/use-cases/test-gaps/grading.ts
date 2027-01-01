@@ -9,6 +9,10 @@ const gap = z.object({
 
 const reason = z.string().regex(/\S/);
 
+const score = z.object({ caught: z.number(), total: z.number() });
+
+const fileGrade = score.extend({ file: z.string() });
+
 const grading = z.discriminatedUnion("result", [
   z.object({
     result: z.literal("graded"),
@@ -16,6 +20,7 @@ const grading = z.discriminatedUnion("result", [
     caught: z.number(),
     coverage: z.number().nullable(),
     gaps: z.array(gap),
+    files: z.array(fileGrade).nullable().optional(),
   }),
   z.object({ result: z.literal("nothing-to-grade"), commit: z.string(), reason }),
   z.object({ result: z.literal("skipped"), commit: z.string(), reason }),
@@ -24,12 +29,24 @@ const grading = z.discriminatedUnion("result", [
 
 export type Gap = z.infer<typeof gap>;
 
+export type Score = z.infer<typeof score>;
+
+export type FileGrade = z.infer<typeof fileGrade>;
+
+const baselineFile = z.object({ files: z.record(z.string(), score) });
+
+export const baselineIn = (text: string): Record<string, Score> =>
+  baselineFile.safeParse(parsedJson(text)).data?.files ?? {};
+
 export type Grading = z.infer<typeof grading>;
 
 export type Graded = Extract<Grading, { result: "graded" }>;
 
 export const scoreOf = ({ caught, gaps }: Graded): number =>
   Math.floor((caught * 100) / (caught + gaps.length));
+
+export const percentOf = ({ caught, total }: Score): string =>
+  `${Math.floor((caught * 100) / total)}% (${caught} of ${total})`;
 
 export function gradingOf(commit: string, text: string | null): Grading {
   const skipped = (reason: string): Grading => ({ result: "skipped", commit, reason });

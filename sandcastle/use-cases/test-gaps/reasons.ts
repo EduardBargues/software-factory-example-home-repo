@@ -1,11 +1,11 @@
-export type Reason = { file: string; from: number; to: number; text: string };
+export type Reason = { file: string; from: number; to: number; text: string; whole: boolean };
 
 const HIDDEN = /(?<!`)<!--[\s\S]*?(?:-->|(?![\s\S]))/g;
 const CODE_BLOCK = /^[ \t]*(`{3,}|~{3,})[\s\S]*?(?:^[ \t]*\1.*$|(?![\s\S]))/gm;
 const BULLET = /^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/;
 const LEFT = /^\*\*Left:\*\*/;
 const NEW_SECTION = /^(?:#{1,6}\s|\*\*[^*]+\*\*)/;
-const LOCATION = /`([^`]+):(\d+)(?:-(\d+))?`/;
+const LOCATION = /`([^`\s]+?)(?::(\d+)(?:-(\d+))?)?`/;
 const SEPARATOR = /(?:\s*[,;/&]\s*|\s+)(?:and\s+)?/;
 const LOCATIONS = new RegExp(
   `^(${LOCATION.source}(?:${SEPARATOR.source}${LOCATION.source})*)(.*)$`,
@@ -56,5 +56,6 @@ function reasonsOf(entry: string): Reason[] {
     from: Number(from),
     to: Number(to ?? from),
     text,
+    whole: from === undefined,
   }));
 }
