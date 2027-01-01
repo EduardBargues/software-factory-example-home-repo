@@ -2,9 +2,6 @@ export type RetroRequest =
   | { kind: "dry-run" | "post"; pr: number; repo: string | null }
   | { kind: "refused"; reason: string };
 
-export { readRetroStep } from "./step-request.ts";
-export type { AcceptedRetroStep, RetroStepRequest } from "./step-request.ts";
-
 export const REPO = /^[\w-]+\/(?!\.{1,2}$)[\w.-]+$/;
 
 export const isPrNumber = (text: string): boolean =>
