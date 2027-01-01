@@ -17,6 +17,8 @@ export type Panel = Omit<MapNode, "column" | "row">;
 export type Edge = { from: string; to: string; label?: string };
 
 const TASK_RUN_ADRS = [2, 3, 7, 14, 15];
+const LABELER_GATE =
+  "Authorize the labeler: only a triage-role-or-above collaborator starts the run";
 
 export const CLOUD_NODES: MapNode[] = [
   {
@@ -37,10 +39,11 @@ export const CLOUD_NODES: MapNode[] = [
     name: "Explore",
     column: 1,
     row: 0,
-    labels: ["agent:explore"],
+    labels: ["agent:explore", "verdict:already-built"],
     skill: "explore",
     brakes: ["Automated check: the explore report's fields are validated before it is posted"],
     gates: [
+      LABELER_GATE,
       "Open blockers: the run skips the ticket and comments; re-apply agent:explore once they close",
       "sf:local: the ticket belongs to the local factory, so the cloud run skips it silently",
       "Read-only: explore reads the code to trace a bug and never runs it",
@@ -81,6 +84,7 @@ export const CLOUD_NODES: MapNode[] = [
     exits: [
       "A stop: the ticket waits for a human",
       "A human applies agent:grill-with-docs to grill it in Slack",
+      "A human who judges it safe applies agent:implement by hand",
       "The explore workflow's retro job reviews the ticket writing",
     ],
     terms: ["Verdict", "Stop", "Retro (/retro)"],
@@ -107,7 +111,7 @@ export const CLOUD_NODES: MapNode[] = [
     name: "Grilling",
     column: 2,
     row: 3,
-    labels: ["agent:grill-with-docs", "grilling:active"],
+    labels: ["agent:grill-with-docs", "grilling:active", "grilled"],
     skill: "grilling, then to-spec and to-tickets (run by the grill-bot)",
     brakes: ["Human review: the spec seam check and the ticket breakdown quiz, in the thread"],
     gates: [
@@ -131,7 +135,11 @@ export const CLOUD_NODES: MapNode[] = [
       "Automated check: the pre-commit hook runs the brakes on every commit",
       "Automated check: protected-paths and brake-settings before the push",
     ],
-    gates: ["Open blockers: the run skips the ticket and comments"],
+    gates: [
+      LABELER_GATE,
+      "Open blockers: the run skips the ticket and comments",
+      "sf:local: the cloud run skips the local factory's ticket",
+    ],
     exits: [
       "A draft PR, linked to the ticket's plan when it ships in several PRs",
       "The factory applies agent:review",
@@ -174,7 +182,7 @@ export const CLOUD_NODES: MapNode[] = [
       "Automated review: standards (CODING_STANDARDS.md), spec, security and impact",
       "Automated check: protected-paths and brake-settings before the push",
     ],
-    gates: [],
+    gates: [LABELER_GATE, "sf:local: the cloud run skips the local factory's PR"],
     exits: [
       "good-as-is or fixed on a two-way or approved door: the merge job",
       "good-as-is or fixed on a one-way door no human approved: ready for human review",
@@ -231,6 +239,7 @@ export const CLOUD_NODES: MapNode[] = [
       "The mutation score never decides a merge",
     ],
     exits: [
+      "A PR the merge job doesn't merge gets a comment saying why and waits for a human",
       "The factory closes every ticket a closes-ticket:N label names",
       "The mutation baseline of every file its grading scored whole is set from it",
       "The close job ticks the PR's item in the plan and re-applies agent:implement while items remain",
@@ -248,6 +257,7 @@ export const CLOUD_NODES: MapNode[] = [
     brakes: [],
     gates: [
       "Runs when the ticket's last PR is merged or closed, or when explore says needs-a-human or blocked",
+      "After a PR, only for an agent/implement/ branch of the repo without sf:local",
     ],
     exits: [
       "A retro ticket with a sub-issue for each proposal worth building",

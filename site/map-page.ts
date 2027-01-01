@@ -3,7 +3,7 @@ import { ADRS, CLOUD_EDGES, CLOUD_NODES, RELEASE } from "./map/interface.ts";
 import type { Edge, MapNode, Panel } from "./map/interface.ts";
 
 const NODE_WIDTH = 196;
-const NODE_HEIGHT = 88;
+const NODE_HEIGHT = 108;
 const COLUMN_GAP = 52;
 const ROW_GAP = 44;
 const MARGIN = 16;
