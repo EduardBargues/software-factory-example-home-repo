@@ -86,11 +86,14 @@ const proposalShape = z.strictObject({
 
 const shape = z
   .strictObject({
-    summary: text(500, "The cycle and what the retro found, in one or two sentences."),
+    summary: text(
+      500,
+      "The cycle and what the retro found, in one or two sentences, then each candidate dropped for matching an out-of-scope record and the record it matched, as many as fit, then how many more.",
+    ),
     proposals: z
       .array(proposalShape)
       .describe(
-        "Every candidate improvement; none is left out, however small, hard or low-value. List each proposal once: no two share a title and a repo. Empty when the cycle shows nothing to improve. The runner ranks them.",
+        "Every candidate improvement, except one already fixed or matching an out-of-scope record; none is left out, however small, hard or low-value. List each proposal once: no two share a title and a repo. Empty when the cycle shows nothing to improve or every candidate was dropped. The runner ranks them.",
       ),
   })
   .describe("The retro report. The runner validates it, ranks the proposals and renders them.");
