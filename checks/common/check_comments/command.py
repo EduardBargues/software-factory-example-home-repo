@@ -3,9 +3,9 @@ import os
 from pathlib import Path
 
 from checks.common.check_comments.check_comments import check
+from checks.common.check_comments.comment import DetectionError
 from checks.common.check_comments.comment_baseline import write_baseline
 from checks.common.check_comments.comment_scan import scan
-from checks.common.check_comments.directives import DetectionError
 
 
 def init(baseline: Path) -> int:

@@ -2,7 +2,8 @@ import ast
 import io
 import tokenize
 
-from checks.common.check_comments.directives import Comment, DetectionError, is_directive
+from checks.common.check_comments.comment import Comment, DetectionError
+from checks.common.check_comments.directives import is_directive
 
 
 def script_metadata_lines(source: bytes) -> set[int]:

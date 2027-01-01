@@ -2,7 +2,8 @@ import re
 from pathlib import Path
 
 from checks.common import lexed_comments
-from checks.common.check_comments.directives import Comment, DetectionError, is_directive
+from checks.common.check_comments.comment import Comment, DetectionError
+from checks.common.check_comments.directives import is_directive
 from checks.common.check_comments.python_comments import python_comments
 
 PYTHON_SUFFIXES = frozenset({".py", ".pyi"})

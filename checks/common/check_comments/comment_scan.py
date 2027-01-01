@@ -1,7 +1,7 @@
 from pathlib import Path
 
+from checks.common.check_comments.comment import Comment, DetectionError
 from checks.common.check_comments.comment_detection import comments_in
-from checks.common.check_comments.directives import Comment, DetectionError
 from checks.common.git_base import git
 
 

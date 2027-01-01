@@ -1,5 +1,4 @@
 import re
-from dataclasses import dataclass
 
 DIRECTIVES = (
     re.compile(r"noqa(?::\s*[A-Z]+[0-9]+(?:\s*,\s*[A-Z]+[0-9]+)*)?"),
@@ -41,16 +40,6 @@ EXEMPT_DIRECTIVES = (
     "# vN after a SHA-pinned uses:",
     "a leading # /// script metadata block (PEP 723)",
 )
-
-
-@dataclass(frozen=True, order=True)
-class Comment:
-    line: int
-    text: str
-
-
-class DetectionError(Exception):
-    pass
 
 
 def is_directive(text: str) -> bool:
