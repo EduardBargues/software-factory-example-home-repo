@@ -43,13 +43,14 @@ export const CLOUD_STEPS: Step[] = [
     gates: [
       "Open blockers: the run skips the ticket and comments; re-apply agent:explore once they close",
       "sf:local: the ticket belongs to the local factory, so the cloud run skips it silently",
+      "Read-only: explore reads the code to trace a bug and never runs it",
     ],
     exits: [
       "A verdict comment: easy-call, needs-a-human or blocked",
       "already-built: the run closes the ticket as completed",
     ],
     terms: ["Task", "Run", "Verdict", "Task skill", "Task prompt", "Two-way door / one-way door"],
-    adrs: [...TASK_RUN_ADRS, 6, 20],
+    adrs: [...TASK_RUN_ADRS, 6, 20, 28, 29],
   },
   {
     id: "easy-call",
@@ -159,7 +160,7 @@ export const CLOUD_STEPS: Step[] = [
       "Test gap",
       "Mutation baseline",
     ],
-    adrs: [21, 26, 27],
+    adrs: [21, 26, 27, 30],
   },
   {
     id: "in-review",
@@ -225,7 +226,7 @@ export const CLOUD_STEPS: Step[] = [
     brakes: ["Automated check: brakes and tests / gaps must pass, waiting up to 30 minutes"],
     gates: [
       "Squash-merges only a good-as-is or fixed PR whose door is two-way or approved, that touches no protected path and whose tests were graded",
-      "A part-of-ticket:N PR waits for a human to merge it",
+      "Only a closes-ticket:N PR, whose door comes from a trusted explore report; a part-of-ticket:N PR waits for a human",
       "The mutation score never decides a merge",
     ],
     exits: [
@@ -234,7 +235,7 @@ export const CLOUD_STEPS: Step[] = [
       "The close job ticks the PR's item in the plan and re-applies agent:implement while items remain",
     ],
     terms: ["Ticket label", "Plan", "Mutation baseline", "Mutation score"],
-    adrs: [17, 21, 26, 27],
+    adrs: [17, 21, 26, 27, 30],
   },
   {
     id: "retro",

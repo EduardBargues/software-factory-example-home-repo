@@ -145,4 +145,19 @@ export const ADRS: Adr[] = [
     file: "0027-a-pr-cant-lower-a-touched-files-mutation-score.md",
     title: "A PR can't lower the mutation score of a file it touches",
   },
+  {
+    number: 28,
+    file: "0028-explore-reads-code-and-never-runs-it.md",
+    title: "Factory explore checks a bug by reading the code, and never runs it",
+  },
+  {
+    number: 29,
+    file: "0029-explore-closes-an-already-built-ticket.md",
+    title: "Explore closes a ticket whose behaviour already exists",
+  },
+  {
+    number: 30,
+    file: "0030-a-pr-names-its-ticket-by-label.md",
+    title: "A PR names its ticket through a label, never a closing keyword",
+  },
 ];
