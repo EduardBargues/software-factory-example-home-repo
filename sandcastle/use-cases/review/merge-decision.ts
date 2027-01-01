@@ -3,11 +3,14 @@ import type { ReviewVerdict } from "./report.ts";
 
 export type Door = { type: "two-way" } | { type: "one-way"; approved: boolean };
 
+export type BlastRadius = "small" | "medium" | "large" | null;
+
 export type RequiredChecks = "passed" | "failed" | "pending";
 
 export type MergeInputs = {
   verdict: ReviewVerdict;
   door: Door;
+  blastRadius: BlastRadius;
   protectedPaths: readonly string[];
   grading: TestGrading;
   checks: RequiredChecks;
@@ -19,13 +22,20 @@ export const CHECKS_WAIT_MINUTES = 30;
 
 export const CHECK_FAILED = "a required check failed";
 
-export type BeforeCi = Pick<MergeInputs, "verdict" | "door" | "protectedPaths">;
+export type BeforeCi = Pick<MergeInputs, "verdict" | "door" | "blastRadius" | "protectedPaths">;
 
-export function blockBeforeCi({ verdict, door, protectedPaths }: BeforeCi): string | null {
+export function blockBeforeCi({
+  verdict,
+  door,
+  blastRadius,
+  protectedPaths,
+}: BeforeCi): string | null {
   if (verdict === "changes-required") return "review requires changes";
   if (door.type === "one-way" && !door.approved) {
     return "it holds a one-way door no human approved before the build, so a human decides";
   }
+  if (blastRadius === null) return "explore didn't class its blast radius, so a human merges";
+  if (blastRadius !== "small") return `its blast radius is ${blastRadius}, so a human merges`;
   if (protectedPaths.length > 0) {
     return `it touches protected paths, which a human merges: ${protectedPaths.join(", ")}`;
   }

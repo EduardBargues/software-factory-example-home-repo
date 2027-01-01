@@ -7,7 +7,7 @@ import { CHECK_FAILED, blockBeforeCi, decideMerge } from "./merge-decision.ts";
 import type { MergeDecision } from "./merge-decision.ts";
 import type { MergeStepRequest } from "./merge-request.ts";
 import { settledChecks } from "./required-checks.ts";
-import { doorOf } from "./ticket-door.ts";
+import { explorationOf } from "./ticket-door.ts";
 
 export type MergeStepDependencies = {
   github: typeof fetch;
@@ -31,13 +31,20 @@ async function settle(
   const pull = await readPull(pr, github);
   if (!pull?.open) return { merge: false, reason: "the PR is no longer open" };
   if (pull.headCommit !== head) return { merge: false, reason: NEW_PUSH };
-  const door = await doorOf(ticket, pull.body, github);
+  const { door, blastRadius } = await explorationOf(ticket, pull.body, github);
   const protectedPaths = protectedOf(await filesOf(pr, github));
-  const early = blockBeforeCi({ verdict, door, protectedPaths });
+  const early = blockBeforeCi({ verdict, door, blastRadius, protectedPaths });
   if (early) return { merge: false, reason: early };
   const { checks, failed } = await settledChecks(pr.repo, head, dependencies);
   const grading = await readCiGrading({ repo: pr.repo, commit: head }, github);
-  const decision = decideMerge({ verdict, door, protectedPaths, grading, checks });
+  const decision = decideMerge({
+    verdict,
+    door,
+    blastRadius,
+    protectedPaths,
+    grading,
+    checks,
+  });
   if (decision.reason !== CHECK_FAILED) return decision;
   return { merge: false, reason: `${CHECK_FAILED}: ${failed.join(", ")}` };
 }

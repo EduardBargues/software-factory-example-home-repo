@@ -6,6 +6,7 @@ import type { MergeInputs } from "../../interface.ts";
 const READY: MergeInputs = {
   verdict: "good-as-is",
   door: { type: "two-way" },
+  blastRadius: "small",
   protectedPaths: [],
   grading: { result: "graded", score: 40 },
   checks: "passed",
@@ -47,6 +48,42 @@ const cases: { when: string; change: Partial<MergeInputs>; merge: boolean; reaso
     change: { door: { type: "one-way", approved: false } },
     merge: false,
     reason: "it holds a one-way door no human approved before the build, so a human decides",
+  },
+  {
+    when: "its blast radius is medium",
+    change: { blastRadius: "medium" },
+    merge: false,
+    reason: "its blast radius is medium, so a human merges",
+  },
+  {
+    when: "its blast radius is large",
+    change: { blastRadius: "large" },
+    merge: false,
+    reason: "its blast radius is large, so a human merges",
+  },
+  {
+    when: "explore didn't class its blast radius",
+    change: { blastRadius: null },
+    merge: false,
+    reason: "explore didn't class its blast radius, so a human merges",
+  },
+  {
+    when: "an approved one-way door has a medium blast radius",
+    change: { door: { type: "one-way", approved: true }, blastRadius: "medium" },
+    merge: false,
+    reason: "its blast radius is medium, so a human merges",
+  },
+  {
+    when: "an unapproved door has a large blast radius",
+    change: { door: { type: "one-way", approved: false }, blastRadius: "large" },
+    merge: false,
+    reason: "it holds a one-way door no human approved before the build, so a human decides",
+  },
+  {
+    when: "a large blast radius touches protected paths",
+    change: { blastRadius: "large", protectedPaths: [".github/x.yml"] },
+    merge: false,
+    reason: "its blast radius is large, so a human merges",
   },
   {
     when: "it touches protected paths",
