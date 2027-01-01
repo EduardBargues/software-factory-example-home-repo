@@ -18,6 +18,7 @@ export async function askWhichCredential(terminal: Terminal): Promise<Credential
     terminal.print({ kind: "warning", text: "Answer 1 or 2 (Enter picks 1)." });
   }
 }
+
 export function mintSubscriptionToken(programs: Programs, { print }: Terminal): void {
   if (!programs.succeeds("claude", "--version")) {
     const text =

@@ -1,7 +1,7 @@
 import type { Artifact } from "../../adapters/github/actions.ts";
 import { elapsedOf } from "./elapsed.ts";
 import type { TimedRun } from "./elapsed.ts";
-import type { KeptRun } from "./kept-runs.ts";
+import type { KeptRun, Task } from "./kept-runs.ts";
 import type {
   FinishedPr,
   MeasuredScores,
@@ -13,7 +13,7 @@ import type {
 const STOPPING_VERDICTS = ["needs-a-human", "changes-required"];
 const PERCENTAGE = /^\d+(\.\d+)?$/;
 
-export const sum = (values: number[]): number => values.reduce((total, value) => total + value, 0);
+const sum = (values: number[]): number => values.reduce((total, value) => total + value, 0);
 
 const minutesOf = (runs: KeptRun[]): number =>
   Math.round(sum(runs.map(({ duration_ms }) => duration_ms)) / 6000) / 10;
@@ -65,7 +65,7 @@ export function recordOf({
   finishedAt: string;
   from: Date;
   tasks: TicketRecord["tasks"];
-  kept: Record<keyof TicketRecord["tasks"], KeptRun[]>;
+  kept: Record<Task, KeptRun[]>;
   closedPrStops: TimedRun[];
   expired: Artifact[];
 }): TicketRecord {
