@@ -21,7 +21,7 @@ This narrows ADR-0025's "One ticket, one PR". That rule came from dropping PR st
 - **Grade only the first push and the last.** Rejected: CI can't tell which push holds the fixes, and the pushes in between would go ungraded.
 - **Stryker's incremental mode.** Rejected: it can reuse a stale result when a file it doesn't compare changes, and it is hard to follow from outside.
 - **Count changed lines.** Rejected after use: the same number of lines can make very different numbers of mutants, so lines predict the time only moderately, while a mutant is what the grading actually runs.
-- **One limit for every repo.** Rejected: a grill-bot mutant costs a hundredth of a hub mutant, so the hub's numbers would split grill-bot PRs for nothing.
+- **One limit for every repo.** Rejected: a grill-bot mutant costs less than a hundredth of a hub mutant, so the hub's numbers would split grill-bot PRs for nothing.
 - **An exception label for large tickets.** Rejected: it makes the limit optional. A large ticket ships as several PRs instead.
 - **Reorganising the tests first.** Deferred: test runtime, not process startup, dominates an engine mutant, and small PRs already reach the budget. If gradings still run long, split the slowest test files first. Static mutants are never skipped.
 
