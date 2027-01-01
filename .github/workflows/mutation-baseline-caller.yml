@@ -1,0 +1,17 @@
+name: mutation-baseline-caller
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  contents: read
+
+jobs:
+  baseline:
+    if: github.event.pull_request.merged
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: read
+    uses: EduardBargues/software-factory-example-home-repo/.github/workflows/mutation-baseline.yml@v0
