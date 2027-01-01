@@ -180,6 +180,99 @@ test("a report that would publish a local path or HTML is refused", async (t) =>
   ]);
 });
 
+test("a placeholder quoted in a code span passes in every field and shows as text", async (t) => {
+  const { end, comment } = await reviewed(
+    t,
+    report({
+      fixed: [{ path: "src/poll.py:3", note: "took `<number>`" }],
+      left: [risk("on `cd <path> now`")],
+      spec: { criteria: [{ criterion: "reads `<ref>`", met: true, evidence: "pins ``<sha>``" }] },
+      verdict: { reason: "kept `<Name>`" },
+    }),
+    true,
+  );
+  assert.equal(end.detail, "fixed");
+  for (const line of [
+    "`src/poll.py:3` — took `<\u200bnumber>`",
+    "- **risk** on `cd <\u200bpath> now`",
+    "- ✅ reads `<\u200bref>` — pins ``<\u200bsha>``",
+    "**Verdict: fixed** — kept `<\u200bName>`",
+  ]) {
+    assert.ok(comment.includes(line), comment);
+  }
+});
+
+test("a tag split across two fields can't render as HTML", async (t) => {
+  const evidence = "`<b>`, `</b>`, `<!-- x -->` and `<?x>` y";
+  const criteria = [{ criterion: "x `", met: true, evidence }];
+  const { comment } = await reviewed(t, report({ spec: { criteria } }));
+  const shown = "x ` — `<\u200bb>`, `<\u200b/b>`, `<\u200b!-- x -->` and `<\u200b?x>` y";
+  assert.ok(comment.includes(shown), comment);
+});
+
+test("a lone less-than sign before a code span passes", async (t) => {
+  const { end } = await reviewed(t, report({ left: [risk("a <`x` b")] }));
+  assert.equal(end.detail, "good-as-is");
+});
+
+test("a tag outside a code span is refused in every field", async (t) => {
+  const tag = "a <b> tag";
+  const errors = await errorsIn(
+    t,
+    report({
+      fixed: [{ path: "src/poll.py:3", note: tag }],
+      spec: { criteria: [{ criterion: tag, met: true, evidence: tag }] },
+      verdict: { reason: tag },
+    }),
+    true,
+  );
+  const fields = ["fixed[0].note", "spec.criteria[0].criterion", "spec.criteria[0].evidence"];
+  assert.deepEqual(
+    errors,
+    [...fields, "verdict.reason"].map((f) => `${f}: HTML/tags are not allowed`),
+  );
+});
+
+for (const note of [
+  "``<b>``",
+  "`x`` <b> ``y`",
+  "\\` `<path>`",
+  "``a`<b>`b``",
+  "`` x `<b>`",
+  "a <`x`b",
+  "a <`x`/b",
+  "\\\\`<b>`",
+  "`<path>\\`",
+]) {
+  test(`a tag inside a code span passes: ${note}`, async (t) => {
+    const { end } = await reviewed(t, report({ left: [risk(note)] }));
+    assert.equal(end.detail, "good-as-is");
+  });
+}
+
+for (const note of [
+  "run gh pr view <number>",
+  "`<path>` then <b>",
+  "close it </details>",
+  "<!-- hidden -->",
+  "an <B> tag",
+  "`<b>``",
+  "``x` <b>",
+  "`a``b` <b>",
+  '<a title="`">`',
+  "\\`<b>`",
+  "\\\\`x` <b>",
+  "\\` `x` <b>",
+  "`` ` `` <b> `",
+  "<!DOCTYPE html>",
+]) {
+  test(`a tag outside a code span is refused: ${note}`, async (t) => {
+    assert.deepEqual(await errorsIn(t, report({ left: [risk(note)] })), [
+      "left[0].note: HTML/tags are not allowed",
+    ]);
+  });
+}
+
 test("a report that names the checkout's folder is refused", async (t) => {
   const shop = aShopWithAPr(t);
   const { end } = await published(shop, report({ left: [risk(`in:${shop.checkout}/x`)] }));
