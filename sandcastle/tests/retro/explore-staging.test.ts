@@ -29,6 +29,7 @@ const REPORT: ExploreReport = {
   readiness: { ready: false, gaps: ["no acceptance criteria"] },
   risks: [],
   duplicates: [{ ticket: "#3", reason: "also skips issues" }],
+  built: [],
   verdict: { value: "needs-a-human", reason: "It may duplicate #3." },
 };
 

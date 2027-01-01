@@ -1,6 +1,6 @@
 ---
 name: explore
-description: "Explore a ticket read-only and classify it: where a change would land, blast radius, door, size, readiness, risks, and a verdict (easy-call, needs-a-human, blocked). Use when the user wants to explore, triage or size a ticket before implementing it, or when a factory explore run names this skill."
+description: "Explore a ticket read-only and classify it: where a change would land, blast radius, door, size, readiness, risks, and a verdict (easy-call, needs-a-human, blocked, already-built). Use when the user wants to explore, triage or size a ticket before implementing it, or when a factory explore run names this skill."
 ---
 
 Assess one **ticket** against this repository and produce the **explore report**. You run read-only: you read the ticket and the code, and change nothing.
@@ -16,7 +16,7 @@ Done when you hold the ticket's title and body.
 
 ## 2. Investigate
 
-Read the repo's `CLAUDE.md` and `GLOSSARY.md`, then find the code the request reaches. Grep each name the change would remove or rename; put every file that uses it in `where`. Done when you can name the files and line ranges a change would most likely touch, and every file you name exists.
+Read the repo's `CLAUDE.md` and `GLOSSARY.md`, then find the code the request reaches. Grep each name the change would remove or rename; put every file that uses it in `where`. While you read, check whether the behaviour the ticket asks for already exists, in full. Done when you can name the files and line ranges a change would most likely touch, and every file you name exists.
 
 ## 3. Look for duplicates
 
@@ -49,10 +49,12 @@ Each part below is a field of the explore report schema; use these names exactly
 - **`readiness`** — `readiness.ready` is true only when the ticket meets the ticket-quality bar: a clear user-facing *what to build*, verifiable acceptance criteria, out-of-scope named, settled decisions where they matter, glossary terms, and no stale file paths. Otherwise list each missing piece in `readiness.gaps` (at least one, at most 5). A thin or ambiguous ticket is not ready: it needs a human to grill it into shape, not your guess.
 - **`risks`** — up to 5 things a human must settle before implement starts: an open question, a cost to accept. Empty when there are none. A note that needs no decision (a side effect to expect, something to check after the change) goes in `blast_radius.note` or `door.note`.
 - **`duplicates`** — up to 5 tickets this one likely duplicates, from step 3, each a `ticket` reference (`#12`) and a `reason` naming the shared root cause; empty when none. You never close a ticket or mark it as a duplicate: a human does that after confirming.
+- **`built`** — only when every behaviour the ticket asks for already exists: up to 5 entries, each a repo-relative `path` (optionally `:10-20`) where it lives and a `note` on what it already does there. Empty otherwise; a partly built ticket is not built.
 - **`verdict`** — `verdict.value` is one of:
   - `easy-call`: well-scoped, ready, one behaviour, low risk, and every one-way door approved (a two-way door needs nothing). Requires `readiness.ready` true and `risks` empty.
   - `needs-a-human`: judgment, ambiguity, security sensitivity, not ready, a decision left in `risks`, a one-way door with no approved design, a likely duplicate (any entry in `duplicates`), or a match with an out-of-scope record from step 4. A match is always `needs-a-human`, even when the ticket is also blocked; name each matched record's path in `reason`, as many as its length limit fits.
   - `blocked`: missing information or a hard blocker, such as a prerequisite that hasn't landed.
+  - `already-built`: the behaviour already exists, and `built` points to it. Requires `built` non-empty; any other verdict requires it empty. It is the one case where a ticket is closed: the runner closes it as completed, with the report as its comment. It writes no out-of-scope record.
 
   `verdict.reason` says why; for `blocked`, what is needed.
 

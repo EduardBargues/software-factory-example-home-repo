@@ -132,6 +132,30 @@ for (const [value, nextStep] of [
   });
 }
 
+test("an already-built ticket is posted with its pointer, then closed as completed", async (t) => {
+  const report = reporting({
+    built: [{ path: "src/poll.py", note: "polls once" }],
+    verdict: { value: "already-built", reason: "it exists" },
+  });
+  const { end, ticket } = await runWithReport(t, "post", report);
+  assert.partialDeepStrictEqual(end, { result: "done", outputs: { verdict: "already-built" } });
+  assert.match(ticket.comments[0] ?? "", /\n## Already built\n- `src\/poll\.py` — polls once\n/);
+  assert.ok(
+    ticket.comments[0]?.endsWith("so the ticket is closed as completed."),
+    ticket.comments[0],
+  );
+  assert.deepEqual(ticket.labels, ["agent:explore", "sf:github", "verdict:already-built"]);
+  assert.partialDeepStrictEqual(ticket, { state: "closed", state_reason: "completed" });
+});
+
+test("every other verdict leaves the ticket open", async (t) => {
+  for (const value of ["easy-call", "needs-a-human", "blocked"] as const) {
+    const report = reporting({ verdict: { value, reason: "x" } });
+    const { ticket } = await runWithReport(t, "post", report);
+    assert.equal(ticket.state, "open");
+  }
+});
+
 test("a hand-off starts implement, then says so", async (t) => {
   const { end, ticket } = await runWithReport(t, "hand-off", reporting());
   assert.deepEqual(end, { result: "done", outputs: {} });

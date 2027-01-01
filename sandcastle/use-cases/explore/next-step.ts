@@ -35,6 +35,11 @@ export function nextStepOf(report: ExploreReport, ticket: IssueRef, owner: Owner
         note: "🧑‍🏫 **Next step:** apply the `agent:grill-with-docs` label to grill this ticket in Slack, or pick it up by hand.",
         startsImplement: false,
       };
+    case "already-built":
+      return {
+        note: "✅ **Next step:** none: the behaviour already exists, so the ticket is closed as completed.",
+        startsImplement: false,
+      };
     case "blocked":
       return {
         note: `⛔ **Next step:** add what is missing, then ${exploreAgain(ticket, owner)}.`,

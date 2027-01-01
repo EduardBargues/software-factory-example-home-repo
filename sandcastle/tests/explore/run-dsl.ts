@@ -39,6 +39,7 @@ export const EASY_CALL: ExploreReport = {
   readiness: { ready: true, gaps: [] },
   risks: [],
   duplicates: [],
+  built: [],
   verdict: { value: "easy-call", reason: "one small PR" },
 };
 
@@ -72,6 +73,7 @@ export function newWorkspace(t: TestContext): Workspace {
     "POST issue/comments",
     "POST issue/labels",
     "DELETE issue/labels",
+    "PATCH issue",
   ]);
   const ticket = newIssue({
     ...TICKET,

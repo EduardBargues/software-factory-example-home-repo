@@ -1,7 +1,7 @@
 import { GithubError } from "../../adapters/github/client.ts";
 import type { IssueRef } from "../../adapters/github/client.ts";
 import { commentOn } from "../../adapters/github/comments.ts";
-import { addLabels, removeLabel } from "../../adapters/github/issues.ts";
+import { addLabels, closeIssue, removeLabel } from "../../adapters/github/issues.ts";
 import { nextStepOf } from "./next-step.ts";
 import type { NextStep, Owner } from "./next-step.ts";
 import { renderReport } from "./report.ts";
@@ -68,6 +68,11 @@ const startImplement = (
     ? [{ does: "start implement", send: () => addLabels(ticket, ["agent:implement"], github) }]
     : [];
 
+const closeIfBuilt = (ticket: IssueRef, report: ExploreReport, github: typeof fetch): Part[] =>
+  report.verdict.value === "already-built"
+    ? [{ does: "close the ticket", send: () => closeIssue(ticket, github) }]
+    : [];
+
 const reportAndLabels = (
   ticket: IssueRef,
   report: ExploreReport,
@@ -76,6 +81,7 @@ const reportAndLabels = (
 ): Part[] => [
   comment("post the report", ticket, [renderReport(report), ...below].join("\n\n"), github),
   ...setLabels(ticket, owner, report.verdict.value, github),
+  ...closeIfBuilt(ticket, report, github),
 ];
 
 export async function publishLocally(
