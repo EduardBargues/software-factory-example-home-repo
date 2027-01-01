@@ -1,0 +1,23 @@
+name: mutation-baseline
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  raise:
+    if: github.event.action == 'closed' && github.event.pull_request.merged
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: read
+    steps:
+      - name: Raise the baseline to the merged PR's file scores
+        uses: EduardBargues/software-factory-example-home-repo/.github/actions/mutation-baseline@v0
+        with:
+          pr: ${{ github.event.pull_request.number }}
+          github-token: ${{ github.token }}

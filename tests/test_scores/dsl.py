@@ -33,11 +33,6 @@ class _Given:
         self._a_shop(scenario)
         self._tax_is_merged(scenario)
 
-    def a_merged_change_without_code(self, scenario: Scenario) -> None:
-        self._a_shop(scenario, total=105)
-        scenario.write({"README.md": "A shop.\n"})
-        scenario.commit()
-
     def a_merged_change_that_breaks_a_test(self, scenario: Scenario) -> None:
         self._a_shop(scenario, total=105)
         self._tax_is_merged(scenario)
@@ -76,8 +71,8 @@ class _Given:
 
 
 class _When:
-    def the_tests_are_scored(self, scenario: Scenario, *, since: str = "HEAD^") -> Printed:
-        code = main([since])
+    def the_tests_are_scored(self, scenario: Scenario) -> Printed:
+        code = main([])
         printed = scenario.capsys.readouterr()
         return Printed(code, printed.out, printed.err)
 

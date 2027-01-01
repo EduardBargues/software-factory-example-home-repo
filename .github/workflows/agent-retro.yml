@@ -118,15 +118,13 @@ jobs:
     needs: close
     if: needs.close.outputs.last == 'true' && github.event.pull_request.merged
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 15
     permissions:
       contents: read
     env:
       PIP_CONFIG_FILE: ${{ github.workspace }}/.config/pip/pip.conf
     outputs:
       coverage: ${{ steps.score.outputs.coverage }}
-      mutation_score: ${{ steps.score.outputs.mutation_score }}
-      changed_mutation_score: ${{ steps.score.outputs.changed_mutation_score }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -143,8 +141,6 @@ jobs:
       - name: Score the merged code's tests
         id: score
         uses: EduardBargues/software-factory-example-home-repo/.github/actions/test-scores@v0
-        with:
-          base: ${{ needs.close.outputs.base }}
 
   record:
     needs: [close, retro, score]

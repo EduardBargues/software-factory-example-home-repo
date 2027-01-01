@@ -10,10 +10,9 @@ def main(argv: list[str] | None = None) -> int:
         prog="test-scores",
         description="Score the tests of a merged change, one name=percentage line per score.",
     )
-    parser.add_argument("base", help="the commit before the change, such as HEAD^")
-    args = parser.parse_args(argv)
+    parser.parse_args(argv)
     failed = False
-    for name, score in score_tests(Path.cwd(), args.base):
+    for name, score in score_tests(Path.cwd()):
         if isinstance(score, Blank):
             print(f"{name} is blank: {score.reason}\n{score.output}".rstrip(), file=sys.stderr)
             failed = failed or score.failed
