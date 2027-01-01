@@ -1,3 +1,4 @@
+import json
 import os
 import subprocess
 from dataclasses import dataclass, field
@@ -7,9 +8,12 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts" / "new-factory-repo.sh"
 
 FAKE_TOOLS = {
-    "gh": 'echo "$*" >>"$GH_CALLS"\n[ "$1 $2" != "repo view" ]\n',
+    "gh": 'echo "$*" >>"$GH_CALLS"\n'
+    'case "$*" in *branches/main/protection*) cat >"$GH_PROTECTION" ;; esac\n'
+    '[ "$1 $2" != "repo view" ]\n',
     "uv": "exit 0\n",
     "git": "echo hub-commit\n",
+    "stat": "echo 644\n",
 }
 
 
@@ -19,6 +23,10 @@ class Hub:
     code: int = 0
     output: str = ""
     gh_calls: list[str] = field(default_factory=list)
+
+    def required_checks(self) -> list[str]:
+        protection = json.loads((self.root / "protection.json").read_text(encoding="utf-8"))
+        return list(protection["required_status_checks"]["contexts"])
 
 
 class _Given:
@@ -32,7 +40,13 @@ class _Given:
 
 
 class _When:
+    def a_repo_is_created(self, hub: Hub, *, owner: str) -> None:
+        self._run(hub, owner)
+
     def a_repo_creation_is_rehearsed(self, hub: Hub, *, owner: str) -> None:
+        self._run(hub, owner, "--dry-run")
+
+    def _run(self, hub: Hub, owner: str, *flags: str) -> None:
         calls = hub.root / "gh-calls"
         calls.touch()
         done = subprocess.run(
@@ -46,13 +60,14 @@ class _When:
                 owner,
                 "--dir",
                 str(hub.root / "new-child"),
-                "--dry-run",
+                *flags,
             ],
             env={
                 "PATH": f"{hub.root / 'bin'}{os.pathsep}{os.environ['PATH']}",
                 "HOME": str(hub.root),
                 "GH_TOKEN": "fake",
                 "GH_CALLS": str(calls),
+                "GH_PROTECTION": str(hub.root / "protection.json"),
             },
             capture_output=True,
             text=True,
@@ -70,6 +85,10 @@ class _Then:
         assert setting in planned, hub.output
         created = next(i for i, line in enumerate(planned) if line.startswith("+ gh repo create"))
         assert planned.index(setting) > created
+
+    def the_new_repo_requires_on_main(self, hub: Hub, *checks: str) -> None:
+        assert hub.code == 0, hub.output
+        assert hub.required_checks() == list(checks)
 
     def nothing_on_github_was_changed(self, hub: Hub) -> None:
         assert hub.gh_calls == ["repo view acme/new-child"]
