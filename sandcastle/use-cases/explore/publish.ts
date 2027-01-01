@@ -68,10 +68,8 @@ const startImplement = (
     ? [{ does: "start implement", send: () => addLabels(ticket, ["agent:implement"], github) }]
     : [];
 
-const closeIfBuilt = (ticket: IssueRef, report: ExploreReport, github: typeof fetch): Part[] =>
-  report.verdict.value === "already-built"
-    ? [{ does: "close the ticket", send: () => closeIssue(ticket, github) }]
-    : [];
+const closeTicket = ({ closesTicket }: NextStep, ticket: IssueRef, github: typeof fetch): Part[] =>
+  closesTicket ? [{ does: "close the ticket", send: () => closeIssue(ticket, github) }] : [];
 
 const reportAndLabels = (
   ticket: IssueRef,
@@ -81,7 +79,6 @@ const reportAndLabels = (
 ): Part[] => [
   comment("post the report", ticket, [renderReport(report), ...below].join("\n\n"), github),
   ...setLabels(ticket, owner, report.verdict.value, github),
-  ...closeIfBuilt(ticket, report, github),
 ];
 
 export async function publishLocally(
@@ -93,6 +90,7 @@ export async function publishLocally(
   const next = nextStepOf(report, ticket, owner);
   await sendInOrder([
     ...reportAndLabels(ticket, report, { owner, below: [next.note, LOCAL_FOOTER] }, github),
+    ...closeTicket(next, ticket, github),
     ...startImplement(next, ticket, github),
   ]);
 }
@@ -103,9 +101,12 @@ export async function publishBeforeHandOff(
   github: typeof fetch,
 ): Promise<void> {
   const owner = "sf:github";
-  const below =
-    report.verdict.value === "easy-call" ? [] : [nextStepOf(report, ticket, owner).note];
-  await sendInOrder(reportAndLabels(ticket, report, { owner, below }, github));
+  const next = nextStepOf(report, ticket, owner);
+  const below = report.verdict.value === "easy-call" ? [] : [next.note];
+  await sendInOrder([
+    ...reportAndLabels(ticket, report, { owner, below }, github),
+    ...closeTicket(next, ticket, github),
+  ]);
 }
 
 export async function handOff(
