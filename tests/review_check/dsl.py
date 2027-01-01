@@ -9,6 +9,7 @@ REPO = "acme/app"
 PR_HEAD = "a" * 40
 REVIEWED_HEAD = "b" * 40
 RUN_URL = "https://github.com/acme/app/actions/runs/9"
+LOOKUP = f"repos/{REPO}/commits/{PR_HEAD}/check-runs?check_name=review%20%2F%20verdict"
 FAKE_GH = """#!/usr/bin/env python3
 import json, os, sys
 from pathlib import Path
@@ -19,9 +20,11 @@ if (root / "error").exists():
     sys.exit((root / "error").read_text())
 with (root / "calls.jsonl").open("a") as log:
     log.write(json.dumps(args) + "\\n")
-if "--method" not in args:
+if args == ["api", os.environ["FAKE_GH_LOOKUP"]]:
     runs = json.loads((root / "runs.json").read_text())
     print(json.dumps({"total_count": len(runs), "check_runs": runs}))
+elif args[:4] != ["api", "--method", "POST", os.environ["FAKE_GH_POSTS"]]:
+    sys.exit(f"unexpected gh call: {args}")
 """
 
 
@@ -67,6 +70,8 @@ class _When:
             env={
                 "PATH": f"{pr.root / 'bin'}{os.pathsep}{os.environ['PATH']}",
                 "FAKE_GH_ROOT": str(pr.root),
+                "FAKE_GH_LOOKUP": LOOKUP,
+                "FAKE_GH_POSTS": f"repos/{REPO}/check-runs",
                 **env,
             },
             capture_output=True,
@@ -116,10 +121,6 @@ class _Then:
     def the_head_was(self, pr: Pr, *, reviewed: bool) -> None:
         assert (pr.code, pr.error) == (0, "")
         assert pr.output == f"reviewed={str(reviewed).lower()}\n"
-        [call] = pr.calls()
-        assert (
-            f"repos/{REPO}/commits/{PR_HEAD}/check-runs?check_name=review%20%2F%20verdict" in call
-        )
 
     def it_failed_with(self, pr: Pr, error: str) -> None:
         assert pr.code != 0
