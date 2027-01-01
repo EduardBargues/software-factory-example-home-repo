@@ -111,7 +111,7 @@ export const CLOUD_NODES: MapNode[] = [
     name: "Grilling",
     column: 2,
     row: 3,
-    labels: ["agent:grill-with-docs", "grilling:active", "grilled"],
+    labels: ["agent:grill-with-docs", "grilling:active"],
     skill: "grilling, then to-spec and to-tickets (run by the grill-bot)",
     brakes: ["Human review: the spec seam check and the ticket breakdown quiz, in the thread"],
     gates: [

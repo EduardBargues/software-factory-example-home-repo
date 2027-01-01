@@ -63,7 +63,7 @@ test("the diagram shows every step of a ticket's cycle, with the labels that mov
     "Easy call": ["verdict:easy-call"],
     "Needs a human": ["verdict:needs-a-human"],
     Blocked: ["verdict:blocked"],
-    Grilling: ["agent:grill-with-docs", "grilling:active", "grilled"],
+    Grilling: ["agent:grill-with-docs", "grilling:active"],
     Implement: ["agent:implement"],
     "Draft PR": [],
     "In review": ["agent:review"],
