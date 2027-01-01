@@ -129,6 +129,18 @@ runs:
         set -euo pipefail
         npm ci --prefix "$ACTION_DIR" --no-audit --no-fund
 
+    - name: Install the sandbox the credential scrub runs commands in
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        set -euo pipefail
+        command -v bwrap >/dev/null && command -v socat >/dev/null && exit 0
+        pkgs=(bubblewrap socat)
+        sudo apt-get install -y --no-install-recommends "${pkgs[@]}" >/dev/null 2>&1 \
+          || { sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends "${pkgs[@]}" >/dev/null; }
+        command -v bwrap >/dev/null && command -v socat >/dev/null \
+          || { echo "::error::the credential scrub needs bwrap and socat, and they could not be installed"; exit 1; }
+
     - name: Resolve the Claude credential
       id: auth
       shell: bash
