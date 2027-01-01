@@ -85,3 +85,40 @@ test("a file with no mutants neither fails nor scores a number it can't", async 
   assert.deepEqual(await pr.check(gradedWhole([scored(POLL, 0, 0)])), NO_GAPS);
   assert.match(pr.comments[0] ?? "", /Score of touched files: 100% \(0 of 0 mutants caught\)/);
 });
+
+test("only the file's own answered gaps count out of its score", async (t) => {
+  const body = "**Left:** `src/git.py:3` rewords a log";
+  const pr = anOpenPr(t, body, AT_BASELINE);
+  const grading = gradedWhole([scored(POLL, 9, 11)], [gap("src/git.py", 3), gap(POLL, 42)]);
+  const checked = await pr.check(grading);
+  assert.equal(checked.result, "blocked");
+  assert.deepEqual("lowered" in checked && checked.lowered?.map(({ file }) => file), [POLL]);
+});
+
+test("only a reason naming that file, with no line, answers a lowered file", async (t) => {
+  const body = "**Left:**\n- `src/git.py` moved\n- `src/poll.py:42` rewords a log";
+  const pr = anOpenPr(t, body, AT_BASELINE);
+  const checked = await pr.check(gradedWhole([scored(POLL, 8, 10)]));
+  assert.equal(checked.result, "blocked");
+});
+
+test("the comment counts only the lowered files still without a reason", async (t) => {
+  const baseline = baselineOf(scored(POLL, 9, 10), scored("src/git.py", 9, 10));
+  const lowered = [scored(POLL, 8, 10), scored("src/git.py", 8, 10)];
+  const twice = anOpenPr(t, "", baseline);
+  await twice.check(gradedWhole(lowered));
+  assert.match(twice.comments[0] ?? "", /no gaps left; 2 files below the mutation baseline\*\*/);
+  assert.match(twice.comments[0] ?? "", /Raise each file back with a test/);
+  const once = anOpenPr(t, "**Left:** `src/git.py` moved to e2e", baseline);
+  await once.check(gradedWhole(lowered));
+  assert.match(once.comments[0] ?? "", /no gaps left; 1 file below the mutation baseline\*\*/);
+  const none = anOpenPr(t, "**Left:**\n- `src/git.py` moved\n- `src/poll.py` moved", baseline);
+  await none.check(gradedWhole(lowered));
+  assert.match(none.comments[0] ?? "", /\*\*Tests graded: no gaps left\*\*/);
+  assert.doesNotMatch(none.comments[0] ?? "", /Raise each file back/);
+});
+
+test("a baseline that can't be read fails no PR", async (t) => {
+  const pr = anOpenPr(t, "", "not json");
+  assert.deepEqual(await pr.check(gradedWhole([scored(POLL, 0, 10)])), NO_GAPS);
+});
