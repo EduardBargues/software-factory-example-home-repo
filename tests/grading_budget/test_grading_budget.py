@@ -194,3 +194,14 @@ def test_mutants_that_cant_be_listed_are_reported(scenario: Scenario) -> None:
 
     assert scenario.outcome.code == 2
     assert scenario.outcome.output.startswith("The mutants could not be listed: StrykerJS failed")
+    assert not scenario.outcome.output.endswith("\n\n")
+
+
+def test_an_origin_that_names_no_repo_gets_the_hub_budget(scenario: Scenario) -> None:
+    outcome = checked(scenario, {"src/shop/stock.py": python_mutants(10)}, origin="shop")
+
+    assert outcome == Outcome(
+        0,
+        "0 engine mutants and 10 Python mutants, "
+        "budget 135 engine or 135 Python mutants: within the budget\n",
+    )
