@@ -1,6 +1,7 @@
 from checks.python.mutation_run.interface import Failed, Graded, MutantCount
 from tests.mutation_run.count_dsl import (
     a_changed_line_in_a_repo_whose_python_cannot_run,
+    an_engine_change_in_a_repo_whose_python_cannot_run,
     the_mutants_are_counted,
 )
 from tests.mutation_run.dsl import given, then, when
@@ -68,3 +69,15 @@ def test_the_count_matches_the_mutants_the_grading_runs(scenario: Scenario) -> N
     assert isinstance(counted, MutantCount)
     assert isinstance(graded, Graded)
     assert counted.engine + counted.python == graded.caught + len(graded.survivors)
+
+
+def test_counting_runs_no_test(scenario: Scenario) -> None:
+    given.python_tests_that_already_fail(scenario)
+
+    assert the_mutants_are_counted(scenario) == MutantCount(engine=0, python=2)
+
+
+def test_an_engine_change_needs_no_python_to_be_counted(scenario: Scenario) -> None:
+    an_engine_change_in_a_repo_whose_python_cannot_run(scenario)
+
+    assert the_mutants_are_counted(scenario) == MutantCount(engine=1, python=0)
