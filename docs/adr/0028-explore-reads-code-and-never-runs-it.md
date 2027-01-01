@@ -1,4 +1,4 @@
-# Explore checks a bug by reading the code, and never runs it
+# Factory explore checks a bug by reading the code, and never runs it
 
 Explore reads untrusted tickets, so in the factory it stays read-only: it reads, greps and globs, and its settings deny Bash, Edit and Write. When a ticket reports a bug, explore traces the ticket's inputs through the code to the line that fails. A bug it can't trace that way gets `needs-a-human`, with what it tried in the verdict's reason, so implement never chases a failure nobody has seen (#546 "Explore sends a bug that doesn't reproduce to a human"). By hand, a person watches the session, so explore may run a test that already exists in the repo, passing the ticket's inputs only as quoted values, and never a command line the ticket supplies.
 
