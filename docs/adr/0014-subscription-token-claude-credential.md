@@ -8,6 +8,8 @@ A repo's cloud agent runs reach Claude through one **Claude credential**, chosen
 - **Remove federation.** Rejected: a repo shared by several people, or one that outgrows the subscription's usage limits, needs API billing without a stored key.
 - **A static API key as a third choice.** Rejected: federation already gives API billing without a stored secret.
 - **Infer the choice from which secret is set.** Rejected: that is the shadowing foot-gun run-agent already guards against. One credential silently winning over another.
+- **Strip the credential from commands with our own wrapper, not Claude Code's scrub.** Rejected: a wrapper can unset variables but can't stop a command reading the token from its parent's process environment; the scrub's sandbox can, on Linux.
+- **Leave the scrub off, to keep each task's permission mode in cloud runs.** Rejected: a year-long token readable by every command outweighs the mode, and each task's allowed and disallowed tools already keep explore and retro read-only.
 - **Fall back to API billing when the subscription's usage limit is hit.** Rejected: it brings back the cost silently. The run fails with the CLI's own error instead.
 
 ## Consequences
