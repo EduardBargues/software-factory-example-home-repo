@@ -2,7 +2,7 @@ import { byId, html } from "./elements.ts";
 import { ADRS, CLOUD_EDGES, CLOUD_NODES, RELEASE } from "./map/interface.ts";
 import type { Edge, MapNode, Panel } from "./map/interface.ts";
 
-const NODE_WIDTH = 196;
+const NODE_WIDTH = 236;
 const NODE_HEIGHT = 108;
 const COLUMN_GAP = 52;
 const ROW_GAP = 44;
@@ -102,9 +102,11 @@ function arrow(edge: Edge, nodes: MapNode[]): SVGElement {
   const to = nodeOf(nodes, edge.to);
   const [start, end] = anchors(from, to);
   const pull = Math.max(COLUMN_GAP, Math.hypot(end.x - start.x, end.y - start.y) / 2);
+  const first = { x: start.x + start.dx * pull, y: start.y + start.dy * pull };
+  const second = { x: end.x + end.dx * pull, y: end.y + end.dy * pull };
   const path = svg("path", {
     class: "edge",
-    d: `M${start.x},${start.y} C${start.x + start.dx * pull},${start.y + start.dy * pull} ${end.x + end.dx * pull},${end.y + end.dy * pull} ${end.x},${end.y}`,
+    d: `M${start.x},${start.y} C${first.x},${first.y} ${second.x},${second.y} ${end.x},${end.y}`,
     "marker-end": "url(#arrowhead)",
   });
   if (!edge.label) return path;
@@ -112,8 +114,8 @@ function arrow(edge: Edge, nodes: MapNode[]): SVGElement {
     "text",
     {
       class: "edge-label",
-      x: (start.x + end.x) / 2,
-      y: (start.y + end.y) / 2 - 6,
+      x: (start.x + 3 * first.x + 3 * second.x + end.x) / 8,
+      y: (start.y + 3 * first.y + 3 * second.y + end.y) / 8 - 6,
       "text-anchor": "middle",
     },
     edge.label,
@@ -180,7 +182,7 @@ function diagram(nodes: MapNode[], edges: Edge[]): SVGElement {
     "svg",
     {
       viewBox: `0 0 ${width} ${height}`,
-      role: "img",
+      role: "group",
       "aria-label": "A ticket's cycle through the cloud factory",
     },
     svg("defs", {}, head),

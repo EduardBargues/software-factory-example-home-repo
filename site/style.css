@@ -408,6 +408,9 @@ td.text {
 .edge-label {
   fill: var(--muted);
   font-size: 14px;
+  paint-order: stroke;
+  stroke: var(--card);
+  stroke-width: 5px;
 }
 
 #panel {
