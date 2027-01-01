@@ -105,7 +105,7 @@ repos:
         files: ^(sandcastle/.*\.(ts|json)|prompts/.*\.md|\.claude/skills/[^/]+/SKILL\.md)$
         pass_filenames: false
       - id: tsc-site
-        name: tsc (strict, ticket records page)
+        name: tsc (strict, ticket records page and factory map)
         entry: sandcastle/node_modules/.bin/tsc -p site
         language: system
         files: ^(site/.*\.(ts|json)|sandcastle/tsconfig\.json)$
