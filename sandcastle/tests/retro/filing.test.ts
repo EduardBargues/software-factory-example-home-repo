@@ -12,7 +12,7 @@ test("when a report has no proposals, only the retro ticket is filed, naming its
     scenario,
     "- **Problem:** Clean cycle.",
     '- **Origin:** the retro of acme/shop#7 "Poll skips closed issues", PR acme/shop#9 "Skip closed issues" (merged).',
-    "No proposals: the cycle shows nothing to improve.",
+    "No proposals.",
   );
   then.the_retro_ticket_ended(scenario, [
     "## Origin",
