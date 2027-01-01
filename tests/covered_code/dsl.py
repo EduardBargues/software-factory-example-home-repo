@@ -55,3 +55,33 @@ def covered(scenario: Scenario, base: str = "origin/main") -> list[str]:
     scenario.monkeypatch.chdir(repo)
     assert json.dumps(working_tree()) == before
     return found
+
+
+ENGINE_PRICE = Path("sandcastle/price.ts")
+ENGINE_TEST = Path("sandcastle/price.test.ts")
+
+
+def an_engine_on_a_branch(
+    scenario: Scenario, test: str, files: dict[str, str] | None = None
+) -> None:
+    scenario.write(
+        {
+            ".gitignore": "node_modules\n",
+            "pyproject.toml": PYPROJECT,
+            "sandcastle/package.json": '{"type": "module"}\n',
+            "sandcastle/coverage-floor.json": '{"floor": 90, "composition_roots": []}\n',
+            str(ENGINE_PRICE): (
+                "const fee = (): number => 5;\nconst FEE = fee();\n"
+                "export const total = (price: number): number => price + FEE;\n"
+            ),
+            str(ENGINE_TEST): (
+                'import assert from "node:assert/strict";\n'
+                'import { test } from "node:test";\n'
+                'import { total } from "./price.ts";\n\n'
+                f'test("price", () => {{\n  {test};\n}});\n'
+            ),
+            **(files or {}),
+        }
+    )
+    scenario.commit()
+    scenario.start_feature_branch_in_a_clone()
