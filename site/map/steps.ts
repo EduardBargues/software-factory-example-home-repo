@@ -37,7 +37,7 @@ export const CLOUD_STEPS: Step[] = [
     name: "Explore",
     column: 1,
     row: 0,
-    labels: ["agent:explore", "sf:github"],
+    labels: ["agent:explore"],
     skill: "explore",
     brakes: ["Automated check: the explore report's fields are validated before it is posted"],
     gates: [
@@ -108,7 +108,9 @@ export const CLOUD_STEPS: Step[] = [
     labels: ["agent:grill-with-docs", "grilling:active"],
     skill: "grilling, then to-spec and to-tickets (run by the grill-bot)",
     brakes: ["Human review: the spec seam check and the ticket breakdown quiz, in the thread"],
-    gates: ["The grill-bot polls for agent:grill-with-docs and swaps it for grilling:active"],
+    gates: [
+      "The grill-bot polls for agent:grill-with-docs and swaps it for grilling:active when the session opens",
+    ],
     exits: [
       "The frontier is empty: the spec lands on the issue and the tickets become its sub-issues",
       "The new tickets start drafted; the bot applies no agent:* label",
@@ -140,7 +142,7 @@ export const CLOUD_STEPS: Step[] = [
     name: "Draft PR",
     column: 4,
     row: 0,
-    labels: ["part-of-ticket:N", "closes-ticket:N"],
+    labels: [],
     skill: "none: plain CI",
     brakes: [
       "Automated check: the brakes CI job",
@@ -218,17 +220,18 @@ export const CLOUD_STEPS: Step[] = [
     name: "Merge",
     column: 7,
     row: 0,
-    labels: ["closes-ticket:N"],
+    labels: [],
     skill: "none: plain code (the merge job)",
     brakes: ["Automated check: brakes and tests / gaps must pass, waiting up to 30 minutes"],
     gates: [
       "Squash-merges only a good-as-is or fixed PR whose door is two-way or approved, that touches no protected path and whose tests were graded",
+      "A part-of-ticket:N PR waits for a human to merge it",
       "The mutation score never decides a merge",
     ],
     exits: [
       "The factory closes every ticket a closes-ticket:N label names",
-      "The mutation baseline is raised from the PR's grading",
-      "A part-of-ticket:N PR ticks its item in the plan and re-applies agent:implement",
+      "The mutation baseline of every file its grading scored whole is set from it",
+      "The close job ticks the PR's item in the plan and re-applies agent:implement while items remain",
     ],
     terms: ["Ticket label", "Plan", "Mutation baseline", "Mutation score"],
     adrs: [17, 21, 26, 27],
@@ -238,7 +241,7 @@ export const CLOUD_STEPS: Step[] = [
     name: "Retro",
     column: 8,
     row: 0,
-    labels: ["retro"],
+    labels: [],
     skill: "retro",
     brakes: [],
     gates: ["Runs at the ticket's last PR, merged or closed"],
@@ -275,12 +278,12 @@ export const RELEASE: Panel = {
   brakes: ["Automated check: the brakes job on the push to main"],
   gates: [
     "v0 moves only while its commit is still the tip of main",
-    "Home repo PRs stay a human's to merge",
+    "Home repo PRs stay a human's to merge, or the session the human hands that merge to",
   ],
   exits: [
     "Every child picks up the hub's workflows, actions, task prompts, shared skills and local factory engine at v0",
     "The local factory pulls the engine into its per-ref cache (its diagram comes with the local toggle)",
   ],
   terms: ["Release", "Home repo", "Shared skill", "Shared check", "Local factory engine"],
-  adrs: [1, 2, 3, 6, 7, 8, 9, 10, 12, 19, 23],
+  adrs: [1, 2, 3, 7, 8, 9, 10, 12, 19, 23],
 };
