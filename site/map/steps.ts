@@ -12,7 +12,7 @@ export type Step = {
   adrs: number[];
 };
 
-export type Panel = Omit<Step, "column" | "row" | "labels">;
+export type Panel = Omit<Step, "column" | "row">;
 
 export type Edge = { from: string; to: string; label?: string };
 
@@ -276,6 +276,7 @@ export const CLOUD_EDGES: Edge[] = [
 export const RELEASE: Panel = {
   id: "release",
   name: "Hub release to v0",
+  labels: [],
   skill: "none: the release job in the hub's ci.yml",
   brakes: ["Automated check: the brakes job on the push to main"],
   gates: [

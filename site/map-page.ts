@@ -33,8 +33,9 @@ function adrName(number: number): string {
 
 function adrLink(number: number): HTMLElement {
   const adr = ADRS.find((each) => each.number === number);
-  const link = html("a", "", `${adrName(number)}: ${adr?.title ?? ""}`);
-  link.href = `${ADR_FOLDER}${adr?.file ?? ""}`;
+  if (!adr) throw new Error(`the map has no ${adrName(number)}`);
+  const link = html("a", "", `${adrName(number)}: ${adr.title}`);
+  link.href = `${ADR_FOLDER}${adr.file}`;
   return link;
 }
 
@@ -45,9 +46,9 @@ function list(items: (Node | string)[]): HTMLElement {
 
 const panel = byId("panel", HTMLElement);
 
-function openPanel(content: Panel, labels: string[]): void {
+function openPanel(content: Panel): void {
   const sections: [string, (Node | string)[]][] = [
-    ["Labels that move it", labels.map((label) => html("code", "", label))],
+    ["Labels that move it", content.labels.map((label) => html("code", "", label))],
     ["Task skill", [content.skill]],
     ["Brakes", content.brakes],
     ["Gates", content.gates],
@@ -90,9 +91,15 @@ function anchors(from: Step, to: Step): [Anchor, Anchor] {
   ];
 }
 
+function stepOf(steps: Step[], id: string): Step {
+  const step = steps.find((each) => each.id === id);
+  if (!step) throw new Error(`the map has no step ${id}`);
+  return step;
+}
+
 function arrow(edge: Edge, steps: Step[]): SVGElement {
-  const from = steps.find((step) => step.id === edge.from) as Step;
-  const to = steps.find((step) => step.id === edge.to) as Step;
+  const from = stepOf(steps, edge.from);
+  const to = stepOf(steps, edge.to);
   const [start, end] = anchors(from, to);
   const pull = Math.max(COLUMN_GAP, Math.hypot(end.x - start.x, end.y - start.y) / 2);
   const path = svg("path", {
@@ -139,7 +146,7 @@ function node(step: Step): SVGElement {
     for (const each of document.querySelectorAll(".node.selected"))
       each.classList.remove("selected");
     group.classList.add("selected");
-    openPanel(step, step.labels);
+    openPanel(step);
   };
   group.addEventListener("click", open);
   group.addEventListener("keydown", (event) => {
@@ -198,5 +205,5 @@ function adrIndex(): HTMLElement {
 }
 
 byId("diagram", HTMLDivElement).append(diagram(CLOUD_STEPS, CLOUD_EDGES));
-byId("release", HTMLButtonElement).addEventListener("click", () => openPanel(RELEASE, []));
+byId("release", HTMLButtonElement).addEventListener("click", () => openPanel(RELEASE));
 byId("adrs", HTMLElement).append(adrIndex());
