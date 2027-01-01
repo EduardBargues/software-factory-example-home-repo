@@ -86,10 +86,7 @@ const proposalShape = z.strictObject({
 
 const shape = z
   .strictObject({
-    summary: text(
-      500,
-      "The cycle and what the retro found, in one or two sentences, then each candidate dropped for matching an out-of-scope record and the record it matched.",
-    ),
+    summary: text(500, "The cycle and what the retro found, in one or two sentences."),
     proposals: z
       .array(proposalShape)
       .describe(
