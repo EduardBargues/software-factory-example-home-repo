@@ -11,7 +11,7 @@ COVERAGE = ("--cov-context=test", "--cov-report=", "--cov-fail-under=0")
 REPORT = ("-m", "coverage", "json", "-q", "--show-contexts")
 
 
-def test_run_for(earlier: Path, test: Path) -> str:
+def run_target_for(earlier: Path, test: Path) -> str:
     if test.name.startswith("test_"):
         return test.as_posix()
     folder = test.parent

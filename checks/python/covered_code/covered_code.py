@@ -3,7 +3,7 @@ from tempfile import TemporaryDirectory
 
 from checks.common.git_base import git, known_commit
 from checks.python.covered_code.engine_ran import engine_ran
-from checks.python.covered_code.python_ran import python_ran, test_run_for
+from checks.python.covered_code.python_ran import python_ran, run_target_for
 from checks.python.mutation_run.interface import code_to_grade, earlier_repo
 from checks.python.repo_python import python_of
 from checks.typescript.engine_files import ENGINE, TEST_CODE
@@ -21,7 +21,7 @@ def covered_code(repo: Path, base: str) -> list[str]:
     if not changed and not engine:
         return []
     with earlier_repo(repo, commit) as earlier, TemporaryDirectory() as scratch:
-        tests = sorted({test_run_for(earlier, test) for test in changed})
+        tests = sorted({run_target_for(earlier, test) for test in changed})
         ran = python_ran(python_of(repo), earlier, tests, Path(scratch)) if tests else set()
         ran |= engine_ran(repo, earlier / ENGINE, engine, Path(scratch)) if engine else set()
     return sorted(ran & set(code_to_grade(repo)))
