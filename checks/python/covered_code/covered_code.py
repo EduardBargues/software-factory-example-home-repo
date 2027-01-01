@@ -14,6 +14,7 @@ CHANGED_BEFORE = ("diff", "--name-only", "-z", "--no-renames", "--relative", "--
 PYTEST = ("-m", "pytest", "-q", "-p", "no:cacheprovider", "--continue-on-collection-errors")
 COVERAGE = ("--cov-context=test", "--cov-report=", "--cov-fail-under=0")
 REPORT = ("-m", "coverage", "json", "-q", "--show-contexts")
+TESTS = "*.test.ts"
 NO_TEST_RUNS = "--test-skip-pattern=."
 NODE_TEST = ("node", "--test", "--experimental-test-coverage", "--test-reporter=lcov")
 
@@ -78,6 +79,8 @@ def _engine_ran(repo: Path, engine: Path, tests: list[Path], scratch: Path) -> s
     if not packages.exists():
         packages.symlink_to(repo.resolve() / ENGINE / "node_modules")
     named = sorted({test for found in tests for test in _engine_tests_of(engine, found)})
+    if not named:
+        return set()
     try:
         tested = _engine_calls(engine, named, scratch / "tested.lcov", [])
         imported = _engine_calls(engine, named, scratch / "imported.lcov", [NO_TEST_RUNS])
@@ -112,8 +115,9 @@ def _engine_tests_of(engine: Path, test: Path) -> list[str]:
     if TEST_FILE.search(test.name):
         return [test.as_posix()]
     for folder in test.parents:
-        listed = (path.relative_to(engine) for path in (engine / folder).rglob("*.test.ts"))
-        found = [path.as_posix() for path in listed if "node_modules" not in path.parts]
+        found = [
+            path.relative_to(engine).as_posix() for path in (engine / folder).rglob("*.test.ts")
+        ]
         if found:
             return found
     return []

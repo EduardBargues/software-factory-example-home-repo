@@ -42,3 +42,24 @@ def test_engine_code_a_test_only_imports_is_left_out(scenario: Scenario) -> None
     change(scenario, {str(ENGINE_TEST): ENGINE_TEST.read_text().replace("ok", "notEqual")})
 
     assert covered(scenario) == []
+
+
+def test_a_changed_engine_helper_runs_only_the_nearest_tests(scenario: Scenario) -> None:
+    helper = "sandcastle/tests/shop/fakes/clock.ts"
+    files = {
+        helper: "export const now = 1;\n",
+        "sandcastle/tests/shop/price.test.ts": calling("total", "../../price.ts"),
+        "sandcastle/tests/other/fee.test.ts": calling("fee", "../../fee.ts"),
+        "sandcastle/fee.ts": "export const fee = (): number => 5;\n",
+    }
+    an_engine_on_a_branch(scenario, CHECKED, files)
+    change(scenario, {helper: "export const now = 2;\n"})
+
+    assert covered(scenario) == [str(ENGINE_PRICE)]
+
+
+def calling(function: str, module: str) -> str:
+    return (
+        f'import {{ test }} from "node:test";\nimport {{ {function} }} from "{module}";\n\n'
+        f'test("{function}", () => {{\n  {function}(1);\n}});\n'
+    )
