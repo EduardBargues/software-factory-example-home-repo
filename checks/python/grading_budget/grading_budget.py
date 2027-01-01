@@ -4,7 +4,12 @@ from fractions import Fraction
 from pathlib import Path
 
 from checks.common.git_base import git
-from checks.python.mutation_run.interface import Failed, count_mutants
+from checks.python.mutation_run.interface import (
+    Failed,
+    MutantCount,
+    count_mutants,
+    count_whole_file_mutants,
+)
 
 LIMIT = Fraction(9, 5)
 REPO_NAME = re.compile(r"[:/]([^:/]+/[^:/]+?)(?:\.git)?/?$")
@@ -58,7 +63,14 @@ class PrSize:
 
 
 def pr_size(repo: Path, base: str) -> PrSize | Failed:
-    count = count_mutants(repo, base)
+    return _size_of(repo, count_mutants(repo, base))
+
+
+def whole_file_size(repo: Path, base: str, also: list[str]) -> PrSize | Failed:
+    return _size_of(repo, count_whole_file_mutants(repo, base, also))
+
+
+def _size_of(repo: Path, count: MutantCount | Failed) -> PrSize | Failed:
     if isinstance(count, Failed):
         return count
     return PrSize(engine=count.engine, python=count.python, budget=budget_of(repo))

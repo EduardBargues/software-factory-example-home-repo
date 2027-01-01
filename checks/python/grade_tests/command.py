@@ -10,6 +10,7 @@ from checks.python.grade_tests.grade_tests import (
     Skipped,
     grade_tests,
 )
+from checks.python.mutation_run.interface import FileScore
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -30,7 +31,7 @@ def main(argv: list[str] | None = None) -> int:
 
 def _as_json(grading: Grading) -> dict[str, object]:
     match grading:
-        case GradedTests(commit, caught, gaps, coverage):
+        case GradedTests(commit, caught, gaps, coverage, files):
             return {
                 "result": "graded",
                 "commit": commit,
@@ -45,8 +46,22 @@ def _as_json(grading: Grading) -> dict[str, object]:
                     }
                     for gap in gaps
                 ],
+                "files": None
+                if files is None
+                else [
+                    {
+                        "file": score.file.as_posix(),
+                        "caught": score.now.caught,
+                        "total": score.now.total,
+                    }
+                    for score in files
+                ],
             }
         case NothingGraded(commit, reason):
             return {"result": "nothing-to-grade", "commit": commit, "reason": reason}
         case Skipped(commit, reason):
             return {"result": "skipped", "commit": commit, "reason": reason}
+
+
+def _file_score(score: FileScore) -> dict[str, object]:
+    return {"file": score.file.as_posix(), "caught": score.now.caught, "total": score.now.total}
