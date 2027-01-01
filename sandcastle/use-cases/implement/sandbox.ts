@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, rmSync, statSync, utimesSync } from "node:fs";
 import { join } from "node:path";
-import { GitError, originUrlOf, tagOn } from "../../adapters/git.ts";
+import { GitError, originUrlOf, tagOn } from "../../adapters/git/git.ts";
 
 export type Mount = { hostPath: string; sandboxPath: string; readonly: boolean };
 

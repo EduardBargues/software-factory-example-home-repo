@@ -1,6 +1,6 @@
 import { claudeResultIn } from "../../adapters/claude.ts";
 import type { ClaudeResult } from "../../adapters/claude.ts";
-import { originRepoOf } from "../../adapters/git.ts";
+import { originRepoOf } from "../../adapters/git/git.ts";
 import type { IssueRef } from "../../adapters/github/client.ts";
 import type { ClaudeSettings } from "../../claude-settings/interface.ts";
 import { messageOf } from "./errors.ts";

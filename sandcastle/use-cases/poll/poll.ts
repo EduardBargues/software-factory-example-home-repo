@@ -1,4 +1,4 @@
-import { originRepoOf } from "../../adapters/git.ts";
+import { originRepoOf } from "../../adapters/git/git.ts";
 import { GithubError } from "../../adapters/github/client.ts";
 import { messageOf } from "./errors.ts";
 import { commandOf } from "./command-line.ts";

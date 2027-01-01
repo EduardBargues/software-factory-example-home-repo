@@ -1,4 +1,4 @@
-import { GitError } from "../../adapters/git.ts";
+import { GitError } from "../../adapters/git/git.ts";
 import { GithubError } from "../../adapters/github/client.ts";
 
 type Published = { posted: boolean; pullRequest: string | null };

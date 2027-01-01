@@ -1,6 +1,6 @@
 import { claudeResultIn } from "../../adapters/claude.ts";
 import type { ClaudeResult } from "../../adapters/claude.ts";
-import { GitError, fetchBranch, moveLocalBranch } from "../../adapters/git.ts";
+import { GitError, fetchBranch, moveLocalBranch } from "../../adapters/git/git.ts";
 import { messageOf, preservedWorktreeOf } from "./errors.ts";
 import type {
   ImplementAgentAnswer,

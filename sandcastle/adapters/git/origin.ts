@@ -1,0 +1,31 @@
+import { git } from "./run.ts";
+
+const GITHUB_REPO = /^[^/]*(?:\/\/[^/]*)?github[^/]*[:/]([^/]+\/[^/]+?)(?:\.git)?\/?$/i;
+
+export const originUrlOf = (checkoutFolder: string): Promise<string> =>
+  git(checkoutFolder, ["remote", "get-url", "origin"]).then((url) => url.trim());
+
+const originUrl = (checkoutFolder: string): Promise<string> =>
+  originUrlOf(checkoutFolder).catch(() => "");
+
+export async function tagOn(
+  checkoutFolder: string,
+  remote: string,
+  tag: string,
+): Promise<string | null> {
+  const wanted = `refs/tags/${tag}`;
+  for (const line of (await git(checkoutFolder, ["ls-remote", remote, wanted])).split("\n")) {
+    const [commit, name] = line.trim().split(/\s+/);
+    if (name === wanted && commit) return commit;
+  }
+  return null;
+}
+
+export const originRepoOf = async (checkoutFolder: string): Promise<string | undefined> =>
+  GITHUB_REPO.exec(await originUrl(checkoutFolder))?.[1];
+
+export async function originIs(checkoutFolder: string, repo: string): Promise<boolean> {
+  const url = await originUrl(checkoutFolder);
+  const [name = "", owner] = url.replace(/\/$/, "").split(/[/:]/).reverse();
+  return `${owner}/${name.replace(/\.git$/, "")}`.toLowerCase() === repo.toLowerCase();
+}
