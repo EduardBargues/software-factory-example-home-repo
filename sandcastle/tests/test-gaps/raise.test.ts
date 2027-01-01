@@ -44,6 +44,7 @@ function aMergedPr(t: TestContext, grading: object | null, { merged = true, base
   }
   return {
     repository,
+    gh,
     ran({ commit = HEAD, workflow = "grade-tests.yml", unfinished = false, ...run }: CiRun) {
       const id = 600 + repository.workflowRuns.length;
       const conclusion = unfinished ? null : "success";
@@ -226,4 +227,11 @@ test("an artifact without the grading file can't be read", async (t) => {
   const pr = aMergedPr(t, null);
   pr.ran({ grading: POLL_GRADED, file: "other.json" });
   assert.deepEqual(await pr.raise(), { result: "unchanged", reason: "the grading can't be read" });
+});
+
+test("a grading that can't be downloaded fails the raise", async (t) => {
+  const pr = aMergedPr(t, null);
+  pr.ran({ grading: POLL_GRADED });
+  pr.gh.failNext("HTTP 403: Forbidden");
+  assert.equal((await pr.raise()).result, "failed");
 });
