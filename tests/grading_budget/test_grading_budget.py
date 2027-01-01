@@ -1,4 +1,5 @@
 import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -15,7 +16,7 @@ omit = ["src/shop/cli.py"]
 """
 ENGINE_SETTINGS = {"floor": 90, "composition_roots": ["cli.ts"]}
 MUTANTS_PER_FUNCTION = 2
-ENGINE_PACKAGES = Path(__file__).resolve().parents[2] / "sandcastle/node_modules"
+ENGINE_PACKAGES = Path(sys.prefix).parent / "sandcastle/node_modules"
 
 
 def a_shop_on_a_branch(scenario: Scenario) -> None:
