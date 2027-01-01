@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from tests.new_factory_repo.dsl import given, then, when
+from tests.new_factory_repo.dsl import GITHUB_ACTIONS, given, then, when
 
 
 def test_when_a_repo_is_created_it_is_set_to_delete_merged_branches(tmp_path: Path) -> None:
@@ -13,4 +13,6 @@ def test_when_a_repo_is_created_it_is_set_to_delete_merged_branches(tmp_path: Pa
 def test_when_a_repo_is_created_its_main_requires_the_review_check(tmp_path: Path) -> None:
     hub = given.a_hub_with_a_fake_github(tmp_path)
     when.a_repo_is_created(hub, owner="acme")
-    then.the_new_repo_requires_on_main(hub, "brakes", "tests / gaps", "review / verdict")
+    then.the_new_repo_requires_on_main(
+        hub, ("brakes", None), ("tests / gaps", None), ("review / verdict", GITHUB_ACTIONS)
+    )

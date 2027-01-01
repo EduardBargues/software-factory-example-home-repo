@@ -17,6 +17,9 @@ FAKE_TOOLS = {
 }
 
 
+GITHUB_ACTIONS = 15368
+
+
 @dataclass
 class Hub:
     root: Path
@@ -24,9 +27,10 @@ class Hub:
     output: str = ""
     gh_calls: list[str] = field(default_factory=list)
 
-    def required_checks(self) -> list[str]:
+    def required_checks(self) -> list[tuple[str, int | None]]:
         protection = json.loads((self.root / "protection.json").read_text(encoding="utf-8"))
-        return list(protection["required_status_checks"]["contexts"])
+        checks = protection["required_status_checks"]["checks"]
+        return [(check["context"], check.get("app_id")) for check in checks]
 
 
 class _Given:
@@ -86,7 +90,7 @@ class _Then:
         created = next(i for i, line in enumerate(planned) if line.startswith("+ gh repo create"))
         assert planned.index(setting) > created
 
-    def the_new_repo_requires_on_main(self, hub: Hub, *checks: str) -> None:
+    def the_new_repo_requires_on_main(self, hub: Hub, *checks: tuple[str, int | None]) -> None:
         assert hub.code == 0, hub.output
         assert hub.required_checks() == list(checks)
 
