@@ -4,9 +4,10 @@ Once a human applies `agent:explore`, an `easy-call` cycle runs to the end witho
 
 **The merge step's limits** (#540 "The factory merges a reviewed PR that needs no human"). After the review run, the merge step merges only when every limit below holds, and otherwise leaves the PR for a human with a comment giving its reason:
 
-- **Only a ticket's last PR.** It reads the ticket from the PR's single `closes-ticket:<N>` label (ADR-0030) and the door from the latest explore report on that ticket. A PR with no `closes-ticket` label, such as a `part-of-ticket` PR, has no ticket to read, so its door counts as unapproved and a human merges it.
-- **Only a trusted explore report.** The report counts when `github-actions[bot]` or the repo's owner, a member or a collaborator wrote it, so nobody else can post an `easy-call` that merges a PR.
-- **Only graded tests.** A grading that was skipped, or refused as `too-big` (ADR-0026), holds the PR. So do a protected path (the brakes or workflows) and a failing required check.
+- **Only a ticket's last PR.** It reads the ticket from the PR's single `closes-ticket:<N>` label (ADR-0030) and the door from the latest explore report on that ticket. A PR with no `closes-ticket` label, such as a `part-of-ticket` PR, or with more than one, has no ticket to read, so its door counts as unapproved and a human merges it.
+- **Only a trusted explore report.** The report counts when `github-actions[bot]` or the repo's owner, a member or a collaborator wrote it, so nobody else can post a report whose door merges a PR.
+- **Only graded tests.** A grading that was skipped, or refused as `too-big` (ADR-0026), holds the PR.
+- **Only green, unprotected PRs.** A failing required check holds the PR, and so does a protected path (the brakes or workflows).
 - **Only checks that finish in 30 minutes.** The step polls the required checks once a minute for 30 minutes, the CI ceiling of ADR-0026. When they are still running, a human merges.
 - **Only the reviewed commit.** It merges with the reviewed head's SHA, so a push after the review leaves the PR.
 
