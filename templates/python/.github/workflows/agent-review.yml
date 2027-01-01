@@ -11,7 +11,9 @@ jobs:
   review:
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository &&
-      (github.event.action == 'synchronize' || github.event.label.name == 'agent:review') &&
+      ((github.event.action == 'synchronize' &&
+      contains(github.event.pull_request.labels.*.name, 'agent:review')) ||
+      github.event.label.name == 'agent:review') &&
       !contains(github.event.pull_request.labels.*.name, 'sf:local')
     concurrency:
       group: agent-review-${{ github.event.pull_request.number }}
