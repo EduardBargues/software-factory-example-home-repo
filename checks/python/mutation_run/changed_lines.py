@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 
 from checks.common.git_base import git
 from checks.python.mutation_run.broken_copy import Lines
-from checks.python.mutation_run.moved_lines import CODE, FILE, HUNK, line_diff, moved_lines
+from checks.python.mutation_run.line_diff import CODE, FILE, HUNK, line_diff, moved_lines
 
 
 def earlier_paths(repo: Path, base: str) -> dict[str, str]:
