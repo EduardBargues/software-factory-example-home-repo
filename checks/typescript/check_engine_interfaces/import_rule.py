@@ -1,9 +1,7 @@
 from collections.abc import Iterator
 
-from checks.typescript.engine_code import Token, imported_file, imports
+from checks.typescript.engine_code import EngineCode, imported_file, imports
 from checks.typescript.engine_files import ENGINE, FAKE_FILE, INTERFACE_FILE, TEST_CODE
-
-type EngineCode = dict[str, list[Token]]
 
 USE_CASES = "use-cases"
 ADAPTERS = "adapters"

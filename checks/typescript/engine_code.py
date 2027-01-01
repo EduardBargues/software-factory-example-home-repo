@@ -38,6 +38,8 @@ class Token(NamedTuple):
         return not self.is_string and self.text in texts
 
 
+type EngineCode = dict[str, list[Token]]
+
 EDGE = Token(0, "")
 
 

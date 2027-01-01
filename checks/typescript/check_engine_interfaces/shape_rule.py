@@ -2,8 +2,7 @@ import posixpath
 import re
 from collections.abc import Iterator
 
-from checks.typescript.check_engine_interfaces.import_rule import EngineCode
-from checks.typescript.engine_code import EDGE, Token
+from checks.typescript.engine_code import EDGE, EngineCode, Token
 from checks.typescript.engine_files import ENGINE, INTERFACE_FILE, counted_files
 
 STRING = '"'
