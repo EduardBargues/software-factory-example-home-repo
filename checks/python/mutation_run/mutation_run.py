@@ -1,4 +1,4 @@
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -7,7 +7,7 @@ from checks.python.mutation_run.broken_copy import SURVIVED, Lines, Mutant, Scop
 from checks.python.mutation_run.changed_lines import changed_lines
 from checks.python.mutation_run.earlier_scores import earlier_scores
 from checks.python.mutation_run.engine_code import engine_code
-from checks.python.mutation_run.file_scores import FileScore, score_by_file
+from checks.python.mutation_run.file_scores import FileScore, NoEarlierScore, score_by_file
 from checks.python.mutation_run.mutmut_copy import break_a_python_copy, count_python_mutants
 from checks.python.mutation_run.repo_settings import RepoSettings, repo_settings
 from checks.python.mutation_run.stryker_copy import (
@@ -16,6 +16,8 @@ from checks.python.mutation_run.stryker_copy import (
     engine_packages,
 )
 from checks.python.repo_python import python_of
+
+UNCOMPARED = NoEarlierScore("the caller compares it", "")
 
 
 @dataclass(frozen=True)
@@ -62,7 +64,7 @@ class Failed:
 
 
 def mutation_run(
-    repo: Path, scope: Scope | Path, base: str | None = None
+    repo: Path, scope: Scope | Path, base: str | None = None, whole: Collection[str] | None = None
 ) -> Graded | NothingToGrade | Failed:
     settings = repo_settings(repo)
     python_lines: Lines | None = None
@@ -78,7 +80,7 @@ def mutation_run(
         base = known_merge_base(repo) if base is None else known_commit(base, repo)
         if base is None:
             return Failed("no base commit to compare the changes with", "")
-        changed = changed_code(repo, base)
+        changed = changed_code(repo, base, whole or ())
         python_lines, engine_lines = changed.python, changed.engine
         if scope == "changes":
             python_lines, engine_lines = _only_changed(python_lines), _only_changed(engine_lines)
@@ -91,16 +93,20 @@ def mutation_run(
         mutants += broken
     if not mutants:
         return NothingToGrade("nothing in this code can be broken")
-    files = _file_scores(repo, base, mutants) if scope == "files" and base else ()
+    files = _file_scores(repo, base, mutants, whole is None) if scope == "files" and base else ()
     return _graded(mutants, scope, files)
 
 
-def count_mutants(repo: Path, base: str) -> MutantCount | Failed:
+def count_mutants(
+    repo: Path, base: str, whole: Collection[str] | None = None
+) -> MutantCount | Failed:
     known = known_commit(base, repo)
     if known is None:
         return Failed("no base commit to compare the changes with", "")
-    changed = changed_code(repo, known)
+    changed = changed_code(repo, known, whole or ())
     engine, python = _only_changed(changed.engine), _only_changed(changed.python)
+    if whole is not None:
+        engine, python = _every_line(repo, changed.engine), _every_line(repo, changed.python)
     engine_count = count_engine_mutants(repo, engine_packages(repo), engine) if engine else 0
     if isinstance(engine_count, Stopped):
         return _failed(engine_count)
@@ -121,13 +127,21 @@ def code_to_grade(repo: Path) -> list[str]:
     return sorted([*python, *engine_code(repo)])
 
 
-def changed_code(repo: Path, base: str) -> ChangedCode:
+def changed_code(repo: Path, base: str, whole: Collection[str] = ()) -> ChangedCode:
     settings = repo_settings(repo)
-    changed = changed_lines(repo, base)
+    changed = {**{file: list[int]() for file in whole}, **changed_lines(repo, base)}
     return ChangedCode(
         python={file: changed[file] for file in changed if settings.counts(file)},
         engine={file: changed[file] for file in engine_code(repo) if file in changed},
     )
+
+
+def _every_line(repo: Path, lines: Lines) -> Lines:
+    return {
+        file: list(range(1, len((repo / file).read_bytes().splitlines()) + 1))
+        for file in lines
+        if (repo / file).is_file()
+    }
 
 
 def _only_changed(lines: Lines) -> Lines:
@@ -139,9 +153,11 @@ def _failed(broken: Stopped) -> Failed:
     return Failed(reason, broken.output)
 
 
-def _file_scores(repo: Path, base: str, mutants: list[Mutant]) -> tuple[FileScore, ...]:
+def _file_scores(
+    repo: Path, base: str, mutants: list[Mutant], compared: bool
+) -> tuple[FileScore, ...]:
     now = score_by_file(mutants)
-    before = earlier_scores(repo, base, list(now))
+    before = earlier_scores(repo, base, list(now)) if compared else dict.fromkeys(now, UNCOMPARED)
     return tuple(FileScore(Path(file), now[file], before[file]) for file in sorted(now))
 
 
