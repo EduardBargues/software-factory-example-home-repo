@@ -33,6 +33,23 @@ test("a failing required check never merges, and names it", async (t) => {
   assert.equal(world.pull.merged, false);
 });
 
+test("a failed review check never merges, and names it", async (t) => {
+  const world = aMergeablePr(t);
+  world.check("review / verdict", "failure");
+  const end = await world.merge();
+  assert.equal(end.outcome, "left");
+  assert.equal(end.detail, "a required check failed: review / verdict");
+  assert.equal(world.pull.merged, false);
+});
+
+test("the step waits for the review check, then merges", async (t) => {
+  const world = aMergeablePr(t);
+  world.check("review / verdict", null);
+  world.onWait(() => world.check("review / verdict", "success"));
+  assert.equal((await world.merge()).outcome, "merged");
+  assert.deepEqual(world.waits, [60_000]);
+});
+
 test("every failing required check is named", async (t) => {
   const world = aReviewedPr(t);
   world.check("brakes", "failure");

@@ -117,6 +117,7 @@ export function aReviewedPr(t: TestContext, change: Partial<FakePull> = {}): Mer
       });
     },
   };
+  world.check("review / verdict", "success");
   return world;
 }
 
