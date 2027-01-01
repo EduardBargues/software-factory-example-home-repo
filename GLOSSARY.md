@@ -42,7 +42,7 @@ Canonical, repo-independent vocabulary for the factory. Shared across every repo
 - **Fix now** — work too small to deserve a **goal**, done without a **ticket**: inside the work in progress, or in a new session through a handoff. _Avoid: one-off ticket, chore._
 - **Task** — a kind of work the factory performs, defined once and run many times: explore, implement, review, retro, deploy. _Avoid: job, workflow, action, as names for the task._
 - **Trigger** — the event that starts a run: a label change, a push to a PR, a clock, or another run.
-- **Cycle** — one **ticket**'s trip through the factory: explore → implement → review, ending when its last PR is merged or closed, or earlier when explore's verdict is `needs-a-human` or `blocked`.
+- **Cycle** — one **ticket**'s trip through the factory: explore → implement → review, ending when its last PR is merged or closed, or earlier when explore's verdict is `needs-a-human`, `blocked` or `already-built`.
 - **Frontier** — the open, unblocked, unclaimed **tickets**: the ones a **cycle** can start now.
 - **Run** — one execution of a task on one runner, from trigger to finish, treated as a black box. A run never waits for a human. _Avoid: session._
 - **Verdict** — the explore run's classification of a ticket: `easy-call`, `needs-a-human`, `blocked`, or `already-built` (the behaviour exists; the explore run closes the ticket as completed).
