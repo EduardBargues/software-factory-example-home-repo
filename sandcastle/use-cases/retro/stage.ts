@@ -255,8 +255,8 @@ async function stageExplore(
   const { github } = dependencies;
   const name = `ticket #${ticketNumber}`;
   const { value: verdict, reason } = report.verdict;
-  if (verdict === "easy-call")
-    return refuse(`${name}'s explore verdict is easy-call: it starts no retro`);
+  if (verdict === "easy-call" || verdict === "already-built")
+    return refuse(`${name}'s explore verdict is ${verdict}: it starts no retro`);
   if (willPost)
     await refuseSecondPost(name, { repo, key: { kind: "explore", url: runUrl } }, github);
   const ref = { repo, number: ticketNumber };

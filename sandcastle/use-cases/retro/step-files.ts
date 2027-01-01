@@ -7,7 +7,7 @@ import type { StagedRetroCycle } from "./stage.ts";
 
 const issueNumber = z.number().int().positive();
 
-const VERDICTS = ["easy-call", "needs-a-human", "blocked"] as const;
+const VERDICTS = ["easy-call", "needs-a-human", "blocked", "already-built"] as const;
 
 const line = (max: number) => z.string().max(max).regex(/\S/, "required non-empty string");
 
@@ -23,6 +23,7 @@ const exploreReportShape = z.strictObject({
   readiness: z.strictObject({ ready: z.boolean(), gaps: z.array(line(300)).max(5) }),
   risks: z.array(line(300)).max(5),
   duplicates: z.array(z.strictObject({ ticket: z.string(), reason: line(300) })).max(5),
+  built: z.array(z.strictObject({ path: repoPath, note: line(300) })).max(5),
   verdict: z.strictObject({ value: z.enum(VERDICTS), reason: line(300) }),
 });
 

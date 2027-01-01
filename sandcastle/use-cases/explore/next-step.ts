@@ -5,7 +5,7 @@ import type { ExploreReport } from "./report.ts";
 
 export type Owner = "sf:local" | "sf:github";
 
-export type NextStep = { note: string; startsImplement: boolean };
+export type NextStep = { note: string; startsImplement: boolean; closesTicket: boolean };
 
 function easyCallNextStep({ where }: ExploreReport): NextStep {
   const touched = protectedOf(where.map(({ path }) => path));
@@ -13,11 +13,13 @@ function easyCallNextStep({ where }: ExploreReport): NextStep {
     return {
       note: `✋ **Next step:** a human has to build this: it touches a protected path (${codeList(touched)}), so implement doesn't start.`,
       startsImplement: false,
+      closesTicket: false,
     };
   }
   return {
     note: "✅ **Next step:** none for you: implement starts on its own.",
     startsImplement: true,
+    closesTicket: false,
   };
 }
 
@@ -34,11 +36,19 @@ export function nextStepOf(report: ExploreReport, ticket: IssueRef, owner: Owner
       return {
         note: "🧑‍🏫 **Next step:** apply the `agent:grill-with-docs` label to grill this ticket in Slack, or pick it up by hand.",
         startsImplement: false,
+        closesTicket: false,
+      };
+    case "already-built":
+      return {
+        note: "✅ **Next step:** none: the behaviour already exists, so the ticket is closed as completed.",
+        startsImplement: false,
+        closesTicket: true,
       };
     case "blocked":
       return {
         note: `⛔ **Next step:** add what is missing, then ${exploreAgain(ticket, owner)}.`,
         startsImplement: false,
+        closesTicket: false,
       };
   }
 }

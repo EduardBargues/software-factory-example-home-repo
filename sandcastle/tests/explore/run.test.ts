@@ -90,6 +90,26 @@ test("a post prints the report, and comments it with the next step", async (t) =
   });
 });
 
+const ALREADY_BUILT = reporting({
+  built: [{ path: "src/poll.py", note: "polls once" }],
+  verdict: { value: "already-built", reason: "it exists" },
+});
+
+test("a post of an already-built ticket closes it as completed", async (t) => {
+  const { run, ticket } = await explore(t, {
+    agentAnswers: ({ sessionFile }) => ({ output: ALREADY_BUILT, sessionFile }),
+  });
+  assert.deepEqual(run, { result: "explored", verdict: "already-built" });
+  assert.match(ticket.comments[0] ?? "", /\n## Already built\n- `src\/poll\.py` — polls once\n/);
+  assert.ok(
+    ticket.comments[0]?.includes(
+      "\n\n✅ **Next step:** none: the behaviour already exists, so the ticket is closed as completed.\n\n",
+    ),
+  );
+  assert.deepEqual(ticket.labels, ["agent:explore", "sf:local", "verdict:already-built"]);
+  assert.partialDeepStrictEqual(ticket, { state: "closed", state_reason: "completed" });
+});
+
 test("the agent gets the ticket, explore's settings, the report schema and the hub clone to read", async (t) => {
   const { root, asked, staged } = await explore(t);
   const hub = join(root, "hub");

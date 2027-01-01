@@ -63,6 +63,24 @@ test("likely duplicates come before where the change lands", async (t) => {
   assert.ok(report.includes(section), report);
 });
 
+const BUILT = [
+  { path: "src/poll.py:3-9", note: "polls each repo once" },
+  { path: "src/repos.py", note: "dedupes the list" },
+];
+const ALREADY_BUILT = { value: "already-built", reason: "it exists" } as const;
+
+test("an already-built ticket points to where the behaviour lives", async (t) => {
+  const report = await reportOf(t, reporting({ built: BUILT, verdict: ALREADY_BUILT }));
+  const section = `
+## Already built
+- \`src/poll.py:3-9\` — polls each repo once
+- \`src/repos.py\` — dedupes the list
+
+## Where
+`;
+  assert.ok(report.includes(section), report);
+});
+
 test("the agent's text can't add a heading or mention a person", async (t) => {
   const report = await reportOf(
     t,
@@ -178,9 +196,10 @@ for (const [name, report, errors] of [
       readiness: { ready: false, gaps: Array(6).fill("x") },
       risks: Array(6).fill("x"),
       duplicates: Array(6).fill(DUPLICATES[0]),
+      built: Array(6).fill(BUILT[0]),
       verdict: HUMAN,
     },
-    [/^where: /, /^readiness\.gaps: /, /^risks: /, /^duplicates: /],
+    [/^where: /, /^readiness\.gaps: /, /^risks: /, /^duplicates: /, /^built: /],
   ],
   ["names an absolute path", where("/srv/a.py"), [`where[0].path: ${PATH}`]],
   ["names a path outside the repo", where("../a.py"), [`where[0].path: ${PATH}`]],
@@ -203,6 +222,21 @@ for (const [name, report, errors] of [
     "isn't ready but names no gap",
     { ...EASY_CALL, readiness: { ready: false, gaps: [] }, verdict: HUMAN },
     ["readiness.gaps: a not-ready ticket must name at least one gap"],
+  ],
+  [
+    "points to built behaviour outside the repo",
+    { ...EASY_CALL, built: [{ path: "../a.py", note: "x" }], verdict: ALREADY_BUILT },
+    [`built[0].path: ${PATH}`],
+  ],
+  [
+    "calls a ticket already built but points nowhere",
+    { ...EASY_CALL, verdict: ALREADY_BUILT },
+    ["built: an already-built ticket must point to where the behaviour lives"],
+  ],
+  [
+    "points to built behaviour with another verdict",
+    { ...EASY_CALL, built: BUILT },
+    ["verdict.value: a ticket pointing to built behaviour is already-built"],
   ],
   [
     "calls a duplicate easy",
@@ -236,6 +270,7 @@ test("a report at every limit is valid", async (t) => {
     readiness: { ready: false, gaps: Array(5).fill(note) },
     risks: Array(5).fill(note),
     duplicates: Array(5).fill({ ticket: "#12", reason: note }),
+    built: [],
     verdict: { value: "needs-a-human", reason: note },
   };
   await reportOf(t, JSON.stringify(full));
@@ -255,17 +290,15 @@ test("the schema tells Claude the shape, the limits and what each field means", 
     "easy-call",
     "needs-a-human",
     "blocked",
+    "already-built",
   ]);
   assert.match(schema.properties.size.properties.note.description, /ONE user-facing verb/);
   assert.match(schema.properties.door.properties.note.description, /approved/);
 });
 
 test("the schema carries the verdict rules, so that Claude corrects them itself", () => {
-  const {
-    if: hasDuplicates,
-    then: duplicated,
-    else: notDuplicated,
-  } = JSON.parse(exploreJsonSchema);
+  const { if: hasBuilt, then: built, else: notBuilt } = JSON.parse(exploreJsonSchema);
+  const { if: hasDuplicates, then: duplicated, else: notDuplicated, ...others } = notBuilt;
   const { if: isNotReady, then: notReady, else: isReady } = notDuplicated;
   const { if: hasRisks, then: risky, else: rest } = isReady;
   const verdict = (value: object) => ({ properties: { verdict: { properties: { value } } } });
@@ -273,6 +306,9 @@ test("the schema carries the verdict rules, so that Claude corrects them itself"
     properties: { [field]: { minItems: 1 } },
     required: [field],
   });
+  assert.deepEqual(hasBuilt, some("built"));
+  assert.deepEqual(built, verdict({ const: "already-built" }));
+  assert.deepEqual(others, verdict({ not: { const: "already-built" } }));
   assert.deepEqual(hasDuplicates, some("duplicates"));
   assert.deepEqual(duplicated, verdict({ const: "needs-a-human" }));
   assert.deepEqual(isNotReady, {

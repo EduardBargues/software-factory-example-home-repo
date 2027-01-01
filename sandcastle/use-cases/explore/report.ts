@@ -10,7 +10,7 @@ import {
   zodErrors,
 } from "./report-core.ts";
 
-const VERDICTS = ["easy-call", "needs-a-human", "blocked"] as const;
+const VERDICTS = ["easy-call", "needs-a-human", "blocked", "already-built"] as const;
 
 const TICKET_RE = new RegExp(String.raw`^(?:${OWNER_REPO})?#\d+$`);
 
@@ -87,6 +87,17 @@ const shape = z
       .describe(
         "Tickets this one likely duplicates; empty when none. Non-empty routes to needs-a-human.",
       ),
+    built: z
+      .array(
+        z.strictObject({
+          path: repoPath.describe("Where the behaviour lives: src/x.py or src/x.py:10-20."),
+          note: text(300, "What it already does there."),
+        }),
+      )
+      .max(5)
+      .describe(
+        "Where the ticket's behaviour already exists; empty when it doesn't. Non-empty exactly when the verdict is already-built.",
+      ),
     verdict: z
       .strictObject({
         value: z
@@ -120,6 +131,21 @@ const exploreReportSchema = shape.superRefine((r, ctx) => {
       message: "easy-call contradicts a non-empty risks list",
     });
   }
+  const alreadyBuilt = r.verdict.value === "already-built";
+  if (alreadyBuilt && !r.built.length) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["built"],
+      message: "an already-built ticket must point to where the behaviour lives",
+    });
+  }
+  if (r.built.length && !alreadyBuilt) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["verdict", "value"],
+      message: "a ticket pointing to built behaviour is already-built",
+    });
+  }
   if (r.duplicates.length && r.verdict.value !== "needs-a-human") {
     ctx.addIssue({
       code: "custom",
@@ -144,28 +170,33 @@ const CONDITIONAL = ["if", "then", "else"] as const;
 const ifThen = (...parts: unknown[]): Record<string, unknown> =>
   Object.fromEntries(parts.map((part, i) => [CONDITIONAL[i], part]));
 
+const some = (field: string) => ({
+  properties: { [field]: { minItems: 1 } },
+  required: [field],
+});
+
 export const exploreJsonSchema = JSON.stringify({
   ...shape.toJSONSchema({ target: "draft-07" }),
-  ...ifThen(
-    { properties: { duplicates: { minItems: 1 } }, required: ["duplicates"] },
-    verdictIs({ const: "needs-a-human" }),
-    ifThen(
-      {
-        properties: {
-          readiness: {
-            properties: { ready: { const: false } },
-            required: ["ready"],
-          },
-        },
-        required: ["readiness"],
-      },
-      verdictIs({ not: { const: "easy-call" } }),
+  ...ifThen(some("built"), verdictIs({ const: "already-built" }), {
+    ...verdictIs({ not: { const: "already-built" } }),
+    ...ifThen(
+      some("duplicates"),
+      verdictIs({ const: "needs-a-human" }),
       ifThen(
-        { properties: { risks: { minItems: 1 } }, required: ["risks"] },
+        {
+          properties: {
+            readiness: {
+              properties: { ready: { const: false } },
+              required: ["ready"],
+            },
+          },
+          required: ["readiness"],
+        },
         verdictIs({ not: { const: "easy-call" } }),
+        ifThen(some("risks"), verdictIs({ not: { const: "easy-call" } })),
       ),
     ),
-  ),
+  }),
 });
 
 const escapedLine = (s: string): string =>
@@ -179,6 +210,13 @@ export function renderReport(r: ExploreReport): string {
     "## Request",
     escapedLine(r.request),
     "",
+    ...(r.built.length
+      ? [
+          "## Already built",
+          r.built.map((b) => `- \`${b.path}\` — ${escapedLine(b.note)}`).join("\n"),
+          "",
+        ]
+      : []),
     ...(r.duplicates.length
       ? [
           "## Possible duplicates",

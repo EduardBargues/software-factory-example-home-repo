@@ -7,7 +7,7 @@ import { checkTaskSkills } from "./interface.ts";
 
 const REPORT_FIELDS: Record<string, string[]> = {
   explore: `request where path note blast_radius blast_radius.level blast_radius.note door door.type
-    door.note size size.prs size.note readiness readiness.ready readiness.gaps risks duplicates
+    door.note size size.prs size.note readiness readiness.ready readiness.gaps risks duplicates built
     ticket reason verdict verdict.value verdict.reason`.split(/\s+/),
   review: `fixed path note left kind spec spec.criteria criterion met evidence verdict
     verdict.reason`.split(/\s+/),

@@ -381,6 +381,7 @@ const exploreReport = (value: Verdict): ExploreReport => ({
   readiness: { ready: false, gaps: ["no acceptance criteria"] },
   risks: ["which states count as closed"],
   duplicates: [],
+  built: [],
   verdict: { value, reason: "The ticket names no acceptance criteria." },
 });
 
@@ -455,6 +456,16 @@ test("an easy-call explore verdict starts no retro", async (t) => {
   const { staged, cycleFile } = stageExplore(t, { verdict: "easy-call" });
   await stopsWith(staged, "ticket #7's explore verdict is easy-call: it starts no retro");
   assert.ok(!existsSync(cycleFile));
+});
+
+test("an already-built explore verdict starts no retro", async (t) => {
+  const { staged } = stageExplore(t, {
+    report: JSON.stringify({
+      ...exploreReport("already-built"),
+      built: [{ path: "poll.py", note: "skips them" }],
+    }),
+  });
+  await stopsWith(staged, "ticket #7's explore verdict is already-built: it starts no retro");
 });
 
 test("an explore run whose open retro ticket would be filed twice is refused", async (t) => {

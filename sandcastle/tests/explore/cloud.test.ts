@@ -132,6 +132,50 @@ for (const [value, nextStep] of [
   });
 }
 
+test("an already-built ticket is posted with its pointer, then closed as completed", async (t) => {
+  const report = reporting({
+    built: [{ path: "src/poll.py", note: "polls once" }],
+    verdict: { value: "already-built", reason: "it exists" },
+  });
+  const { end, ticket } = await runWithReport(t, "post", report);
+  assert.partialDeepStrictEqual(end, { result: "done", outputs: { verdict: "already-built" } });
+  assert.match(ticket.comments[0] ?? "", /\n## Already built\n- `src\/poll\.py` — polls once\n/);
+  assert.ok(
+    ticket.comments[0]?.endsWith("so the ticket is closed as completed."),
+    ticket.comments[0],
+  );
+  assert.deepEqual(ticket.labels, ["agent:explore", "sf:github", "verdict:already-built"]);
+  assert.partialDeepStrictEqual(ticket, { state: "closed", state_reason: "completed" });
+});
+
+test("every other verdict leaves the ticket open, a protected easy-call too", async (t) => {
+  const reports = [
+    ...(["easy-call", "needs-a-human", "blocked"] as const).map((value) =>
+      reporting({ verdict: { value, reason: "x" } }),
+    ),
+    reporting({ where: [{ path: ".github/workflows/ci.yml", note: "changes here" }] }),
+  ];
+  for (const report of reports) {
+    const { ticket } = await runWithReport(t, "post", report);
+    assert.equal(ticket.state, "open");
+  }
+});
+
+test("a ticket that can't be closed fails the step, which says what is done", async (t) => {
+  const report = reporting({
+    built: [{ path: "src/poll.py", note: "polls once" }],
+    verdict: { value: "already-built", reason: "it exists" },
+  });
+  const { end, ticket } = await runWithReport(t, "post", report, ({ github }) => {
+    github.failures = [null, null, "refused"];
+  });
+  assert.equal(
+    end.outputs.detail,
+    "can't close the ticket: 403 Resource not accessible by personal access token; already done: post the report, set the labels, remove the old verdict",
+  );
+  assert.equal(ticket.state, "open");
+});
+
 test("a hand-off starts implement, then says so", async (t) => {
   const { end, ticket } = await runWithReport(t, "hand-off", reporting());
   assert.deepEqual(end, { result: "done", outputs: {} });
