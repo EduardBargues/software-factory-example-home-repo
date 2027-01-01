@@ -1,56 +1,19 @@
 import json
 import subprocess
 import sys
-from pathlib import Path
 
 from checks.python.grade_tests.interface import main
+from tests.grade_tests.dsl import (
+    PRICE,
+    REFUND,
+    SETTINGS,
+    TAXED,
+    TOTAL,
+    change,
+    graded,
+    shop_with,
+)
 from tests.workdir import Scenario
-
-PRICE = Path("src/shop/price.py")
-TOTAL = "def total(price: int) -> int:\n    return price + 5\n"
-TAXED = TOTAL.replace("5", "21")
-REFUND = "def refund(price: int) -> int:\n    return price - 21\n"
-SETTINGS = """
-[tool.hatch.build.targets.wheel]
-packages = ["src/shop"]
-
-[tool.pytest.ini_options]
-addopts = "--cov=shop"
-
-[tool.coverage.report]
-fail_under = 90
-"""
-
-
-def shop_with(scenario: Scenario, test: str, settings: str = SETTINGS) -> None:
-    scenario.write(
-        {
-            ".gitignore": ".coverage\n.pytest_cache/\n__pycache__/\n",
-            "pyproject.toml": settings,
-            "src/shop/__init__.py": "",
-            str(PRICE): TOTAL,
-            "tests/__init__.py": "",
-            "tests/test_price.py": (
-                f"from shop.price import total\n\n\ndef test_price() -> None:\n    {test}\n"
-            ),
-        }
-    )
-    scenario.monkeypatch.setenv("PYTHONPATH", "src")
-    scenario.commit()
-    scenario.start_feature_branch_in_a_clone()
-
-
-def change(scenario: Scenario, files: dict[str, str]) -> str:
-    scenario.write(files)
-    scenario.commit()
-    return scenario.git("rev-parse", "HEAD").strip()
-
-
-def graded(scenario: Scenario, *args: str) -> dict[str, object]:
-    assert main(list(args)) == 0
-    grading = json.loads(scenario.capsys.readouterr().out)
-    assert isinstance(grading, dict)
-    return grading
 
 
 def test_a_gap_on_a_changed_line_is_listed(scenario: Scenario) -> None:
@@ -60,7 +23,13 @@ def test_a_gap_on_a_changed_line_is_listed(scenario: Scenario) -> None:
     grading = graded(scenario)
 
     gaps = grading.pop("gaps")
-    assert grading == {"result": "graded", "commit": commit, "caught": 1, "coverage": 100.0}
+    assert grading == {
+        "result": "graded",
+        "commit": commit,
+        "caught": 1,
+        "coverage": 100.0,
+        "files": [{"file": str(PRICE), "caught": 1, "total": 2}],
+    }
     assert isinstance(gaps, list)
     assert [(gap["file"], gap["line"], gap["reached"]) for gap in gaps] == [(str(PRICE), 2, True)]
     assert "+    return price + 22" in gaps[0]["diff"]

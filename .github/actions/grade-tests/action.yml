@@ -1,5 +1,5 @@
 name: grade-tests
-description: Grade the tests of the lines a PR changed and write the grading as JSON. A PR whose mutants are over the grading budget is refused without grading. Runs the repo's own code, so call it from a job that can only read. A grading that fails or takes too long is written as skipped, with its reason. Needs the full history, uv and Node.
+description: Grade the tests of the lines a PR changed, and the whole of the files it touched when they fit the grading budget, and write the grading as JSON. A PR whose mutants are over the grading budget is refused without grading. Runs the repo's own code, so call it from a job that can only read. A grading that fails or takes too long is written as skipped, with its reason. Needs the full history, uv and Node.
 
 inputs:
   base:
