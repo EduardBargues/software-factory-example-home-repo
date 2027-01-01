@@ -1,70 +1,40 @@
+import assert from "node:assert/strict";
 import { test } from "node:test";
 import { given, when, outcome as then } from "./dsl.ts";
 
-test("when a merged PR's tests were scored, its record holds the scores", async (t) => {
+test("when a merged PR's tests were scored, its record holds the coverage", async (t) => {
   const scenario = given.a_merged_pr(t);
-  given.the_tests_were_scored(scenario, {
-    coverage: "99.29",
-    mutation_score: "100",
-    changed_mutation_score: "0",
-  });
+  given.the_tests_were_scored(scenario, { coverage: "99.29" });
   await when.the_ticket_is_recorded(scenario);
-  then.the_recorded_scores_were(scenario, {
-    coverage: 99.29,
-    mutation_score: 100,
-    changed_mutation_score: 0,
-  });
+  then.the_recorded_scores_were(scenario, { coverage: 99.29 });
 });
 
-test("when one score is missing, only that one is blank", async (t) => {
+test("a record holds no mutation score, even when one is given", async (t) => {
   const scenario = given.a_merged_pr(t);
-  given.a_kept_run(scenario, "implement", { minutes: 4, dollars: 0.7 });
-  given.the_tests_were_scored(scenario, { coverage: "99.29", mutation_score: "" });
+  const scores = { coverage: "99.29", mutation_score: "86.25", changed_mutation_score: "68.57" };
+  given.the_tests_were_scored(scenario, scores);
   await when.the_ticket_is_recorded(scenario);
-  then.the_recorded_scores_were(scenario, {
-    coverage: 99.29,
-    mutation_score: null,
-    changed_mutation_score: null,
-  });
-  then.the_record_said(scenario, { agent_minutes: 4, cost_usd: 0.7 });
+  assert.ok(scenario.recording?.result === "recorded");
+  assert.equal("mutation_score" in scenario.recording.record, false);
+  assert.equal("changed_mutation_score" in scenario.recording.record, false);
 });
 
-test("when nothing was scored, the scores are blank", async (t) => {
+test("when nothing was scored, the coverage is blank", async (t) => {
   const scenario = given.a_merged_pr(t);
   await when.the_ticket_is_recorded(scenario);
-  then.the_recorded_scores_were(scenario, {
-    coverage: null,
-    mutation_score: null,
-    changed_mutation_score: null,
-  });
+  then.the_recorded_scores_were(scenario, { coverage: null });
 });
 
-test("when a score is no percentage, it is blank", async (t) => {
+test("when the coverage is no percentage, it is blank", async (t) => {
   const scenario = given.a_merged_pr(t);
-  given.the_tests_were_scored(scenario, {
-    coverage: "great",
-    mutation_score: "100.01",
-    changed_mutation_score: "-1",
-  });
+  given.the_tests_were_scored(scenario, { coverage: "great" });
   await when.the_ticket_is_recorded(scenario);
-  then.the_recorded_scores_were(scenario, {
-    coverage: null,
-    mutation_score: null,
-    changed_mutation_score: null,
-  });
+  then.the_recorded_scores_were(scenario, { coverage: null });
 });
 
-test("when a PR closed unmerged, its scores are blank", async (t) => {
+test("when a PR closed unmerged, its coverage is blank", async (t) => {
   const scenario = given.a_pr_closed_unmerged(t);
-  given.the_tests_were_scored(scenario, {
-    coverage: "99.29",
-    mutation_score: "86.25",
-    changed_mutation_score: "68.57",
-  });
+  given.the_tests_were_scored(scenario, { coverage: "99.29" });
   await when.the_ticket_is_recorded(scenario);
-  then.the_recorded_scores_were(scenario, {
-    coverage: null,
-    mutation_score: null,
-    changed_mutation_score: null,
-  });
+  then.the_recorded_scores_were(scenario, { coverage: null });
 });

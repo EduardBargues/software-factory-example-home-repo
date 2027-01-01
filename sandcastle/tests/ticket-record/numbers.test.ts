@@ -19,8 +19,6 @@ test("when a PR merges, its record sums the ticket's kept runs, the retro includ
     cost_usd: 3.13,
     cost_complete: true,
     coverage: null,
-    mutation_score: null,
-    changed_mutation_score: null,
   });
 });
 

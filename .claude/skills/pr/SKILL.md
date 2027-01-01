@@ -73,7 +73,7 @@ When the change touches Python or engine code, add the **mutation score** from t
   - `src/bot/git.py:15`, `src/bot/git.py:20-31` equivalent values
 ```
 
-Give one reason per surviving mutant left; survivors that share one can share a line. CI reads these lines, and the PR can't merge while a survivor has none: start each with its locations, as full `path:line` or `path:from-to` in backticks, then the reason. Update them when a later commit moves the lines. When the grading was skipped, write `**Mutation score:** skipped, <reason>`.
+Give one reason per surviving mutant left; survivors that share one can share a line. When CI's test-gaps comment says a touched file scores below its **mutation baseline**, raise it back with a test, or give the reason under `**Left:**` as the file's path in backticks, with no line (`` `src/bot/poll.py` the retry tests moved to the e2e suite ``). CI reads these lines, and the PR can't merge while a survivor has none: start each with its locations, as full `path:line` or `path:from-to` in backticks, then the reason. Update them when a later commit moves the lines. When the grading was skipped, write `**Mutation score:** skipped, <reason>`.
 
 A survivor that stays noise whatever later PRs change gets its tool's directive in the code instead of a `**Left:**` line (the `tdd` skill gives the forms), so it isn't graded again. The pragma `# pragma: no mutate` has no room for a reason, so give each one you add a `**Left:**` line; a Stryker directive carries its own.
 
