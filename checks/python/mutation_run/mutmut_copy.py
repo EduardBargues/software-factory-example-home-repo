@@ -1,5 +1,6 @@
 import json
 import subprocess
+from collections import Counter
 from os import environ
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -28,8 +29,15 @@ Listing = Literal["list"]
 def count_python_mutants(
     repo: Path, python: Path, settings: RepoSettings, lines: Lines
 ) -> int | Stopped:
+    counted = python_mutants_by_file(repo, python, settings, lines)
+    return counted if isinstance(counted, Stopped) else sum(counted.values())
+
+
+def python_mutants_by_file(
+    repo: Path, python: Path, settings: RepoSettings, lines: Lines
+) -> dict[str, int] | Stopped:
     listed = break_a_python_copy(repo, python, settings, lines, "list")
-    return listed if isinstance(listed, Stopped) else len(listed)
+    return listed if isinstance(listed, Stopped) else dict(Counter(m.file for m in listed))
 
 
 def break_a_python_copy(

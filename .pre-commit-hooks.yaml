@@ -10,6 +10,12 @@
   entry: check-file-size
   language: python
   types: [text]
+- id: check-mutant-cap
+  name: per-file mutant cap (the grading budget)
+  entry: check-mutant-cap
+  language: python
+  types_or: [python, ts]
+  require_serial: true
 - id: check-test-conventions
   name: test imports (public names, modules only through their interface)
   entry: check-test-conventions

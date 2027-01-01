@@ -1,4 +1,5 @@
 import json
+from collections import Counter
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -34,8 +35,15 @@ def break_an_engine_copy(
 
 
 def count_engine_mutants(repo: Path, packages: Path, lines: Lines) -> int | Stopped:
+    counted = engine_mutants_by_file(repo, packages, lines)
+    return counted if isinstance(counted, Stopped) else sum(counted.values())
+
+
+def engine_mutants_by_file(repo: Path, packages: Path, lines: Lines) -> dict[str, int] | Stopped:
     listed = new_mutants(repo.resolve() / ENGINE, packages, lines)
-    return listed if isinstance(listed, Stopped) else len(listed)
+    if isinstance(listed, Stopped):
+        return listed
+    return dict(Counter((ENGINE / mutant["fileName"]).as_posix() for mutant in listed))
 
 
 def _to_mutate(engine: Path, packages: Path, lines: Lines, scope: Scope) -> list[str] | Stopped:
