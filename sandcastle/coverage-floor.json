@@ -5,6 +5,7 @@
     "claude-settings-cli.ts",
     "cloud.ts",
     "local.ts",
+    "mutation-baseline-cli.ts",
     "onboard.ts",
     "poll.ts",
     "review-report-cli.ts",
