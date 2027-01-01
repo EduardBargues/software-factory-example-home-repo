@@ -52,7 +52,7 @@ The home repo runs only the review stage, on its own PRs: `agent-review-caller.y
 
 To run a stage by hand, run its task skill in a Claude Code session (`/explore <ticket>`, `/implement <ticket>`, `/review <branch or PR>`, `/retro <PR or ticket>`, or `/retro` alone for the current session) from the home repo, or from a child repo with the home repo added.
 
-A human always starts a ticket by applying `agent:explore` ([ADR-0020](../adr/0020-no-triage-labels.md)). From there an `easy-call` ticket advances to a reviewed PR on its own ([ADR-0017](../adr/0017-factory-merges-reviewed-two-way-doors.md)).
+A human with the triage role or above always starts a ticket by applying `agent:explore` ([ADR-0020](../adr/0020-no-triage-labels.md)). From there an `easy-call` ticket advances to a reviewed PR on its own ([ADR-0017](../adr/0017-factory-merges-reviewed-two-way-doors.md)).
 
 - Only `easy-call` advances. `needs-a-human` and `blocked` stop at the explore comment. `already-built` closes the ticket as completed, the report pointing to where the behaviour lives.
 - An `easy-call` ticket whose report names a protected path (listed above) under **Where** doesn't advance either. The next-step comment names the path, and a human builds it.

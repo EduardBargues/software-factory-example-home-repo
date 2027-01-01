@@ -20,7 +20,7 @@ home-repo [#28](https://github.com/EduardBargues/software-factory-example-home-r
 
 ## Options
 
-- **(a) Copy-in (status quo).** Each repo vendors the runner files. Works immediately, but
+- **(a) Copy-in (status quo).** Each repo vendors the engine files. Works immediately, but
   reintroduces hand-maintained duplication and drift — the exact problem ADR-0002/0003 solve for
   skills and CI.
 - **(b) Pull-at-ref.** The engine lives **once in the hub**; each child carries only a thin

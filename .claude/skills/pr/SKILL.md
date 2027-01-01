@@ -91,7 +91,7 @@ The blast radius is the potential impact or scope of the changes introduced by t
 
 ### Plan progress
 
-Only for a ticket that ships as several PRs: name the plan items this PR delivers, in a sentence how they bring the ticket closer to done, and which boxes, files or calls of the plan's views they advance. The runner adds a link to the ticket's plan above them.
+Only for a ticket that ships as several PRs: name the plan items this PR delivers, in a sentence how they bring the ticket closer to done, and which boxes, files or calls of the plan's views they advance. The factory adds a link to the ticket's plan above them.
 
 ### PRs
 

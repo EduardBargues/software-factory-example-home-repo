@@ -72,4 +72,4 @@ Done when your change is committed with every brake green and the working tree i
 Follow the "pr" skill and write the body with its three sections: **Summary** (the smallest view that makes the change clear), **Evidence** (the tests or brakes that now pass; a before/after where you can; the mutation score for a Python or engine change) and **Merge Danger** (door and blast radius), plus **Plan progress** and **PRs** for a ticket of several PRs (step 2). Keep prose brief, no preamble, `GLOSSARY.md` terms. Leave secrets and anything sensitive out.
 
 - **By hand**: print the PR body and its ticket label (the "pr" skill's "Ticket labels"), then tell the person the next step: in the home repo, open the PR, which starts its review run; elsewhere, run the `review` task skill (`/review`), then open the PR and label it `agent:review`: only the cloud review run posts the check `review / verdict` a merge needs. Don't ask them to review the code or the tests.
-- **In the factory**: output only the PR body as your final message. The runner pushes and opens the PR.
+- **In the factory**: output only the PR body as your final message. The factory pushes and opens the PR.
