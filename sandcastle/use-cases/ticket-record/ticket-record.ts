@@ -19,8 +19,6 @@ export type MeasuredScores = Partial<Record<keyof TestScores, string>>;
 
 export type TestScores = {
   coverage: number | null;
-  mutation_score: number | null;
-  changed_mutation_score: number | null;
 };
 
 export type TaskNumbers = {
@@ -154,8 +152,6 @@ const percentageOf = (score = ""): number | null =>
 
 const scoresOf = (scores: MeasuredScores): TestScores => ({
   coverage: percentageOf(scores.coverage),
-  mutation_score: percentageOf(scores.mutation_score),
-  changed_mutation_score: percentageOf(scores.changed_mutation_score),
 });
 
 const messageOf = (error: unknown): string =>

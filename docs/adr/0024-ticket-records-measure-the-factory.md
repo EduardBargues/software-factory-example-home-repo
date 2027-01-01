@@ -6,13 +6,12 @@ Agent minutes and dollars are also kept per **task** (explore, implement, review
 
 Failed runs are counted from GitHub Actions as well as from kept runs, because a **runner** that dies keeps nothing. A run counts when its job failed, or was cancelled after its agent started, which is how GitHub reports a timeout. The job's name says which ticket or PR it ran for, as in `explore #12`.
 
-Coverage and mutation scores are measured on the merge commit, never copied from the PR body, which an agent wrote. That runs the child repo's code, so it happens in a job that can only read the repo and passes on three percentages. A score is blank when the PR closed unmerged, the measurement failed, or nothing in the code it covers can be broken.
+Coverage is measured on the merge commit, never copied from the PR body, which an agent wrote. That runs the child repo's code, so it happens in a job that can only read the repo and passes on a percentage. It is blank when the PR closed unmerged or the measurement failed. The record keeps no **mutation score**: each PR is checked against the mutation baseline instead (ADR-0027).
 
 | Factory aspect | Question | Number |
 |---|---|---|
 | autonomy | How often does a ticket stop for the human? | **Stops** per ticket |
 | quality | How much of the code do the tests run? | Coverage of the whole repo |
-| quality | Would the tests notice if it broke? | **Mutation score** of the whole repo, and of the changed lines |
 | reliability | Does a run finish with a usable result? | Failed or timed-out runs |
 | speed | How long do agents work on a ticket? | Agent minutes |
 | cost | What does a merged ticket cost? | Dollars of every ticket in the range, over the tickets that merged |
@@ -43,7 +42,7 @@ The page is built around the questions someone would act on, not around one char
 ## Consequences
 
 - A record missing because its job failed can be rewritten only while the ticket's run artifacts exist, 30 days (ADR-0015).
-- For a ticket shipped as several PRs, the changed-lines mutation score covers every PR: it compares the last PR's merge commit with the commit before the ticket's first PR merged. So the score also counts other tickets' work merged to main in between.
+- Records written before #586 "A PR can't lower the mutation score of a file it touches" also hold a mutation score of the whole repo and of the changed lines; later ones don't.
 - Records start when this ships; earlier tickets have none. Local runs have none either, because their summaries never leave the developer's machine.
 - Few tickets finish each week, so only large effects show, and overlapping changes can't be told apart.
 - Security and legibility have no number, and escaped bugs aren't counted: we found no honest measure to start with.

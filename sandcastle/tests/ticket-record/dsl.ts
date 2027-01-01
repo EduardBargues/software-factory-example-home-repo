@@ -177,8 +177,6 @@ const recordFor = (pr: number): Omit<TicketRecord, "tasks"> => ({
   cost_usd: 99,
   cost_complete: true,
   coverage: null,
-  mutation_score: null,
-  changed_mutation_score: null,
   elapsed_minutes: null,
 });
 
@@ -429,8 +427,8 @@ export const outcome = {
 
   the_recorded_scores_were({ recording }: Scenario, expected: TestScores): void {
     assert.ok(recording?.result === "recorded", JSON.stringify(recording));
-    const { coverage, mutation_score, changed_mutation_score } = recording.record;
-    assert.deepEqual({ coverage, mutation_score, changed_mutation_score }, expected);
+    const { coverage } = recording.record;
+    assert.deepEqual({ coverage }, expected);
   },
 
   it_was_skipped({ recording }: Scenario): void {
