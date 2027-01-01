@@ -30,7 +30,7 @@ const HOW_TO_GIVE_WORK = `
 You're set up. To give the factory work:
   In a GitHub issue, apply  sf:local  +  agent:explore  (verdict comment; an easy call goes on to implement) or
   sf:local  +  agent:implement  (draft PR, then auto-reviewed → ready). To merge it, remove sf:local and
-  re-add agent:review: only a cloud review posts the check review / verdict that main requires.
+  agent:review, then add agent:review again: only a cloud review posts the check review / verdict that main requires.
   The poller picks it up, runs it in the sandbox, and posts back. It never merges.
   (sf:local also makes the cloud runner skip it: no double runs.)
 `;
