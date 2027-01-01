@@ -1,7 +1,6 @@
 import { checkRunsOf } from "../../adapters/github/actions.ts";
 import { CHECKS_WAIT_MINUTES } from "./merge-decision.ts";
 import type { RequiredChecks } from "./merge-decision.ts";
-import type { MergeStepDependencies } from "./merge.ts";
 
 const REQUIRED_CHECKS: readonly string[] = ["brakes", "tests / gaps"];
 const PASSING: readonly (string | null)[] = ["success", "neutral", "skipped"];
@@ -24,7 +23,7 @@ async function checksOf(repo: string, head: string, github: typeof fetch): Promi
 export async function settledChecks(
   repo: string,
   head: string,
-  { github, wait }: MergeStepDependencies,
+  { github, wait }: { github: typeof fetch; wait: (ms: number) => Promise<void> },
 ): Promise<ChecksState> {
   let state = await checksOf(repo, head, github);
   for (let poll = 0; poll < POLLS && state.checks === "pending"; poll++) {
