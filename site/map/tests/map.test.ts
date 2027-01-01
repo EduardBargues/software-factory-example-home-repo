@@ -53,3 +53,41 @@ test("every arrow joins two nodes, and no two nodes share a place", () => {
   const loose = CLOUD_EDGES.filter((edge) => !ids.includes(edge.from) || !ids.includes(edge.to));
   assert.deepEqual(loose, []);
 });
+
+test("the diagram shows every step of a ticket's cycle, with the labels that move each", () => {
+  assert.deepEqual(Object.fromEntries(CLOUD_NODES.map((node) => [node.name, node.labels])), {
+    Drafted: [],
+    Explore: ["agent:explore", "verdict:already-built"],
+    "Easy call": ["verdict:easy-call"],
+    "Needs a human": ["verdict:needs-a-human"],
+    Blocked: ["verdict:blocked"],
+    Grilling: ["agent:grill-with-docs", "grilling:active", "grilled"],
+    Implement: ["agent:implement"],
+    "Draft PR": [],
+    "In review": ["agent:review"],
+    "Ready for human review": [],
+    "Changes required": ["review:changes-required"],
+    Merge: [],
+    Retro: [],
+  });
+});
+
+test("arrows lead from drafted to every other node", () => {
+  const reached = new Set(["drafted"]);
+  for (const id of reached) {
+    for (const edge of CLOUD_EDGES) if (edge.from === id) reached.add(edge.to);
+  }
+  const unreached = CLOUD_NODES.map((node) => node.id).filter((id) => !reached.has(id));
+  assert.deepEqual(unreached, []);
+});
+
+test("every term a panel names is a glossary entry", () => {
+  const glossary = readFileSync(new URL("../../../GLOSSARY.md", import.meta.url), "utf8");
+  const entries = new Set(
+    [...glossary.matchAll(/^- \*\*(.+?)\*\*/gm)].map((entry) => entry[1]?.replaceAll("`", "")),
+  );
+  const unknown = [...CLOUD_NODES, RELEASE]
+    .flatMap((panel) => panel.terms)
+    .filter((term) => !entries.has(term));
+  assert.deepEqual(unknown, []);
+});
