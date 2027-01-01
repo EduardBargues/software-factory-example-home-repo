@@ -4,6 +4,7 @@ import { z } from "zod";
 import { firstLineOf } from "./errors.ts";
 import { zodErrors } from "./report-core.ts";
 import { cleanTranscript } from "./transcript.ts";
+import { usageFromSession } from "./session-usage.ts";
 
 const count = z.int().min(0);
 
@@ -26,57 +27,12 @@ const runSummarySchema = z.strictObject({
 });
 
 type RunSummary = z.infer<typeof runSummarySchema>;
-type Tokens = NonNullable<RunSummary["tokens"]>;
+export type Tokens = NonNullable<RunSummary["tokens"]>;
 
 function checkRunSummary(v: unknown): string[] {
   const r = runSummarySchema.safeParse(v);
   return r.success ? [] : zodErrors(r.error);
 }
-
-const isObj = (v: unknown): v is Record<string, unknown> =>
-  v !== null && typeof v === "object" && !Array.isArray(v);
-
-function usageFromSession(jsonl: string): { tokens?: Tokens; cost_usd?: number } {
-  const byMessage = new Map<string, Record<string, unknown>>();
-  let cost: number | undefined;
-  let total: number | undefined;
-  let final: Record<string, unknown> | undefined;
-  for (const line of jsonl.split("\n")) {
-    let entry: unknown;
-    try {
-      entry = JSON.parse(line);
-    } catch {
-      continue;
-    }
-    if (!isObj(entry)) continue;
-    if (typeof entry.costUSD === "number") cost = (cost ?? 0) + entry.costUSD;
-    if (entry.type === "result" && typeof entry.total_cost_usd === "number") {
-      total = entry.total_cost_usd;
-    }
-    if (entry.type === "result" && isObj(entry.usage)) final = entry.usage;
-    const m = entry.message;
-    if (entry.type === "assistant" && isObj(m) && isObj(m.usage) && typeof m.id === "string") {
-      byMessage.set(m.id, m.usage);
-    }
-  }
-  const n = (u: Record<string, unknown>, k: string): number =>
-    typeof u[k] === "number" ? (u[k] as number) : 0;
-  const out: { tokens?: Tokens; cost_usd?: number } = {};
-  if (final || byMessage.size) {
-    const all = final ? [final] : [...byMessage.values()];
-    const sum = (k: string) => all.reduce((acc, u) => acc + n(u, k), 0);
-    out.tokens = {
-      input: sum("input_tokens"),
-      output: sum("output_tokens"),
-      cache_read: sum("cache_read_input_tokens"),
-      cache_creation: sum("cache_creation_input_tokens"),
-    };
-  }
-  const usd = total ?? cost;
-  if (usd !== undefined) out.cost_usd = usd;
-  return out;
-}
-
 type Start = Pick<RunSummary, "task" | "repo" | "target" | "model"> & {
   posted: boolean;
   dir: string;

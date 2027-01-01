@@ -2,8 +2,9 @@ import { GithubError } from "../../adapters/github/client.ts";
 import type { IssueRef } from "../../adapters/github/client.ts";
 import type { PullHistory } from "../../adapters/github/histories.ts";
 import { openIssuesLabelled } from "../../adapters/github/issues.ts";
-import { RETRO_LABEL, isRetroTicketOf } from "./tickets.ts";
-import type { SecondPostKey } from "./tickets.ts";
+import { isRetroTicketOf } from "./ticket-origin.ts";
+import { RETRO_LABEL } from "./tickets.ts";
+import type { SecondPostKey } from "./ticket-origin.ts";
 
 export const TICKET_IN_BRANCH = /(?<![A-Za-z0-9])issue-(\d+)(?![A-Za-z0-9])/;
 
