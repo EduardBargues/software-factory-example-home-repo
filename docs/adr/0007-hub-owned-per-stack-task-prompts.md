@@ -31,3 +31,5 @@ See the wayfinder decision: software-factory-example-grill-bot#52 (T4 · Single 
 > **Update (#209):** implement follows: the `implement` skill holds its procedure, `prompts/python/implement.prompt.md` is an adapter, and implement no longer reviews its own work (review is its own task). The protected-paths line left the prompt; the runners' protected-paths check enforces it.
 >
 > **Update (#210):** review follows: the `review` skill holds the routing (fix, block, leave) and runs `code-review` to find problems; `prompts/python/review.prompt.md` is an adapter. Every task prompt is now an adapter.
+>
+> **Update (#651):** a task prompt stays short: an automated check refuses one over 15 lines.
