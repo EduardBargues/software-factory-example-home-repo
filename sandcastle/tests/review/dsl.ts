@@ -102,7 +102,13 @@ export function aShopWithAPr(
   };
   const github = fakeGithub(
     t,
-    ["GET issue", "POST issue/comments", "POST issue/labels", "DELETE issue/labels"],
+    [
+      "GET issue",
+      "GET issue/comments",
+      "POST issue/comments",
+      "POST issue/labels",
+      "DELETE issue/labels",
+    ],
     { repository },
   );
   const gh = fakeGh(t, PR.repo);

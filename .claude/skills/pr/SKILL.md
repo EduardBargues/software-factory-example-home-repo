@@ -33,9 +33,13 @@ Use this template for writing the PR body:
 
 <optional: potential ramifications of merge>
 
+## Plan progress
+
+<only for a ticket that ships as several PRs: the plan items this PR delivers, how they bring the ticket closer to done, and the parts of the plan's views they advance>
+
 ## PRs
 
-<only for a ticket that ships as several PRs: this PR's item, then the items left>
+<only for a ticket that ships as several PRs: this PR's item, then the items left, then the plan's three views>
 ```
 
 ## Ticket labels
@@ -85,11 +89,16 @@ The human approves a one-way door before it is built (the `implement` skill says
 
 The blast radius is the potential impact or scope of the changes introduced by this PR. Consider all possibilities. Examples are layout shift, breakages for consumers, mobile responsiveness, etc.
 
+### Plan progress
+
+Only for a ticket that ships as several PRs: name the plan items this PR delivers, in a sentence how they bring the ticket closer to done, and which boxes, files or calls of the plan's views they advance. The runner adds a link to the ticket's plan above them.
+
 ### PRs
 
-Only for a ticket that ships as several PRs (the `implement` skill plans them): name the item this PR builds and the ones left, one unchecked item each, in landing order, this PR's first, and no ticked items. The runner writes them into the ticket's checklist. A ticket's checklist after its first PR merged:
+Only for a ticket that ships as several PRs (the `implement` skill plans them): name the item this PR builds and the ones left, one unchecked item each, in landing order, this PR's first, and no ticked items. After them, draw the plan's three views (the `show-me` skill's "Showing an interface or a plan", GitHub form), each under a `###` heading so they stay in the section; a re-plan that leaves them out keeps the plan's. The runner moves them out of the PR body into the ticket's **plan**, a single comment on the ticket. A plan after the ticket's first PR merged:
 
 ```markdown
+<!-- factory:plan -->
 ## PRs
 
 - [x] Read the config (#41)
@@ -97,4 +106,4 @@ Only for a ticket that ships as several PRs (the `implement` skill plans them): 
 - [ ] Remove the old poller
 ```
 
-Leave the section out for a ticket that ships as one PR.
+Leave both sections out for a ticket that ships as one PR.

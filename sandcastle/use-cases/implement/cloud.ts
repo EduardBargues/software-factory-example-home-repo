@@ -1,8 +1,10 @@
 import { readFileSync } from "node:fs";
 import { commitAt, pushTo, uncommittedFiles } from "../../adapters/git.ts";
+import { commentsOn } from "../../adapters/github/comments.ts";
 import { readIssue } from "../../adapters/github/issues.ts";
 import { messageOf } from "./errors.ts";
 import { leakErrors, plainLine } from "./report-core.ts";
+import { planIn } from "./prs-checklist.ts";
 import { publish, pullRequestText, writePlan } from "./publish.ts";
 import type { AcceptedImplementStep } from "./request.ts";
 import { ImplementStopped, reading } from "./stopped.ts";
@@ -46,11 +48,13 @@ async function publishStep(
 ): Promise<Outputs> {
   const branch = `agent/implement/issue-${ticket}`;
   const name = `ticket #${ticket}`;
-  const found = await reading(name, readIssue({ repo, number: ticket }, github));
+  const ref = { repo, number: ticket };
+  const found = await reading(name, readIssue(ref, github));
   if (!found) throw new ImplementStopped("failed", `${name} was not found in ${repo}`);
   const summary = summaryIn(summaryFile);
-  const body = await writePlan({ repo, number: ticket }, { body: found.body, summary }, github);
-  const text = pullRequestText({ number: ticket, title: ticketTitle, body }, summary, WORDING);
+  const comments = await reading(`the comments on #${ticket}`, commentsOn(ref, github));
+  const plan = await writePlan(ref, { plan: planIn(comments), summary }, github);
+  const text = pullRequestText({ number: ticket, title: ticketTitle, plan }, summary, WORDING);
   const url = await publish(
     {
       ...text,

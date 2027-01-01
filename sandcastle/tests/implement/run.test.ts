@@ -83,7 +83,9 @@ test("a post for a ticket with later PRs opens a PR that says Part of the ticket
   const { shop } = await implement(t, {
     request: POST,
     change: (ready) => {
-      ready.ticket.body = "## PRs\n\n- [ ] Read the config\n- [ ] Poll once\n";
+      ready.ticket.comments = [
+        "<!-- factory:plan -->\n## PRs\n\n- [ ] Read the config\n- [ ] Poll once\n",
+      ];
     },
   });
   assert.ok(shop.repository.pulls[0]?.body?.startsWith("Part of #12 (implemented via"));
@@ -102,8 +104,15 @@ test("a post writes the agent's plan into the ticket before its PR says Part of 
       return answer(`${SUMMARY}\n\n${plan}`);
     },
   });
-  assert.equal(shop.ticket.body, `Poll it.\n\n${plan}`);
-  assert.ok(shop.repository.pulls[0]?.body?.startsWith("Part of #12 (implemented via"));
+  assert.equal(shop.ticket.body, "Poll it.");
+  assert.deepEqual(shop.ticket.comments, [`<!-- factory:plan -->\n${plan}`]);
+  const body = shop.repository.pulls[0]?.body ?? "";
+  assert.ok(body.startsWith("Part of #12 (implemented via"));
+  assert.ok(!body.includes("## PRs"));
+  assert.match(
+    body,
+    /^## Plan progress\n\n\[The ticket's plan\]\(https:\/\/github\.com\/acme\/shop\/issues\/12#issuecomment-12000\)$/m,
+  );
 });
 
 test("a dry run shows the agent's plan in its PR and leaves the ticket as it was", async (t) => {
@@ -117,7 +126,12 @@ test("a dry run shows the agent's plan in its PR and leaves the ticket as it was
     },
   });
   assert.equal(shop.ticket.body, "Poll it.");
+  assert.deepEqual(shop.ticket.comments, []);
   assert.match(printed.join("\n"), /^Part of #12 /m);
+  assert.match(
+    printed.join("\n"),
+    /^\[The ticket's plan\]\(\(the plan comment a post writes\)\)$/m,
+  );
 });
 
 test("the agent gets the ticket, implement's settings and a branch that starts at main", async (t) => {

@@ -21,6 +21,7 @@ import type { ImplementSandbox, SandboxFolders } from "./sandbox.ts";
 import type { ImplementCredential } from "./local-setup.ts";
 import { publish, pullRequestText, writePlan } from "./publish.ts";
 import { withPlan } from "./prs-checklist.ts";
+import type { Plan } from "./prs-checklist.ts";
 import type { ImplementRequest } from "./request.ts";
 import { stageTicket } from "./stage.ts";
 import { ImplementStopped, reading } from "./stopped.ts";
@@ -121,6 +122,13 @@ async function sandboxFor(folders: SandboxFolders): Promise<ImplementSandbox> {
   }
 }
 
+function dryRunPlan(plan: Plan | undefined, output: string): Partial<Plan> | undefined {
+  const body = withPlan(plan?.body, output);
+  return body === undefined
+    ? undefined
+    : { url: plan?.url ?? "(the plan comment a post writes)", body };
+}
+
 async function implementTicket(
   { ticket, willPost, settings, credential }: ReadyRun,
   record: RunRecorder,
@@ -131,7 +139,7 @@ async function implementTicket(
     throw new ImplementStopped("refused", `${checkout} is not a checkout of ${ticket.repo}`);
   }
   const branch = `sandcastle-implement/issue-${ticket.number}`;
-  const { title, body } = await stageTicket(ticket, { github, checkout, branch, willPost });
+  const { title, plan } = await stageTicket(ticket, { github, checkout, branch, willPost });
   const base = await startBranch(checkout, branch);
   const sandbox = await sandboxFor(dependencies);
   const asked = { ...settings, credential, branch, sandbox, skillsFolder: hubFolder };
@@ -140,9 +148,9 @@ async function implementTicket(
   const head = await reading("the agent's commits", commitAt(checkout, `refs/heads/${branch}`));
   await refuseUnpublishable(checkout, { base, head });
   const planned = willPost
-    ? await writePlan(ticket, { body, summary: output }, github)
-    : withPlan(body, output);
-  const text = pullRequestText({ number: ticket.number, title, body: planned }, output, WORDING);
+    ? await writePlan(ticket, { plan, summary: output }, github)
+    : dryRunPlan(plan, output);
+  const text = pullRequestText({ number: ticket.number, title, plan: planned }, output, WORDING);
   print(
     [
       `\n===== IMPLEMENT PLAN (issue #${ticket.number}) =====\n`,

@@ -7,7 +7,13 @@ import {
 } from "./client.ts";
 import type { IssueRef } from "./client.ts";
 
-export type Comment = { id: number; body: string; byBot: boolean };
+export type Comment = {
+  id: number;
+  url: string;
+  body: string;
+  byBot: boolean;
+  authorAssociation: string;
+};
 
 export async function commentsOn(
   issue: IssueRef,
@@ -17,10 +23,12 @@ export async function commentsOn(
   const listed = await readUntilAnswered(() =>
     octokit.paginate(octokit.rest.issues.listComments, { ...at(issue), per_page: 100 }),
   );
-  return listed.map(({ id, body, user }) => ({
+  return listed.map(({ id, html_url, body, user, author_association }) => ({
     id,
+    url: html_url,
     body: body ?? "",
     byBot: user?.type === "Bot",
+    authorAssociation: author_association,
   }));
 }
 
@@ -28,9 +36,10 @@ export async function commentOn(
   issue: IssueRef,
   body: string,
   fetch: typeof globalThis.fetch,
-): Promise<void> {
+): Promise<{ id: number; url: string }> {
   const { rest } = octokitThrowingGithubErrors(fetch);
-  await sendUntilReceived(() => rest.issues.createComment({ ...at(issue), body }));
+  const { data } = await sendUntilReceived(() => rest.issues.createComment({ ...at(issue), body }));
+  return { id: data.id, url: data.html_url };
 }
 
 export async function rewriteComment(
