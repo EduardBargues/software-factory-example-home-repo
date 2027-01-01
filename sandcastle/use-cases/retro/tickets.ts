@@ -158,7 +158,7 @@ function renderList(listed: readonly Listed[]): string[] {
           ...(worth.length ? entries(worth) : ["", "None worth building."]),
           ...(skipped.length ? ["", "### Not worth building", ...entries(skipped)] : []),
         ]
-      : ["No proposals: the cycle shows nothing to improve."]),
+      : ["No proposals."]),
     "",
   ];
 }
