@@ -372,6 +372,18 @@ for (const verdict of ["needs-a-human", "blocked"] as const) {
     );
   });
 }
+test("a tag split across the ticket's title and the explore reason can't render as HTML", async (t) => {
+  const explored: StagedRetroCycle = {
+    ...CYCLE,
+    ticket: { number: 7, title: "Fix `foo" },
+    origin: { kind: "explore", verdict: "blocked", reason: "`<b>` y", runUrl: "https://x.io/1" },
+    missingRuns: [],
+  };
+  const { github } = await post(t, { cycle: JSON.stringify(explored) });
+  const body = github.issues[0]?.body ?? "";
+  assert.ok(body.includes('"Fix `foo" (explore verdict blocked: `<\u200bb>` y).'), body);
+});
+
 const exploreReport = (value: Verdict): ExploreReport => ({
   request: "Skip closed issues in the poll.",
   where: [{ path: "poll.py", note: "the filter" }],

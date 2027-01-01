@@ -53,7 +53,7 @@ function originText({ repo, ticket, origin }: StagedRetroCycle): OriginText {
   const { verdict, reason, runUrl } = origin;
   return {
     refs: ticketRef,
-    outcome: `explore verdict ${verdict}: ${inline(reason).replace(/\.$/, "")}`,
+    outcome: `explore verdict ${verdict}: ${shown(reason).replace(/\.$/, "")}`,
     keyLine: `${keyPrefix({ kind: "explore", url: runUrl })}${verdict})`,
     notes: [],
   };
@@ -192,7 +192,7 @@ function renderTicket(
     body: [
       "## Why",
       "",
-      `- **Problem:** ${inline(summary)}`,
+      `- **Problem:** ${shown(summary)}`,
       `- **Origin:** the retro of ${text.refs} (${text.outcome}).`,
       ...(size
         ? [
