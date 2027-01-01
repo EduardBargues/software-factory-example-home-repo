@@ -50,6 +50,16 @@ test("the step waits for the review check, then merges", async (t) => {
   assert.deepEqual(world.waits, [60_000]);
 });
 
+test("a PR whose review check never comes is left to a human", async (t) => {
+  const world = aMergeablePr(t);
+  world.repository.checkRuns = (world.repository.checkRuns ?? []).filter(
+    (run) => run.name !== "review / verdict",
+  );
+  const end = await world.merge();
+  assert.equal(end.outcome, "left");
+  assert.equal(end.detail, "the required checks didn't finish in 30 minutes, so a human merges");
+});
+
 test("every failing required check is named", async (t) => {
   const world = aReviewedPr(t);
   world.check("brakes", "failure");
