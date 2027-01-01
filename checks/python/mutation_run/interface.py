@@ -12,6 +12,8 @@ from checks.python.mutation_run.mutation_run import (
     changed_code,
     code_to_grade,
     count_mutants,
+    count_whole_file_mutants,
+    grade_whole_files,
     mutation_run,
 )
 
@@ -31,6 +33,8 @@ __all__ = [
     "changed_lines",
     "code_to_grade",
     "count_mutants",
+    "count_whole_file_mutants",
+    "grade_whole_files",
     "main",
     "mutation_run",
 ]
