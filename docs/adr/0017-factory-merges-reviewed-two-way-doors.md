@@ -1,4 +1,4 @@
-# The factory merges two-way-door PRs whose review verdict is good-as-is or fixed
+# The factory merges small-blast-radius two-way-door PRs whose review verdict is good-as-is or fixed
 
 Once a human applies `agent:explore`, an `easy-call` cycle runs to the end without them: implement, review, and, when the review verdict is `good-as-is` or `fixed` and explore classed the change a two-way door with a `small` blast radius, the factory merges the PR itself. A `changes-required` verdict, a one-way door or a `medium` or `large` blast radius goes to the human. Every merge or close triggers a retro (once per ticket, after its last PR: ADR-0026), and the human reads every retro report. Retro files the proposals it rates worth building as tickets, and the human decides which tickets to start and which other proposals to file. This reverses "auto-merge is off; a human merges every PR": the human's review moves from each diff to each retro.
 
