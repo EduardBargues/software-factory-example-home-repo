@@ -80,12 +80,13 @@ async function ask(
 }
 
 const printedReport = (
-  { pr, missingRuns }: StagedRetroCycle,
+  pr: number,
+  { missingRuns }: StagedRetroCycle,
   summary: string,
   proposals: readonly RetroProposal[],
 ): string =>
   [
-    `\n===== RETRO REPORT (PR #${pr.number}) =====\n`,
+    `\n===== RETRO REPORT (PR #${pr}) =====\n`,
     renderRetroReport(summary, proposals),
     "\n## Missing runs",
     ...(missingRuns.length ? missingRuns.map((run) => `- ${describeMissing(run)}`) : ["None."]),
@@ -131,7 +132,7 @@ async function retroOver(
     return stopped("failed", `invalid report: ${report.errors.join("; ")}`);
   }
   const { summary, proposals } = report;
-  print(printedReport(cycle, summary, proposals));
+  print(printedReport(request.pr, cycle, summary, proposals));
   if (!willPost) {
     record.end("report", `${proposals.length} proposals`);
     return { kind: "printed" };

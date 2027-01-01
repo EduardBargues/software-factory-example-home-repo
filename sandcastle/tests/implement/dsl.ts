@@ -51,7 +51,7 @@ export function aShopWithATicket(t: TestContext): Shop {
     t,
     [
       "GET issue",
-      "PATCH issue",
+      "PATCH comment",
       "GET issue/dependencies/blocked_by",
       "GET issue/comments",
       "POST issue/comments",

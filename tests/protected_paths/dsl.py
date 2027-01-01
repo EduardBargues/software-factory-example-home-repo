@@ -1,14 +1,17 @@
 import os
+import re
 import subprocess
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
 HUB = Path(__file__).resolve().parents[2]
 SCRIPT = HUB / ".github" / "actions" / "protected-paths" / "check.sh"
 INSTALL_ACTION = HUB / ".github" / "actions" / "install-protected-paths-hook"
 HOME_REPO_MARK = SCRIPT.relative_to(HUB).as_posix()
 BRAKES = "#!/usr/bin/env bash\nexec touch brakes-ran\n"
+type HistoryShape = Literal["orphan", "orphan-merged"]
 
 
 @dataclass
@@ -63,6 +66,42 @@ class _Given:
 
     def the_home_repo(self, tmp_path: Path, files: Mapping[str, str | None]) -> Repo:
         return self.a_repo(tmp_path, {HOME_REPO_MARK: "#!/usr/bin/env bash\n", **files})
+
+    def the_pr_moves_the_home_repo_mark(self, repo: Repo, to: str | None) -> None:
+        mark = repo.root / HOME_REPO_MARK
+        text = mark.read_text(encoding="utf-8")
+        repo.commit({HOME_REPO_MARK: None, **({to: text} if to is not None else {})})
+        repo.commit({"src/later.py": "x = 1\n"})
+        repo.base = repo.git("rev-parse", "HEAD")
+
+    def _the_trunk_gives_way_to_an_orphan_without_the_mark(
+        self, repo: Repo, *, keeping_it_as: str | None
+    ) -> None:
+        trunk = repo.git("branch", "--show-current")
+        repo.git("checkout", "--quiet", "--orphan", "orphan")
+        repo.commit({HOME_REPO_MARK: None})
+        if keeping_it_as is not None:
+            repo.git("update-ref", keeping_it_as, trunk)
+        repo.git("branch", "--quiet", "-D", trunk)
+
+    def the_pr_rewrites_its_history_without_the_mark(
+        self, repo: Repo, shape: HistoryShape, *, trunk: str = "refs/remotes/origin/main"
+    ) -> None:
+        self._the_trunk_gives_way_to_an_orphan_without_the_mark(repo, keeping_it_as=trunk)
+        if shape == "orphan-merged":
+            repo.git(
+                "merge", "--quiet", "--allow-unrelated-histories", "-s", "ours", "-m", "m", trunk
+            )
+        repo.base = repo.git("rev-parse", "HEAD")
+
+    def the_agent_drops_every_ref_to_the_mark(self, repo: Repo) -> None:
+        self._the_trunk_gives_way_to_an_orphan_without_the_mark(repo, keeping_it_as=None)
+
+    def the_clone_has_only_the_pr_branch(self, repo: Repo) -> None:
+        repo.git("update-ref", "-d", "refs/remotes/origin/main")
+
+    def the_agent_breaks_a_ref(self, repo: Repo) -> None:
+        (repo.root / ".git" / "refs" / "heads" / "broken").write_text("1" * 40 + "\n")
 
     def a_person_has_the_brakes(self, repo: Repo) -> None:
         hook = repo.root / ".git" / "hooks" / "pre-commit"
@@ -164,6 +203,13 @@ class _Then:
         steps = ["pre-commit install", "install-protected-paths-hook@v0", "run-agent@v0"]
         places = [text.index(step) for step in steps]
         assert places == sorted(places)
+
+    def every_checkout_has_the_whole_history(self, workflow: str) -> None:
+        text = (HUB / ".github" / "workflows" / workflow).read_text(encoding="utf-8")
+        checkouts = text.split("uses: actions/checkout@")[1:]
+        assert checkouts
+        setting = re.compile(r"^( +)with:\n(?:\1  .*\n)*?\1  fetch-depth: 0$", re.MULTILINE)
+        assert all(setting.search(step.split("\n      - ")[0]) for step in checkouts)
 
     def the_commit_was_refused_naming(self, repo: Repo, *paths: str) -> None:
         assert repo.code != 0

@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { stageRetro } from "../../interface.ts";
 import type { RetroStaging } from "../../interface.ts";
 import { fakeGh } from "../fakes/gh.ts";
@@ -33,6 +33,7 @@ type Asked = {
   willPost?: boolean;
   failures?: FakeGithub["failures"];
   stageHolds?: Files;
+  stagedFolderUnwritable?: boolean;
 };
 
 const AGENT_FILES: Files = { "run-summary.json": "{}", "transcript.jsonl": "{}\n" };
@@ -133,13 +134,21 @@ export function prepare(
 export async function stage(
   t: TestContext,
   change: (cycle: Cycle) => void = () => {},
-  { repo = "acme/shop", pr = 9, willPost = false, failures = [], stageHolds }: Asked = {},
+  {
+    repo = "acme/shop",
+    pr = 9,
+    willPost = false,
+    failures = [],
+    stageHolds,
+    stagedFolderUnwritable,
+  }: Asked = {},
 ): Promise<{ staging: RetroStaging; files: Files | undefined }> {
   const cycle = newStagedCycle();
   change(cycle);
   const { github, root, stagedFilesFolder, localRunsFolder } = prepare(t, cycle);
   github.failures = failures;
   if (stageHolds) write(stagedFilesFolder, stageHolds);
+  if (stagedFolderUnwritable) writeFileSync(dirname(stagedFilesFolder), "");
   const scratch = join(root, "tmp");
   mkdirSync(scratch);
   process.env.TMPDIR = scratch;

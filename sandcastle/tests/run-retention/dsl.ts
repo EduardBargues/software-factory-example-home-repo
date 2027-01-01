@@ -47,12 +47,11 @@ export function finishedExploreRun(t: TestContext) {
       writeFileSync(agentFile, JSON.stringify({ ...EXPLORE, ...changes })),
     recordAgentAs: (text: string) => writeFileSync(agentFile, text),
     recordTranscript: (...lines: string[]) => writeFileSync(transcriptFile, lines.join("\n")),
-    keep: (changes: { [Field in keyof CloudRunEnd]?: unknown } = {}): RunRetention =>
-      keepRun({ ...END, ...changes } as CloudRunEnd, {
-        recordedRunFolder,
-        artifactFolder,
-        now: () => new Date("2026-12-23T00:05:00Z"),
-      }),
+    keep: (
+      changes: { [Field in keyof CloudRunEnd]?: unknown } = {},
+      now = () => new Date("2026-12-23T00:05:00Z"),
+    ): RunRetention =>
+      keepRun({ ...END, ...changes } as CloudRunEnd, { recordedRunFolder, artifactFolder, now }),
     keptSummary: () => JSON.parse(readFileSync(join(artifactFolder, "run-summary.json"), "utf8")),
     keptTranscript: () => readFileSync(join(artifactFolder, "transcript.jsonl"), "utf8"),
   };

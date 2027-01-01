@@ -43,11 +43,15 @@ const HOME = "/srv/dev";
 const CYCLE: StagedRetroCycle = {
   repo: PR_REPO,
   ticket: { number: 7, title: "Poll skips closed issues" },
-  pr: {
-    number: 9,
-    title: "Skip closed issues",
-    url: "https://github.com/acme/shop/pull/9",
-    outcome: "merged",
+  origin: {
+    kind: "pr",
+    pr: {
+      number: 9,
+      title: "Skip closed issues",
+      url: "https://github.com/acme/shop/pull/9",
+      outcome: "merged",
+    },
+    prDiff: "staged",
   },
   keptCloudRuns: [
     {
@@ -58,7 +62,6 @@ const CYCLE: StagedRetroCycle = {
   ],
   localRunSummaryFiles: ["run-explore-7-3.json"],
   missingRuns: [{ task: "implement", reason: "none-kept" }],
-  prDiff: "staged",
 };
 
 const proposal = (over: Fields): Fields => ({
@@ -119,7 +122,8 @@ export const given = {
   },
 
   the_diff_was_too_large({ cycle }: FilingScenario): void {
-    cycle.prDiff = "too-large";
+    assert.equal(cycle.origin.kind, "pr");
+    if (cycle.origin.kind === "pr") cycle.origin = { ...cycle.origin, prDiff: "too-large" };
   },
 
   the_ticket_is_titled({ cycle }: FilingScenario, title: string): void {

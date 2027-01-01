@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.protected_paths.dsl import HOME_REPO_MARK, Repo, given, then, when
+from tests.protected_paths.dsl import HOME_REPO_MARK, HistoryShape, Repo, given, then, when
 
 FILES: Mapping[str, str | None] = {
     ".github/workflows/ci.yml": "x\n",
@@ -71,9 +71,20 @@ def test_when_a_changed_protected_path_is_not_in_the_commit_the_brakes_run(
     then.the_commit_was_made_through_the_brakes(factory_repo)
 
 
+def test_when_the_agent_commits_a_path_only_the_home_repo_protects_in_a_child_the_brakes_run(
+    factory_repo: Repo,
+) -> None:
+    when.a_commit_is_made(factory_repo, {"scripts/hook.sh": "x\n"})
+    then.the_commit_was_made_through_the_brakes(factory_repo)
+
+
 @pytest.mark.parametrize("workflow", ["agent-implement.yml", "agent-review.yml"])
 def test_when_a_cloud_run_starts_its_agent_the_hook_has_the_rule(workflow: str) -> None:
     then.the_agent_starts_with_the_rule(workflow)
+
+
+def test_when_a_review_run_checks_out_the_pr_it_has_the_history_the_rule_searches() -> None:
+    then.every_checkout_has_the_whole_history("agent-review.yml")
 
 
 def test_when_a_person_commits_a_protected_path_the_brakes_run(tmp_path: Path) -> None:
@@ -125,4 +136,26 @@ def test_when_the_home_repo_mark_is_deleted_but_not_staged_the_commit_is_still_r
     repo = given.the_home_repo(tmp_path, FILES)
     given.a_factory_run_has_the_brakes(repo)
     when.a_commit_leaves_unstaged(repo, {"scripts/hook.sh": "x\n"}, {HOME_REPO_MARK: None})
+    then.the_commit_was_refused_naming(repo, "scripts/hook.sh")
+
+
+@pytest.mark.parametrize("to", [None, "check.sh"], ids=["delete", "move"])
+def test_when_the_pr_moves_the_home_repo_mark_away_the_commit_is_still_refused(
+    tmp_path: Path, to: str | None
+) -> None:
+    repo = given.the_home_repo(tmp_path, FILES)
+    given.the_pr_moves_the_home_repo_mark(repo, to)
+    given.a_factory_run_has_the_brakes(repo)
+    when.a_commit_is_made(repo, {"scripts/hook.sh": "x\n"})
+    then.the_commit_was_refused_naming(repo, "scripts/hook.sh")
+
+
+@pytest.mark.parametrize("shape", ["orphan", "orphan-merged"])
+def test_when_the_pr_rewrites_its_history_without_the_mark_the_commit_is_still_refused(
+    tmp_path: Path, shape: HistoryShape
+) -> None:
+    repo = given.the_home_repo(tmp_path, FILES)
+    given.the_pr_rewrites_its_history_without_the_mark(repo, shape)
+    given.a_factory_run_has_the_brakes(repo)
+    when.a_commit_is_made(repo, {"scripts/hook.sh": "x\n"})
     then.the_commit_was_refused_naming(repo, "scripts/hook.sh")

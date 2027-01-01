@@ -49,6 +49,21 @@ export type {
   ImplementRequest,
   ImplementStepRequest,
 } from "./use-cases/implement/request.ts";
+export { decideMerge } from "./use-cases/review/merge-decision.ts";
+export type {
+  Door,
+  MergeDecision,
+  MergeInputs,
+  RequiredChecks,
+} from "./use-cases/review/merge-decision.ts";
+export { runMergeStep } from "./use-cases/review/merge.ts";
+export type { MergeStepDependencies, MergeStepEnd } from "./use-cases/review/merge.ts";
+export { readMergeStep } from "./use-cases/review/merge-request.ts";
+export type {
+  MergeStepReading,
+  MergeStepRequest,
+  PrRef,
+} from "./use-cases/review/merge-request.ts";
 export { runPoller } from "./use-cases/poll/poll.ts";
 export type {
   PolledTask,
@@ -91,6 +106,7 @@ export type {
 } from "./use-cases/retro/retro.ts";
 export { stageRetro } from "./use-cases/retro/stage.ts";
 export type {
+  RetroOrigin,
   RetroStaging,
   RetroStagingDependencies,
   RetroStagingRequest,

@@ -93,6 +93,9 @@ export const newIssue = (
 const commentIdOf = ({ number }: FakeIssue, index: number): number =>
   number * FIRST_BOT_COMMENT + index;
 
+const commentUrlOf = (issue: FakeIssue, id: number): string =>
+  `https://github.com/${issue.repo}/issues/${issue.number}#issuecomment-${id}`;
+
 const labelsOf = ({ labels }: FakeIssue): object[] => labels.map((name) => ({ name }));
 
 const answerFor = (issue: FakeIssue): object => ({
@@ -301,25 +304,28 @@ export function fakeGithub(
           const said = [
             ...target.peopleSay.map((body, index) => ({
               id: index + 1,
+              html_url: commentUrlOf(target, index + 1),
               body,
               user: { type: "User" },
+              author_association: "NONE",
             })),
             ...target.comments.map((body, index) => ({
               id: commentIdOf(target, index),
+              html_url: commentUrlOf(target, commentIdOf(target, index)),
               body,
               user: { type: "Bot" },
+              author_association: "OWNER",
             })),
           ];
           const { shown, headers } = pageOf(said, String(input));
           return Response.json(shown, { headers });
         }
-        case "POST issue/comments":
+        case "POST issue/comments": {
           target.comments.push(sent.body);
           github.writes.push({ did: `commented on ${repo}#${target.number}`, body: sent.body });
-          return Response.json(
-            { id: commentIdOf(target, target.comments.length - 1) },
-            { status: 201 },
-          );
+          const id = commentIdOf(target, target.comments.length - 1);
+          return Response.json({ id, html_url: commentUrlOf(target, id) }, { status: 201 });
+        }
         case "POST issue/labels":
           if (sent.labels.includes(github.refusedLabel)) {
             return Response.json({ message: "Resource not accessible" }, { status: 403 });

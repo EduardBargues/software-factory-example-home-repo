@@ -74,3 +74,17 @@ def test_when_an_untracked_link_points_nowhere(scenario: Scenario) -> None:
     result = when.the_changes_are_graded(scenario)
     then.there_was_nothing_to_grade(result, because=NO_CHANGE)
     then.the_working_tree_was_unchanged(scenario)
+
+
+def test_when_the_changed_line_is_marked_not_worth_a_test(scenario: Scenario) -> None:
+    given.a_changed_line_marked_not_worth_a_test(scenario)
+    result = when.the_changes_are_graded(scenario)
+    then.there_was_nothing_to_grade(result, because=NO_MUTANTS)
+    then.the_working_tree_was_unchanged(scenario)
+
+
+def test_when_the_changed_engine_line_is_marked_not_worth_a_test(scenario: Scenario) -> None:
+    given.a_changed_engine_line_marked_not_worth_a_test(scenario)
+    result = when.the_changes_are_graded(scenario)
+    then.there_was_nothing_to_grade(result, because=NO_MUTANTS)
+    then.the_working_tree_was_unchanged(scenario)

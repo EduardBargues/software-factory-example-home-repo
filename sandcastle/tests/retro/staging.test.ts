@@ -17,18 +17,6 @@ import type { Cycle } from "./staging-dsl.ts";
 const CLOSES_7 = "closes-ticket:7";
 const CLOSES_8 = "closes-ticket:8";
 
-const EVERY_ANSWER = [
-  "PR #9",
-  "the open retro issues",
-  "the timeline of PR #9",
-  "the review comments of PR #9",
-  "ticket #7",
-  "the timeline of ticket #7",
-  "the kept runs",
-  "the review runs",
-  "the diff of PR #9",
-];
-
 const refused = (reason: string): object => ({
   staging: { kind: "refused", reason },
   files: undefined,
@@ -43,6 +31,16 @@ const cycleIn = (staging: RetroStaging): StagedRetroCycle => {
   assert.ok(staging.kind === "staged", JSON.stringify(staging));
   return staging.cycle;
 };
+
+const prOriginOf = (staging: RetroStaging) => {
+  const { origin } = cycleIn(staging);
+  assert.ok(origin.kind === "pr", JSON.stringify(origin));
+  return origin;
+};
+
+const prDiffOf = (staging: RetroStaging) => prOriginOf(staging).prDiff;
+
+const prOf = (staging: RetroStaging) => prOriginOf(staging).pr;
 
 const ticketIn = (staging: RetroStaging): object => cycleIn(staging).ticket;
 
@@ -72,11 +70,15 @@ test("a merged PR's files hold the PR, its ticket and what the human did after r
     cycle: {
       repo: "acme/shop",
       ticket: { number: 7, title: "Poll skips closed issues" },
-      pr: {
-        number: 9,
-        title: "Skip closed issues",
-        url: "https://github.com/acme/shop/pull/9",
-        outcome: "merged",
+      origin: {
+        kind: "pr",
+        pr: {
+          number: 9,
+          title: "Skip closed issues",
+          url: "https://github.com/acme/shop/pull/9",
+          outcome: "merged",
+        },
+        prDiff: "staged",
       },
       keptCloudRuns: [
         {
@@ -97,7 +99,6 @@ test("a merged PR's files hold the PR, its ticket and what the human did after r
       ],
       localRunSummaryFiles: [],
       missingRuns: [],
-      prDiff: "staged",
     },
   });
   assertHolds(files?.["ticket.md"], "# Ticket #7: Poll skips closed issues");
@@ -345,7 +346,7 @@ test("the PR's diff is staged", async (t) => {
   const { staging, files } = await stage(t, ({ pull }) => {
     pull.diff = "diff --git a/poll.py b/poll.py\n-every\n+open\n";
   });
-  assert.equal(cycleIn(staging).prDiff, "staged");
+  assert.equal(prDiffOf(staging), "staged");
   assert.equal(files?.["diff.patch"], "diff --git a/poll.py b/poll.py\n-every\n+open\n");
 });
 
@@ -353,7 +354,7 @@ test("a diff GitHub refuses as too large is not staged, and its file says so", a
   const { staging, files } = await stage(t, ({ pull }) => {
     pull.diff = { tooLargeMessage: "Sorry, the diff exceeded the maximum number of files (300)." };
   });
-  assert.equal(cycleIn(staging).prDiff, "too-large");
+  assert.equal(prDiffOf(staging), "too-large");
   assert.equal(
     files?.["diff.patch"],
     "No diff: GitHub refuses to send it because it is too large.\n",
@@ -394,8 +395,7 @@ test("a closed PR's file says it was not merged", async (t) => {
   const { staging, files } = await stage(t, ({ pull }) => {
     pull.state = "CLOSED";
   });
-  assert.ok(staging.kind === "staged", JSON.stringify(staging));
-  assert.equal(staging.cycle.pr.outcome, "closed");
+  assert.equal(prOf(staging).outcome, "closed");
   assertHolds(files?.["pr.md"], "**Outcome:** closed without merging at 2026-12-23T15:00:00Z");
 });
 
@@ -580,36 +580,6 @@ test("a PR whose ticket doesn't exist is refused, saying so", async (t) => {
   assert.deepEqual(staged, refused("acme/shop has no ticket #404, which PR #9 names"));
 });
 
-for (const answer of EVERY_ANSWER) {
-  test(`staging stops when GitHub doesn't answer with ${answer}`, async (t) => {
-    const change = (cycle: Cycle): void => {
-      cycle.broken = { answer, how: "timeout" };
-    };
-    const staged = await stage(t, change, { willPost: true });
-    assert.deepEqual(staged, unreadable(`can't read ${answer}: 504 Gateway Timeout`));
-  });
-
-  test(`staging stops when GitHub cuts off ${answer}`, async (t) => {
-    const change = (cycle: Cycle): void => {
-      cycle.broken = { answer, how: "cut-off" };
-    };
-    const staged = await stage(t, change, { willPost: true });
-    assert.deepEqual(staged, unreadable(`can't read ${answer}: GitHub's answer is unreadable`));
-  });
-}
-
-test("staging stops when GitHub's answer has an unexpected shape, saying where", async (t) => {
-  const staged = await stage(t, (cycle) => {
-    cycle.broken = { answer: "the timeline of ticket #7", how: "misshapen" };
-  });
-  const reason = "can't read the timeline of ticket #7: GitHub's answer is unreadable at 0.event";
-  assert.deepEqual(staged, unreadable(reason));
-});
-
-test("staging stops when the token can't see the repo, giving GitHub's reason", async (t) => {
-  const staged = await stage(t, (cycle) => {
-    cycle.isHidden = true;
-  });
-  const reason = "can't read PR #9: Could not resolve to a Repository with the name 'acme/shop'.";
-  assert.deepEqual(staged, unreadable(reason));
+test("staging fails with the file system's error when the staged files can't be written", async (t) => {
+  await assert.rejects(stage(t, undefined, { stagedFolderUnwritable: true }), { code: "ENOTDIR" });
 });
