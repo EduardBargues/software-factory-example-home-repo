@@ -210,8 +210,30 @@ test("a tag split across two fields can't render as HTML", async (t) => {
   assert.ok(comment.includes(shown), comment);
 });
 
+test("a lone less-than sign before a code span passes", async (t) => {
+  const { end } = await reviewed(t, report({ left: [risk("a <`x` b")] }));
+  assert.equal(end.detail, "good-as-is");
+});
+
+test("a tag outside a code span is refused in every field", async (t) => {
+  const tag = "a <b> tag";
+  const errors = await errorsIn(
+    t,
+    report({
+      fixed: [{ path: "src/poll.py:3", note: tag }],
+      spec: { criteria: [{ criterion: tag, met: true, evidence: tag }] },
+      verdict: { reason: tag },
+    }),
+    true,
+  );
+  const fields = ["fixed[0].note", "spec.criteria[0].criterion", "spec.criteria[0].evidence"];
+  assert.deepEqual(
+    errors,
+    [...fields, "verdict.reason"].map((f) => `${f}: HTML/tags are not allowed`),
+  );
+});
+
 for (const note of [
-  "a <`x` b",
   "``<b>``",
   "`x`` <b> ``y`",
   "\\` `<path>`",
