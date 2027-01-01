@@ -75,8 +75,10 @@ class _When:
         )
         pr.code, pr.output, pr.error = done.returncode, done.stdout, done.stderr
 
-    def the_review_ends(self, pr: Pr, outcome: str, detail: str = "") -> None:
-        env = {"OUTCOME": outcome, "DETAIL": detail, "REVIEWED_HEAD": REVIEWED_HEAD}
+    def the_review_ends(
+        self, pr: Pr, outcome: str, detail: str = "", *, reviewed_head: str = REVIEWED_HEAD
+    ) -> None:
+        env = {"OUTCOME": outcome, "DETAIL": detail, "REVIEWED_HEAD": reviewed_head}
         self._run(pr, "post.sh", PR_HEAD, RUN_URL, env=env)
 
     def a_push_asks_for_a_review(self, pr: Pr) -> None:
@@ -99,9 +101,17 @@ class _Then:
     def the_check_failed_on(self, pr: Pr, head: str, title: str) -> None:
         assert pr.code == 0, pr.error
         posted = pr.posted()
-        assert (posted["head_sha"], posted["conclusion"]) == (head, "failure")
-        assert posted["output[title]"] == title
-        assert "Label the PR `agent:review` to run the review again." in posted["output[summary]"]
+        summary = posted.pop("output[summary]")
+        assert posted == {
+            "name": "review / verdict",
+            "head_sha": head,
+            "status": "completed",
+            "conclusion": "failure",
+            "details_url": RUN_URL,
+            "output[title]": title,
+        }
+        assert summary.startswith(f"{title}. The PR can't merge until a review passes.")
+        assert "add the `agent:review` label again" in summary
 
     def the_head_was(self, pr: Pr, *, reviewed: bool) -> None:
         assert (pr.code, pr.error) == (0, "")

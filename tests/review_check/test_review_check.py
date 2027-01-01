@@ -11,6 +11,14 @@ def test_a_review_that_needs_no_changes_passes_the_check_on_the_commit_it_left(
     then.the_check_passed_on(pr, REVIEWED_HEAD, "The review passed: fixed")
 
 
+def test_a_passed_review_that_left_no_commit_passes_the_check_on_the_pr_head(
+    tmp_path: Path,
+) -> None:
+    pr = given.a_pr(tmp_path)
+    when.the_review_ends(pr, "review-ready", reviewed_head="")
+    then.the_check_passed_on(pr, PR_HEAD, "The review passed")
+
+
 def test_a_review_that_requires_changes_fails_the_check_on_the_commit_it_left(
     tmp_path: Path,
 ) -> None:

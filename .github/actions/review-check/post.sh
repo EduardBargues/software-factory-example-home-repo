@@ -13,7 +13,7 @@ case "${OUTCOME:-}" in
   review-ready)
     conclusion=success
     head="${REVIEWED_HEAD:-$pr_head}"
-    title="The review passed: ${DETAIL:-}"
+    title="The review passed${DETAIL:+: $DETAIL}"
     ;;
   review-blocked)
     head="${REVIEWED_HEAD:-$pr_head}"
@@ -25,7 +25,7 @@ esac
 
 summary="$title"
 if [ "$conclusion" != success ]; then
-  summary="$title. The PR can't merge until a review passes. Label the PR \`agent:review\` to run the review again."
+  summary="$title. The PR can't merge until a review passes. Push a fix, or add the \`agent:review\` label again (remove it first if the PR has it) to re-run the review."
 fi
 
 gh api --method POST "repos/$repo/check-runs" \

@@ -14,7 +14,7 @@ inputs:
     required: false
     default: ""
   detail:
-    description: The publishing job's verdict, or why the review failed.
+    description: The publishing job's review verdict, or why the review failed.
     required: false
     default: ""
   reviewed-head:
