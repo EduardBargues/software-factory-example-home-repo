@@ -29,17 +29,17 @@ permissions:
   contents: read
 
 jobs:
-  fresh:
-    name: "fresh #${{ github.event.pull_request.number }}"
+  reviewed:
+    name: "reviewed #${{ github.event.pull_request.number }}"
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       checks: read
     outputs:
-      reviewed: ${{ steps.head.outputs.reviewed }}
+      reviewed: ${{ steps.find.outputs.reviewed }}
     steps:
       - name: Skip a push that review made itself
-        id: head
+        id: find
         if: github.event.action == 'synchronize'
         uses: EduardBargues/software-factory-example-home-repo/.github/actions/review-check@v0
         with:
@@ -49,8 +49,8 @@ jobs:
 
   prepare:
     name: "prepare #${{ github.event.pull_request.number }}"
-    needs: fresh
-    if: needs.fresh.outputs.reviewed != 'true'
+    needs: reviewed
+    if: needs.reviewed.outputs.reviewed != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -264,8 +264,8 @@ jobs:
 
   check:
     name: "check #${{ github.event.pull_request.number }}"
-    needs: [fresh, prepare, review, publish]
-    if: always() && needs.fresh.outputs.reviewed != 'true'
+    needs: [reviewed, prepare, review, publish]
+    if: always() && needs.reviewed.result == 'success' && needs.reviewed.outputs.reviewed != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -286,6 +286,7 @@ jobs:
     if: >-
       !cancelled() &&
       github.repository != 'EduardBargues/software-factory-example-home-repo' &&
+      needs.check.result == 'success' &&
       (needs.publish.outputs.outcome == 'review-ready' ||
       needs.publish.outputs.outcome == 'review-blocked')
     runs-on: ubuntu-latest
