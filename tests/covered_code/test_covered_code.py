@@ -8,6 +8,10 @@ from tests.covered_code.dsl import (
 from tests.workdir import Scenario
 
 CHECKED = "assert total(100) == 105"
+NEIGHBOUR = "tests/shop/test_stock.py"
+STOCK_CHECKED = (
+    "from shop.stock import refund\n\n\ndef test_stock() -> None:\n    assert refund(21) == 0\n"
+)
 
 
 def test_a_changed_test_covers_the_code_it_ran_not_what_it_only_imports(
@@ -39,6 +43,23 @@ def test_a_helper_in_a_folder_without_tests_covers_what_the_tests_above_it_ran(
 ) -> None:
     a_shop_on_a_branch(scenario, CHECKED, {"tests/fakes/clock.py": "NOW = 1\n"})
     change(scenario, {"tests/fakes/clock.py": "NOW = 2\n"})
+
+    assert covered(scenario) == [str(PRICE)]
+
+
+def test_a_changed_test_covers_only_what_it_ran_not_what_its_neighbours_ran(
+    scenario: Scenario,
+) -> None:
+    a_shop_on_a_branch(scenario, CHECKED, {NEIGHBOUR: STOCK_CHECKED})
+    change(scenario, {str(PYTHON_TEST): PYTHON_TEST.read_text().replace("== 105", ">= 0")})
+
+    assert covered(scenario) == [str(PRICE)]
+
+
+def test_a_helper_runs_the_nearest_tests_not_every_test(scenario: Scenario) -> None:
+    files = {"tests/shop/fakes/clock.py": "NOW = 1\n", "tests/other/test_stock.py": STOCK_CHECKED}
+    a_shop_on_a_branch(scenario, CHECKED, files)
+    change(scenario, {"tests/shop/fakes/clock.py": "NOW = 2\n"})
 
     assert covered(scenario) == [str(PRICE)]
 

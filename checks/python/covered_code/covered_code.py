@@ -44,13 +44,9 @@ def _run_for(earlier: Path, test: Path) -> str:
 
 def _python_ran(python: Path, earlier: Path, tests: list[str], scratch: Path) -> set[str]:
     packages = repo_settings(earlier).packages
-    data, report = scratch / "coverage", scratch / "coverage.json"
+    report = scratch / "coverage.json"
     roots = [str((earlier / package).parent) for package in packages]
-    env = {
-        **environ,
-        "COVERAGE_FILE": str(data),
-        "PYTHONPATH": pathsep.join(filter(None, [*roots, environ.get("PYTHONPATH")])),
-    }
+    env = {**environ, "PYTHONPATH": pathsep.join(roots)}
     measure = [*PYTEST, *COVERAGE, *(f"--cov={package}" for package in packages), *tests]
     try:
         _run([python, *measure], earlier, env)
