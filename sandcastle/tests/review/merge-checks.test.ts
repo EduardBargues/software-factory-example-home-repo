@@ -148,3 +148,16 @@ test("a merge GitHub fails on ends the step as a failure", async (t) => {
     posted: false,
   });
 });
+
+test("a push after the review leaves the PR without waiting or merging", async (t) => {
+  const world = aReviewedPr(t, { headCommit: OTHER_COMMIT });
+  world.repository.mergeRefusal = { status: 405, message: "not tried" };
+  assert.equal((await world.merge()).detail, "a new push came after the review");
+  assert.deepEqual(world.waits, []);
+});
+
+test("a PR review left for changes isn't kept waiting for its checks", async (t) => {
+  const world = aReviewedPr(t);
+  assert.equal((await world.merge("changes-required")).detail, "review requires changes");
+  assert.deepEqual(world.waits, []);
+});

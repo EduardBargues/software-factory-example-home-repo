@@ -37,7 +37,7 @@ function blockByCi({ grading, checks }: MergeInputs): string | null {
     return `its tests weren't graded: ${grading.reason}`;
   }
   if (checks === "failed") return CHECK_FAILED;
-  if (checks === "pending") {
+  if (checks !== "passed") {
     return `the required checks didn't finish in ${CHECKS_WAIT_MINUTES} minutes, so a human merges`;
   }
   return null;
