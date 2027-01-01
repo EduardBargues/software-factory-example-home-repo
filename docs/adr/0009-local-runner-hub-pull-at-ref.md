@@ -1,4 +1,4 @@
-# ADR-0009 — Local factory engine: hub-owned engine, pulled at a moving tag
+# ADR-0009 — Local factory engine: hub-owned, pulled at a moving tag
 
 - **Status:** Accepted
 - **Date:** 2026-12-09
