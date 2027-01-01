@@ -31,6 +31,7 @@ function aMergedPr(t: TestContext, grading: object | null, { merged = true, base
     gh.keep({ id: 500, artifact: name, files: { "test-grading.json": JSON.stringify(grading) } });
   }
   return {
+    repository,
     raise: () => raiseMutationBaseline({ repo: REPO, number: 7 }, { github: github.fetch }),
     baseline: () => JSON.parse(repository.branches["mutation-baseline"]?.[BASELINE] ?? "null"),
   };
@@ -75,4 +76,43 @@ test("a merge without a grading leaves the baseline as it is", async (t) => {
 test("a PR that wasn't merged is refused", async (t) => {
   const pr = aMergedPr(t, graded(scored("src/poll.py", 8, 10)), { merged: false });
   assert.deepEqual(await pr.raise(), { result: "refused", reason: "not-merged" });
+});
+
+test("a merge that lost a race to another merge writes again on top of it", async (t) => {
+  const baseline = baselineOf(scored("src/git.py", 1, 2));
+  const pr = aMergedPr(t, graded(scored("src/poll.py", 9, 10)), { baseline });
+  pr.repository.onceContentsAreRead = () => {
+    const files = pr.repository.branches["mutation-baseline"] ?? {};
+    files[BASELINE] = baselineOf(scored("src/git.py", 2, 2), scored("src/zip.py", 1, 1));
+  };
+  assert.deepEqual(await pr.raise(), { result: "raised", files: ["src/poll.py"] });
+  assert.deepEqual(pr.baseline(), {
+    files: {
+      "src/git.py": { caught: 2, total: 2 },
+      "src/poll.py": { caught: 9, total: 10 },
+      "src/zip.py": { caught: 1, total: 1 },
+    },
+  });
+});
+
+test("a baseline that can't be read is left as it is, and the raise fails", async (t) => {
+  const pr = aMergedPr(t, graded(scored("src/poll.py", 9, 10)), { baseline: "not json" });
+  const raised = await pr.raise();
+  assert.equal(raised.result, "failed");
+  assert.equal(pr.repository.branches["mutation-baseline"]?.[BASELINE], "not json");
+});
+
+test("the baseline lists its files in a fixed order", async (t) => {
+  const baseline = baselineOf(scored("src/b_c.py", 1, 1), scored("src/B.py", 1, 1));
+  const pr = aMergedPr(t, graded(scored("src/a.py", 1, 1)), { baseline });
+  await pr.raise();
+  const text = pr.repository.branches["mutation-baseline"]?.[BASELINE] ?? "";
+  assert.deepEqual(Object.keys(JSON.parse(text).files), ["src/B.py", "src/a.py", "src/b_c.py"]);
+  assert.ok(text.endsWith("}\n"));
+});
+
+test("a merged PR that doesn't exist is refused", async (t) => {
+  const pr = aMergedPr(t, null);
+  pr.repository.pulls.length = 0;
+  assert.deepEqual(await pr.raise(), { result: "refused", reason: "pr-not-found" });
 });
