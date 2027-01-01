@@ -17,7 +17,7 @@ from checks.python.mutation_run.mutation_run import (
     grade_whole_files,
     mutation_run,
 )
-from checks.python.mutation_run.repo_settings import RepoSettings, repo_settings
+from checks.python.mutation_run.repo_settings import repo_settings
 
 __all__ = [
     "ChangedCode",
@@ -28,7 +28,6 @@ __all__ = [
     "MutantCount",
     "NoEarlierScore",
     "NothingToGrade",
-    "RepoSettings",
     "Scope",
     "Score",
     "Survivor",
