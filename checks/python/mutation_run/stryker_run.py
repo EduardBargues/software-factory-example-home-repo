@@ -35,5 +35,4 @@ def run_stryker(engine: Path, mutate: list[str], report: Path) -> Stopped | None
     )
     if run.returncode != 0:
         return Stopped("StrykerJS", run.stdout, by_the_tests=TESTS_FAILED in run.stdout)
-
     return None
