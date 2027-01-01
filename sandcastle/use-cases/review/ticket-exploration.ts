@@ -1,14 +1,14 @@
 import type { IssueRef } from "../../adapters/github/client.ts";
 import { commentsOn } from "../../adapters/github/comments.ts";
 import type { Comment } from "../../adapters/github/comments.ts";
+import { BLAST_RADII } from "./merge-decision.ts";
 import type { BlastRadius, Door } from "./merge-decision.ts";
 
 const UNAPPROVED: Door = { type: "one-way", approved: false };
-const EXPLORE_BLAST_RADIUS = /^## Blast radius\r?\n\*\*(small|medium|large)\*\*/m;
+const EXPLORE_BLAST_RADIUS = /^## Blast radius\r?\n\*\*(\w+)\*\*/m;
 const EXPLORE_DOOR = /^## Door\r?\n\*\*(one-way|two-way)\*\*/m;
 const EXPLORE_VERDICT = /^VERDICT: (easy-call|needs-a-human|blocked)\b/m;
 const NOT_APPROVED = /^\*\*Door:\*\*.*\bnot approved\b/im;
-const BLAST_RADII: readonly BlastRadius[] = ["small", "medium", "large"];
 
 const FACTORY_BOT = "github-actions[bot]";
 const TRUSTED_ASSOCIATIONS: readonly string[] = ["OWNER", "MEMBER", "COLLABORATOR"];

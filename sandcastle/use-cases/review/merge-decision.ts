@@ -3,7 +3,9 @@ import type { ReviewVerdict } from "./report.ts";
 
 export type Door = { type: "two-way" } | { type: "one-way"; approved: boolean };
 
-export type BlastRadius = "small" | "medium" | "large" | null;
+export const BLAST_RADII = ["small", "medium", "large"] as const;
+
+export type BlastRadius = (typeof BLAST_RADII)[number] | null;
 
 export type RequiredChecks = "passed" | "failed" | "pending";
 

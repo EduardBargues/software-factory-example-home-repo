@@ -198,6 +198,7 @@ for (const level of ["medium", "large"] as const) {
       posted: true,
     });
     assert.equal(world.pull.merged, false);
+    assert.equal(world.pull.draft ?? false, false);
     assert.deepEqual(world.prComments, [
       `## Factory merge\n\nNot merged: its blast radius is ${level}, so a human merges. ${LEFT}`,
     ]);
@@ -239,6 +240,21 @@ test("a blast radius heading inside a line doesn't count", async (t) => {
     "## Risks / open questions\n- none",
     "## Risks / open questions\n- a quoted ## Blast radius\n**small** — why",
   );
+  assert.match(report, /a quoted ## Blast radius/);
+  world.ticket.actionsSay.splice(0, 1, report);
+  assert.match((await world.merge()).detail, /didn't class its blast radius/);
+});
+
+test("a newer explore report with no blast radius replaces a small one", async (t) => {
+  const world = aMergeablePr(t);
+  world.ticket.actionsSay.push(exploreReport("two-way", "easy-call", null));
+  assert.match((await world.merge()).detail, /didn't class its blast radius/);
+});
+
+test("a blast radius level explore doesn't use counts as unclassed", async (t) => {
+  const world = aMergeablePr(t);
+  const report = exploreReport("two-way", "easy-call", "small").replace("**small**", "**tiny**");
+  assert.match(report, /\*\*tiny\*\*/);
   world.ticket.actionsSay.splice(0, 1, report);
   assert.match((await world.merge()).detail, /didn't class its blast radius/);
 });
