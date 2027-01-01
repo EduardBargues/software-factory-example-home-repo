@@ -101,6 +101,7 @@ def test_a_pr_over_the_limit_in_both_names_both(scenario: Scenario) -> None:
     assert outcome == Outcome(
         1,
         "200 engine mutants and 80 Python mutants, "
+        "budget 135 engine or 135 Python mutants, "
         "2.07 times the budget, limit 1.8: split this PR\n",
     )
 

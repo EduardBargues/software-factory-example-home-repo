@@ -51,7 +51,8 @@ class PrSize:
             return _over("Python", self.python, self.budget.python)
         times = round(float(self.times_the_budget), 2)
         return (
-            f"{self.engine} engine mutants and {self.python} Python mutants, "
+            f"{self.engine} engine mutants and {self.python} Python mutants, budget "
+            f"{self.budget.engine} engine or {self.budget.python} Python mutants, "
             f"{times} times the budget, limit {float(LIMIT)}: split this PR"
         )
 
