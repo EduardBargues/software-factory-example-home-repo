@@ -5,7 +5,7 @@ Canonical, repo-independent vocabulary for the factory. Shared across every repo
 ## Home-repo pattern
 
 - **Home repo** — the hub repository holding shared skills, shared docs/vocabulary, versioned agent config, and pointers to the child repos. Where humans launch *interactive* cross-repo agent sessions. Runs **automated checks** on its own code and a review run on each of its PRs, but no other factory task. _Avoid: meta-repo, root repo._
-- **Child repo** — a repository the home repo points at; keeps its own code, history, CI, and issue tracker. _Avoid: spoke, sub-repo._
+- **Child repo** — a repository the home repo points at; keeps its own code, history, CI, and issues. _Avoid: spoke, sub-repo._
 - **Pointer** — a one-line reference in the home repo's agent instructions to a child repo: name, purpose, local path, and a clone-from-remote fallback. Not a submodule. _Avoid: link, reference._
 - **Shared check** — an automated check authored once in the home repo for a stack (or for every stack) and pulled by child repos at a pinned ref; never copied. _Avoid: lint script, hook script._
 - **Shared skill** — a first-party skill authored once in the home repo and consumed by every repo. _Avoid: global skill._
@@ -37,8 +37,8 @@ Canonical, repo-independent vocabulary for the factory. Shared across every repo
 ## Work units
 
 - **Goal** — an issue with no parent: what we want to achieve, why, and where it came from. It carries the impact, effort and **factory aspect** labels. It holds **milestones** and **tickets**, and closes when it is achieved. A spec or a wayfinder map is a goal unless it sits under another one. A **retro** ticket is a goal too: improve the factory with what one **cycle** or session showed, its proposals being the **tickets**. _Avoid: epic, initiative, objective._
-- **Milestone** — a **goal**'s sub-issue that is itself split into **tickets**: one step towards the goal. Its body says precisely what to do; the why stays in the goal, and labels are optional. A small goal needs no milestones and holds its tickets directly. _Avoid: phase, sub-goal, GitHub's Milestones feature._
-- **Ticket** — one behaviour a **cycle** can build. It always has a parent: a **goal** or a **milestone**. Work too small to deserve a goal gets a **fix now** instead. _Avoid: issue (the GitHub object it lives in)._
+- **Milestone** — a **goal**'s sub-issue that is itself split into **tickets**: one step towards the goal. Its body says precisely what to do; the why stays in the goal, and labels are optional. A small goal needs no milestones and holds its tickets directly. _Avoid: phase, sub-goal, the ticket tracker's milestones feature._
+- **Ticket** — one behaviour a **cycle** can build. It always has a parent: a **goal** or a **milestone**. Work too small to deserve a goal gets a **fix now** instead. _Avoid: issue (the ticket tracker's object it lives in)._
 - **Fix now** — work too small to deserve a **goal**, done without a **ticket**: inside the work in progress, or in a new session through a handoff. _Avoid: one-off ticket, chore._
 - **Task** — a kind of work the factory performs, defined once and run many times: explore, implement, review, retro, deploy. _Avoid: job, workflow, action, as names for the task._
 - **Trigger** — the event that starts a run: a label change, a push to a PR, a clock, or another run.
@@ -47,7 +47,7 @@ Canonical, repo-independent vocabulary for the factory. Shared across every repo
 - **Run** — one execution of a task on one runner, from trigger to finish, treated as a black box. A run never waits for a human. _Avoid: session._
 - **Verdict** — the explore run's classification of a ticket: `easy-call`, `needs-a-human`, `blocked`, or `already-built` (the behaviour exists; the explore run closes the ticket as completed).
 - **Review verdict** — the review run's outcome for a PR: `good-as-is` (nothing to fix), `fixed` (it committed fixes), or `changes-required` (a blocking, security or impact finding, or an unmet spec criterion, it would not fix). _Avoid: verdict alone (that is explore's)._
-- **Ticket label** — a PR's link to its **tickets**: `part-of-ticket:<N>` while the ticket has PRs left after this one, `closes-ticket:<N>` for its last PR, or both when a PR is part of one ticket and closes another. Every PR carries one, a check refuses a PR without it, and the factory closes a `closes-ticket` ticket when its PR merges. The PR body names the ticket only as a plain link. _Avoid: `Closes #N`, `Fixes #N` (GitHub's closing keywords; the factory doesn't read body text)._
+- **Ticket label** — a PR's link to its **tickets**: `part-of-ticket:<N>` while the ticket has PRs left after this one, `closes-ticket:<N>` for its last PR, or both when a PR is part of one ticket and closes another. Every PR carries one, a check refuses a PR without it, and the factory closes a `closes-ticket` ticket when its PR merges. The PR body names the ticket only as a plain link. _Avoid: `Closes #N`, `Fixes #N` (the git host's closing keywords; the factory doesn't read body text)._
 - **Label (`agent:*`)** — the trigger for a task and the hand-off between tasks. A human applying one gives an **approval**.
 - **Approval** — a human's yes that lets the factory go on: applying an `agent:*` label, or accepting a one-way door's design before it is built.
 
@@ -131,6 +131,6 @@ Code comments are banned. An existing comment is one of these four kinds, and th
 
 ## Escalation (grilling)
 
-- **Grilling session** — a convened, multi-participant conversation in a chat **thread** where humans and the agent grill a `needs-a-human` ticket to shared understanding, then synthesize a spec and tickets. Unlike a **run**, it *waits for humans*. _Avoid: chat._
+- **Grilling session** — a convened, multi-participant conversation in a messaging **thread** where humans and the agent grill a `needs-a-human` ticket to shared understanding, then synthesize a spec and tickets. Unlike a **run**, it *waits for humans*. _Avoid: chat._
 - **Grill-bot** — the always-on service that hosts grilling sessions and writes the result back to a child repo as factory-ready tickets. _Avoid: slackbot, agent service._
 - **Frontier (grilling)** — the decisions whose prerequisites are already settled: the questions askable *now*. The session ends when it is empty. Distinct from the **frontier** of tickets.

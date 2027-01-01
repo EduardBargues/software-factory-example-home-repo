@@ -13,7 +13,7 @@ Replace `<name>` with the new repo and `<owner>` with the GitHub owner throughou
 | Ticket tracker | GitHub Issues |
 | Git host | GitHub |
 | Orchestrator | GitHub Actions |
-| Runner | cloud: a GitHub Actions ephemeral VM; local: a macOS Seatbelt sandbox run by the local factory engine (`sandcastle/`) |
+| Runner | cloud: a GitHub Actions ephemeral VM; local: a process confined by macOS Seatbelt, started by the local factory engine (`sandcastle/`) |
 | Observability platform | GitHub Actions run logs, each cloud run's redacted transcript and run summary (ADR-0015), the `/retro` task and the ticket records (ADR-0024) |
 | Harness | Claude Code |
 
