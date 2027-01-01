@@ -30,7 +30,7 @@ def mutants(wanted: Lines | None, scope: str) -> list[Found]:
             first, last = (span.start_line, span.end_line) if span else (1, 1)
             lines = wanted[str(data.path)] if wanted else []
             changed = any(first <= line <= last for line in lines)
-            if changed or scope != "changes":
+            if changed or scope in ("files", "all"):
                 found.append((data, name, first, changed))
     return found
 
@@ -46,7 +46,7 @@ def write_report(wanted: Lines | None, scope: str, report: Path) -> None:
             "file": str(data.path),
             "line": line,
             "status": status_of(data, name),
-            "diff": get_diff_for_mutant(name, path=data.path),
+            "diff": "" if scope == "list" else get_diff_for_mutant(name, path=data.path),
             "new": changed,
         }
         for data, name, line, changed in mutants(wanted, scope)
@@ -61,7 +61,7 @@ def main(wanted_file: str, scope: str, report_file: str) -> None:
     def generate_and_select(max_children: int) -> mutmut.MutantGenerationStats:
         stats = generate(max_children)
         selected.extend(name for _, name, _, _ in mutants(wanted, scope))
-        if not selected:
+        if not selected or scope == "list":
             raise SystemExit(0)
         return stats
 

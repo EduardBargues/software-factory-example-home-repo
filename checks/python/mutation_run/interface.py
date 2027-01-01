@@ -6,10 +6,12 @@ from checks.python.mutation_run.mutation_run import (
     ChangedCode,
     Failed,
     Graded,
+    MutantCount,
     NothingToGrade,
     Survivor,
     changed_code,
     code_to_grade,
+    count_mutants,
     mutation_run,
 )
 
@@ -19,6 +21,7 @@ __all__ = [
     "FileScore",
     "Graded",
     "Lines",
+    "MutantCount",
     "NoEarlierScore",
     "NothingToGrade",
     "Scope",
@@ -27,6 +30,7 @@ __all__ = [
     "changed_code",
     "changed_lines",
     "code_to_grade",
+    "count_mutants",
     "main",
     "mutation_run",
 ]
