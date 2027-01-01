@@ -1,8 +1,15 @@
-import { commentOn } from "../../adapters/github/comments.ts";
-import { addLabels, readIssue, removeLabel, rewriteIssue } from "../../adapters/github/issues.ts";
+import { commentOn, commentsOn, rewriteComment } from "../../adapters/github/comments.ts";
+import { addLabels, readIssue, removeLabel } from "../../adapters/github/issues.ts";
 import type { Pull, PullRef } from "../../adapters/github/pulls.ts";
 import { readPull } from "../../adapters/github/pulls.ts";
-import { firstTickedPr, hasTicked, prsLeftIn, prsSectionOf, tickNextPr } from "./prs-checklist.ts";
+import {
+  firstTickedPr,
+  hasTicked,
+  planIn,
+  prsLeftIn,
+  prsSectionOf,
+  tickNextPr,
+} from "./prs-checklist.ts";
 import { TICKET_IN_BRANCH } from "./stage.ts";
 
 const IMPLEMENT = "agent:implement";
@@ -34,20 +41,20 @@ async function updateTicket(pr: PullRef, pull: Pull, github: typeof fetch): Prom
   const ticket = { repo: pr.repo, number: Number(named) };
   const found = await readIssue(ticket, github);
   if (!found) throw new Error(`${pr.repo} has no ticket #${named}, which PR #${pr.number} names`);
-  const { body } = found;
-  const section = prsSectionOf(body);
-  if (section === undefined) return { last: true };
+  const plan = planIn(await commentsOn(ticket, github));
+  const section = plan && prsSectionOf(plan.body);
+  if (!plan || section === undefined) return { last: true };
   const left = prsLeftIn(section);
   if (hasTicked(section, pr.number)) return { last: left === 0, section };
   if (left === 0) return { last: true, section };
   if (!pull.merged) {
     if (left === 1) return { last: true, section };
-    const stop = `PR #${pr.number} was closed without merging, so this ticket's next PR waits for a human: rebuild it, or edit the PRs checklist, then remove and add \`${IMPLEMENT}\` again.`;
+    const stop = `PR #${pr.number} was closed without merging, so this ticket's next PR waits for a human: rebuild it, or edit the plan, then remove and add \`${IMPLEMENT}\` again.`;
     await commentOn(ticket, stop, github);
     return { last: false, section };
   }
-  const ticked = tickNextPr(body, pr.number);
-  await rewriteIssue(ticket, ticked, github);
+  const ticked = tickNextPr(plan.body, pr.number);
+  await rewriteComment(ticket.repo, plan.id, ticked, github);
   if (left === 1) return { last: true, section: prsSectionOf(ticked) };
   await removeLabel(ticket, IMPLEMENT, github);
   await addLabels(ticket, [IMPLEMENT], github);

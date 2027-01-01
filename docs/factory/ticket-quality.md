@@ -91,14 +91,17 @@ Every build ticket has:
 - **Out of scope** — what's deferred, *explicitly* the robustness/scale layer that simplest-first holds back.
 - **Blocked by** — native `blocked-by` edges, or "None".
 
-A ticket that ships as several PRs also carries a **PRs** section, written by implement's first run
-([ADR-0026](../adr/0026-a-ticket-ships-in-prs-that-fit-the-grading-budget.md)): a `## PRs` checklist,
-one `- [ ] <item>` per PR in landing order. When an item's PR merges, it is ticked with the PR's
-number, `- [x] <item> (#<pr>)`, and implement builds the next unchecked item. A PR carries the label
-`part-of-ticket:N` while an item is left after its own, and only the PR of the last item carries
-`closes-ticket:N`, which closes the ticket when it merges. A ticket with
-no checklist is one PR. The checklist is the plan's single record: change it by hand only to re-plan
-the items left.
+A ticket that ships as several PRs also carries a **plan**, written by implement's first run
+([ADR-0026](../adr/0026-a-ticket-ships-in-prs-that-fit-the-grading-budget.md)): a single comment on
+the ticket, starting with `<!-- factory:plan -->`, holding a `## PRs` checklist, one `- [ ] <item>`
+per PR in landing order, then the three views of the `show-me` skill's "Showing an interface or a
+plan" (data flow with its brakes, files, calls) in Mermaid, a standard for every implement run. When
+an item's PR merges, it is ticked there with the PR's number, `- [x] <item> (#<pr>)`, and implement
+builds the next unchecked item. Each PR links to the plan and says which items it delivers and which
+parts of the views they advance. A PR carries the label `part-of-ticket:N` while an item is left
+after its own, and only the PR of the last item carries `closes-ticket:N`, which closes the ticket
+when it merges. A ticket with no plan is one PR. The plan comment is the plan's single record: edit
+it by hand only to re-plan the items left.
 
 Two rules across all of it:
 

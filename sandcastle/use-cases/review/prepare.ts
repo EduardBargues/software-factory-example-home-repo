@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { GitError, changesBetween, commitAt, fetchBranch, originIs } from "../../adapters/git.ts";
 import { GithubError } from "../../adapters/github/client.ts";
 import type { IssueRef } from "../../adapters/github/client.ts";
+import { commentsOn } from "../../adapters/github/comments.ts";
 import { readIssue } from "../../adapters/github/issues.ts";
 import { readPull } from "../../adapters/github/pulls.ts";
 import type { Pull } from "../../adapters/github/pulls.ts";
@@ -37,7 +38,17 @@ const TRUSTED_ASSOCIATIONS = ["OWNER", "MEMBER", "COLLABORATOR"];
 const leftOut = (why: string, risk: string): string =>
   `_${why}, so its text is left out: it may ${risk}._\n`;
 
-function ticketSpec(ticket: LinkedTicket): string {
+const PLAN_MARKER = "<!-- factory:plan -->";
+
+async function planTextOf(ticket: LinkedTicket, github: typeof fetch): Promise<string> {
+  const plan = (await commentsOn(ticket, github)).find(
+    ({ body, authorAssociation }) =>
+      body.startsWith(PLAN_MARKER) && TRUSTED_ASSOCIATIONS.includes(authorAssociation),
+  );
+  return plan ? `\n${plan.body.trimEnd()}\n` : "";
+}
+
+async function ticketSpec(ticket: LinkedTicket, github: typeof fetch): Promise<string> {
   const heading = `# Spec — issue ${ticket.repo}#${ticket.number}\n\n`;
   if (!TRUSTED_ASSOCIATIONS.some((trusted) => trusted === ticket.authorAssociation)) {
     return (
@@ -48,11 +59,13 @@ function ticketSpec(ticket: LinkedTicket): string {
       )
     );
   }
-  return `${heading}## ${ticket.title}\n\n${ticket.body}\n`;
+  return `${heading}## ${ticket.title}\n\n${ticket.body}\n${await planTextOf(ticket, github)}`;
 }
 
-const specOf = (tickets: LinkedTicket[]): string =>
-  tickets.length === 0 ? NO_TICKET : tickets.map(ticketSpec).join("\n");
+const specOf = async (tickets: LinkedTicket[], github: typeof fetch): Promise<string> =>
+  tickets.length === 0
+    ? NO_TICKET
+    : (await Promise.all(tickets.map((ticket) => ticketSpec(ticket, github)))).join("\n");
 
 async function ticketsOf({ repo, labels }: Pull, github: typeof fetch): Promise<LinkedTicket[]> {
   const numbers = new Set([
@@ -104,7 +117,7 @@ export async function stageReview(
       "diff.patch": await changesBetween(checkout, base, head),
       "base.sha": `${base}\n`,
       "pr-body.md": pull.body,
-      "spec.md": specOf(await ticketsOf(pull, github)),
+      "spec.md": await specOf(await ticketsOf(pull, github), github),
     };
     const folder = join(checkout, ".factory");
     mkdirSync(folder, { recursive: true });

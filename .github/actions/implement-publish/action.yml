@@ -1,5 +1,5 @@
 name: implement-publish
-description: Implement's publishing (sandcastle/cloud.ts implement), in a job the agent never ran in, after receive-work. Checks the agent's commits again in a step without the token (no protected path or brake setting changed), then pushes the branch, opens a draft PR or reuses the open one, and hands it to review with `agent:review`.
+description: Implement's publishing (sandcastle/cloud.ts implement), in a job the agent never ran in, after receive-work. Checks the agent's commits again in a step without the token (no protected path or brake setting changed), then writes the agent's "## PRs" items into the ticket's plan comment, pushes the branch, opens a draft PR that links to the plan or reuses the open one, and hands it to review with `agent:review`.
 
 inputs:
   base:

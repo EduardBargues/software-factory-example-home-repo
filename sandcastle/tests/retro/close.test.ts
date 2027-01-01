@@ -6,13 +6,15 @@ import { fakeGithub, newIssue } from "../fakes/github.ts";
 import type { FakeIssue } from "../fakes/github.ts";
 import type { FakePull } from "../fakes/github-repo.ts";
 
+const MARKER = "<!-- factory:plan -->\n";
+
 const PLAN = (...tickedBy: number[]) =>
   [
-    "Build it.\n\n## PRs\n",
+    `${MARKER}## PRs\n`,
     ...["Read", "Write", "Show"].map((item, i) =>
       tickedBy[i] ? `- [x] ${item} (#${tickedBy[i]})` : `- [ ] ${item}`,
     ),
-    "\n## Out of scope\n\n- [ ] Not a PR",
+    "\n## Notes\n\n- [ ] Not a PR",
   ].join("\n");
 
 async function closed(
@@ -24,6 +26,7 @@ async function closed(
     pr = "9",
     ticketNumber = 7,
     earlier = [],
+    byOutsider = false,
   }: {
     body: string;
     merged: boolean;
@@ -31,12 +34,20 @@ async function closed(
     pr?: string;
     ticketNumber?: number;
     earlier?: FakePull[];
+    byOutsider?: boolean;
   },
 ): Promise<{ last: unknown; base: unknown; ticket: FakeIssue; sent: string[] }> {
   const pull = { number: 9, branch, state: "closed" as const, merged, mergeCommit: "c9" };
   const github = fakeGithub(
     t,
-    ["GET issue", "PATCH issue", "POST issue/comments", "POST issue/labels", "DELETE issue/labels"],
+    [
+      "GET issue",
+      "GET issue/comments",
+      "PATCH comment",
+      "POST issue/comments",
+      "POST issue/labels",
+      "DELETE issue/labels",
+    ],
     {
       repository: {
         pulls: [{ ...pull, closedAt: "2026-12-31T10:00:00Z" }, ...earlier],
@@ -51,7 +62,8 @@ async function closed(
     repo: "acme/shop",
     number: ticketNumber,
     title: "Poll",
-    body,
+    body: "Build it.",
+    ...(byOutsider ? { peopleSay: [body] } : { comments: [body] }),
     labels: ["agent:implement"],
   });
   github.issues.push(ticket);
@@ -77,7 +89,7 @@ async function closed(
 test("when the first of three PRs merges, its item is ticked and implement starts the next", async (t) => {
   const { last, ticket, sent } = await closed(t, { body: PLAN(), merged: true });
   assert.equal(last, false);
-  assert.equal(ticket.body, PLAN(9));
+  assert.equal(ticket.comments[0], PLAN(9));
   assert.deepEqual(sent.slice(-2), [
     "DELETE /repos/acme/shop/issues/7/labels/agent%3Aimplement",
     "POST /repos/acme/shop/issues/7/labels",
@@ -88,16 +100,16 @@ test("when the first of three PRs merges, its item is ticked and implement start
 test("when the last PR merges, its item is ticked and the retro runs", async (t) => {
   const { last, ticket, sent } = await closed(t, { body: PLAN(5, 6), merged: true });
   assert.equal(last, true);
-  assert.equal(ticket.body, PLAN(5, 6, 9));
-  assert.deepEqual(sent, ["PATCH /repos/acme/shop/issues/7"]);
+  assert.equal(ticket.comments[0], PLAN(5, 6, 9));
+  assert.deepEqual(sent, ["PATCH /repos/acme/shop/issues/comments/7000"]);
 });
 
 test("when a middle PR is closed without merging, the ticket waits for a human", async (t) => {
   const { last, ticket, sent } = await closed(t, { body: PLAN(5), merged: false });
   assert.equal(last, false);
-  assert.equal(ticket.body, PLAN(5));
+  assert.equal(ticket.comments[0], PLAN(5));
   assert.deepEqual(sent, ["POST /repos/acme/shop/issues/7/comments"]);
-  assert.match(ticket.comments[0] ?? "", /PR #9 was closed without merging.*a human/s);
+  assert.match(ticket.comments[1] ?? "", /PR #9 was closed without merging.*a human/s);
 });
 
 test("when the last PR is closed without merging, the retro runs", async (t) => {
@@ -115,13 +127,25 @@ test("a close run again after its PR's item was ticked changes nothing", async (
   assert.deepEqual(last.sent, []);
 });
 
-test("a ticket with no PRs checklist is closed by its single PR, as today", async (t) => {
+test("a ticket with no plan is closed by its single PR, as today", async (t) => {
   const { last, ticket, sent } = await closed(t, {
-    body: "Build it.\n\n- [ ] a note",
+    body: "## PRs\n\n- [ ] Read\n- [ ] Write",
     merged: true,
   });
   assert.equal(last, true);
-  assert.equal(ticket.body, "Build it.\n\n- [ ] a note");
+  assert.equal(ticket.comments[0], "## PRs\n\n- [ ] Read\n- [ ] Write");
+  assert.deepEqual(sent, []);
+});
+
+test("a marked comment with no PRs yet is no plan, so its PR is the last", async (t) => {
+  const { last, sent } = await closed(t, { body: `${MARKER}Soon.`, merged: true });
+  assert.equal(last, true);
+  assert.deepEqual(sent, []);
+});
+
+test("a plan posted by an outsider is not the ticket's plan", async (t) => {
+  const { last, sent } = await closed(t, { body: PLAN(), merged: true, byOutsider: true });
+  assert.equal(last, true);
   assert.deepEqual(sent, []);
 });
 
@@ -177,13 +201,13 @@ test("the last PR's tests are scored from before the ticket's first PR merged", 
   assert.equal(base, "c5^");
 });
 
-test("a ticket with no PRs checklist scores its PR's tests from its parent", async (t) => {
+test("a ticket with no plan scores its PR's tests from its parent", async (t) => {
   const { base } = await closed(t, { body: "Build it.", merged: true });
   assert.equal(base, "HEAD^");
 });
 
-test("a ticket whose checklist has one PR scores its tests from its parent", async (t) => {
-  const { base } = await closed(t, { body: "## PRs\n\n- [ ] Read", merged: true });
+test("a ticket whose plan has one PR scores its tests from its parent", async (t) => {
+  const { base } = await closed(t, { body: MARKER + "## PRs\n\n- [ ] Read", merged: true });
   assert.equal(base, "HEAD^");
 });
 
@@ -224,15 +248,15 @@ test("a middle PR's tests are not scored, so its base stays its parent", async (
   assert.equal(base, "HEAD^");
 });
 
-test("a checklist ticked by hand with no PR tags scores the last PR alone", async (t) => {
-  const { last, base } = await closed(t, { body: "## PRs\n\n- [x] Read", merged: true });
+test("a plan ticked by hand with no PR tags scores the last PR alone", async (t) => {
+  const { last, base } = await closed(t, { body: MARKER + "## PRs\n\n- [x] Read", merged: true });
   assert.equal(last, true);
   assert.equal(base, "HEAD^");
 });
 
 test("a first item with spaces after its PR tag still scores from before that PR", async (t) => {
   const { base } = await closed(t, {
-    body: "## PRs\n\n- [x] Read (#5)  \n- [ ] Write",
+    body: MARKER + "## PRs\n\n- [x] Read (#5)  \n- [ ] Write",
     merged: true,
     earlier: [mergedPr(5)],
   });
