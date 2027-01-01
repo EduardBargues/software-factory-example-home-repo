@@ -26,7 +26,7 @@ export const CLOUD_NODES: MapNode[] = [
     row: 0,
     labels: [],
     skill: "none: a person or the grill-bot's to-tickets writes the ticket",
-    brakes: ["Human review: the ticket-quality readiness ladder"],
+    brakes: [],
     gates: ["Only a human applies agent:explore; no triage labels come first"],
     exits: ["A human applies agent:explore, which starts the cycle"],
     terms: ["Ticket", "Goal", "Milestone", "Label (agent:*)", "Trigger"],
@@ -44,6 +44,7 @@ export const CLOUD_NODES: MapNode[] = [
       "Open blockers: the run skips the ticket and comments; re-apply agent:explore once they close",
       "sf:local: the ticket belongs to the local factory, so the cloud run skips it silently",
       "Read-only: explore reads the code to trace a bug and never runs it",
+      "Readiness: explore judges the ticket against the ticket-quality bar",
     ],
     exits: [
       "A verdict comment: easy-call, needs-a-human or blocked",
@@ -62,7 +63,7 @@ export const CLOUD_NODES: MapNode[] = [
     brakes: [],
     gates: [
       "Protected path: a change naming one under Where doesn't advance; a human builds it",
-      "A one-way door the explore report gives easy-call counts as approved",
+      "A one-way door the explore report gives easy-call counts as approved, unless the PR body says not approved",
     ],
     exits: ["The factory applies agent:implement"],
     terms: ["Verdict", "Accelerator", "Two-way door / one-way door"],
@@ -147,7 +148,7 @@ export const CLOUD_NODES: MapNode[] = [
     skill: "none: plain CI",
     brakes: [
       "Automated check: the brakes CI job",
-      "Automated check: tests / gaps fails on an unanswered test gap or a PR over the grading budget",
+      "Automated check: tests / gaps fails on an unanswered test gap or a PR over 1.8 times the grading budget",
       "Automated check: ticket links refuses a PR without a ticket label",
     ],
     gates: ["A file scored below its mutation baseline needs a reason in the PR body"],
@@ -170,7 +171,7 @@ export const CLOUD_NODES: MapNode[] = [
     labels: ["agent:review"],
     skill: "review",
     brakes: [
-      "Automated review: standards (CODING_STANDARDS.md) and spec",
+      "Automated review: standards (CODING_STANDARDS.md), spec, security and impact",
       "Automated check: protected-paths and brake-settings before the push",
     ],
     gates: [],
@@ -245,7 +246,9 @@ export const CLOUD_NODES: MapNode[] = [
     labels: [],
     skill: "retro",
     brakes: [],
-    gates: ["Runs at the ticket's last PR, merged or closed"],
+    gates: [
+      "Runs when the ticket's last PR is merged or closed, or when explore says needs-a-human or blocked",
+    ],
     exits: [
       "A retro ticket with a sub-issue for each proposal worth building",
       "The merged code's coverage is scored and the ticket record is written",
@@ -282,11 +285,11 @@ export const RELEASE: Panel = {
   brakes: ["Automated check: the brakes job on the push to main"],
   gates: [
     "v0 moves only while its commit is still the tip of main",
-    "Home repo PRs stay a human's to merge, or the session the human hands that merge to",
+    "Home repo PRs stay a human's to merge, or a session handed that merge, never one touching brakes, workflows or a one-way door",
   ],
   exits: [
     "Every child picks up the hub's workflows, actions, task prompts, shared skills and local factory engine at v0",
-    "The local factory pulls the engine into its per-ref cache (its diagram comes with the local toggle)",
+    "The local factory pulls the engine into its per-ref cache",
   ],
   terms: ["Release", "Home repo", "Shared skill", "Shared check", "Local factory engine"],
   adrs: [1, 2, 3, 7, 8, 9, 10, 12, 19, 23],
