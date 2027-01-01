@@ -12,6 +12,7 @@ export type Comment = {
   url: string;
   body: string;
   byBot: boolean;
+  author: string;
   authorAssociation: string;
 };
 
@@ -28,6 +29,7 @@ export async function commentsOn(
     url: html_url,
     body: body ?? "",
     byBot: user?.type === "Bot",
+    author: user?.login ?? "",
     authorAssociation: author_association,
   }));
 }

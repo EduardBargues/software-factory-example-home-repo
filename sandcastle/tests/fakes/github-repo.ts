@@ -15,6 +15,7 @@ export type FakePull = {
   headCommit?: string;
   headRepo?: string | null;
   mergeCommit?: string | null;
+  files?: { filename: string; previous_filename?: string }[];
 };
 
 type FakeArtifact = { id: number; name: string; runId: number; expired: boolean };
@@ -124,8 +125,13 @@ export function repoAnswers(repo: FakeRepo): typeof answer {
             { headers },
           );
         }
-        const pull = repo.pulls.find(({ number }) => number === Number(rest));
+        const [number, part] = rest.split("/");
+        const pull = repo.pulls.find((each) => each.number === Number(number));
         if (!pull) return error(404, "Not Found");
+        if (part === "files") {
+          const { shown, headers } = pageOf(pull.files ?? [], url);
+          return Response.json(shown, { headers });
+        }
         return Response.json(pullAnswer(pull, repo.renamedTo));
       }
       case "POST pulls": {
