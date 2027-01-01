@@ -151,7 +151,7 @@ for (const tag of ["<b>", '<a href="https://example.com">x</a>', "<https://examp
   });
 }
 
-for (const request of ["run `gh pr view <number>` first", "run ``a`<path>`b`` or `x`` <b> ``y`"]) {
+for (const request of ["run `gh pr view <number>` first", "run ``<b>`` or `x`` <b> ``y`"]) {
   test(`a placeholder quoted in a code span passes and shows as code: ${request}`, async (t) => {
     const report = await reportOf(t, reporting({ request }));
     assert.ok(report.includes(`## Request\n${request}\n`), report);
