@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "The web page that shows every child repo's ticket records.",
+  "description": "The web pages that show every child repo's ticket records and the factory map.",
   "scripts": {
     "test": "node --test --experimental-test-coverage --test-coverage-exclude='tests/**' --test-coverage-exclude='*/tests/**' --test-coverage-lines=100 --test-coverage-branches=100",
     "build": "../sandcastle/node_modules/.bin/tsc -p tsconfig.build.json && cp index.html map.html style.css dist/"
