@@ -32,9 +32,8 @@ const PROTECTED_AT_ANY_DEPTH: readonly string[] = [
 
 const PROTECTED_BELOW_ROOT: readonly string[] = ["pyproject.toml"];
 
-export const protectedOf = (paths: readonly string[]): string[] =>
-  paths.filter((p) => {
-    const file = posix.normalize(p.replace(/:\d+(?:-\d+)?$/, "")).replace(/\/$/, "");
+export const protectedOf = (files: readonly string[]): string[] =>
+  files.filter((file) => {
     const name = posix.basename(file);
     return (
       PROTECTED_AT_ROOT.some((root) => file === root || file.startsWith(`${root}/`)) ||

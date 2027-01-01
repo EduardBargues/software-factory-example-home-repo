@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { runMergeStep } from "../../interface.ts";
+import { newIssue } from "../fakes/github.ts";
 import { HEAD, OTHER_COMMIT, REPO, aMergeablePr, exploreReport } from "./merge-dsl.ts";
 
 const LEFT = "The PR stays as review left it, for a human.";
@@ -22,6 +23,7 @@ test("a two-way door passes on to the checks, which aren't read yet", async (t) 
   const world = aMergeablePr(t);
   assert.deepEqual(await world.merge(), { outcome: "failure", detail: NOT_BUILT, posted: false });
   assert.deepEqual(world.prComments, []);
+  assert.deepEqual(world.printed, [NOT_BUILT]);
 });
 
 test("an approved one-way door passes on to the checks", async (t) => {
@@ -126,4 +128,53 @@ test("a Door line saying Not approved in any case is left", async (t) => {
   const world = aMergeablePr(t, { body: "## Merge Danger\n\n**Door:** one-way; Not Approved" });
   world.ticket.actionsSay.push(exploreReport("one-way"));
   assert.match((await world.merge()).detail, UNAPPROVED);
+});
+
+test("a comment after the explore report doesn't replace it", async (t) => {
+  const world = aMergeablePr(t);
+  world.ticket.actionsSay.push("The next step: implement.");
+  assert.equal((await world.merge()).detail, NOT_BUILT);
+});
+
+test("a comment with a door but no verdict isn't an explore report", async (t) => {
+  const world = aMergeablePr(t);
+  world.ticket.actionsSay.splice(0, 1, exploreReport("one-way", "needs-a-human"));
+  world.ticket.actionsSay.push("## Door\n**two-way** — a guess");
+  assert.match((await world.merge()).detail, UNAPPROVED);
+});
+
+test("a two-way door merges on, whatever the PR's Door line says", async (t) => {
+  const world = aMergeablePr(t, { body: "**Door:** one-way; not approved" });
+  assert.equal((await world.merge()).detail, NOT_BUILT);
+});
+
+test("a PR GitHub doesn't know is left", async (t) => {
+  const world = aMergeablePr(t);
+  world.github.issues.push(
+    newIssue({ repo: REPO, number: 10, title: "Gone", isPullRequest: true }),
+  );
+  const end = await runMergeStep(
+    { pr: { repo: REPO, number: 10 }, head: HEAD, verdict: "fixed", ticket: null },
+    { github: world.github.fetch, wait: async () => {}, print: () => {} },
+  );
+  assert.equal(end.detail, "the PR is no longer open");
+});
+
+for (const file of [
+  ".github/workflows/ci.yml",
+  ".pre-commit-config.yaml",
+  "tools/pyproject.toml",
+]) {
+  test(`a PR changing ${file} is left`, async (t) => {
+    const world = aMergeablePr(t, { files: [{ filename: file }] });
+    assert.equal(
+      (await world.merge()).detail,
+      `it touches protected paths, which a human merges: ${file}`,
+    );
+  });
+}
+
+test("the root pyproject.toml isn't a protected path", async (t) => {
+  const world = aMergeablePr(t, { files: [{ filename: "pyproject.toml" }] });
+  assert.equal((await world.merge()).detail, NOT_BUILT);
 });

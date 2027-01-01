@@ -34,17 +34,21 @@ const NOT_BUILT = "the merge step can't read the checks and the grading yet";
 const isTrusted = ({ author, authorAssociation }: Comment): boolean =>
   author === FACTORY_BOT || TRUSTED_ASSOCIATIONS.includes(authorAssociation);
 
-const isExploreReport = ({ body }: Comment): boolean =>
-  EXPLORE_DOOR.test(body) && EXPLORE_VERDICT.test(body);
+type ExploreReport = { door: string; verdict: string };
+
+function exploreReportIn({ body }: Comment): ExploreReport[] {
+  const door = EXPLORE_DOOR.exec(body)?.[1];
+  const verdict = EXPLORE_VERDICT.exec(body)?.[1];
+  return door && verdict ? [{ door, verdict }] : [];
+}
 
 async function doorOf(ticket: IssueRef | null, body: string, github: typeof fetch): Promise<Door> {
   if (!ticket) return UNAPPROVED;
   const comments = await commentsOn(ticket, github);
-  const explored = comments.filter((c) => isTrusted(c) && isExploreReport(c)).at(-1)?.body;
-  if (!explored) return UNAPPROVED;
-  if (EXPLORE_DOOR.exec(explored)?.[1] === "two-way") return { type: "two-way" };
-  const easyCall = EXPLORE_VERDICT.exec(explored)?.[1] === "easy-call";
-  return { type: "one-way", approved: easyCall && !NOT_APPROVED.test(body) };
+  const report = comments.filter(isTrusted).flatMap(exploreReportIn).at(-1);
+  if (!report) return UNAPPROVED;
+  if (report.door === "two-way") return { type: "two-way" };
+  return { type: "one-way", approved: report.verdict === "easy-call" && !NOT_APPROVED.test(body) };
 }
 
 async function blockOf(
