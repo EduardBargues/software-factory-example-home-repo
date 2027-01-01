@@ -16,5 +16,8 @@ case $status in
     jq -n --arg commit "$COMMIT" --arg reason "$size" \
       '{result: "too-big", commit: $commit, reason: $reason}' > "$GRADING"
     ;;
-  *) echo "::warning::The PR's size could not be counted, so it is graded anyway." ;;
+  *)
+    echo "$size"
+    echo "::warning::The PR's mutants could not be counted, so it is graded anyway."
+    ;;
 esac

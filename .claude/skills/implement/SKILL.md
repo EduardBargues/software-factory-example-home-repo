@@ -16,7 +16,7 @@ Done when you hold the ticket's title, what to build, its acceptance criteria an
 
 ## 2. Plan the PRs
 
-Each PR fits the **grading budget** (ADR-0026), and CI refuses one over 1.8 times it. A ticket that can't fit in one PR ships as several, one at a time.
+Each PR fits the **grading budget** (ADR-0026), counted in **mutants**, and CI refuses one over 1.8 times it. `grading-budget <base>` counts a branch's mutants and prints the budget, as CI does. A ticket that can't fit in one PR ships as several, one at a time.
 
 - **The ticket has a plan**: build its first unchecked item, from the latest main. The ticked items are merged: leave them as they are.
 - **It fits one PR**: build it all and write no PRs section.
@@ -24,7 +24,7 @@ Each PR fits the **grading budget** (ADR-0026), and CI refuses one over 1.8 time
 
 Each PR leaves main working: every brake green, nothing that already works broken. Order the items so that each builds only on what has merged before it. A **skeleton** is allowed when a later item needs an interface before its implementation: it answers every call with "not built yet", its tests check that answer, and nothing that already works calls it. Its interface is a one-way door (step 3), written as the `codebase-design` skill's DESIGN-AN-INTERFACE.md says.
 
-The plan can change as you learn the code. When the item you build turns out over the budget, split it in two and build the first part.
+The plan can change as you learn the code. When the item you build turns out over the budget (run `grading-budget` before you open the PR), split it in two and build the first part.
 
 Write the plan, and every change to it, as the PR body's "## PRs" section (the `pr` skill): the items, then the three views of the `show-me` skill's "Showing an interface or a plan", in their GitHub form (Mermaid). Every plan has the views, by hand or in the factory. The runner moves the section into the ticket's plan, a single comment that every later PR of the ticket updates, and links the PR to it. By hand, show the person the plan (call the Skill tool with "show-me" and follow that section; a plan is a two-way door, so carry on without waiting), then post or edit that comment yourself (`<!-- factory:plan -->`, then the section), keeping its ticked items, leave "## PRs" out of the PR body, and start its "## Plan progress" section with a link to the comment.
 
