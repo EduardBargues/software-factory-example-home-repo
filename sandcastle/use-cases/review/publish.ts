@@ -4,7 +4,8 @@ import { commentOn } from "../../adapters/github/comments.ts";
 import { addLabels, removeLabel } from "../../adapters/github/issues.ts";
 import { readPull, setDraftState } from "../../adapters/github/pulls.ts";
 import type { Pull } from "../../adapters/github/pulls.ts";
-import { leakErrors, plainLine } from "./report-core.ts";
+import { leakErrors } from "./leaks.ts";
+import { plainLine } from "./report-core.ts";
 import { readCiGrading } from "./ci-grading.ts";
 import {
   agentFailed,

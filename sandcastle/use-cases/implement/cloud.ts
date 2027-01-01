@@ -6,7 +6,7 @@ import { messageOf } from "./errors.ts";
 import { leakErrors, plainLine } from "./report-core.ts";
 import { planIn } from "./prs-checklist.ts";
 import { publish, pullRequestText, writePlan } from "./publish.ts";
-import type { AcceptedImplementStep } from "./request.ts";
+import type { AcceptedImplementStep } from "./step-request.ts";
 import { ImplementStopped, reading } from "./stopped.ts";
 import { leftUncommitted, refuseUnpublishable } from "./work.ts";
 

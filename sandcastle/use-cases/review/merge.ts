@@ -1,14 +1,13 @@
-import { checkRunsOf } from "../../adapters/github/actions.ts";
 import { GithubError } from "../../adapters/github/client.ts";
-import type { IssueRef } from "../../adapters/github/client.ts";
-import { commentOn, commentsOn } from "../../adapters/github/comments.ts";
-import type { Comment } from "../../adapters/github/comments.ts";
+import { commentOn } from "../../adapters/github/comments.ts";
 import { filesOf, readPull, squashMerge } from "../../adapters/github/pulls.ts";
 import { protectedOf } from "./protected-paths.ts";
 import { readCiGrading } from "./ci-grading.ts";
-import { CHECK_FAILED, CHECKS_WAIT_MINUTES, blockBeforeCi, decideMerge } from "./merge-decision.ts";
-import type { Door, MergeDecision, RequiredChecks } from "./merge-decision.ts";
+import { CHECK_FAILED, blockBeforeCi, decideMerge } from "./merge-decision.ts";
+import type { MergeDecision } from "./merge-decision.ts";
 import type { MergeStepRequest } from "./merge-request.ts";
+import { settledChecks } from "./required-checks.ts";
+import { doorOf } from "./ticket-door.ts";
 
 export type MergeStepDependencies = {
   github: typeof fetch;
@@ -22,66 +21,7 @@ export type MergeStepEnd = {
   posted: boolean;
 };
 
-const REQUIRED_CHECKS: readonly string[] = ["brakes", "tests / gaps"];
-const PASSING: readonly (string | null)[] = ["success", "neutral", "skipped"];
-const POLL_MS = 60_000;
-const POLLS = CHECKS_WAIT_MINUTES;
-
-const UNAPPROVED: Door = { type: "one-way", approved: false };
-const EXPLORE_DOOR = /^## Door\r?\n\*\*(one-way|two-way)\*\*/m;
-const EXPLORE_VERDICT = /^VERDICT: (easy-call|needs-a-human|blocked)\b/m;
-const NOT_APPROVED = /^\*\*Door:\*\*.*\bnot approved\b/im;
-
-const FACTORY_BOT = "github-actions[bot]";
-const TRUSTED_ASSOCIATIONS: readonly string[] = ["OWNER", "MEMBER", "COLLABORATOR"];
-
 const NEW_PUSH = "a new push came after the review";
-
-type ChecksState = { checks: RequiredChecks; failed: string[] };
-
-const isTrusted = ({ author, authorAssociation }: Comment): boolean =>
-  author === FACTORY_BOT || TRUSTED_ASSOCIATIONS.includes(authorAssociation);
-
-type ExploreReport = { door: string; verdict: string };
-
-function exploreReportIn({ body }: Comment): ExploreReport[] {
-  const door = EXPLORE_DOOR.exec(body)?.[1];
-  const verdict = EXPLORE_VERDICT.exec(body)?.[1];
-  return door && verdict ? [{ door, verdict }] : [];
-}
-
-async function doorOf(ticket: IssueRef | null, body: string, github: typeof fetch): Promise<Door> {
-  if (!ticket) return UNAPPROVED;
-  const comments = await commentsOn(ticket, github);
-  const report = comments.filter(isTrusted).flatMap(exploreReportIn).at(-1);
-  if (!report) return UNAPPROVED;
-  if (report.door === "two-way") return { type: "two-way" };
-  return { type: "one-way", approved: report.verdict === "easy-call" && !NOT_APPROVED.test(body) };
-}
-
-async function checksOf(repo: string, head: string, github: typeof fetch): Promise<ChecksState> {
-  const runs = (await checkRunsOf(repo, head, github)).toSorted((a, b) => b.id - a.id);
-  const latest = REQUIRED_CHECKS.map((name) => ({ name, run: runs.find((r) => r.name === name) }));
-  const failed = latest
-    .filter(({ run }) => run?.finished && !PASSING.includes(run.conclusion))
-    .map(({ name }) => name);
-  if (failed.length > 0) return { checks: "failed", failed };
-  const pending = latest.some(({ run }) => !run?.finished);
-  return { checks: pending ? "pending" : "passed", failed };
-}
-
-async function settledChecks(
-  repo: string,
-  head: string,
-  { github, wait }: MergeStepDependencies,
-): Promise<ChecksState> {
-  let state = await checksOf(repo, head, github);
-  for (let poll = 0; poll < POLLS && state.checks === "pending"; poll++) {
-    await wait(POLL_MS);
-    state = await checksOf(repo, head, github);
-  }
-  return state;
-}
 
 async function settle(
   { pr, head, verdict, ticket }: MergeStepRequest,

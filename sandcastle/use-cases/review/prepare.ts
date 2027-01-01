@@ -8,7 +8,7 @@ import { readIssue } from "../../adapters/github/issues.ts";
 import { readPull } from "../../adapters/github/pulls.ts";
 import type { Pull } from "../../adapters/github/pulls.ts";
 import { ticketsLabelled } from "../../adapters/github/ticket-labels.ts";
-import { reviewJsonSchema } from "./report.ts";
+import { reviewJsonSchema } from "./report-shape.ts";
 
 export type ReviewedPr = { repo: string; number: number };
 
