@@ -1,3 +1,4 @@
+import { svg } from "./elements.ts";
 import type { Week } from "./records/interface.ts";
 
 type Point = { x: number; y: number };
@@ -11,13 +12,6 @@ const HEIGHT = 170;
 const TOP = 18;
 const BOTTOM = HEIGHT - 22;
 const MOST_LABELS = 10;
-
-function svg(name: string, attributes: Record<string, string | number>, text = ""): SVGElement {
-  const element = document.createElementNS("http://www.w3.org/2000/svg", name);
-  for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, String(value));
-  element.textContent = text;
-  return element;
-}
 
 const drawing = (name: string, width: number, height: number, about: string): SVGElement =>
   svg("svg", { viewBox: `0 0 ${width} ${height}`, class: name, role: "img", "aria-label": about });

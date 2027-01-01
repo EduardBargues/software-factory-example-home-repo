@@ -1,4 +1,4 @@
-import { byId, html } from "./elements.ts";
+import { byId, html, svg } from "./elements.ts";
 import { ADRS, CLOUD_EDGES, CLOUD_NODES, RELEASE } from "./map/interface.ts";
 import type { Edge, MapNode, Panel } from "./map/interface.ts";
 
@@ -9,20 +9,8 @@ const ROW_GAP = 44;
 const MARGIN = 16;
 const ADR_FOLDER =
   "https://github.com/EduardBargues/software-factory-example-home-repo/blob/main/docs/adr/";
-const SVG = "http://www.w3.org/2000/svg";
 
 type Point = { x: number; y: number };
-
-function svg(
-  tag: string,
-  attributes: Record<string, string | number>,
-  ...children: (Node | string)[]
-): SVGElement {
-  const element = document.createElementNS(SVG, tag);
-  for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, String(value));
-  element.append(...children);
-  return element;
-}
 
 const leftOf = (node: MapNode): number => MARGIN + node.column * (NODE_WIDTH + COLUMN_GAP);
 const topOf = (node: MapNode): number => MARGIN + node.row * (NODE_HEIGHT + ROW_GAP);
