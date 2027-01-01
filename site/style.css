@@ -359,7 +359,7 @@ td.text {
 }
 
 #diagram svg {
-  min-width: 64rem;
+  min-width: 100rem;
   margin-top: 0;
 }
 
@@ -387,12 +387,12 @@ td.text {
 .node .name {
   fill: var(--ink);
   font-weight: 600;
-  font-size: 16px;
+  font-size: 19px;
 }
 
 .node .chip {
   fill: var(--series-0);
-  font: 13px ui-monospace, monospace;
+  font: 16px ui-monospace, monospace;
 }
 
 .edge {
@@ -407,7 +407,7 @@ td.text {
 
 .edge-label {
   fill: var(--muted);
-  font-size: 14px;
+  font-size: 16px;
   paint-order: stroke;
   stroke: var(--card);
   stroke-width: 5px;

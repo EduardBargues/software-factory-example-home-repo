@@ -117,7 +117,7 @@ function nodeShape(node: MapNode): SVGElement {
   const chips = node.labels.map((label, index) =>
     svg(
       "text",
-      { class: "chip", x: x + NODE_WIDTH / 2, y: y + 50 + index * 20, "text-anchor": "middle" },
+      { class: "chip", x: x + NODE_WIDTH / 2, y: y + 56 + index * 22, "text-anchor": "middle" },
       label,
     ),
   );
@@ -127,7 +127,7 @@ function nodeShape(node: MapNode): SVGElement {
     svg("rect", { x, y, width: NODE_WIDTH, height: NODE_HEIGHT, rx: 10 }),
     svg(
       "text",
-      { class: "name", x: x + NODE_WIDTH / 2, y: y + 26, "text-anchor": "middle" },
+      { class: "name", x: x + NODE_WIDTH / 2, y: y + 30, "text-anchor": "middle" },
       node.name,
     ),
     ...chips,
