@@ -6,7 +6,7 @@ from pygments.lexer import include, inherit
 from pygments.lexers.javascript import JavascriptLexer
 from pygments.token import Comment, Error, Punctuation, String, is_token_subtype
 
-from checks.common.lexed_comments import lexer_tokens
+from checks.common.lexed_tokens import lexer_tokens
 
 
 class EngineLexer(JavascriptLexer):
@@ -37,6 +37,8 @@ class Token(NamedTuple):
     def reads(self, *texts: str) -> bool:
         return not self.is_string and self.text in texts
 
+
+type EngineCode = dict[str, list[Token]]
 
 EDGE = Token(0, "")
 
