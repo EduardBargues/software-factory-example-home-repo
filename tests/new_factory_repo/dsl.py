@@ -9,6 +9,7 @@ SCRIPT = ROOT / "scripts" / "new-factory-repo.sh"
 FAKE_TOOLS = {
     "gh": 'echo "$*" >>"$GH_CALLS"\n[ "$1 $2" != "repo view" ]\n',
     "uv": "exit 0\n",
+    "git": "echo hub-commit\n",
 }
 
 
