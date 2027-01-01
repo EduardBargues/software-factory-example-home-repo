@@ -1,8 +1,16 @@
 import { homedir } from "node:os";
-import { checkReviewWork, prepareReview, publishReview } from "./interface.ts";
+import { setTimeout as sleep } from "node:timers/promises";
+import {
+  checkReviewWork,
+  prepareReview,
+  publishReview,
+  readMergeStep,
+  runMergeStep,
+} from "./interface.ts";
 import type { CheckedReviewWork, PreparedReview } from "./interface.ts";
 
-const USAGE = "usage: review-report-cli.ts prepare <repo> <pr> | check <head> | publish";
+const USAGE =
+  "usage: review-report-cli.ts prepare <repo> <pr> | check <head> | publish | merge <repo> <pr> <head> <verdict>";
 
 const [command, ...args] = process.argv.slice(2);
 const [repo, pr] = args;
@@ -43,6 +51,19 @@ if (command === "prepare" && repo && pr) {
     },
     { github: fetch, print: console.error, checkout: process.cwd(), home: homedir() },
   );
+  writeOutputs(end);
+  if (end.outcome === "failure") process.exitCode = 1;
+} else if (command === "merge") {
+  const request = await readMergeStep(args, fetch);
+  if ("refused" in request) {
+    console.error(request.refused);
+    process.exit(1);
+  }
+  const end = await runMergeStep(request, {
+    github: fetch,
+    wait: (ms) => sleep(ms),
+    print: console.error,
+  });
   writeOutputs(end);
   if (end.outcome === "failure") process.exitCode = 1;
 } else {

@@ -1,11 +1,13 @@
+import { checkRunsOf } from "../../adapters/github/actions.ts";
 import { GithubError } from "../../adapters/github/client.ts";
 import type { IssueRef } from "../../adapters/github/client.ts";
 import { commentOn, commentsOn } from "../../adapters/github/comments.ts";
 import type { Comment } from "../../adapters/github/comments.ts";
-import { filesOf, readPull } from "../../adapters/github/pulls.ts";
+import { filesOf, readPull, squashMerge } from "../../adapters/github/pulls.ts";
 import { protectedOf } from "./protected-paths.ts";
-import { blockBeforeCi } from "./merge-decision.ts";
-import type { Door } from "./merge-decision.ts";
+import { readCiGrading } from "./ci-grading.ts";
+import { CHECK_FAILED, CHECKS_WAIT_MINUTES, blockBeforeCi, decideMerge } from "./merge-decision.ts";
+import type { Door, MergeDecision, RequiredChecks } from "./merge-decision.ts";
 import type { MergeStepRequest } from "./merge-request.ts";
 
 export type MergeStepDependencies = {
@@ -20,6 +22,11 @@ export type MergeStepEnd = {
   posted: boolean;
 };
 
+const REQUIRED_CHECKS: readonly string[] = ["brakes", "tests / gaps"];
+const PASSING: readonly (string | null)[] = ["success", "neutral", "skipped"];
+const POLL_MS = 60_000;
+const POLLS = CHECKS_WAIT_MINUTES;
+
 const UNAPPROVED: Door = { type: "one-way", approved: false };
 const EXPLORE_DOOR = /^## Door\r?\n\*\*(one-way|two-way)\*\*/m;
 const EXPLORE_VERDICT = /^VERDICT: (easy-call|needs-a-human|blocked)\b/m;
@@ -29,7 +36,8 @@ const FACTORY_BOT = "github-actions[bot]";
 const TRUSTED_ASSOCIATIONS: readonly string[] = ["OWNER", "MEMBER", "COLLABORATOR"];
 
 const NEW_PUSH = "a new push came after the review";
-const NOT_BUILT = "the merge step can't read the checks and the grading yet";
+
+type ChecksState = { checks: RequiredChecks; failed: string[] };
 
 const isTrusted = ({ author, authorAssociation }: Comment): boolean =>
   author === FACTORY_BOT || TRUSTED_ASSOCIATIONS.includes(authorAssociation);
@@ -51,38 +59,90 @@ async function doorOf(ticket: IssueRef | null, body: string, github: typeof fetc
   return { type: "one-way", approved: report.verdict === "easy-call" && !NOT_APPROVED.test(body) };
 }
 
-async function blockOf(
-  { pr, head, verdict, ticket }: MergeStepRequest,
-  github: typeof fetch,
-): Promise<string | null> {
-  const pull = await readPull(pr, github);
-  if (!pull?.open) return "the PR is no longer open";
-  if (pull.headCommit !== head) return NEW_PUSH;
-  const door = await doorOf(ticket, pull.body, github);
-  const protectedPaths = protectedOf(await filesOf(pr, github));
-  return blockBeforeCi({ verdict, door, protectedPaths });
+async function checksOf(repo: string, head: string, github: typeof fetch): Promise<ChecksState> {
+  const runs = (await checkRunsOf(repo, head, github)).toSorted((a, b) => b.id - a.id);
+  const latest = REQUIRED_CHECKS.map((name) => ({ name, run: runs.find((r) => r.name === name) }));
+  const failed = latest
+    .filter(({ run }) => run?.finished && !PASSING.includes(run.conclusion))
+    .map(({ name }) => name);
+  if (failed.length > 0) return { checks: "failed", failed };
+  const pending = latest.some(({ run }) => !run?.finished);
+  return { checks: pending ? "pending" : "passed", failed };
 }
 
-const commentFor = (reason: string): string =>
-  `## Factory merge\n\nNot merged: ${reason}. The PR stays as review left it, for a human.`;
+async function settledChecks(
+  repo: string,
+  head: string,
+  { github, wait }: MergeStepDependencies,
+): Promise<ChecksState> {
+  let state = await checksOf(repo, head, github);
+  for (let poll = 0; poll < POLLS && state.checks === "pending"; poll++) {
+    await wait(POLL_MS);
+    state = await checksOf(repo, head, github);
+  }
+  return state;
+}
+
+async function settle(
+  { pr, head, verdict, ticket }: MergeStepRequest,
+  dependencies: MergeStepDependencies,
+): Promise<MergeDecision> {
+  const { github } = dependencies;
+  const pull = await readPull(pr, github);
+  if (!pull?.open) return { merge: false, reason: "the PR is no longer open" };
+  if (pull.headCommit !== head) return { merge: false, reason: NEW_PUSH };
+  const door = await doorOf(ticket, pull.body, github);
+  const protectedPaths = protectedOf(await filesOf(pr, github));
+  const early = blockBeforeCi({ verdict, door, protectedPaths });
+  if (early) return { merge: false, reason: early };
+  const { checks, failed } = await settledChecks(pr.repo, head, dependencies);
+  const grading = await readCiGrading({ repo: pr.repo, commit: head }, github);
+  const decision = decideMerge({ verdict, door, protectedPaths, grading, checks });
+  if (decision.reason !== CHECK_FAILED) return decision;
+  return { merge: false, reason: `${CHECK_FAILED}: ${failed.join(", ")}` };
+}
+
+const MERGE_REFUSED = [405, 409, 422];
+
+async function mergeOrRefusal(
+  { pr, head }: MergeStepRequest,
+  github: typeof fetch,
+): Promise<string | null> {
+  try {
+    await squashMerge(pr, head, github);
+    return null;
+  } catch (error) {
+    if (!(error instanceof GithubError && MERGE_REFUSED.includes(error.status ?? 0))) throw error;
+    if (error.status === 409) return NEW_PUSH;
+    return `GitHub refused the merge: ${error.failure.reason}`;
+  }
+}
+
+const commentFor = (merged: boolean, reason: string): string =>
+  merged
+    ? `## Factory merge\n\nMerged: ${reason}.`
+    : `## Factory merge\n\nNot merged: ${reason}. The PR stays as review left it, for a human.`;
 
 export async function runMergeStep(
   request: MergeStepRequest,
-  { github, print }: MergeStepDependencies,
+  dependencies: MergeStepDependencies,
 ): Promise<MergeStepEnd> {
+  const { github, print } = dependencies;
+  let posted = false;
   try {
-    const reason = await blockOf(request, github);
-    if (!reason) {
-      print(NOT_BUILT);
-      return { outcome: "failure", detail: NOT_BUILT, posted: false };
-    }
-    await commentOn(request.pr, commentFor(reason), github);
+    const settled = await settle(request, dependencies);
+    const refusal = settled.merge ? await mergeOrRefusal(request, github) : settled.reason;
+    const merged = refusal === null;
+    posted = merged;
+    const reason = refusal ?? settled.reason;
+    await commentOn(request.pr, commentFor(merged, reason), github);
+    posted = true;
     print(reason);
-    return { outcome: "left", detail: reason, posted: true };
+    return { outcome: merged ? "merged" : "left", detail: reason, posted };
   } catch (error) {
     if (!(error instanceof GithubError)) throw error;
     const detail = `the merge step failed: ${error.failure.reason}`;
     print(detail);
-    return { outcome: "failure", detail, posted: false };
+    return { outcome: "failure", detail, posted };
   }
 }
