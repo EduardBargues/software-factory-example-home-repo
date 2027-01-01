@@ -76,9 +76,10 @@ async function judgedFiles(
   return files.flatMap(({ file, caught, total }) => {
     const before = baseline[file];
     const answered = gaps.filter((gap) => gap.file === file && gap.reason !== undefined).length;
-    if (!before || caught * before.total >= before.caught * (total - answered)) return [];
+    const score = { caught, total: total - answered };
+    if (!before || score.caught * before.total >= before.caught * score.total) return [];
     const reason = reasons.find((found) => found.whole && found.file === file)?.text;
-    return [{ file, baseline: before, score: { caught, total }, reason }];
+    return [{ file, baseline: before, score, reason }];
   });
 }
 

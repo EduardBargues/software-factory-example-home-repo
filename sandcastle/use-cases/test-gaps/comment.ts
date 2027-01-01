@@ -62,7 +62,7 @@ function commentWith(
   );
   return signed(
     grading.commit,
-    `**Tests graded: ${countOf(gaps.length, unanswered.length)}**`,
+    `**Tests graded: ${countOf(gaps.length, unanswered.length)}${loweredOf(files)}**`,
     ...(unanswered.length > 0 ? [HOW_TO_ANSWER] : []),
     ...listed,
     ...(files.some(({ reason }) => reason === undefined) ? [HOW_TO_ANSWER_A_FILE] : []),
@@ -77,6 +77,12 @@ function countOf(gaps: number, unanswered: number): string {
   return `${left}, ${unanswered === 0 ? "all answered" : `${unanswered} unanswered`}`;
 }
 
+function loweredOf(files: JudgedFile[]): string {
+  const unanswered = files.filter(({ reason }) => reason === undefined).length;
+  if (unanswered === 0) return "";
+  return `; ${unanswered} ${unanswered === 1 ? "file" : "files"} below the mutation baseline`;
+}
+
 const placeOf = ({ file, line }: Gap): string => `\`${file}:${line}\``;
 
 function diffOf({ diff }: Gap): string {
@@ -88,7 +94,7 @@ function scoresOf(grading: Graded): string {
   const { caught, coverage, gaps, files } = grading;
   const total = caught + gaps.length;
   const score = files
-    ? `Score of touched files: ${touchedScore(files)} mutants caught)`
+    ? `Score of touched files: ${touchedScore(files)}`
     : `Score of changed lines: ${scoreOf(grading)}% (${caught} of ${total} mutants caught)`;
   const scores = [score, ...(files === null ? [UNCHECKED] : [])];
   if (coverage !== null) scores.push(`Coverage of changed lines: ${Math.floor(coverage)}%`);
@@ -98,5 +104,5 @@ function scoresOf(grading: Graded): string {
 function touchedScore(files: Score[]): string {
   const caught = files.reduce((sum, file) => sum + file.caught, 0);
   const total = files.reduce((sum, file) => sum + file.total, 0);
-  return percentOf({ caught, total }).slice(0, -1);
+  return percentOf({ caught, total }, " mutants caught");
 }

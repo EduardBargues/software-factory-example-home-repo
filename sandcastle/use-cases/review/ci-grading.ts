@@ -57,13 +57,14 @@ function gradingIn(text: string, commit: string): TestGrading {
   if (grading.result === "skipped") return skipped(grading.reason);
   if (grading.result === "too-big") return { result: "too-big", reason: grading.reason };
   const { caught, gaps, files } = grading;
-  const graded = files?.length
-    ? files.reduce((sum, file) => ({
-        caught: sum.caught + file.caught,
-        total: sum.total + file.total,
-      }))
+  const graded = files
+    ? files.reduce(
+        (sum, file) => ({ caught: sum.caught + file.caught, total: sum.total + file.total }),
+        { caught: 0, total: 0 },
+      )
     : { caught, total: caught + gaps.length };
-  return { result: "graded", score: Math.floor((graded.caught * 100) / graded.total) };
+  const score = graded.total === 0 ? 100 : Math.floor((graded.caught * 100) / graded.total);
+  return { result: "graded", score };
 }
 
 async function findGrading(

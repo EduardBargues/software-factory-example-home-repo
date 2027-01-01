@@ -119,3 +119,15 @@ test("adding the reason unblocks the same grading", async (t) => {
   pr.rewriteBody(`${LEFT}\`src/poll.py:42\` only rewords a log message`);
   assert.deepEqual(await pr.check(grading), PASSED);
 });
+
+test("a reason's next line that starts with code stays part of it", async (t) => {
+  const pr = anOpenPr(t, `${LEFT}\`src/poll.py:42\` logs only\n  \`retry()\` is never called`);
+  assert.deepEqual(await pr.check(gradedWith([gap("src/poll.py", 42)])), PASSED);
+  assert.match(pr.comments[0] ?? "", /logs only `retry\(\)` is never called/);
+});
+
+test("a reason for a path with a space answers its gap", async (t) => {
+  const pr = anOpenPr(t, `${LEFT}\`docs/my notes.py:42\` only rewords a log message`);
+  const blocked = await pr.check(gradedWith([gap("docs/my notes.py", 42)]));
+  assert.deepEqual(blocked, PASSED);
+});

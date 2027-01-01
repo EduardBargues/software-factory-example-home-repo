@@ -5,7 +5,7 @@ const CODE_BLOCK = /^[ \t]*(`{3,}|~{3,})[\s\S]*?(?:^[ \t]*\1.*$|(?![\s\S]))/gm;
 const BULLET = /^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/;
 const LEFT = /^\*\*Left:\*\*/;
 const NEW_SECTION = /^(?:#{1,6}\s|\*\*[^*]+\*\*)/;
-const LOCATION = /`([^`\s]+?)(?::(\d+)(?:-(\d+))?)?`/;
+const LOCATION = /`(?:([^`]+):(\d+)(?:-(\d+))?|([\w./@+-]+\.\w+))`/;
 const SEPARATOR = /(?:\s*[,;/&]\s*|\s+)(?:and\s+)?/;
 const LOCATIONS = new RegExp(
   `^(${LOCATION.source}(?:${SEPARATOR.source}${LOCATION.source})*)(.*)$`,
@@ -51,8 +51,8 @@ function reasonsOf(entry: string): Reason[] {
   const locations = found?.[1] ?? "";
   const text = (found?.at(-1) ?? "").replace(/^[\s:,–—-]+/, "");
   if (!A_WORD.test(text.replace(CODE_SPAN, ""))) return [];
-  return [...locations.matchAll(new RegExp(LOCATION, "g"))].map(([, file = "", from, to]) => ({
-    file,
+  return [...locations.matchAll(new RegExp(LOCATION, "g"))].map(([, lines, from, to, whole]) => ({
+    file: lines ?? whole ?? "",
     from: Number(from),
     to: Number(to ?? from),
     text,

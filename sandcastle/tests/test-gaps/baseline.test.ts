@@ -15,6 +15,10 @@ test("a file scored below its baseline blocks the PR and names both scores", asy
   });
   assert.match(
     pr.comments[0] ?? "",
+    /Tests graded: no gaps left; 1 file below the mutation baseline/,
+  );
+  assert.match(
+    pr.comments[0] ?? "",
     /- `src\/poll\.py` scores 80% \(8 of 10\), below its baseline 90% \(9 of 10\): add a test or give a reason/,
   );
 });
@@ -74,4 +78,10 @@ test("the comment gives the score of the touched files", async (t) => {
   const pr = anOpenPr(t, "", AT_BASELINE);
   await pr.check(gradedWhole([scored(POLL, 9, 10), scored("src/git.py", 3, 5)]));
   assert.match(pr.comments[0] ?? "", /Score of touched files: 80% \(12 of 15 mutants caught\)/);
+});
+
+test("a file with no mutants neither fails nor scores a number it can't", async (t) => {
+  const pr = anOpenPr(t, "", AT_BASELINE);
+  assert.deepEqual(await pr.check(gradedWhole([scored(POLL, 0, 0)])), NO_GAPS);
+  assert.match(pr.comments[0] ?? "", /Score of touched files: 100% \(0 of 0 mutants caught\)/);
 });

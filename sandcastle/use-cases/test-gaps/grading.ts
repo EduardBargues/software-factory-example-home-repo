@@ -45,8 +45,8 @@ export type Graded = Extract<Grading, { result: "graded" }>;
 export const scoreOf = ({ caught, gaps }: Graded): number =>
   Math.floor((caught * 100) / (caught + gaps.length));
 
-export const percentOf = ({ caught, total }: Score): string =>
-  `${Math.floor((caught * 100) / total)}% (${caught} of ${total})`;
+export const percentOf = ({ caught, total }: Score, of = ""): string =>
+  `${total === 0 ? 100 : Math.floor((caught * 100) / total)}% (${caught} of ${total}${of})`;
 
 export function gradingOf(commit: string, text: string | null): Grading {
   const skipped = (reason: string): Grading => ({ result: "skipped", commit, reason });
