@@ -46,13 +46,9 @@ const cycleIn = (staging: RetroStaging): StagedRetroCycle => {
 
 const prOriginOf = (staging: RetroStaging) => {
   const { origin } = cycleIn(staging);
-  assert.ok(origin.kind === "pr", JSON.stringify(origin));
+  assert.ok(origin.kind === "pr");
   return origin;
 };
-
-const prDiffOf = (staging: RetroStaging) => prOriginOf(staging).prDiff;
-
-const prOf = (staging: RetroStaging) => prOriginOf(staging).pr;
 
 const ticketIn = (staging: RetroStaging): object => cycleIn(staging).ticket;
 
@@ -358,7 +354,7 @@ test("the PR's diff is staged", async (t) => {
   const { staging, files } = await stage(t, ({ pull }) => {
     pull.diff = "diff --git a/poll.py b/poll.py\n-every\n+open\n";
   });
-  assert.equal(prDiffOf(staging), "staged");
+  assert.equal(prOriginOf(staging).prDiff, "staged");
   assert.equal(files?.["diff.patch"], "diff --git a/poll.py b/poll.py\n-every\n+open\n");
 });
 
@@ -366,7 +362,7 @@ test("a diff GitHub refuses as too large is not staged, and its file says so", a
   const { staging, files } = await stage(t, ({ pull }) => {
     pull.diff = { tooLargeMessage: "Sorry, the diff exceeded the maximum number of files (300)." };
   });
-  assert.equal(prDiffOf(staging), "too-large");
+  assert.equal(prOriginOf(staging).prDiff, "too-large");
   assert.equal(
     files?.["diff.patch"],
     "No diff: GitHub refuses to send it because it is too large.\n",
@@ -407,7 +403,7 @@ test("a closed PR's file says it was not merged", async (t) => {
   const { staging, files } = await stage(t, ({ pull }) => {
     pull.state = "CLOSED";
   });
-  assert.equal(prOf(staging).outcome, "closed");
+  assert.equal(prOriginOf(staging).pr.outcome, "closed");
   assertHolds(files?.["pr.md"], "**Outcome:** closed without merging at 2026-12-23T15:00:00Z");
 });
 
