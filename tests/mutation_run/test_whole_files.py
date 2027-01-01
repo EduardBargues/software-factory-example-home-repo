@@ -10,7 +10,15 @@ from checks.python.mutation_run.interface import (
     count_whole_file_mutants,
     grade_whole_files,
 )
-from tests.mutation_run.dsl import ENGINE_PRICE, PRICE, given, remember_working_tree, then
+from tests.mutation_run.dsl import (
+    ENGINE_PRICE,
+    PRICE,
+    REFUND,
+    STOCK,
+    given,
+    remember_working_tree,
+    then,
+)
 from tests.workdir import Scenario
 
 UNCOMPARED = NoEarlierScore("the caller compares it", "")
@@ -115,3 +123,14 @@ def test_every_mutant_of_a_named_engine_file_is_counted(scenario: Scenario) -> N
     counted = counted_whole(scenario, ENGINE_PRICE, Path("README.md"))
 
     assert counted == MutantCount(engine=2, python=0)
+
+
+def test_whole_files_are_those_touched_since_the_base_that_is_named(scenario: Scenario) -> None:
+    given.a_changed_line_no_test_checks(scenario)
+    scenario.write({str(STOCK): REFUND})
+    scenario.commit()
+
+    result = grade_whole_files(Path.cwd(), "HEAD^", [])
+
+    assert isinstance(result, Graded), result
+    assert {score.file for score in result.files} == {STOCK}
