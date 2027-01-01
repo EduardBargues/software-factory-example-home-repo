@@ -173,6 +173,8 @@ test("when a caller asks for the schema, it gets the one reports are checked aga
   then.the_schema_told_the_agent(
     scenario,
     "none is left out",
+    "except one already fixed or matching an out-of-scope record",
+    "then each candidate dropped for matching an out-of-scope record and the record it matched",
     "List each proposal once",
     "the PR's own repo or EduardBargues/software-factory-example-home-repo",
   );
