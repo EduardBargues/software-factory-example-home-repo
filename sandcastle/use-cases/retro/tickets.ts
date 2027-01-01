@@ -1,6 +1,6 @@
 import type { CreatedIssue, NewIssue } from "../../adapters/github/issues.ts";
 import { protectedOf } from "./protected-paths.ts";
-import { codeList, inline } from "./report-core.ts";
+import { codeList, inline, shown } from "./report-core.ts";
 import {
   describeMissing,
   goalSize,
@@ -21,7 +21,7 @@ export type RetroFilingRequest = {
 export const RETRO_LABEL = "retro";
 
 const ref = (repo: string, number: number, title: string): string =>
-  `${repo}#${number} "${inline(title)}"`;
+  `${repo}#${number} "${shown(title)}"`;
 
 export type SecondPostKey = { kind: RetroOrigin["kind"]; url: string };
 
@@ -53,7 +53,7 @@ function originText({ repo, ticket, origin }: StagedRetroCycle): OriginText {
   const { verdict, reason, runUrl } = origin;
   return {
     refs: ticketRef,
-    outcome: `explore verdict ${verdict}: ${inline(reason).replace(/\.$/, "")}`,
+    outcome: `explore verdict ${verdict}: ${shown(reason).replace(/\.$/, "")}`,
     keyLine: `${keyPrefix({ kind: "explore", url: runUrl })}${verdict})`,
     notes: [],
   };
@@ -118,7 +118,7 @@ const entry = ({ proposal: p, filed, recurred }: InTicket): string =>
 
 const unfiled = (p: RetroProposal): string[] => [
   "",
-  `<details><summary>${inline(p.title)} — ${price(p)}</summary>`,
+  `<details><summary>${shown(p.title)} — ${price(p)}</summary>`,
   "",
   renderProposalBody(p),
   "",
@@ -192,7 +192,7 @@ function renderTicket(
     body: [
       "## Why",
       "",
-      `- **Problem:** ${inline(summary)}`,
+      `- **Problem:** ${shown(summary)}`,
       `- **Origin:** the retro of ${text.refs} (${text.outcome}).`,
       ...(size
         ? [

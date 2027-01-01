@@ -7,7 +7,10 @@ type Excuse = Extract<SweptComment, { category: "Excuse" }>;
 
 const onOneLine = (text: string): string => text.replace(/\s+/g, " ").trim();
 
-const inline = (text: string): string => onOneLine(text).replace(/@(?=[A-Za-z0-9-])/g, "@\u200b");
+const inline = (text: string): string =>
+  onOneLine(text)
+    .replace(/@(?=[A-Za-z0-9-])/g, "@\u200b")
+    .replace(/<(?=[A-Za-z/!?])/g, "<\u200b");
 
 const cell = (text: string): string => inline(text).replace(/\|/g, "\\|");
 

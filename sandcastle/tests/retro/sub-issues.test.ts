@@ -150,3 +150,14 @@ test("when proposals improve several aspects, the retro ticket carries those of 
     "factory-aspect:cost",
   ]);
 });
+
+test("when a tag is split across two texts on one line, it can't render as HTML", async (t) => {
+  const scenario = given.a_report_to_file(t, "One catch.");
+  given.a_proposal(scenario, {
+    impact: { level: "low", reason: "x `" },
+    effort: { size: "S", reason: "`<b>` y" },
+    worth_a_ticket: false,
+  });
+  await when.the_report_is_filed(scenario);
+  then.the_retro_ticket_said(scenario, "**Effort: S** — `<\u200bb>` y");
+});

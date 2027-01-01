@@ -102,6 +102,29 @@ test("a local path or HTML in the agent's own words is invalid", async (t) => {
   ]);
 });
 
+for (const note of [
+  "run gh pr view <number",
+  "`<path>` then </b",
+  "an <!-- x",
+  "an <B> tag",
+  "`<b>``",
+  "``x` <b>",
+  "`a``b` <b>",
+  '<a title="`">`',
+  "\\`<b>`",
+  "\\\\`x` <b>",
+  "\\` `x` <b>",
+  "`` ` `` <b> `",
+  "<!DOCTYPE html>",
+]) {
+  test(`a tag start outside a code span is invalid: ${note}`, async (t) => {
+    const merge_danger = { door: "two-way", blast_radius: "none", note };
+    assert.deepEqual(await errorsOf(t, report({ merge_danger })), [
+      "merge_danger.note: HTML/tags are not allowed",
+    ]);
+  });
+}
+
 test("every kind of local path is caught, in every field", async (t) => {
   const branch = aSweptBranch(t);
   const paths = ["/Users/ada/x", "/home/ada/x", "/private/x", "/var/folders/x"];

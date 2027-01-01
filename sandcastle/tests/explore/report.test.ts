@@ -151,6 +151,51 @@ for (const tag of ["<b>", '<a href="https://example.com">x</a>', "<https://examp
   });
 }
 
+for (const request of ["run `gh pr view <number>` first", "run ``<b>`` or `x`` <b> ``y`"]) {
+  test(`a placeholder quoted in a code span passes and shows as code: ${request}`, async (t) => {
+    const report = await reportOf(t, reporting({ request }));
+    assert.ok(report.includes(`## Request\n${request}\n`), report);
+  });
+}
+
+for (const request of [
+  "``<b>``",
+  "`x`` <b> ``y`",
+  "\\` `<path>`",
+  "``a`<b>`b``",
+  "`` x `<b>`",
+  "a <`x`b",
+  "a <`x`/b",
+  "\\\\`<b>`",
+  "`<path>\\`",
+]) {
+  test(`a tag inside a code span passes: ${request}`, async (t) => {
+    await reportOf(t, reporting({ request }));
+  });
+}
+
+for (const tag of [
+  "run gh pr view <number",
+  "`<path>` then </b",
+  "an <!-- x",
+  "an <B> tag",
+  "`<b>``",
+  "``x` <b>",
+  "`a``b` <b>",
+  '<a title="`">`',
+  "\\`<b>`",
+  "\\\\`x` <b>",
+  "\\` `x` <b>",
+  "`` ` `` <b> `",
+  "<!DOCTYPE html>",
+]) {
+  test(`a tag start outside a code span is invalid: ${tag}`, async (t) => {
+    assert.deepEqual(await errorsOf(t, reporting({ request: tag })), [
+      "request: HTML/tags are not allowed",
+    ]);
+  });
+}
+
 for (const [name, output] of [
   ["empty", ""],
   ["prose", "## Request\nVERDICT: easy-call"],

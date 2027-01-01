@@ -113,6 +113,53 @@ test("when a text holds a local path or HTML, the report is invalid", () => {
   ]);
 });
 
+test("when a text quotes a placeholder in a code span, the report is valid", () => {
+  const scenario = given.a_report("Kept `<number>` quoted.");
+  given.a_proposal(scenario, { title: "Quote `<path>`" });
+  when.the_report_is_checked(scenario);
+  then.it_was_valid(scenario, "Kept `<number>` quoted.", ["Quote `<path>`"]);
+});
+
+for (const summary of [
+  "``<b>``",
+  "`x`` <b> ``y`",
+  "\\` `<path>`",
+  "``a`<b>`b``",
+  "`` x `<b>`",
+  "a <`x`b",
+  "a <`x`/b",
+  "\\\\`<b>`",
+  "`<path>\\`",
+]) {
+  test(`when a tag is inside a code span, the report is valid: ${summary}`, () => {
+    const scenario = given.a_report(summary);
+    when.the_report_is_checked(scenario);
+    then.it_was_valid(scenario, summary, []);
+  });
+}
+
+for (const summary of [
+  "run gh pr view <number",
+  "`<path>` then </b",
+  "an <!-- x",
+  "an <B> tag",
+  "`<b>``",
+  "``x` <b>",
+  "`a``b` <b>",
+  '<a title="`">`',
+  "\\`<b>`",
+  "\\\\`x` <b>",
+  "\\` `x` <b>",
+  "`` ` `` <b> `",
+  "<!DOCTYPE html>",
+]) {
+  test(`when a text has a tag start outside a code span, the report is invalid: ${summary}`, () => {
+    const scenario = given.a_report(summary);
+    when.the_report_is_checked(scenario);
+    then.it_was_invalid(scenario, ["summary: HTML/tags are not allowed"]);
+  });
+}
+
 test("when the ticket itself caused a problem, the report is valid", () => {
   const scenario = given.a_report("Two catches.");
   given.a_proposal(scenario, { title: "Ask for the edge case", layer: "ticket-writing" });

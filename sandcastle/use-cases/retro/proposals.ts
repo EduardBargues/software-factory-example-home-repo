@@ -1,4 +1,4 @@
-import { codeList, inline } from "./report-core.ts";
+import { codeList, shown } from "./report-core.ts";
 import type { RetroProposal } from "./report.ts";
 import type { StagedRetroCycle } from "./stage.ts";
 
@@ -41,22 +41,22 @@ export const describeMissing = ({ task, reason }: MissingRun): string =>
   `${task}: ${WHY_MISSING[reason]}`;
 
 const renderProposal = (p: RetroProposal): string =>
-  `### ${inline(p.title)}\n${renderProposalBody(p)}`;
+  `### ${shown(p.title)}\n${renderProposalBody(p)}`;
 
 export const renderEvidence = (p: RetroProposal): string[] => [
   "- **Evidence:**",
-  ...p.evidence.map((e) => `  - ${inline(e.cites)}: ${inline(e.happened)}`),
+  ...p.evidence.map((e) => `  - ${shown(e.cites)}: ${shown(e.happened)}`),
 ];
 
 export function renderProposalBody(p: RetroProposal): string {
   return [
-    `**Impact: ${p.impact.level}** — ${inline(p.impact.reason)} · **Effort: ${p.effort.size}** — ${inline(p.effort.reason)}`,
+    `**Impact: ${p.impact.level}** — ${shown(p.impact.reason)} · **Effort: ${p.effort.size}** — ${shown(p.effort.reason)}`,
     "",
     `- **Layer:** ${p.layer}`,
     `- **Repo:** ${p.repo}`,
-    `- **Problem:** ${inline(p.problem)}`,
+    `- **Problem:** ${shown(p.problem)}`,
     ...renderEvidence(p),
-    `- **Change:** ${inline(p.change)}`,
+    `- **Change:** ${shown(p.change)}`,
     `- **Paths:** ${codeList(p.paths)}`,
   ].join("\n");
 }
@@ -80,7 +80,7 @@ const section = (heading: string, ps: readonly RetroProposal[]): string[] => [
 export function renderRetroReport(summary: string, ranked: readonly RetroProposal[]): string {
   const { worth, skipped } = splitByWorth(ranked, (p) => p);
   return [
-    inline(summary),
+    shown(summary),
     ...section("Worth building", worth),
     ...(skipped.length ? section("Not worth building", skipped) : []),
   ].join("\n");
