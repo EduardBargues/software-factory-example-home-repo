@@ -7,7 +7,7 @@ from checks.common.git_base import git
 from checks.python.mutation_run.interface import Failed, count_mutants
 
 LIMIT = Fraction(9, 5)
-REPO_NAME = re.compile(r"[:/]([^:/]+/[^:/]+?)(?:\.git)?$")
+REPO_NAME = re.compile(r"[:/]([^:/]+/[^:/]+?)(?:\.git)?/?$")
 
 
 @dataclass(frozen=True)
@@ -18,8 +18,8 @@ class Budget:
 
 HUB = Budget(engine=135, python=135)
 BUDGETS = {
-    "EduardBargues/software-factory-example-home-repo": HUB,
-    "EduardBargues/software-factory-example-grill-bot": Budget(engine=135, python=5000),
+    "eduardbargues/software-factory-example-home-repo": HUB,
+    "eduardbargues/software-factory-example-grill-bot": Budget(engine=135, python=5000),
 }
 
 
@@ -66,7 +66,7 @@ def pr_size(repo: Path, base: str) -> PrSize | Failed:
 def budget_of(repo: Path) -> Budget:
     origin = git("remote", "get-url", "origin", cwd=repo).stdout.strip()
     named = REPO_NAME.search(origin)
-    return BUDGETS.get(named.group(1), HUB) if named else HUB
+    return BUDGETS.get(named.group(1).lower(), HUB) if named else HUB
 
 
 def _over(language: str, mutants: int, budget: int) -> str:

@@ -16,7 +16,6 @@ omit = ["src/shop/cli.py"]
 """
 ENGINE_SETTINGS = {"floor": 90, "composition_roots": ["cli.ts"]}
 ENGINE_PACKAGES = Path(sys.prefix).parent / "sandcastle/node_modules"
-GRILL_BOT = "https://github.com/EduardBargues/software-factory-example-grill-bot.git"
 
 
 def a_shop_on_a_branch(scenario: Scenario) -> None:
@@ -109,8 +108,9 @@ def test_a_pr_over_the_limit_in_both_names_both(scenario: Scenario) -> None:
 @pytest.mark.parametrize(
     "origin",
     [
-        GRILL_BOT,
+        "https://github.com/EduardBargues/software-factory-example-grill-bot.git",
         "https://github.com/EduardBargues/software-factory-example-grill-bot",
+        "https://github.com/eduardbargues/Software-Factory-Example-Grill-Bot/",
         "git@github.com:EduardBargues/software-factory-example-grill-bot.git",
     ],
 )
