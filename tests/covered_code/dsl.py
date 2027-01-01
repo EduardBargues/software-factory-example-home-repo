@@ -1,5 +1,4 @@
 import json
-import sys
 from pathlib import Path
 
 from checks.python.covered_code.interface import covered_code
@@ -60,7 +59,6 @@ def covered(scenario: Scenario, base: str = "origin/main") -> list[str]:
 
 ENGINE_PRICE = Path("sandcastle/price.ts")
 ENGINE_TEST = Path("sandcastle/price.test.ts")
-ENGINE_PACKAGES = Path(sys.prefix).parent / "sandcastle/node_modules"
 
 
 def an_engine_on_a_branch(
@@ -72,7 +70,10 @@ def an_engine_on_a_branch(
             "pyproject.toml": PYPROJECT,
             "sandcastle/package.json": '{"type": "module"}\n',
             "sandcastle/coverage-floor.json": '{"floor": 90, "composition_roots": []}\n',
-            str(ENGINE_PRICE): "export const total = (price: number): number => price + 5;\n",
+            str(ENGINE_PRICE): (
+                "const fee = (): number => 5;\nconst FEE = fee();\n"
+                "export const total = (price: number): number => price + FEE;\n"
+            ),
             str(ENGINE_TEST): (
                 'import assert from "node:assert/strict";\n'
                 'import { test } from "node:test";\n'
@@ -84,4 +85,3 @@ def an_engine_on_a_branch(
     )
     scenario.commit()
     scenario.start_feature_branch_in_a_clone()
-    Path("sandcastle/node_modules").symlink_to(ENGINE_PACKAGES)
