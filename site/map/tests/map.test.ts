@@ -11,7 +11,9 @@ const adrFiles = readdirSync(adrFolder)
 
 const onDisk = adrFiles.map((file) => {
   const text = readFileSync(new URL(file, adrFolder), "utf8");
-  const title = (text.match(/^# (.*)$/m)?.[1] ?? "").replace(/^ADR-\d{4} — /, "");
+  const title = (text.match(/^# (.*)$/m)?.[1] ?? "")
+    .replace(/^ADR-\d{4} — /, "")
+    .replaceAll("`", "");
   const successor = text.match(
     /^(?:> \*\*Superseded\*\*.*?\[|status:.*superseded by )ADR-(\d{4})/m,
   )?.[1];

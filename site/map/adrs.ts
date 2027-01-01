@@ -102,7 +102,7 @@ export const ADRS: Adr[] = [
   {
     number: 19,
     file: "0019-merging-to-hub-main-releases-it.md",
-    title: "Merging to the hub's `main` releases it",
+    title: "Merging to the hub's main releases it",
   },
   {
     number: 20,
