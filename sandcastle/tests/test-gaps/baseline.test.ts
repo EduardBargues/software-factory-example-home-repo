@@ -122,3 +122,25 @@ test("a baseline that can't be read fails no PR", async (t) => {
   const pr = anOpenPr(t, "", "not json");
   assert.deepEqual(await pr.check(gradedWhole([scored(POLL, 0, 10)])), NO_GAPS);
 });
+
+test("a file whose baseline had no mutants counts as 100%, so a survivor lowers it", async (t) => {
+  const pr = anOpenPr(t, "", baselineOf(scored(POLL, 0, 0)));
+  const checked = await pr.check(gradedWhole([scored(POLL, 0, 5)]));
+  assert.equal(checked.result, "blocked");
+  assert.deepEqual(await pr.check(gradedWhole([scored(POLL, 5, 5)])), NO_GAPS);
+});
+
+test("a reason for a .ts file answers it", async (t) => {
+  const file = "sandcastle/use-cases/poll.ts";
+  const pr = anOpenPr(t, `**Left:**\n- \`${file}\` moved to e2e`, baselineOf(scored(file, 9, 10)));
+  assert.deepEqual(await pr.check(gradedWhole([scored(file, 8, 10)])), {
+    result: "passed",
+    because: "all-answered",
+  });
+});
+
+test("a reason with a line doesn't answer a lowered file", async (t) => {
+  const pr = anOpenPr(t, "**Left:** `src/poll.py:1` rewords a log", AT_BASELINE);
+  const checked = await pr.check(gradedWhole([scored(POLL, 8, 10)]));
+  assert.equal(checked.result, "blocked");
+});

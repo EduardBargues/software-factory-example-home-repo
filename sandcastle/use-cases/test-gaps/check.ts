@@ -77,11 +77,15 @@ async function judgedFiles(
     const before = baseline[file];
     const answered = gaps.filter((gap) => gap.file === file && gap.reason !== undefined).length;
     const score = { caught, total: total - answered };
-    if (!before || score.caught * before.total >= before.caught * score.total) return [];
+    if (!before || !isBelow(score, before)) return [];
     const reason = reasons.find((found) => found.whole && found.file === file)?.text;
     return [{ file, baseline: before, score, reason }];
   });
 }
+
+const shareOf = ({ caught, total }: Score): number => (total === 0 ? 1 : caught / total);
+
+const isBelow = (score: Score, baseline: Score): boolean => shareOf(score) < shareOf(baseline);
 
 function verdictOn(gaps: JudgedGap[], files: JudgedFile[]): TestGapsCheck {
   if (gaps.length === 0 && files.length === 0) return { result: "passed", because: "no-gaps" };

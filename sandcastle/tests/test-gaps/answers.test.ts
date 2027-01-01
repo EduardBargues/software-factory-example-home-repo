@@ -128,6 +128,11 @@ test("a reason's next line that starts with code stays part of it", async (t) =>
 
 test("a reason for a path with a space answers its gap", async (t) => {
   const pr = anOpenPr(t, `${LEFT}\`docs/my notes.py:42\` only rewords a log message`);
-  const blocked = await pr.check(gradedWith([gap("docs/my notes.py", 42)]));
-  assert.deepEqual(blocked, PASSED);
+  assert.deepEqual(await pr.check(gradedWith([gap("docs/my notes.py", 42)])), PASSED);
+});
+
+test("a reason's next line that starts with dotted code stays part of it", async (t) => {
+  const pr = anOpenPr(t, `${LEFT}\`src/poll.py:42\` reads only\n  \`os.environ\` at start`);
+  assert.deepEqual(await pr.check(gradedWith([gap("src/poll.py", 42)])), PASSED);
+  assert.match(pr.comments[0] ?? "", /reads only `os\.environ` at start/);
 });

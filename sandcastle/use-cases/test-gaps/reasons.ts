@@ -5,7 +5,8 @@ const CODE_BLOCK = /^[ \t]*(`{3,}|~{3,})[\s\S]*?(?:^[ \t]*\1.*$|(?![\s\S]))/gm;
 const BULLET = /^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/;
 const LEFT = /^\*\*Left:\*\*/;
 const NEW_SECTION = /^(?:#{1,6}\s|\*\*[^*]+\*\*)/;
-const LOCATION = /`(?:([^`]+):(\d+)(?:-(\d+))?|([\w./@+-]+\.\w+))`/;
+const LOCATION = /`([^`]+):(\d+)(?:-(\d+))?`/;
+const A_FILE = /^`([\w./@+-]+\.\w+)`(.*)$/;
 const SEPARATOR = /(?:\s*[,;/&]\s*|\s+)(?:and\s+)?/;
 const LOCATIONS = new RegExp(
   `^(${LOCATION.source}(?:${SEPARATOR.source}${LOCATION.source})*)(.*)$`,
@@ -48,14 +49,27 @@ function entriesUnderLeft(body: string): string[] {
 
 function reasonsOf(entry: string): Reason[] {
   const found = LOCATIONS.exec(entry);
-  const locations = found?.[1] ?? "";
-  const text = (found?.at(-1) ?? "").replace(/^[\s:,–—-]+/, "");
-  if (!A_WORD.test(text.replace(CODE_SPAN, ""))) return [];
-  return [...locations.matchAll(new RegExp(LOCATION, "g"))].map(([, lines, from, to, whole]) => ({
-    file: lines ?? whole ?? "",
-    from: Number(from),
-    to: Number(to ?? from),
-    text,
-    whole: from === undefined,
-  }));
+  if (!found) return fileReasonOf(entry);
+  const text = textOf(found.at(-1));
+  if (!text) return [];
+  return [...(found[1] ?? "").matchAll(new RegExp(LOCATION, "g"))].map(
+    ([, file = "", from, to]) => ({
+      file,
+      from: Number(from),
+      to: Number(to ?? from),
+      text,
+      whole: false,
+    }),
+  );
+}
+
+function fileReasonOf(entry: string): Reason[] {
+  const [, file = "", rest] = A_FILE.exec(entry) ?? [];
+  const text = textOf(rest);
+  return text ? [{ file, from: Number.NaN, to: Number.NaN, text, whole: true }] : [];
+}
+
+function textOf(rest: string | undefined): string | undefined {
+  const text = (rest ?? "").replace(/^[\s:,–—-]+/, "");
+  return A_WORD.test(text.replace(CODE_SPAN, "")) ? text : undefined;
 }
