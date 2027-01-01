@@ -22,6 +22,8 @@ Until the factory merges on its own (#274 "Spec: the factory runs a ticket from 
 > - **Exceptions.** A fork PR gets no cloud review, nor does an `sf:local` PR in a child, so neither can merge until one runs: for `sf:local`, remove it and `agent:review`, then add `agent:review` again.
 > - **Accepted risk.** A writer who adds a workflow posting a check of that name passes it. Workflow changes stay the human's to review, so this is accepted.
 
+> **Update (2027-01-02):** the factory also merges only a `small` blast radius, approved one-way doors included (ADR-0017, #644 "The factory merges a PR only when its blast radius is small").
+
 ## Considered options
 
 - **Keep PR stacks, without tests in the PR the human reads.** Rejected: the human still reviews after the build, and splitting, reviewing and rebasing stacks costs more than it returns.
