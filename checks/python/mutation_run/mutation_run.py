@@ -2,13 +2,13 @@ from collections.abc import Collection, Iterator
 from pathlib import Path
 
 from checks.python.mutation_run.broken_copy import Lines, Mutant, Scope, Stopped
+from checks.python.mutation_run.compared_scores import compared_scores
 from checks.python.mutation_run.file_scores import FileScore
 from checks.python.mutation_run.lines_to_break import LinesToBreak, lines_to_break
 from checks.python.mutation_run.mutmut_copy import break_a_python_copy
 from checks.python.mutation_run.repo_settings import RepoSettings, repo_settings
 from checks.python.mutation_run.run_results import Failed, Graded, NothingToGrade, failed, graded
 from checks.python.mutation_run.stryker_copy import break_an_engine_copy, engine_packages
-from checks.python.mutation_run.whole_file_scores import file_scores
 from checks.python.repo_python import python_of
 
 
@@ -40,7 +40,7 @@ def _mutation_run(
         return NothingToGrade("nothing in this code can be broken")
     files: tuple[FileScore, ...] = ()
     if chosen.scope == "files" and chosen.base:
-        files = file_scores(repo, chosen.base, mutants, whole is None)
+        files = compared_scores(repo, chosen.base, mutants, whole is None)
     return graded(mutants, chosen.scope, files)
 
 
