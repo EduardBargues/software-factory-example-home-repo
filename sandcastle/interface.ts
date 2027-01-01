@@ -20,14 +20,16 @@ export type {
   ExploreSandbox,
 } from "./use-cases/explore/explore.ts";
 export type { ExploreCredential } from "./use-cases/explore/local-setup.ts";
-export { exploreJsonSchema } from "./use-cases/explore/report.ts";
-export type { ExploreReport, Verdict } from "./use-cases/explore/report.ts";
-export { readExploreRequest, readExploreStep } from "./use-cases/explore/request.ts";
+export type { ExploreReport } from "./use-cases/explore/report.ts";
+export { exploreJsonSchema } from "./use-cases/explore/report-shape.ts";
+export type { Verdict } from "./use-cases/explore/report-shape.ts";
+export { readExploreRequest } from "./use-cases/explore/request.ts";
+export type { ExploreRequest } from "./use-cases/explore/request.ts";
+export { readExploreStep } from "./use-cases/explore/step-request.ts";
 export type {
   AcceptedExploreStep,
-  ExploreRequest,
   ExploreStepRequest,
-} from "./use-cases/explore/request.ts";
+} from "./use-cases/explore/step-request.ts";
 export { runImplementStep } from "./use-cases/implement/cloud.ts";
 export type {
   ImplementStepDependencies,
@@ -43,12 +45,13 @@ export type {
 } from "./use-cases/implement/implement.ts";
 export type { ImplementSandbox } from "./use-cases/implement/sandbox.ts";
 export type { ImplementCredential } from "./use-cases/implement/local-setup.ts";
-export { readImplementRequest, readImplementStep } from "./use-cases/implement/request.ts";
+export { readImplementRequest } from "./use-cases/implement/request.ts";
+export type { ImplementRequest } from "./use-cases/implement/request.ts";
+export { readImplementStep } from "./use-cases/implement/step-request.ts";
 export type {
   AcceptedImplementStep,
-  ImplementRequest,
   ImplementStepRequest,
-} from "./use-cases/implement/request.ts";
+} from "./use-cases/implement/step-request.ts";
 export { decideMerge } from "./use-cases/review/merge-decision.ts";
 export type {
   Door,
@@ -128,7 +131,7 @@ export type {
   ReviewPublicationDependencies,
   ReviewPublicationRequest,
 } from "./use-cases/review/publish.ts";
-export { reviewJsonSchema } from "./use-cases/review/report.ts";
+export { reviewJsonSchema } from "./use-cases/review/report-shape.ts";
 export type { ReviewVerdict } from "./use-cases/review/report.ts";
 export { readReviewRequest } from "./use-cases/review/request.ts";
 export type { ReviewRequest } from "./use-cases/review/request.ts";

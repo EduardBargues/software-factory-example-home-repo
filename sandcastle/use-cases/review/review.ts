@@ -13,7 +13,7 @@ import { stageReview } from "./prepare.ts";
 import type { ReviewStop } from "./prepare.ts";
 import { finishReview } from "./publish.ts";
 import type { AgentWork, ReviewPreview, ReviewPublicationDependencies } from "./publish.ts";
-import { reviewJsonSchema } from "./report.ts";
+import { reviewJsonSchema } from "./report-shape.ts";
 import type { ReviewVerdict } from "./report.ts";
 import type { ReviewRequest } from "./request.ts";
 import { SandboxNotPrepared, prepareSandbox } from "./sandbox.ts";

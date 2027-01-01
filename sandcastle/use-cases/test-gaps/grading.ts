@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+export const BASELINE = { branch: "mutation-baseline", path: "mutation-baseline.json" };
+
 const gap = z.object({
   file: z.string(),
   line: z.number(),

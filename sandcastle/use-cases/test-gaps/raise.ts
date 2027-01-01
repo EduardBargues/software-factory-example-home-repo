@@ -3,8 +3,7 @@ import { createBranchWithOnly, readFileOn, replaceFileOn } from "../../adapters/
 import { readGradingOf } from "./ci-grading.ts";
 import { readPull } from "../../adapters/github/pulls.ts";
 import type { PullRef } from "../../adapters/github/pulls.ts";
-import { BASELINE } from "./check.ts";
-import { baselineIn, gradingOf } from "./grading.ts";
+import { BASELINE, baselineIn, gradingOf } from "./grading.ts";
 import type { Score } from "./grading.ts";
 import type { TestGapsDependencies } from "./check.ts";
 

@@ -4,8 +4,9 @@ import { commentOn } from "../../adapters/github/comments.ts";
 import { addLabels, closeIssue, removeLabel } from "../../adapters/github/issues.ts";
 import { nextStepOf } from "./next-step.ts";
 import type { NextStep, Owner } from "./next-step.ts";
-import { renderReport } from "./report.ts";
-import type { ExploreReport, Verdict } from "./report.ts";
+import { renderReport } from "./report-render.ts";
+import type { ExploreReport } from "./report.ts";
+import type { Verdict } from "./report-shape.ts";
 import { ExploreStopped } from "./stopped.ts";
 
 type Part = { does: string; send: () => Promise<unknown> };
