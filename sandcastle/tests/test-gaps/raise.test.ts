@@ -14,6 +14,8 @@ const BASELINE = "mutation-baseline.json";
 function aMergedPr(t: TestContext, grading: object | null, { merged = true, baseline = "" } = {}) {
   const pull = { number: 7, branch: "feature", state: "closed" as const, closedAt: "2027-01-01" };
   const repository: FakeRepo = {
+    name: REPO,
+    commitMessages: [],
     pulls: [{ ...pull, merged, headCommit: HEAD }],
     artifacts: [],
     workflows: [],
@@ -97,8 +99,10 @@ test("a merge that lost a race to another merge writes again on top of it", asyn
 
 test("a baseline that can't be read is left as it is, and the raise fails", async (t) => {
   const pr = aMergedPr(t, graded(scored("src/poll.py", 9, 10)), { baseline: "not json" });
-  const raised = await pr.raise();
-  assert.equal(raised.result, "failed");
+  assert.deepEqual(await pr.raise(), {
+    result: "failed",
+    error: "mutation-baseline.json on mutation-baseline can't be read, so it was left as it is",
+  });
   assert.equal(pr.repository.branches["mutation-baseline"]?.[BASELINE], "not json");
 });
 
@@ -115,4 +119,47 @@ test("a merged PR that doesn't exist is refused", async (t) => {
   const pr = aMergedPr(t, null);
   pr.repository.pulls.length = 0;
   assert.deepEqual(await pr.raise(), { result: "refused", reason: "pr-not-found" });
+});
+
+test("a merge sets every file it graded, and says which PR it was", async (t) => {
+  const baseline = baselineOf(scored("src/zip.py", 1, 1));
+  const pr = aMergedPr(t, graded(scored("src/poll.py", 9, 10), scored("src/git.py", 1, 2)), {
+    baseline,
+  });
+  assert.deepEqual(await pr.raise(), { result: "raised", files: ["src/poll.py", "src/git.py"] });
+  assert.deepEqual(Object.keys(pr.baseline().files), ["src/git.py", "src/poll.py", "src/zip.py"]);
+  assert.deepEqual(pr.repository.commitMessages, ["Mutation baseline after #7"]);
+});
+
+test("the first raise starts the branch and says which PR it was", async (t) => {
+  const pr = aMergedPr(t, graded(scored("src/poll.py", 9, 10)));
+  await pr.raise();
+  assert.deepEqual(pr.repository.commitMessages, ["Mutation baseline after #7"]);
+});
+
+test("a grading that wasn't graded leaves the baseline as it is, with its reason", async (t) => {
+  const skipped = { result: "skipped", commit: HEAD, reason: "the tests already fail" };
+  assert.deepEqual(await aMergedPr(t, skipped).raise(), {
+    result: "unchanged",
+    reason: "the tests already fail",
+  });
+  const nothing = { result: "nothing-to-grade", commit: HEAD, reason: "no changed code" };
+  assert.deepEqual(await aMergedPr(t, nothing).raise(), {
+    result: "unchanged",
+    reason: "no changed code",
+  });
+});
+
+test("a grading of another commit leaves the baseline as it is", async (t) => {
+  const pr = aMergedPr(t, { ...graded(scored("src/poll.py", 9, 10)), commit: "other" });
+  assert.deepEqual(await pr.raise(), { result: "unchanged", reason: "it graded another commit" });
+});
+
+test("a raise that GitHub refuses for another reason than a race isn't tried again", async (t) => {
+  const baseline = baselineOf(scored("src/git.py", 1, 2));
+  const pr = aMergedPr(t, graded(scored("src/poll.py", 9, 10)), { baseline });
+  pr.repository.onceContentsAreRead = () => {
+    delete pr.repository.branches["mutation-baseline"];
+  };
+  assert.equal((await pr.raise()).result, "failed");
 });

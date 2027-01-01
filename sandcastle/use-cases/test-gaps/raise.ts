@@ -1,6 +1,6 @@
 import { GithubError } from "../../adapters/github/client.ts";
 import { createBranchWithOnly, readFileOn, replaceFileOn } from "../../adapters/github/files.ts";
-import { readGradingOf } from "../../adapters/github/gradings.ts";
+import { readGradingOf } from "./ci-grading.ts";
 import { readPull } from "../../adapters/github/pulls.ts";
 import type { PullRef } from "../../adapters/github/pulls.ts";
 import { BASELINE } from "./check.ts";
@@ -27,20 +27,15 @@ export const raiseMutationBaseline: RaiseMutationBaseline = async (pr, { github 
     const found = await readGradingOf({ repo: pr.repo, commit: pull.headCommit }, github);
     if ("missing" in found) return { result: "unchanged", reason: found.missing };
     const grading = gradingOf(pull.headCommit, found.text);
-    if (grading.result === "skipped") return { result: "unchanged", reason: grading.reason };
-    if (grading.result !== "graded" || !grading.files?.length) {
+    if (grading.result !== "graded") return { result: "unchanged", reason: grading.reason };
+    if (!grading.files?.length) {
       return { result: "unchanged", reason: "the grading scored no whole file" };
     }
     const scores = Object.fromEntries(
       grading.files.map(({ file, caught, total }) => [file, { caught, total }]),
     );
     const message = `Mutation baseline after #${pr.number}`;
-    try {
-      await writeBaseline(pr.repo, scores, message, github);
-    } catch (error) {
-      if (!(error instanceof GithubError)) throw error;
-      await writeBaseline(pr.repo, scores, message, github);
-    }
+    await writeAgainAfterALostRace(() => writeBaseline(pr.repo, scores, message, github));
     return { result: "raised", files: Object.keys(scores) };
   } catch (error) {
     if (error instanceof GithubError || error instanceof UnreadableBaseline) {
@@ -49,6 +44,17 @@ export const raiseMutationBaseline: RaiseMutationBaseline = async (pr, { github 
     throw error;
   }
 };
+
+const LOST_A_RACE = [409, 422];
+
+async function writeAgainAfterALostRace(write: () => Promise<void>): Promise<void> {
+  try {
+    await write();
+  } catch (error) {
+    if (!(error instanceof GithubError && LOST_A_RACE.includes(error.status ?? 0))) throw error;
+    await write();
+  }
+}
 
 async function writeBaseline(
   repo: string,

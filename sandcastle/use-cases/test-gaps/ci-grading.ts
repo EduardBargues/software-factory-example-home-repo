@@ -1,6 +1,6 @@
-import { artifactsOf, readFromArtifact, runsOfCommit } from "./actions.ts";
-import type { Artifact } from "./actions.ts";
-import { GithubError } from "./client.ts";
+import { artifactsOf, readFromArtifact, runsOfCommit } from "../../adapters/github/actions.ts";
+import type { Artifact } from "../../adapters/github/actions.ts";
+import { GithubError } from "../../adapters/github/client.ts";
 
 const GRADING_WORKFLOWS = [
   ".github/workflows/grade-tests.yml",

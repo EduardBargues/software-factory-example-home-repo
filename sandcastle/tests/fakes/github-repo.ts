@@ -62,6 +62,7 @@ export type FakeRepo = {
   checkRuns?: FakeCheckRun[];
   mergeRefusal?: { status: number; message: string };
   onceContentsAreRead?: () => void;
+  commitMessages?: string[];
   afterOpening?: (pull: FakePull) => void;
 };
 
@@ -266,6 +267,7 @@ export function repoAnswers(repo: FakeRepo): typeof answer {
         if (old !== undefined && sent.sha !== shaOf(old)) {
           return error(409, `${rest} does not match ${sent.sha}`);
         }
+        repo.commitMessages?.push(sent.message);
         files[rest] = Buffer.from(sent.content, "base64").toString();
         return Response.json({ commit: { sha: "new" } });
       }
@@ -278,6 +280,7 @@ export function repoAnswers(repo: FakeRepo): typeof answer {
       case "POST git/commits": {
         const tree = trees[Number(sent.tree.replace("tree-", ""))];
         if (!tree) return error(422, "Tree SHA does not exist");
+        repo.commitMessages?.push(sent.message);
         commits.push(tree);
         return Response.json({ sha: `commit-${commits.length - 1}` }, { status: 201 });
       }
