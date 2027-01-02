@@ -48,6 +48,10 @@
       "caught": 27,
       "total": 27
     },
+    "checks/python/covered_code/python_ran.py": {
+      "caught": 49,
+      "total": 49
+    },
     "checks/python/deep_modules.py": {
       "caught": 33,
       "total": 33
