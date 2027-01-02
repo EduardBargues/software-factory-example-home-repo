@@ -46,11 +46,11 @@ export function trendOf(values: (number | null)[], about: string): SVGElement {
 const shortDate = (day: string): string =>
   new Date(day).toLocaleDateString("en", { day: "numeric", month: "short", timeZone: "UTC" });
 
-export function weeklyBars<Of extends { monday: string }>(
-  weeks: Of[],
+export function weeklyBars<Bucket extends { monday: string }>(
+  weeks: Bucket[],
   series: string,
   about: string,
-  barOf: (week: Of) => WeekBar,
+  barOf: (week: Bucket) => WeekBar,
   top?: number,
 ): SVGElement {
   const bars = weeks.map((week) => ({ ...barOf(week), monday: week.monday }));
