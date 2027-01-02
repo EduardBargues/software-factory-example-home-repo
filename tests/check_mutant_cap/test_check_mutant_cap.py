@@ -133,3 +133,12 @@ def test_mutants_that_cant_be_listed_fail_the_brake(scenario: Scenario) -> None:
 
     assert outcome.code == 2
     assert outcome.output.startswith("The mutants could not be listed: StrykerJS failed")
+    assert not outcome.output.endswith("\n\n")
+
+
+def test_python_mutants_that_cant_be_listed_fail_the_brake(scenario: Scenario) -> None:
+    outcome = checked(scenario, {"src/shop/stock.py": "def price(:\n"})
+
+    assert outcome.code == 2
+    assert outcome.output.startswith("The mutants could not be listed: mutmut failed")
+    assert not outcome.output.endswith("\n\n")
