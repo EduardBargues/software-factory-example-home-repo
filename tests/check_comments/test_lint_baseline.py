@@ -1,7 +1,5 @@
-from tests.check_comments.dsl import given, then, when
+from tests.check_comments.dsl import COMMENTED, given, then, when
 from tests.workdir import Scenario
-
-COMMENTED = {"a.py": "# one\n# two\nvalue = 1\n", "clean.py": "value = 2\n"}
 
 
 def test_when_no_baseline_exists(scenario: Scenario) -> None:

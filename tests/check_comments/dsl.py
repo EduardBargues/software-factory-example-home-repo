@@ -6,6 +6,7 @@ from checks.common.check_comments.interface import main
 from tests.workdir import Outcome, Scenario, ThenOutcome
 
 BASELINE = ".comment-baseline.json"
+COMMENTED = {"a.py": "# one\n# two\nvalue = 1\n", "clean.py": "value = 2\n"}
 
 
 def run_check(scenario: Scenario, *args: str) -> Outcome:
@@ -14,8 +15,8 @@ def run_check(scenario: Scenario, *args: str) -> Outcome:
     return scenario.outcome
 
 
-def baseline_counts() -> dict[str, int]:
-    files: dict[str, int] = json.loads(Path(BASELINE).read_text(encoding="utf-8"))["files"]
+def baseline_counts(path: str = BASELINE) -> dict[str, int]:
+    files: dict[str, int] = json.loads(Path(path).read_text(encoding="utf-8"))["files"]
     return files
 
 
@@ -42,6 +43,9 @@ class _Given:
     def a_staged_edit(self, scenario: Scenario, *, path: str, text: str) -> None:
         scenario.write({path: text})
         scenario.git("add", "-A")
+
+    def an_unstaged_edit(self, scenario: Scenario, *, path: str, text: str) -> None:
+        scenario.write({path: text})
 
     def a_committed_edit(self, scenario: Scenario, *, path: str, text: str) -> None:
         scenario.write({path: text})

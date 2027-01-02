@@ -68,7 +68,7 @@ def comments_in(path: Path) -> list[Comment]:
     if language == "python":
         return python_comments(source)
     try:
-        text = source.decode("utf-8")
+        text = source.decode()
     except UnicodeDecodeError as error:
         raise DetectionError(str(error)) from error
     found = lexed_comments.comments(language, text)
