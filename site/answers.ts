@@ -249,7 +249,7 @@ function inFlight({ runsInFlight: weeks, highestInFlight }: RangeView): HTMLElem
   const [answer, note] =
     figure === null
       ? [MISSING, "no week here has its run times yet"]
-      : [`${figure} at most`, `the highest weekly peak${against}`];
+      : [`${figure} at once`, `at the highest weekly peak${against}`];
   return card(question, answer, note, chart);
 }
 
