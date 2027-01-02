@@ -205,3 +205,19 @@ test("a run that finishes as Monday starts adds no week", async () => {
   await when.the_range_is_shown(scenario);
   then.the_runs_in_flight_are(scenario, { "2026-12-07": 1 });
 });
+
+test("a run that starts as Monday does counts only in the week it starts", async () => {
+  const scenario = given.no_child_repos();
+  given.a_repo_with_records(scenario, "acme/shop", [
+    {
+      finished_at: "2026-12-15T00:00:00Z",
+      run_spans: [
+        span("2026-12-13T23:00:00Z", "2026-12-14T00:00:00Z"),
+        span("2026-12-14T00:00:00Z", "2026-12-14T01:00:00Z"),
+        span("2026-12-14T00:00:00Z", "2026-12-14T01:00:00Z"),
+      ],
+    },
+  ]);
+  await when.the_range_is_shown(scenario);
+  then.the_runs_in_flight_are(scenario, { "2026-12-07": 1, "2026-12-14": 2 });
+});
