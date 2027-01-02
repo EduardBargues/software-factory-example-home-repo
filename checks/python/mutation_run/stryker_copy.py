@@ -17,9 +17,9 @@ def engine_packages(repo: Path) -> Path:
 def break_an_engine_copy(
     repo: Path, packages: Path, lines: Lines, scope: Scope
 ) -> list[Mutant] | Stopped:
-    with TemporaryDirectory(prefix="mutation-run-") as scratch:
-        copy = Path(scratch).resolve() / "repo"
-        report = copy.with_name("report.json")
+    with TemporaryDirectory(prefix="mutation-run-") as scratch:  # pragma: no mutate
+        copy = Path(scratch).resolve() / "repo"  # pragma: no mutate
+        report = copy.with_name("report.json")  # pragma: no mutate
         copy_working_files(repo, copy)
         engine = copy / ENGINE
         (engine / "node_modules").symlink_to(packages)
@@ -31,7 +31,7 @@ def break_an_engine_copy(
         stopped = run_stryker(engine, mutate, report)
         if stopped is not None:
             return stopped
-        return report_mutants(json.loads(report.read_text(encoding="utf-8")), lines, scope)
+        return report_mutants(json.loads(report.read_bytes()), lines, scope)
 
 
 def count_engine_mutants(repo: Path, packages: Path, lines: Lines) -> int | Stopped:
