@@ -91,8 +91,8 @@ function isItBetter({ numbers, ticketsBefore, tickets }: RangeView): HTMLElement
   const [better, worse] = ["better", "worse"].map(
     (each) => changes.filter((change) => change === each).length,
   );
-  const compared = changes.filter((change) => change !== null).length;
-  const answer = compared > 0 ? `${better} better, ${worse} worse` : "Too early to tell";
+  const comparable = changes.filter((change) => change !== null).length;
+  const answer = comparable > 0 ? `${better} better, ${worse} worse` : "Too early to tell";
   const note =
     ticketsBefore > 0
       ? `last ${counted(tickets.length, "ticket")} against the ${ticketsBefore} before`
