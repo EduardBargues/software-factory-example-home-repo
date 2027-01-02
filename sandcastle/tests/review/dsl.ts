@@ -160,6 +160,7 @@ export function aShopWithAPr(
     gitIn(root, "clone", "--quiet", "--template=", "git@github.com:acme/shop.git", checkout);
     git("config", "user.name", "t");
     git("config", "user.email", "t@example.invalid");
+    git("config", "maintenance.auto", "false");
     git("checkout", "--quiet", "-B", "main");
     commitIn(checkout, {
       ".gitignore": ".factory/\n.sandcastle/\n",

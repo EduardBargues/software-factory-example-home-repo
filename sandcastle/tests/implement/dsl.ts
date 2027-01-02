@@ -105,6 +105,7 @@ export function aShopWithATicket(t: TestContext): Shop {
     gitIn(root, "clone", "--quiet", "--template=", "git@github.com:acme/shop.git", checkout);
     git("config", "user.name", "t");
     git("config", "user.email", "t@example.invalid");
+    git("config", "maintenance.auto", "false");
     git("config", "url.git@github.com:.insteadOf", "https://github.com/");
     git("checkout", "--quiet", "-B", "main");
     const made = commitIn(checkout, {
