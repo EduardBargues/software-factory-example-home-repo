@@ -51,11 +51,11 @@ Canonical, repo-independent vocabulary for the factory. Shared across every repo
 
 ## PR lifecycle
 
-A PR moves **draft → in review → merged by the factory**, **ready for human review** or **changes required → merged or closed**. The factory merges a PR whose review verdict is `good-as-is` or `fixed`, unless it holds a one-way door no human approved (ADR-0017, ADR-0025); every other merge and every close stays a human decision.
+A PR moves **draft → in review → merged by the factory**, **ready for human review** or **changes required → merged or closed**. The factory merges a PR whose review verdict is `good-as-is` or `fixed`, unless it holds a one-way door no human approved (ADR-0017, ADR-0025); every other merge and every close stays a human decision, and the local factory never merges (ADR-0008).
 
 - **Draft PR** — a PR not yet offered for human review. Implement opens every PR as one.
 - **In review** — a PR whose review run is in progress.
-- **Ready for human review** — a PR whose review verdict is `good-as-is` or `fixed`, but which holds a one-way door no human approved; it waits for them. In the local factory, which never merges, every PR its review marks ready is one, whatever its door (ADR-0008). Review fixes don't make a separate state. _Avoid: reviewed, PR ready._
+- **Ready for human review** — a PR whose review verdict is `good-as-is` or `fixed` and that waits for a human: in the cloud factory, because it holds a one-way door no human approved; in the local factory, which never merges, whatever its door (ADR-0008). Review fixes don't make a separate state. _Avoid: reviewed, PR ready._
 - **Changes required** — a PR whose review verdict is `changes-required`. It stays a draft PR, labelled `review:changes-required`, until a human acts on it. _Avoid: blocked (that is an explore verdict)._
 
 ## Quality & control
