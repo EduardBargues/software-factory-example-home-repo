@@ -14,6 +14,10 @@ from tests.workdir import Scenario
         ("cat <<-EOF\nXEOF\n# not\nEOF\n# real\n", 1),
         ("cat <<-EOF\n\t\tEOF\n# real\n", 1),
         ('<<"END" cat\n# not\nEND\n', 0),
+        ("cat<<E#x\nE#x\n", 0),
+        ("f <<A <<B # real\nA\nB\n", 1),
+        ("cat <<<word\n# real\n", 1),
+        ("cat <<\\EOF\n# not\nEOF\n# real\n", 1),
     ],
 )
 def test_only_comments_outside_heredoc_bodies_count(
