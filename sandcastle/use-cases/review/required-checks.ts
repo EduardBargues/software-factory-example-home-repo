@@ -2,7 +2,7 @@ import { checkRunsOf } from "../../adapters/github/actions.ts";
 import { CHECKS_WAIT_MINUTES } from "./merge-decision.ts";
 import type { RequiredChecks } from "./merge-decision.ts";
 
-const REQUIRED_CHECKS: readonly string[] = ["brakes", "tests / gaps"];
+const REQUIRED_CHECKS: readonly string[] = ["brakes", "tests / gaps", "review / verdict"];
 const PASSING: readonly (string | null)[] = ["success", "neutral", "skipped"];
 const POLL_MS = 60_000;
 const POLLS = CHECKS_WAIT_MINUTES;

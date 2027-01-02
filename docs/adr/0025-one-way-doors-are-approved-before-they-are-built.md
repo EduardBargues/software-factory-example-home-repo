@@ -15,6 +15,13 @@ Until the factory merges on its own (#274 "Spec: the factory runs a ticket from 
 
 > **Update (2027-01-01):** the factory now merges on its own after a review run (#540 "The factory merges a reviewed PR that needs no human"), so "Until the factory merges on its own, a human still merges" no longer holds. It reads a one-way door as approved when the latest explore report on the PR's ticket gave `easy-call` and the PR body's `**Door:**` line doesn't say "not approved". Home repo PRs, and PRs that touch the brakes or workflows, still wait for a human.
 
+> **Update (2027-01-02):** a PR merges only when its review passes with no changes required (#631 "A PR merges only when its review passes with no changes required"). A review run ends by posting the check `review / verdict` as GitHub Actions; one started by review's own push posts none, since that commit already has it. It passes on the commit review left when the **review verdict** is `good-as-is` or `fixed`. It fails when it is `changes-required`, or when the review failed, timed out, hit a usage limit or was cancelled. A run cancelled before it gets that far may post no check, which holds the PR too. A failed review is re-run, by a push or by adding `agent:review` again (removing it first if the PR has it), never skipped. `review / verdict` is a required check on main in the hub and in grill-bot, bound to GitHub Actions, and the factory's merge step waits for it. Nobody, person or agent, marks a changes-required PR ready to merge by hand.
+>
+> - **When it runs.** In the hub, review runs when a PR opens and on every push. In a child, it runs when `agent:review` is added and on every push to a PR that carries the label. It skips a push review made itself. So a rebase is reviewed again.
+> - **What it judges.** A review run judges each directive a PR adds to mark a mutant not worth a test (noise, or a real gap?) and doesn't grade the tests: CI grades. A `part-of-ticket` PR is judged only on the criteria its plan items deliver.
+> - **Exceptions.** A fork PR gets no cloud review, nor does an `sf:local` PR in a child, so neither can merge until one runs: for `sf:local`, remove it and `agent:review`, then add `agent:review` again.
+> - **Accepted risk.** A writer who adds a workflow posting a check of that name passes it. Workflow changes stay the human's to review, so this is accepted.
+
 ## Considered options
 
 - **Keep PR stacks, without tests in the PR the human reads.** Rejected: the human still reviews after the build, and splitting, reviewing and rebasing stacks costs more than it returns.
