@@ -60,6 +60,10 @@
       "caught": 81,
       "total": 81
     },
+    "checks/python/mutation_run/mutmut_setup.py": {
+      "caught": 53,
+      "total": 53
+    },
     "checks/python/mutation_run/stryker_copy.py": {
       "caught": 78,
       "total": 78
