@@ -55,7 +55,7 @@ export const LABELS_THAT_MOVE_NO_STATE: LabelRow[] = [
   {
     labels: ["comment-ratchet"],
     meaning:
-      "Comment ratchet: a PR that sweeps one file's comments and drops its comment baseline entry; its merge starts the next sweep",
+      "Lint rule ratchet: a PR that sweeps one file's comments and drops its lint baseline entry; its merge starts the next sweep",
     appliedBy: "The comment sweep, on the PR it opens",
   },
   {
