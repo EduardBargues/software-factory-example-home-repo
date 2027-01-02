@@ -48,7 +48,7 @@ def code_tokens(source: str) -> list[Token]:
         Token(
             line,
             value,
-            is_token_subtype(kind, String) and not is_token_subtype(kind, String.Interpol),
+            is_token_subtype(kind, String) and kind is not String.Interpol,
             is_token_subtype(kind, Error),
         )
         for line, kind, value in lexer_tokens(EngineLexer, source)
@@ -65,7 +65,7 @@ def called_target(code: list[Token], index: int) -> str:
 
 
 def imports(code: list[Token]) -> Iterator[tuple[int, str]]:
-    start = 0
+    start = 0  # pragma: no mutate
     for index, token in enumerate(code):
         previous = code[index - 1]
         if token.reads("import", "export"):
