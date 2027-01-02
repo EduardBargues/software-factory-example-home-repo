@@ -76,6 +76,11 @@ export const outcome = {
     assert.partialDeepStrictEqual(scenario.world.settings, expected);
   },
 
+  it_was_refused_with(scenario: Scenario, refusal: (file?: string) => string): void {
+    assert.equal(scenario.world.settings, undefined);
+    assert.equal(scenario.world.error, refusal(scenario.file));
+  },
+
   it_was_refused(scenario: Scenario, ...texts: string[]): void {
     assert.equal(scenario.world.settings, undefined);
     for (const text of texts) {

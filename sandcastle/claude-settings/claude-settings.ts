@@ -45,12 +45,11 @@ const taskSettings = z.strictObject({
 
 function tasksIn(file: string): Map<string, unknown> {
   try {
+    // Stryker disable next-line StringLiteral: JSON.parse reads the Buffer the same
     const tasks = z.record(z.string(), z.unknown()).parse(JSON.parse(readFileSync(file, "utf8")));
     return new Map(Object.entries(tasks));
   } catch (error) {
-    throw new Error(`can't read the Claude settings in ${file}: ${messageOf(error)}`, {
-      cause: error,
-    });
+    throw new Error(`can't read the Claude settings in ${file}: ${messageOf(error)}`);
   }
 }
 
