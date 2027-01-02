@@ -31,6 +31,7 @@ def test_a_blank_score_ends_its_reason_at_the_last_line_of_output(scenario: Scen
     given.a_merged_change_that_breaks_a_test(scenario)
     printed = when.the_tests_are_scored(scenario)
     assert printed.reasons.startswith("coverage is blank: the tests already fail\n")
+    assert "1 failed" in printed.reasons.splitlines()[-1]
     assert printed.reasons.endswith("\n")
     assert not printed.reasons.endswith("\n\n")
 
