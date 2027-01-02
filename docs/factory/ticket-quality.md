@@ -103,7 +103,7 @@ after its own, and only the PR of the last item carries `closes-ticket:N`, which
 when it merges. A ticket with no plan is one PR. The plan comment is the plan's single record: edit
 it by hand only to re-plan the items left.
 
-A **bug** ticket also names the ticket whose change caused it, on its own line of the body:
+A **bug** ticket also names the ticket whose change caused it, once that is known, on its own line of the body:
 `Caused by #12`, or `Caused by owner/repo#12` for a ticket in another repo. The ticket records page
 counts it toward the defect rate when the repo's owner opened the bug ticket ([ADR-0024](../adr/0024-ticket-records-measure-the-factory.md)).
 
