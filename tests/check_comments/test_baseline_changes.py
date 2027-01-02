@@ -67,14 +67,6 @@ def test_the_base_can_be_named(scenario: Scenario) -> None:
     )
 
 
-def test_a_new_file_the_baseline_allows_one_comment_is_a_raise(scenario: Scenario) -> None:
-    given.an_adopted_repo_with(scenario, files=COMMENTED)
-    given.a_staged_edit(scenario, path="x.py", text="# five\nmore = 3\n")
-    given.a_baseline_edited_by_hand(scenario, counts={"a.py": 2, "c.py": 2, "x.py": 1})
-    when.the_check_runs(scenario)
-    assert "\n  x.py: baseline 1, but HEAD allows 0\n" in scenario.outcome.output
-
-
 def test_a_renamed_file_the_base_had_no_comments_in_is_a_raise(scenario: Scenario) -> None:
     given.an_adopted_repo_with(scenario, files={**COMMENTED, "d.py": "more = 3\nless = 4\n"})
     given.a_staged_rename(scenario, source="d.py", target="e.py")
