@@ -14,5 +14,5 @@ def next_file(repo: Path, graded: Path) -> str | None:
     dates = {file: dates[file] for file in files if file in dates}
     dates[picked] = datetime.now(UTC).isoformat()
     kept = json.dumps(dates, indent=2, sort_keys=True) + "\n"
-    graded.write_text(kept, encoding="utf-8")  # pragma: no mutate
+    graded.write_bytes(kept.encode())
     return picked
