@@ -43,7 +43,9 @@ Make each fix its own commit, so a human can scan or revert fixes one by one. Th
 
 After the last fix, run the repo's full test suite once, even when you fixed nothing. A failure this change causes is a finding: route it like the others.
 
-When the diff touches Python or engine code and the full suite passes, grade the final change once: call the Skill tool with "tdd" and follow its "Grading the tests". A real gap is a missing test, so a FIX: commit it like the others, then run the full suite again.
+By hand, when the diff touches Python or engine code and the full suite passes, grade the final change once: call the Skill tool with "tdd" and follow its "Grading the tests". A real gap is a missing test, so a FIX: commit it like the others, then run the full suite again.
+
+In the factory, skip the grading, since CI's `tests / grade` grades the PR, and judge every reason and directive below by reading the code. Run no mutation tool and make no mutant by hand, and tell every sub-agent you start the same, so the review finishes before its job times out.
 
 CI blocks the PR while a survivor has no reason under `**Left:**` in the PR body, but only you judge whether each reason holds. Compare every reason there with the survivor's diff. A weak reason hides a real gap (a caller would notice the breakage), or doesn't say why the breakage is harmless. It is a finding: a FIX when a test closes the gap, else a LEAVE. A mutant marked with its tool's directive (`Stryker disable next-line`, `# pragma: no mutate`) isn't graded, so judge every directive the diff adds the same way: its reason (after the colon, or under `**Left:**` for a pragma) against what its line could break. When noise has no reason yet, or your fixes moved its line, write the reason in the PR body (by hand), or give its location and reason as a LEAVE (in the factory, where you can't edit the body).
 
