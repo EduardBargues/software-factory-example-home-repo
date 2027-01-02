@@ -13,7 +13,7 @@ def heredoc_openers(line: str) -> list[re.Match[str]]:
     if not candidates:
         return []
     code: set[int] = set()
-    offset = 0  # pragma: no mutate
+    offset = 0
     for _, kind, value in tokens("shell", line):
         in_text = is_token_subtype(kind, String) or is_token_subtype(kind, Comment)
         if not in_text or value.startswith("<<"):
@@ -37,8 +37,7 @@ def mask_heredocs(source: str) -> str:
         openers = heredoc_openers(line)
         code = line
         for match in reversed(openers):
-            blank = " " * len(match[0])  # pragma: no mutate
-            code = code[: match.start()] + blank + code[match.end() :]
+            code = code[: match.start()] + code[match.end() :]
         pending = [(match[3], match[1] == "-") for match in openers]
         masked.append(code)
     return "\n".join(masked)
@@ -46,11 +45,10 @@ def mask_heredocs(source: str) -> str:
 
 def mask_regex_operands(source: str) -> str:
     masked: list[str] = []
-    for line in source.split("\n"):  # pragma: no mutate
+    for line in source.split("\n"):
         code = line
-        for start, end in regex_operands(line) if "=~" in line else []:  # pragma: no mutate
-            operand = code[start:end].replace("#", "_")  # pragma: no mutate
-            code = code[:start] + operand + code[end:]
+        for start, end in regex_operands(line):
+            code = code[:start] + code[start:end].replace("#", "_") + code[end:]
         masked.append(code)
     return "\n".join(masked)
 
