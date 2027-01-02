@@ -16,7 +16,7 @@ on *its own* repo's issues).
 - **(a) Central ticket queue + orchestrator** — all tickets in the hub; a dispatcher pushes work into the children. Powerful, but a large build and it fights the per-repo trigger model.
 - **(b) Home-repo map issue** — a `wayfinder:map` issue in the hub parents the child tickets. Works, but adds a coordination artifact where the app issue already is one.
 - **(c) App-repo-centric, native cross-repo primitives** — tickets originate in the child repos; cross-repo coordination uses GitHub's native cross-repo sub-issues + dependencies, anchored on the originating issue.
-- **(d) One ticket tracker for every repo** — Matt Pocock's *Software Factories for Real Engineers* course keeps all tickets in a single tracker. Rejected (amended 2027-01-02): most companies' teams manage many repos across many ticket trackers, so the factory meets tickets where each repo's team already keeps them.
+- **(d) One ticket tracker for every repo** — Matt Pocock's *Software Factories for Real Engineers* course keeps all tickets in a single tracker. Rejected (amended 2027-01-02): most companies' teams manage many repos across many ticket trackers, so each repo's tickets stay in its own tracker.
 
 ## Choice
 
