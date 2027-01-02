@@ -21,6 +21,8 @@ type Answer = () => Response;
 type Scenario = {
   repos: ChildRepo[];
   answers: Map<string, Answer>;
+  bugTickets?: Answer;
+  requests: string[];
   records?: LoadedRecords;
   view?: RangeView;
 };
@@ -29,6 +31,16 @@ type Figure = Pick<NumberView, "figure" | "isAtLeast">;
 
 const recordsUrl = (repo: ChildRepo): string =>
   `https://raw.githubusercontent.com/${repo}/metrics/ticket-records.jsonl`;
+
+const bugTicketsUrl = (repos: ChildRepo[]): string => {
+  const owners = new Set(repos.map((repo) => repo.split("/")[0]));
+  const query = [
+    '"caused by" in:body is:issue',
+    ...repos.map((repo) => `repo:${repo}`),
+    ...[...owners].map((owner) => `author:${owner}`),
+  ];
+  return `https://api.github.com/search/issues?q=${encodeURIComponent(query.join(" "))}&per_page=100`;
+};
 
 const recordOf = (pr: number, fields: StoredRecord): StoredRecord => ({
   ticket: pr - 1,
@@ -57,9 +69,11 @@ const tasksWith = (task: TaskName, fields: StoredRecord): StoredRecord =>
   );
 
 const fakeGithub =
-  (answers: Map<string, Answer>): typeof fetch =>
-  async (url) =>
-    (answers.get(String(url)) ?? (() => new Response("404: Not Found", { status: 404 })))();
+  (answers: Map<string, Answer>, requests: string[]): typeof fetch =>
+  async (url) => {
+    requests.push(String(url));
+    return (answers.get(String(url)) ?? (() => new Response("404: Not Found", { status: 404 })))();
+  };
 
 const answerFor = (scenario: Scenario, repo: ChildRepo, answer: Answer): void => {
   scenario.repos.push(repo);
@@ -86,7 +100,7 @@ const successRatesBy = (
 
 export const given = {
   no_child_repos(): Scenario {
-    return { repos: [], answers: new Map() };
+    return { repos: [], answers: new Map(), requests: [] };
   },
 
   a_repo_with_records(scenario: Scenario, repo: ChildRepo, records: StoredRecord[]): void {
@@ -106,6 +120,35 @@ export const given = {
       ...ticket,
     }));
     given.a_repo_with_records(scenario, repo, records);
+  },
+
+  bug_tickets(scenario: Scenario, tickets: { repo: ChildRepo; body: string | null }[]): void {
+    const items = tickets.map(({ repo, body }) => ({
+      repository_url: `https://api.github.com/repos/${repo}`,
+      body,
+    }));
+    scenario.bugTickets = () => Response.json({ total_count: items.length, items });
+  },
+
+  the_search_for_bug_tickets_fails(scenario: Scenario, status: number): void {
+    scenario.bugTickets = () => new Response("", { status });
+  },
+
+  more_bug_tickets_than_one_search_returns(scenario: Scenario): void {
+    const other = { repository_url: "https://api.github.com/repos/acme/shop", body: null };
+    const items = Array.from({ length: 100 }, () => other);
+    scenario.bugTickets = () => Response.json({ total_count: 101, items });
+  },
+
+  the_search_for_bug_tickets_times_out(scenario: Scenario): void {
+    scenario.bugTickets = () =>
+      Response.json({ total_count: 0, incomplete_results: true, items: [] });
+  },
+
+  the_search_for_bug_tickets_cannot_be_reached(scenario: Scenario): void {
+    scenario.bugTickets = () => {
+      throw new TypeError("Failed to fetch");
+    };
   },
 
   a_repo_whose_file_is(scenario: Scenario, repo: ChildRepo, text: string): void {
@@ -129,7 +172,12 @@ export const given = {
 
 export const when = {
   async the_range_is_shown(scenario: Scenario, range: Partial<Range> = {}): Promise<void> {
-    const github = fakeGithub(scenario.answers);
+    const answers = new Map(scenario.answers);
+    answers.set(
+      bugTicketsUrl(scenario.repos),
+      scenario.bugTickets ?? (() => Response.json({ total_count: 0, items: [] })),
+    );
+    const github = fakeGithub(answers, scenario.requests);
     scenario.records ??= await loadRecords(scenario.repos, { github });
     scenario.view = showRange(scenario.records, { repo: "all", last: "all", ...range });
   },
@@ -251,6 +299,29 @@ export const outcome = {
       successRatesBy(scenario, ({ before }) => before?.figure ?? null),
       expected,
     );
+  },
+
+  the_search_for_bug_tickets_is_limited_to_authors(scenario: Scenario, expected: string[]): void {
+    const searches = scenario.requests.filter((url) => url.includes("/search/issues"));
+    const authors = searches.flatMap((url) =>
+      [...decodeURIComponent(url).matchAll(/author:([\w-]+)/g)].map(([, author]) => author),
+    );
+    assert.deepEqual(authors, expected);
+  },
+
+  the_search_for_bug_tickets_is_not_made(scenario: Scenario): void {
+    assert.deepEqual(
+      scenario.requests.filter((url) => url.includes("/search/issues")),
+      [],
+    );
+  },
+
+  the_defect_rate_is(scenario: Scenario, expected: number | null): void {
+    assert.equal(viewOf(scenario).defectRate.figure, expected);
+  },
+
+  the_defect_rate_before_is(scenario: Scenario, expected: number | null): void {
+    assert.equal(viewOf(scenario).defectRate.before?.figure ?? null, expected);
   },
 
   the_task_numbers_are(scenario: Scenario, expected: TaskNumberName[]): void {

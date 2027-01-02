@@ -7,6 +7,9 @@ const read = (file: string): string => readFileSync(new URL(`../${file}`, import
 const records = read("index.html");
 const map = read("map.html");
 
+const legend =
+  records.match(/<summary>What do these numbers mean\?<\/summary>([\s\S]*?)<\/details>/)?.[1] ?? "";
+
 const policyOf = (page: string): string =>
   page.match(/http-equiv="Content-Security-Policy"\s+content="([^"]*)"/)?.[1] ?? "";
 
@@ -39,9 +42,6 @@ test("the factory map has a toggle between the cloud and the local diagram, clou
 });
 
 test("the ticket records page explains the success rate among what the numbers mean", () => {
-  const legend =
-    records.match(/<summary>What do these numbers mean\?<\/summary>([\s\S]*?)<\/details>/)?.[1] ??
-    "";
   assert.match(
     legend,
     /<dt>Success rate<\/dt>\s*<dd>The share of a task's runs that gave a usable result: every run that is not a failed run\./,
@@ -49,11 +49,22 @@ test("the ticket records page explains the success rate among what the numbers m
 });
 
 test("the ticket records page explains runs in flight among what the numbers mean", () => {
-  const legend =
-    records.match(/<summary>What do these numbers mean\?<\/summary>([\s\S]*?)<\/details>/)?.[1] ??
-    "";
   assert.match(
     legend,
     /<dt>Runs in flight<\/dt>\s*<dd>The most runs of the tickets picked that ran at the same moment, in each week shown, over every task and every repo picked\. A run counts in the week it ran\.[^<]*trust ladder[^<]*an unfinished ticket has no record yet\./,
+  );
+});
+
+test("the ticket records page explains the defect rate among what the numbers mean", () => {
+  assert.match(
+    legend,
+    /<dt>Defect rate<\/dt>\s*<dd>The share of merged tickets that a later bug ticket names as its cause, with a line in its body such as <b>Caused by #12<\/b>/,
+  );
+});
+
+test("the ticket records page connects only to GitHub's raw files and its API", () => {
+  assert.match(
+    policyOf(records),
+    /connect-src https:\/\/raw\.githubusercontent\.com https:\/\/api\.github\.com;/,
   );
 });

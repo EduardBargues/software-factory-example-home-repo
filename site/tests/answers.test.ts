@@ -84,6 +84,22 @@ test("when no task has a success rate, the headline says no runs are recorded", 
   assert.equal(headline, "– no runs recorded yet");
 });
 
+test("the defect rate is shown before, now and as a change, lower being better", async () => {
+  const scenario = given.no_child_repos();
+  given.a_repo_with_records(scenario, "acme/shop", [{}, {}, {}, {}]);
+  given.bug_tickets(scenario, [{ repo: "acme/shop", body: "Caused by #3" }]);
+  await when.the_range_is_shown(scenario, { last: 2 });
+  const view = scenario.view ?? assert.fail("no range was shown");
+  const answers = answersOf(view) as unknown as FakeElement[];
+  assert.deepEqual(answerTo(answers, "How often does a merged ticket cause a bug?"), {
+    headline: "50% of the merged tickets are named as the cause of a bug ticket",
+    rows: [
+      ["Number", "Before", "Now", "Change"],
+      ["Defect rate", "0%", "50%", "↑ 50 points, worse"],
+    ],
+  });
+});
+
 const headlinesOf = async (records: object[], last?: Range["last"]) => {
   const answers = await answersFor(records, last);
   return answers.map(
@@ -112,6 +128,7 @@ test("the other answers sum up cost, coverage, stops and time", async () => {
     "2 better, 0 worse last 1 ticket against the 1 before",
     "implement takes 100% of the dollars",
     "– no runs recorded yet",
+    "0% of the merged tickets are named as the cause of a bug ticket",
     "100% 1 of 1 ticket merged without a stop",
     "1 ticket merged for $1.00, or $1.00 each",
     "30 min on average, over 1 merged ticket",
@@ -125,6 +142,7 @@ test("with nothing measured, the other answers say so", async () => {
     "Too early to tell there are no earlier tickets to compare with",
     "– no costs yet",
     "– no runs recorded yet",
+    "– of the merged tickets are named as the cause of a bug ticket",
     "– 0 of 0 tickets merged without a stop",
     "0 tickets merged for –, or – each",
     "– no ticket here has its time recorded yet",
@@ -143,9 +161,9 @@ test("a long history is charted week by week, across weeks without tickets or nu
   const titles = answers.map((card) => card.all(({ tag }) => tag === "title").map((t) => t.text));
   assert.deepEqual(
     titles.map(({ length }) => length),
-    [0, 0, 0, 13, 13, 4, 13],
+    [0, 0, 0, 0, 13, 13, 4, 13],
   );
-  const [, , , alone = [], money = []] = titles;
+  const [, , , , alone = [], money = []] = titles;
   assert.deepEqual(alone.slice(0, 4), [
     "Week of Jul 6: 1 of 1",
     "Week of Jul 13: 1 of 1",

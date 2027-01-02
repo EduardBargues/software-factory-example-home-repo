@@ -1,3 +1,4 @@
+import { readCauses } from "./causes.ts";
 export type ChildRepo = `${string}/${string}`;
 
 export type RecordsDependencies = { github: typeof fetch };
@@ -35,6 +36,7 @@ export type Ticket = {
   numbers: Record<NumberName, number | null>;
   tasks: Record<TaskName, TaskNumbers>;
   minutesSpent: TimeSpent | null;
+  causedBug: boolean | null;
   runSpans: RunSpan[] | null;
 };
 
@@ -77,7 +79,9 @@ export const TIME_PARTS: TimePart[] = [
   "between_runs",
 ];
 
-type LoadedFile = { repo: LoadedRepo; tickets: Ticket[] };
+type RecordedTicket = Omit<Ticket, "causedBug">;
+
+type LoadedFile = { repo: LoadedRepo; tickets: RecordedTicket[] };
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
@@ -112,7 +116,7 @@ function spansIn(spans: unknown): RunSpan[] | null {
   return moments.some(Number.isNaN) ? null : read;
 }
 
-function parseTicket(repo: ChildRepo, line: string): Ticket {
+function parseTicket(repo: ChildRepo, line: string): RecordedTicket {
   const record: Record<string, unknown> = JSON.parse(line);
   const { ticket, pr, outcome, finished_at: finishedAt } = record;
   if (
@@ -145,7 +149,7 @@ function parseTicket(repo: ChildRepo, line: string): Ticket {
   };
 }
 
-function parseTickets(repo: ChildRepo, text: string): Ticket[] {
+function parseTickets(repo: ChildRepo, text: string): RecordedTicket[] {
   const lines = text.split("\n").filter(Boolean);
   return lines.map((line, index) => {
     try {
@@ -156,7 +160,7 @@ function parseTickets(repo: ChildRepo, text: string): Ticket[] {
   });
 }
 
-async function readTickets(repo: ChildRepo, github: typeof fetch): Promise<Ticket[]> {
+async function readTickets(repo: ChildRepo, github: typeof fetch): Promise<RecordedTicket[]> {
   const url = `https://raw.githubusercontent.com/${repo}/metrics/ticket-records.jsonl`;
   const response = await github(url);
   if (response.status === 404) return [];
@@ -175,11 +179,18 @@ async function loadRepo(repo: ChildRepo, github: typeof fetch): Promise<LoadedFi
 }
 
 export const loadRecords: LoadRecords = async (repos, { github }) => {
-  const files = await Promise.all(repos.map((repo) => loadRepo(repo, github)));
+  const [files, causes] = await Promise.all([
+    Promise.all(repos.map((repo) => loadRepo(repo, github))),
+    readCauses(repos, github),
+  ]);
   return {
     repos: files.map(({ repo }) => repo),
     tickets: files
       .flatMap(({ tickets }) => tickets)
+      .map((ticket) => ({
+        ...ticket,
+        causedBug: causes?.has(ticket.repo, ticket.ticket) ?? null,
+      }))
       .toSorted((one, other) => Date.parse(one.finishedAt) - Date.parse(other.finishedAt)),
   };
 };
