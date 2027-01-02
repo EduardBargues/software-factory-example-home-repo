@@ -59,7 +59,7 @@ def test_a_comment_outside_python_is_listed_by_its_first_line(scenario: Scenario
     given.an_adopted_repo_with(scenario, files=COMMENTED)
     given.a_staged_edit(scenario, path="b.ts", text="/*\n  first\n  second\n*/\nlet x = 1;\n")
     when.the_check_runs(scenario)
-    then.it_failed(scenario, saying=["    NEW b.ts:1  /*\n"])
+    then.it_failed(scenario, saying=["    NEW b.ts:1  /*\n\nHow to fix"])
 
 
 def test_a_file_with_no_suffix_and_no_shebang_has_no_comments(scenario: Scenario) -> None:
