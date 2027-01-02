@@ -117,7 +117,7 @@ A run whose chosen credential has no secret fails before the agent starts and na
 
 ### Federation setup
 
-**OIDC federation** is keyless auth: GitHub mints a short-lived OIDC token per run, exchanged for Anthropic access, so no long-lived secret is stored. The agent authenticates via GitHub OIDC → Anthropic Workload Identity Federation.
+**OIDC federation** is keyless auth: GitHub mints a short-lived OIDC token per run, exchanged for cloud or Anthropic access, so no long-lived secret is stored. The agent authenticates via GitHub OIDC → Anthropic Workload Identity Federation.
 The federation rule's **subject prefix must match the new repo's OIDC subject**, which
 is the immutable form:
 
