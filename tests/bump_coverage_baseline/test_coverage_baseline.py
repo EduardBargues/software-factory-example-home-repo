@@ -1,7 +1,3 @@
-import subprocess
-
-import pytest
-
 from tests.bump_coverage_baseline.dsl import given, then, when
 from tests.workdir import Workdir
 
@@ -106,8 +102,8 @@ def test_when_the_settings_file_is_an_argument(workdir: Workdir) -> None:
 def test_when_the_coverage_report_fails(workdir: Workdir) -> None:
     given.files(workdir, {"pyproject.toml": PYPROJECT})
     given.a_coverage_report_that_fails(workdir)
-    with pytest.raises(subprocess.CalledProcessError):
-        when.the_check_runs(workdir)
+    when.the_check_breaks(workdir)
+    then.the_report_broke(workdir, "No data to report.")
 
 
 def test_a_report_with_no_total_line_keeps_the_baseline_whatever_the_floor(
@@ -121,5 +117,7 @@ def test_a_report_with_no_total_line_keeps_the_baseline_whatever_the_floor(
 
 
 def test_a_statements_floor_that_is_not_a_number_is_refused(workdir: Workdir) -> None:
-    refused = when.the_check_is_refused(workdir, "--min-statements", "few")
-    assert "bump-coverage-baseline: error: argument --min-statements: invalid int" in refused
+    when.the_check_is_given(workdir, "--min-statements", "few")
+    then.it_was_refused(
+        workdir, "bump-coverage-baseline: error: argument --min-statements: invalid int"
+    )

@@ -1,11 +1,12 @@
 import os
 import stat
+import subprocess
 from pathlib import Path
 
 import pytest
 
 from checks.python.bump_coverage_baseline.interface import main
-from tests.workdir import GivenFiles, ThenOutcome, Workdir
+from tests.workdir import GivenFiles, Outcome, ThenOutcome, Workdir
 
 
 class _Given(GivenFiles):
@@ -43,14 +44,26 @@ class _When:
     def the_check_runs(self, workdir: Workdir, *args: str) -> None:
         workdir.run(main, list(args))
 
-    def the_check_is_refused(self, workdir: Workdir, *args: str) -> str:
-        with pytest.raises(SystemExit) as refused:
+    def the_check_is_given(self, workdir: Workdir, *args: str) -> None:
+        with pytest.raises(SystemExit) as stopped:
             main(list(args))
-        assert refused.value.code == 2
-        return workdir.capsys.readouterr().err
+        workdir.outcome = Outcome(int(str(stopped.value.code)), workdir.capsys.readouterr().err)
+
+    def the_check_breaks(self, workdir: Workdir) -> None:
+        with pytest.raises(subprocess.CalledProcessError) as broken:
+            main([])
+        workdir.outcome = Outcome(broken.value.returncode, str(broken.value.stdout))
 
 
 class _Then(ThenOutcome):
+    def it_was_refused(self, workdir: Workdir, text: str) -> None:
+        assert workdir.outcome.code == 2, workdir.outcome.output
+        assert text in workdir.outcome.output, workdir.outcome.output
+
+    def the_report_broke(self, workdir: Workdir, text: str) -> None:
+        assert workdir.outcome.code == 1, workdir.outcome.output
+        assert text in workdir.outcome.output, workdir.outcome.output
+
     def the_file_was(self, workdir: Workdir, path: str, text: str) -> None:
         assert Path(path).read_text(encoding="utf-8") == text
 
