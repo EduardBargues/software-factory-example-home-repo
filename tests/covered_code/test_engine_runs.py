@@ -1,4 +1,5 @@
 import subprocess
+from os import environ, pathsep
 from pathlib import Path
 from typing import Protocol, cast
 
@@ -51,6 +52,22 @@ def test_an_engine_run_that_never_ends_is_stopped_and_covers_nothing(scenario: S
     an_engine_on_a_branch(scenario, CHECKED)
     touched(scenario)
     node_never_ends(scenario)
+
+    assert covered(scenario) == []
+
+
+def a_node_that_writes_no_report(scenario: Scenario) -> None:
+    node = scenario.tmp_path / "bin" / "node"
+    node.parent.mkdir()
+    node.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+    node.chmod(0o755)
+    scenario.monkeypatch.setenv("PATH", f"{node.parent}{pathsep}{environ['PATH']}")
+
+
+def test_an_engine_run_that_writes_no_report_covers_nothing(scenario: Scenario) -> None:
+    an_engine_on_a_branch(scenario, CHECKED)
+    touched(scenario)
+    a_node_that_writes_no_report(scenario)
 
     assert covered(scenario) == []
 
