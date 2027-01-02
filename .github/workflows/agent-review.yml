@@ -170,8 +170,6 @@ jobs:
 
       - uses: EduardBargues/software-factory-example-home-repo/.github/actions/install-protected-paths-hook@v0
 
-      - uses: EduardBargues/software-factory-example-home-repo/.github/actions/install-mutation-run@v0
-
       - name: Review
         id: review
         uses: EduardBargues/software-factory-example-home-repo/.github/actions/run-agent@v0

@@ -101,6 +101,12 @@ class _When:
 
 
 class _Then:
+    def the_review_agent_starts_without_the_mutation_run(self) -> None:
+        job = _job(".github/workflows/agent-review.yml", "review")
+        assert "run-agent@v0" in job
+        assert "mutation" not in job
+        assert "mutmut" not in job
+
     def the_check_job_runs_however_the_review_ends(self) -> None:
         job = _job(".github/workflows/agent-review.yml", "check")
         assert "needs: [reviewed, prepare, review, publish]\n" in job
