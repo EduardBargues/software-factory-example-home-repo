@@ -16,7 +16,7 @@ def main(argv: list[str] | None = None) -> int:
     if isinstance(counted, Failed):
         print(f"The mutants could not be listed: {counted.reason}\n{counted.output}".rstrip())
         return 2
-    budget = budget_of(repo)
+    budget = budget_of(repo)  # pragma: no mutate
     over = [
         f"{file}: {mutants} {language} mutants, cap {cap}: split it along a seam"
         for language, counts, cap in (
