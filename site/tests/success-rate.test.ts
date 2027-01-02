@@ -7,7 +7,7 @@ test("when a task ran, its success rate is the share of its runs that didn't fai
   const scenario = given.no_child_repos();
   given.a_repo_where_a_task_ran(scenario, "acme/shop", "implement", [
     { task: { runs: 1, failed_runs: 0 } },
-    { task: { runs: 3, failed_runs: 1 } },
+    { ticket: { cost_complete: false }, task: { runs: 3, failed_runs: 1 } },
   ]);
   await when.the_range_is_shown(scenario);
   then.the_success_rates_are(scenario, { ...NO_RUNS, implement: 75 });
