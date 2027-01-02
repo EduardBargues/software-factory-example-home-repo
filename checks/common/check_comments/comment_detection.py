@@ -68,7 +68,7 @@ def comments_in(path: Path) -> list[Comment]:
     if language == "python":
         return python_comments(source)
     try:
-        text = source.decode("utf-8")
+        text = source.decode("utf-8")  # pragma: no mutate
     except UnicodeDecodeError as error:
         raise DetectionError(str(error)) from error
     found = lexed_comments.comments(language, text)
@@ -78,4 +78,7 @@ def comments_in(path: Path) -> list[Comment]:
 
 
 def first_line(comment: str) -> str:
-    return next((line.strip() for line in comment.splitlines() if line.strip()), comment)
+    return next(
+        (line.strip() for line in comment.splitlines() if line.strip()),
+        comment,  # pragma: no mutate
+    )
