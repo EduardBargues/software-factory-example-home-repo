@@ -246,7 +246,7 @@ export const given = {
   },
 
   no_token_is_held({ github }: FilingScenario): void {
-    github.keepTokenInGh(false);
+    github.holdNoToken();
   },
 
   the_pr_is_in(scenario: Scenario, repo: string): void {

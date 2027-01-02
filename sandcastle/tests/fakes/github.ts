@@ -69,7 +69,9 @@ export type FakeGithub = {
   parentAnswers: Map<number, () => Response>;
   replacesTokenOnFailure: boolean;
   replaceToken: () => void;
-  keepTokenInGh: (loggedIn?: boolean) => void;
+  keepTokenInGh: () => void;
+  holdNoToken: () => void;
+  ghAnswers: (script: string) => void;
 };
 
 const FIRST_NUMBER = 100;
@@ -211,13 +213,16 @@ export function fakeGithub(
     replaceToken() {
       process.env.GH_TOKEN = `fake-token-${++tokens}`;
     },
-    keepTokenInGh(loggedIn = true) {
+    keepTokenInGh() {
+      github.ghAnswers(`[ "$*" = "auth token" ] && echo fake-token-${tokens}\n`);
+    },
+    holdNoToken() {
+      github.ghAnswers("echo 'You are not logged into any GitHub hosts.' >&2\nexit 1\n");
+    },
+    ghAnswers(script) {
       const bin = mkdtempSync(join(tmpdir(), "fake-gh-"));
       t.after(() => rmSync(bin, { recursive: true }));
-      const script = loggedIn
-        ? `#!/bin/sh\n[ "$*" = "auth token" ] && echo fake-token-${tokens}\n`
-        : "#!/bin/sh\necho 'You are not logged into any GitHub hosts.' >&2\nexit 1\n";
-      writeFileSync(join(bin, "gh"), script, { mode: 0o755 });
+      writeFileSync(join(bin, "gh"), `#!/bin/sh\n${script}`, { mode: 0o755 });
       process.env.PATH = `${bin}${delimiter}${process.env.PATH}`;
       delete process.env.GH_TOKEN;
     },
