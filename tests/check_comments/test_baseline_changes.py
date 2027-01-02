@@ -74,3 +74,12 @@ def test_a_renamed_file_the_base_had_no_comments_in_is_a_raise(scenario: Scenari
     given.a_baseline_edited_by_hand(scenario, counts={"a.py": 2, "c.py": 2, "e.py": 1})
     when.the_check_runs(scenario)
     assert "\n  e.py: baseline 1, but HEAD allows 0\n" in scenario.outcome.output
+
+
+def test_a_rename_whose_old_name_is_reused_lists_both_names(scenario: Scenario) -> None:
+    given.an_adopted_repo_with(scenario, files=COMMENTED)
+    given.a_staged_rename(scenario, source="a.py", target="b.py")
+    scenario.write({"a.py": "# five\nvalue = 3\n"})
+    scenario.git("add", "-N", "a.py")
+    when.the_check_runs(scenario)
+    assert scenario.outcome == Outcome(1, f"{LOWERED}  a.py: 2 -> 1\n  b.py: 0 -> 2\n")

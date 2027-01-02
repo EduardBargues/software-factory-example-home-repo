@@ -47,9 +47,8 @@ def baseline_changes(
         if new in tight and new not in current and old in current and old not in tight
     }
     changes = [f"  moved {old} -> {new} ({tight[new]})" for new, old in sorted(carried.items())]
-    renamed = set(carried.values())
-    for path, before in sorted(current.items()):
-        after = tight.get(path, 0)
-        if path not in renamed and before != after:
+    for path in sorted((set(current) | set(tight)) - set(carried) - set(carried.values())):
+        before, after = current.get(path, 0), tight.get(path, 0)
+        if before != after:
             changes.append(f"  {path}: {before} -> {after}")
     return changes
