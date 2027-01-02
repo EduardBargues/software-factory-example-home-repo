@@ -113,9 +113,10 @@ export const CLOUD_NODES: MapNode[] = [
     row: 3,
     labels: ["agent:grill-with-docs", "grilling:active"],
     skill: "grilling, then to-spec and to-tickets (run by the grill-bot)",
-    brakes: ["Human review: the spec seam check and the ticket breakdown quiz, in the thread"],
+    brakes: [],
     gates: [
       "The grill-bot polls for agent:grill-with-docs and swaps it for grilling:active when the session opens",
+      "The user confirms the spec's seams and answers the ticket breakdown quiz, in the thread",
     ],
     exits: [
       "The frontier is empty: the spec lands on the issue and the tickets become its sub-issues",
