@@ -65,13 +65,13 @@ def called_target(code: list[Token], index: int) -> str:
 
 
 def imports(code: list[Token]) -> Iterator[tuple[int, str]]:
-    start = 0  # pragma: no mutate
+    start: int | None = None
     for index, token in enumerate(code):
         previous = code[index - 1]
         if token.reads("import", "export"):
-            start = index
-        if token.is_string and previous.reads("from", "import"):
-            yield code[start].line, token.text[1:-1]
+            start = token.line
+        if token.is_string and previous.reads("from", "import") and start is not None:
+            yield start, token.text[1:-1]
         elif token.reads("(") and previous.reads("import", "require"):
             yield token.line, called_target(code, index + 1)
 
