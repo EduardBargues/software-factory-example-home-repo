@@ -15,8 +15,8 @@ on *its own* repo's issues).
 
 - **(a) Central ticket queue + orchestrator** — all tickets in the hub; a dispatcher pushes work into the children. Powerful, but a large build and it fights the per-repo trigger model.
 - **(b) Home-repo map issue** — a `wayfinder:map` issue in the hub parents the child tickets. Works, but adds a coordination artifact where the app issue already is one.
-- **(d) One ticket tracker for every repo** — Matt Pocock's *Software Factories for Real Engineers* course keeps all tickets in a single tracker. Rejected (amended 2027-01-02): most companies' teams manage many repos across many boards, so the factory meets tickets where each repo's team already keeps them.
 - **(c) App-repo-centric, native cross-repo primitives** — tickets originate in the child repos; cross-repo coordination uses GitHub's native cross-repo sub-issues + dependencies, anchored on the originating issue.
+- **(d) One ticket tracker for every repo** — Matt Pocock's *Software Factories for Real Engineers* course keeps all tickets in a single tracker. Rejected (amended 2027-01-02): most companies' teams manage many repos across many ticket trackers, so the factory meets tickets where each repo's team already keeps them.
 
 ## Choice
 
@@ -25,11 +25,11 @@ and work **across repos of the same owner** (keyed by global issue id; driven vi
 `gh`/API with issue URLs — the web "blocked by" picker is same-repo-biased, so use
 the CLI/API).
 
-- **Entry** — tickets are born in the **child repo** (the **app repo** by default; it carries the requirement, infra serves it). Every ticket is filed under a goal, and work too small for one is fixed without a ticket (amended 2026-12-27; a one-off used to go straight in); a human starts it with `agent:explore` (amended by ADR-0020; `auto-label` used to start it); coordinated/cross-repo work goes through a **map**.
+- **Entry** — a cross-repo ticket is born in a **child repo** (the **app repo** by default; it carries the requirement, infra serves it). Every ticket is filed under a goal, and work too small for one is fixed without a ticket (amended 2026-12-27; a one-off used to go straight in); a human starts it with `agent:explore` (amended by ADR-0020; `auto-label` used to start it); coordinated/cross-repo work goes through a **map**.
 - **Escalation** — when a ticket needs human thinking (`needs-a-human`), a **grilling/wayfinder session is launched from the hub's harness** (shared skills); it decomposes the work. (ADR-0005 refines *how*: the session is convened in Slack by the grill-bot, which writes the spec + tickets back automatically.)
 - **Coordination** — **native cross-repo sub-issues** (`gh issue create -R <repo> --parent <url>`) and **native cross-repo `blocked-by`** (`gh issue edit <blocked> --add-blocked-by <url>`), anchored on the originating app issue. The **Map**, when used, is a `wayfinder:map` issue in the **originating repo**, not the hub.
 - **Gating** — the factory respects a blocker via a **deterministic blocked-check in `explore`**: if the ticket has an open blocker, `explore` skips the agent run, comments the blockers, and does not auto-chain. When a blocker closes, a human **pulls the frontier** (re-applies `agent:explore`). **Update (#352):** cloud implement also checks for open blockers before its agent starts. It names them in its comment, and fails when it can't read them.
-- **Each repo keeps its own tickets**, the hub included: the hub's tickets are about the hub (amended 2027-01-02; the hub used to stay issue-free).
+- **Each repo keeps its own tickets**, the hub included: the hub's tickets are about the hub (amended 2027-01-02; the hub used to hold no tickets).
 
 ## Consequences
 
