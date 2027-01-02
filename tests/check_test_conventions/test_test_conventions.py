@@ -244,8 +244,8 @@ def test_the_errors_go_to_the_error_stream(
     )
 
 
-def test_with_no_arguments_it_checks_the_files_on_its_command_line(
-    workdir: Workdir, monkeypatch: pytest.MonkeyPatch
+def test_when_main_gets_no_argv_it_checks_the_files_on_its_command_line(
+    workdir: Workdir, capsys: pytest.CaptureFixture[str]
 ) -> None:
     given.files(
         workdir,
@@ -254,14 +254,14 @@ def test_with_no_arguments_it_checks_the_files_on_its_command_line(
             "tests/test_b.py": "from pkg.mod import _b\n",
         },
     )
-    monkeypatch.setattr("sys.argv", ["check-test-conventions", "tests/test_a.py"])
-    workdir.run(lambda _: main(), [])
-    assert workdir.outcome == Outcome(
-        1, "tests/test_a.py:1: import only public names from the package, not '_a'\n"
+    workdir.monkeypatch.setattr("sys.argv", ["check-test-conventions", "tests/test_a.py"])
+    assert main() == 1
+    assert capsys.readouterr().err == (
+        "tests/test_a.py:1: import only public names from the package, not '_a'\n"
     )
 
 
-def test_a_test_that_does_not_parse_is_named(workdir: Workdir) -> None:
+def test_a_test_that_does_not_parse_is_named_in_the_syntax_error(workdir: Workdir) -> None:
     given.files(workdir, {"tests/test_a.py": "def broken(:\n"})
     with pytest.raises(SyntaxError) as failed:
         main(["tests/test_a.py"])
