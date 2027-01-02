@@ -16,6 +16,10 @@
       "caught": 40,
       "total": 40
     },
+    "checks/common/git_base.py": {
+      "caught": 88,
+      "total": 88
+    },
     "checks/common/lexed_comments.py": {
       "caught": 104,
       "total": 104
@@ -55,6 +59,10 @@
     "checks/python/mutation_run/stryker_copy.py": {
       "caught": 78,
       "total": 78
+    },
+    "checks/python/repo_python.py": {
+      "caught": 28,
+      "total": 28
     },
     "checks/python/test_gaps/next_file.py": {
       "caught": 34,
