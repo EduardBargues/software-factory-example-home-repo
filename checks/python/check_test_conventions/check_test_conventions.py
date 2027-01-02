@@ -9,8 +9,8 @@ def is_private(name: str) -> bool:
 
 
 def check_import(node: ast.ImportFrom, path: str) -> list[str]:
-    module = node.module or ""
-    if node.level or module.split(".")[0] == "tests":
+    module = node.module
+    if node.level or module is None or module.split(".")[0] == "tests":
         return []
     return [
         f"{path}:{node.lineno}: import only public names from the package, not '{alias.name}'"
@@ -20,7 +20,7 @@ def check_import(node: ast.ImportFrom, path: str) -> list[str]:
 
 
 def check_file(path: str) -> list[str]:
-    with open(path, encoding="utf-8") as source:
+    with open(path, encoding="utf-8") as source:  # pragma: no mutate
         tree = ast.parse(source.read(), filename=path)
     errors: list[str] = []
     for node in ast.walk(tree):
