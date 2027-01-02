@@ -2,7 +2,7 @@ import type { ChildRepo } from "./load.ts";
 
 export type Causes = { has: (repo: ChildRepo, ticket: number) => boolean };
 
-const CAUSE = /^caused by[ \t]+([\w.-]+\/[\w.-]+)?#(\d+)\b/gim;
+const CAUSE = /^caused by[ \t]+([\w.-]+\/[\w.-]+)?#(\d+)[ \t]*(?:\.[ \t]*)?$/gim;
 
 const keyOf = (repo: string, ticket: number | string): string => `${repo}#${ticket}`.toLowerCase();
 

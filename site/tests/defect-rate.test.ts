@@ -40,6 +40,17 @@ test("a ticket mentioned without naming it as the cause is no defect", async () 
   then.the_defect_rate_is(scenario, 0);
 });
 
+test("a cause line counts only when it stands on its own", async () => {
+  const scenario = given.no_child_repos();
+  given.a_repo_with_records(scenario, "acme/shop", [{}, {}, {}, {}]);
+  given.bug_tickets(scenario, [
+    { repo: "acme/shop", body: "Caused by #0 was ruled out" },
+    { repo: "acme/shop", body: "Caused by #1. \r\nCaused by #2\r\nThe cart is empty." },
+  ]);
+  await when.the_range_is_shown(scenario);
+  then.the_defect_rate_is(scenario, 50);
+});
+
 test("only bug tickets the repos' owners opened are searched, so a stranger's can't count", async () => {
   const scenario = given.no_child_repos();
   given.a_repo_with_records(scenario, "acme/shop", [{}]);
