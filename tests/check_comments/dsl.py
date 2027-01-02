@@ -90,7 +90,7 @@ class _Then(ThenOutcome):
     def the_new_comments_were_marked(
         self, scenario: Scenario, *, marked: list[str], unmarked: list[str]
     ) -> None:
-        self.it_failed(scenario, saying=["Rationale"])
+        self.it_failed(scenario, saying=["Decision record"])
         for comment in marked:
             assert f"NEW {comment}" in scenario.outcome.output, scenario.outcome.output
         for comment in unmarked:

@@ -4,7 +4,7 @@ This setup spans the home repo and its child repos. Shared, repo-independent fac
 
 ## Contexts
 
-- [Shared factory](./GLOSSARY.md) — repo-independent factory vocabulary (home-repo pattern, tasks, brakes, feedback loop, shared auth). Lives in this home repo.
+- [Shared factory](./GLOSSARY.md) — repo-independent factory vocabulary (home-repo pattern, tasks, brakes, feedback loop, escalation). Lives in this home repo.
 - [Grill-bot (`software-factory-example-grill-bot`)](../software-factory-example-grill-bot/GLOSSARY.md) — the Slack grilling bot (Socket Mode on Fargate, grilling session, grill → to-spec → to-tickets escalation; see ADR-0005).
 
 > Paths assume the repos are checked out as siblings. Each child is also reachable via the pointers in [`CLAUDE.md`](./CLAUDE.md) (clone from remote if missing).

@@ -74,4 +74,4 @@ Done when every field above has a value and the verdict agrees with readiness, s
 ## 7. Return it
 
 - **By hand**: print the report as markdown, one heading per field in the order above, ending with one line `VERDICT: <value> — <reason>`.
-- **In the factory**: return it in the form the factory asks for (its structured output). The runner validates and posts it.
+- **In the factory**: return it in the form the factory asks for (its structured output). The factory validates and posts it.

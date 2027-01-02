@@ -30,10 +30,10 @@ Only comments are removed.
 | Old location | Comment | Category |
 |---|---|---|
 | \`scripts/deploy.sh:2\` | \`Deploys the app.\` | Tautology |
-| \`scripts/deploy.sh:3-4\` | \`The database is slow to wake up,\` | Rationale |
+| \`scripts/deploy.sh:3-4\` | \`The database is slow to wake up,\` | Decision record |
 | \`scripts/deploy.sh:6\` | \`Wait for the cache, for now.\` | Excuse |
 
-## Rationale moved
+## Decision records moved
 
 | Old location | Destination |
 |---|---|
@@ -58,7 +58,7 @@ test("a report that matches its branch becomes the PR body", async (t) => {
   assert.deepEqual(await aSweptBranch(t).render(report()), { result: "rendered", prBody: BODY });
 });
 
-test("a sweep without Rationale or Excuses leaves out their sections", async (t) => {
+test("a sweep without Decision records or Excuses leaves out their sections", async (t) => {
   const comments = [{ ...tautology, location: `${SWEPT}:1-4` }];
   const body = bodyOf(await aSweptBranch(t).render(report({ comments })));
   assert.deepEqual(body.match(/^## .+$/gm), [
@@ -136,7 +136,7 @@ test("a machine without a home folder can still render", async (t) => {
   assert.equal(bodyOf(await aSweptBranch(t).render(report(), { homeFolder: "" })), BODY);
 });
 
-test("a Rationale moved to the code or deleted says so", async (t) => {
+test("a Decision record moved to the code or deleted says so", async (t) => {
   const destination = { kind: "code", ref: "retry | wait" };
   const comments = [
     { ...rationale, location: `${SWEPT}:2`, destination },
@@ -168,11 +168,11 @@ test("a quoted comment shows as code, whatever it holds", async (t) => {
   const body = bodyOf(await aSweptBranch(t).render(report({ comments, sketch })));
   assert.ok(body.includes("```diff\n-# ~/.factory\n```\n"), body);
   assert.ok(body.includes("| `` use `a \\| b` here `` | Tautology |"), body);
-  assert.ok(body.includes("| `Cached in ~/.factory/<ref>/` | Rationale |"), body);
+  assert.ok(body.includes("| `Cached in ~/.factory/<ref>/` | Decision record |"), body);
   assert.ok(body.includes(`\n\`\`\`\`text\n${quote}\n\`\`\`\`\n`), body);
 });
 
-test("a Rationale moved to an ADR names it and counts its lines", async (t) => {
+test("a Decision record moved to an ADR names it and counts its lines", async (t) => {
   const ref = "docs/adr/0002-retry-deploys.md";
   const branch = aSweptBranch(t, {
     after: { [SWEPT]: AFTER, [ref]: "# Retry deploys\n\nWhy.\n", "docs/guide.md": "x\n" },
@@ -203,7 +203,7 @@ test("the schema tells the agent every category and what each one needs", () => 
     items.oneOf.map(({ properties, required }: Variant) => [properties.category.const, required]),
     [
       ["Excuse", ["category", "location", "comment", "issue"]],
-      ["Rationale", ["category", "location", "comment", "destination"]],
+      ["Decision record", ["category", "location", "comment", "destination"]],
       ["Stale comment", ["category", "location", "comment"]],
       ["Tautology", ["category", "location", "comment"]],
     ],

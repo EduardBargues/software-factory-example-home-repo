@@ -2,7 +2,7 @@ import type { SweepReport, SweptComment } from "./shape.ts";
 
 export type LinesShed = { deleted: number; added: number; adrAdded: number };
 
-type Rationale = Extract<SweptComment, { category: "Rationale" }>;
+type Rationale = Extract<SweptComment, { category: "Decision record" }>;
 type Excuse = Extract<SweptComment, { category: "Excuse" }>;
 
 const onOneLine = (text: string): string => text.replace(/\s+/g, " ").trim();
@@ -46,7 +46,7 @@ function rationaleSection(rationales: Rationale[]): string[] {
   if (rationales.length === 0) return [];
   return [
     "",
-    "## Rationale moved",
+    "## Decision records moved",
     "",
     "| Old location | Destination |",
     "|---|---|",
@@ -110,7 +110,7 @@ export function prBodyOf(report: SweepReport, sweptFile: string, linesShed: Line
     ...comments.map(
       ({ location, comment, category }) => `| ${code(location)} | ${code(comment)} | ${category} |`,
     ),
-    ...rationaleSection(comments.filter((swept) => swept.category === "Rationale")),
+    ...rationaleSection(comments.filter((swept) => swept.category === "Decision record")),
     ...excuseSection(comments.filter((swept) => swept.category === "Excuse")),
     "",
     "## Lines shed",

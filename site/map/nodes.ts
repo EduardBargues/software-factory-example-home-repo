@@ -35,7 +35,7 @@ export const GRILL_BOT_POLLS =
 export const THREAD_QUIZ =
   "The user confirms the spec's seams and answers the ticket breakdown quiz, in the thread";
 export const FRONTIER_EMPTY =
-  "The frontier is empty: the spec lands on the issue and the tickets become its sub-issues";
+  "The grilling frontier is empty: the spec lands on the issue and the tickets become its sub-issues";
 export const CI_CHECKS_TESTS =
   "Automated check: tests / gaps fails on an unanswered test gap or a PR over 1.8 times the grading budget";
 export const CI_CHECKS_LINKS = "Automated check: ticket links refuses a PR without a ticket label";
@@ -196,12 +196,7 @@ export const CLOUD_NODES: MapNode[] = [
       "good-as-is or fixed on a one-way door no human approved, or a blast radius that isn't small: ready for human review",
       STAYS_DRAFT,
     ],
-    terms: [
-      "In review",
-      "Review verdict",
-      "Automated review",
-      "Coding standard (CODING_STANDARDS.md)",
-    ],
+    terms: ["In review", "Review verdict", "Automated review", "Coding standard"],
     adrs: [...TASK_RUN_ADRS, 11, 17, 18],
   },
   {

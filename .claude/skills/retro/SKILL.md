@@ -74,7 +74,7 @@ Done when every candidate from step 2 is a proposal with every field filled, or 
 ## 5. Return it
 
 - **By hand**: print the report and leave filing to the human. As markdown: the `summary`, then the ranked proposals under "Worth building" (or "None worth building." when none is) and "Not worth building", each with its title, impact and effort on one line, then its layer, repo, problem, evidence, change, paths and aspects.
-- **In the factory**: return it in the form the factory asks for (its structured output). The runner validates and ranks it.
+- **In the factory**: return it in the form the factory asks for (its structured output). The factory validates and ranks it.
 
 ## Reference
 

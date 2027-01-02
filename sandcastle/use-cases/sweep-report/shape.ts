@@ -39,12 +39,12 @@ const destination = z
     }),
     z.strictObject({
       kind: z.literal("pr"),
-      quote: verbatim(2000, "The whole Rationale, every line, quoted in the PR body."),
+      quote: verbatim(2000, "The whole Decision record, every line, quoted in the PR body."),
     }),
     z.strictObject({ kind: z.literal("deleted") }),
   ])
   .describe(
-    "Where the Rationale went, first fit wins: adr, code, pr (quoted in this PR body), deleted.",
+    "Where the Decision record went, first fit wins: adr, code, pr (quoted in this PR body), deleted.",
   );
 
 const issue = z
@@ -59,7 +59,7 @@ const issue = z
 
 const entry = z.discriminatedUnion("category", [
   z.strictObject({ category: z.literal("Excuse"), location, comment, issue }),
-  z.strictObject({ category: z.literal("Rationale"), location, comment, destination }),
+  z.strictObject({ category: z.literal("Decision record"), location, comment, destination }),
   z.strictObject({ category: z.literal("Stale comment"), location, comment }),
   z.strictObject({ category: z.literal("Tautology"), location, comment }),
 ]);
@@ -89,7 +89,7 @@ export const shape = z
       .min(1)
       .max(200)
       .describe(
-        "Every comment in the check's inventory, one entry per comment, with its category. First match wins: Excuse > Rationale > Stale comment > Tautology. Every inventory line belongs to exactly one entry.",
+        "Every comment in the check's inventory, one entry per comment, with its category. First match wins: Excuse > Decision record > Stale comment > Tautology. Every inventory line belongs to exactly one entry.",
       ),
   })
   .describe(

@@ -37,7 +37,7 @@ for now) and ride the same `@v0` pull as the engine, which reads them from the c
 its own dir. A child repo therefore carries no prompt files. The stack-specific toolchain + brake
 instructions (e.g. `uv sync`, commit-through-hooks) live **in the per-stack prompt**, which is what
 keeps the engines stack-agnostic. A task's procedure lives in its **task skill** in the hub's
-`.claude/skills/` (`explore`, `implement`, `review`), and the task prompt is only its runner adapter; the engine
+`.claude/skills/` (`explore`, `implement`, `review`), and the task prompt only adds what an unattended run needs; the engine
 mounts the hub clone read-only and adds it with `--add-dir`, so the agent loads the skill. Reading `stack` from `factory-lock.json` and adding
 `prompts/terraform/…` stays [T4 #52](https://github.com/EduardBargues/software-factory-example-grill-bot/issues/52).
 
@@ -88,11 +88,11 @@ The seed sets two env vars the engine reads, so the engine is repo-agnostic:
 | `SANDCASTLE_<TASK>_MODEL` | override the agent model **per task** (`SANDCASTLE_EXPLORE_MODEL`, `SANDCASTLE_IMPLEMENT_MODEL`, `SANDCASTLE_REVIEW_MODEL`, `SANDCASTLE_RETRO_MODEL`) | the task's local model in [`claude-settings/settings.json`](claude-settings/settings.json) |
 | `SANDCASTLE_<TASK>_MAX_TURNS` | cap the agent's loop for implement, review or retro (one turn = one model step + its tool round); hitting it force-stops the agent mid-feature, so implement's default is generous because it edits, runs the brakes, fixes what they flag, commits and writes the PR body. The run is also bounded by sandcastle's 10-minute idle timeout (cloud bounds it by a 30-minute wall-clock), and the cap can be swept without a code edit | the task's `max_turns` in the same file |
 
-After onboarding, `onboard.ts` starts the task's runner. A developer never calls it directly — the
+After onboarding, `onboard.ts` starts the task. A developer never calls it directly — the
 seed does; it maps a task to its engine:
 
 ```bash
-# via the seed:  ./.sandcastle/start.sh <task> [args]   (onboard.ts → runner)
+# via the seed:  ./.sandcastle/start.sh <task> [args]   (onboard.ts → task)
 explore   <issue-number> [--post] [--repo owner/name]    # → local.ts explore
 implement <issue-number> [--post] [--repo owner/name]    # → local.ts implement
 review    <pr-number>    [--post] [--repo owner/name]    # → run-review.ts
@@ -118,7 +118,7 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   Size → Readiness → Risks → one `VERDICT:` line). An **invalid report
   posts nothing and applies no label** (fail closed); the errors are logged — retry with `explore <n> --post` or by restarting the loop.
   Exit codes: 0 explored, 1 failed, 2 refused.
-- Every runner and the poller reach GitHub through `adapters/github/`, which makes a bounded retry (2s/5s/10s) on
+- Every local task and the poller reach GitHub through `adapters/github/`, which makes a bounded retry (2s/5s/10s) on
   transient network failures. Creates (issues, comments, PRs) retry **only** when the request
   never reached GitHub (DNS/connect/TLS handshake), so a retry can never post twice.
 - **`implement`** → `local.ts implement`, which only wires `runImplement` (`use-cases/implement/`, reached through
@@ -185,7 +185,7 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   `.github/actions/keep-run@v0`: it redacts secrets from the summary and the transcript `run-agent`
   recorded, and uploads both as an artifact for 30 days (ADR-0015). Implement and review publish in a later job, so their
   agent's job sends the redacted run there (`hand-off: send`) and that job keeps it with its outcome (`hand-off: receive`).
-- **Sweep report** → `use-cases/sweep-report/` (+ `sweep-report-cli.ts`) — not a local runner: the cloud
+- **Sweep report** → `use-cases/sweep-report/` (+ `sweep-report-cli.ts`) — not a local task: the cloud
   **Lint rule ratchet** uses it through the hub's `.github/actions/sweep-report@v0`. The same
   pattern: one Zod schema → the JSON Schema `run-agent` passes to `--json-schema` → re-check
   (no overlapping comments) → checks against the branch (every comment in the swept file, the comments
@@ -212,11 +212,11 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   the error and tries again after the interval. Every tick prints a **heartbeat**
   (`[poll 14:03:07] 0 PRs to review · 0 to implement · 0 to explore`) so idle ≠ silent.
   **Authority boundary (ADR-0008):** the loop itself applies **no labels** and **never merges**. Two
-  hops advance on their own: explore→implement (the explore runner stamps `agent:implement` on an
-  `easy-call` ticket that touches no protected path) and implement→review (the implement runner stamps `agent:review` on its draft
+  hops advance on their own: explore→implement (the explore task stamps `agent:implement` on an
+  `easy-call` ticket that touches no protected path) and implement→review (the implement task stamps `agent:review` on its draft
   PR). The human gates are **entry** (you apply `sf:local` + `agent:explore`) and **merge**. `--once` = one tick (at most one unit), failing when
   that unit fails; `--dry-run` queries and prints the ordered plan plus the unit it **would** run, then ends, never
-  starting a runner (read-only — safe against a live repo). Without `--repo` it watches the repo of the
+  starting a task (read-only — safe against a live repo). Without `--repo` it watches the repo of the
   checkout's `origin`. A bad
   argument, an unknown repo, or not exactly one Claude credential is **refused**. Exit codes: 0 finished, 1 failed, 2 refused.
 
@@ -266,7 +266,7 @@ them as it migrates:
   never passed on.
 - **Dependency types are exported, and name only what the operation uses.**
 - **Scenarios come from the interface**: a value that makes no sense is a typing problem, not one more scenario.
-- **A composition root** (a runner script, a CLI) only wires real dependencies into the interface.
+- **A composition root** (a task script, a CLI) only wires real dependencies into the interface.
 - **Use cases never import each other.** Everything only one needs lives in its folder. When some need the same
   code, each has its own copy.
 - **`common/` holds only what every use case needs**, configuration included.
@@ -389,9 +389,9 @@ reviewed, tagged ref.
 
 ## Faithful to the cloud tasks
 
-Each runner mirrors its child-repo cloud workflow, changing only *where* it runs. Both read the task's
+Each local task mirrors its child-repo cloud workflow, changing only *where* it runs. Both read the task's
 model, permission mode, allowed and denied tools and turn limit from
-[`claude-settings/settings.json`](claude-settings/settings.json): the local runners through
+[`claude-settings/settings.json`](claude-settings/settings.json): the local tasks through
 the `local-setup.ts` of their use case, the cloud's `run-agent` through `claude-settings-cli.ts`. Where the two runs differ
 on purpose, a task's `model` names one for `local` and one for `cloud`. Missing or invalid settings stop
 the run before Claude starts.
@@ -413,7 +413,7 @@ the run before Claude starts.
   with the agent's final message as the PR body. The deliberate **divergences** from cloud
   (ADR-0008): branch `sandcastle-implement/issue-N` (vs cloud `agent/implement/issue-N`); push/PR
   with the **dev's `gh` auth** (vs `FACTORY_PAT`); the brakes run **inside** the sandbox (vs on the
-  cloud VM) but on the **same gate** — the agent's own `git commit`, via a pre-commit hook the runner
+  cloud VM) but on the **same gate** — the agent's own `git commit`, via a pre-commit hook the engine
   installs under `core.hooksPath` (the inherited `.git/hooks/pre-commit` is unusable in Seatbelt — it
   execs the dev's host-Python hook, which the sandbox kills with "signal 6"). `sf:local` is stamped on
   the PR so the cloud review gate skips it. Locally `runImplement` chains the whole run. In the cloud no job that ran the
@@ -422,7 +422,7 @@ the run before Claude starts.
   agent's message; a `publish` job the agent never ran in fetches the bundle without checking it out (`receive-work`),
   runs the same check again and `cloud.ts implement publish` pushes exactly the commit that was checked
   (`implement-publish`). From the agent's job it takes only the work and the outcome of its check, which only the
-  runner sets, so a process the agent left behind can't choose what is posted. The cloud never overwrites a branch that is already on GitHub; a local run replaces its
+  workflow sets, so a process the agent left behind can't choose what is posted. The cloud never overwrites a branch that is already on GitHub; a local run replaces its
   own when nobody else pushed to it.
 - **review** ← `.github/workflows/agent-review.yml`: runs the hub's `review` task skill, with a stronger model locally (same
   subscription-economics divergence as implement), hub skills via `--add-dir`, inputs `.factory/diff.patch`

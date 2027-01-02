@@ -31,7 +31,7 @@ Each child keeps its own `CLAUDE.md`, `GLOSSARY.md`, `CODING_STANDARDS.md`, and 
 - **The deferred graduation is now the point.** Splitting infra into its own repo faithfully reproduces the platform-team / product-team boundary python ADR-0001 named as a future goal, and is itself proof the factory can operate across repos.
 - **The hub keeps shared steering DRY.** Without it, every child duplicates skills/docs and they drift. The home repo is the single source of truth; children consume from it (skills: ADR-0002; vocabulary: `GLOSSARY-MAP.md`).
 - **Pointers over submodules.** The home repo references children by plain path + clone-from-remote fallback in `CLAUDE.md` — no submodules, per the pattern.
-- **Scale headroom.** Three repos is trivially within the pattern's comfort zone (it holds to ~20–40 before progressive disclosure is needed).
+- **Scale headroom.** Three repos is trivially within the pattern's comfort zone (it holds to ~20–40 before the pointers need grouping into separate files).
 
 ## Consequences
 

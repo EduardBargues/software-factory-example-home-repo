@@ -49,7 +49,7 @@ export function checkReport(answer: string, swept: Swept): CheckedSweepReport {
 
 export const adrsNamedIn = ({ comments }: SweepReport): { field: string; adr: string }[] =>
   comments.flatMap((swept, index) =>
-    swept.category === "Rationale" && swept.destination.kind === "adr"
+    swept.category === "Decision record" && swept.destination.kind === "adr"
       ? [{ field: `comments[${index}].destination.ref`, adr: swept.destination.ref }]
       : [],
   );

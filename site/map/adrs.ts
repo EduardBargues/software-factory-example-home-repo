@@ -51,7 +51,7 @@ export const ADRS: Adr[] = [
   {
     number: 9,
     file: "0009-local-runner-hub-pull-at-ref.md",
-    title: "Local factory runner: hub-owned engine, pulled at a moving tag",
+    title: "Local factory engine: hub-owned, pulled at a moving tag",
   },
   {
     number: 10,

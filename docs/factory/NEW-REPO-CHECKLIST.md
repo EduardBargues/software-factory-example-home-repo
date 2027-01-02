@@ -6,7 +6,21 @@ provisioning steps, not code, so the factory looks correct but the first run fai
 
 Replace `<name>` with the new repo and `<owner>` with the GitHub owner throughout.
 
+## What fills each service
+
+| Service | Product |
+|---|---|
+| Ticket tracker | GitHub Issues |
+| Ticket source | none yet: humans file every ticket |
+| Git host | GitHub |
+| Orchestrator | GitHub Actions |
+| Runner | cloud: a GitHub Actions ephemeral VM; local: a process confined by macOS Seatbelt, started by the local factory engine (`sandcastle/`) |
+| Observability platform | GitHub Actions run logs, each cloud run's redacted transcript and run summary (ADR-0015), the `/retro` task and the ticket records (ADR-0024) |
+| Harness | Claude Code |
+
 ## Before you start: install the brakes on every clone
+
+The **brake settings** (coverage, pytest, ruff, mypy, import-linter and vulture) are in `pyproject.toml`.
 
 Once per machine, make every `git clone` and `git init` install the pre-commit hook, so no local commit skips the **brakes**:
 
@@ -70,6 +84,8 @@ gh label delete wontfix --repo <owner>/<name> --yes
 
 ## 3. Secrets
 
+`FACTORY_PAT` is the fine-grained, single-repo, expiring GitHub token the repo's tasks use to trigger downstream runs and open PRs, which the built-in `GITHUB_TOKEN` can't. One per repo.
+
 ```bash
 gh secret set FACTORY_PAT               --repo <owner>/<name>   # fine-grained, THIS repo only: Actions/Contents/Issues/PRs/Workflows = R/W
 ```
@@ -78,7 +94,7 @@ Each repo ships a `scripts/mint-factory-pat.sh` wizard that automates this. The 
 
 ## 4. The Claude credential — REQUIRED
 
-Pick the repo's **Claude credential** (ADR-0014). Every cloud agent run uses it.
+Pick the repo's **Claude credential** (ADR-0014): what every cloud agent run uses to reach Claude. The repo's `CLAUDE_AUTH` variable chooses it. Local runs use their own, a subscription token (the default) or an Anthropic API key, chosen at onboarding and stored alone in the developer's `.sandcastle/.env` ([`sandcastle/README.md`](../../sandcastle/README.md)).
 
 - **Subscription token** (the default; your Claude plan pays; one owner's token, never shared): run `claude setup-token`, then store the token. `gh secret set` prompts for the value, so it stays out of your shell history. Setting `CLAUDE_AUTH` is optional: unset means `oauth-token`. Skip the federation setup below.
 
@@ -103,7 +119,7 @@ A run whose chosen credential has no secret fails before the agent starts and na
 
 ### Federation setup
 
-The agent authenticates via GitHub OIDC → Anthropic Workload Identity Federation.
+**OIDC federation** is keyless auth: GitHub mints a short-lived OIDC token per run, exchanged for cloud or Anthropic access, so no long-lived secret is stored. The agent authenticates via GitHub OIDC → Anthropic Workload Identity Federation.
 The federation rule's **subject prefix must match the new repo's OIDC subject**, which
 is the immutable form:
 

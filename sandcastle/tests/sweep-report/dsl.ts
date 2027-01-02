@@ -32,7 +32,7 @@ export const tautology = {
   comment: "Deploys the app.",
 };
 export const rationale = {
-  category: "Rationale",
+  category: "Decision record",
   location: `${SWEPT}:3-4`,
   comment: "The database is slow to wake up,",
   destination: {
