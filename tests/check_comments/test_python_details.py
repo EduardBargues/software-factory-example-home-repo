@@ -20,7 +20,11 @@ def test_a_script_metadata_block_may_end_its_lines_with_spaces(scenario: Scenari
 def test_python_that_is_not_utf8_is_named_with_the_reason(scenario: Scenario) -> None:
     given.a_repo_with_bytes(scenario, files={"a.py": b"value = '\xff'\n"})
     when.the_ban_is_adopted(scenario)
-    then.it_failed(scenario, saying=["comment-check: cannot read a.py: "])
+    assert scenario.outcome == Outcome(
+        1,
+        "comment-check: cannot read a.py: invalid or missing encoding declaration."
+        " Fix the file so it parses.\n",
+    )
 
 
 def test_python_that_does_not_parse_is_named_with_the_reason(scenario: Scenario) -> None:
