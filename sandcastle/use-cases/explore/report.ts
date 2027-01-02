@@ -6,39 +6,39 @@ import { shape } from "./report-shape.ts";
 const exploreReportSchema = shape.superRefine((r, ctx) => {
   const alreadyBuilt = r.verdict.value === "already-built";
   const easyCall = r.verdict.value === "easy-call";
-  const broken: [boolean, string[], string][] = [
-    [
-      !r.readiness.ready && r.readiness.gaps.length === 0,
-      ["readiness", "gaps"],
-      "a not-ready ticket must name at least one gap",
-    ],
-    [
-      easyCall && !r.readiness.ready,
-      ["verdict", "value"],
-      "easy-call contradicts readiness.ready=false",
-    ],
-    [
-      easyCall && r.risks.length > 0,
-      ["verdict", "value"],
-      "easy-call contradicts a non-empty risks list",
-    ],
-    [
-      alreadyBuilt && !r.built.length,
-      ["built"],
-      "an already-built ticket must point to where the behaviour lives",
-    ],
-    [
-      r.built.length > 0 && !alreadyBuilt,
-      ["verdict", "value"],
-      "a ticket pointing to built behaviour is already-built",
-    ],
-    [
-      r.duplicates.length > 0 && r.verdict.value !== "needs-a-human",
-      ["verdict", "value"],
-      "a ticket with duplicates goes to needs-a-human",
-    ],
+  const broken: { when: boolean; path: string[]; message: string }[] = [
+    {
+      when: !r.readiness.ready && r.readiness.gaps.length === 0,
+      path: ["readiness", "gaps"],
+      message: "a not-ready ticket must name at least one gap",
+    },
+    {
+      when: easyCall && !r.readiness.ready,
+      path: ["verdict", "value"],
+      message: "easy-call contradicts readiness.ready=false",
+    },
+    {
+      when: easyCall && r.risks.length > 0,
+      path: ["verdict", "value"],
+      message: "easy-call contradicts a non-empty risks list",
+    },
+    {
+      when: alreadyBuilt && !r.built.length,
+      path: ["built"],
+      message: "an already-built ticket must point to where the behaviour lives",
+    },
+    {
+      when: r.built.length > 0 && !alreadyBuilt,
+      path: ["verdict", "value"],
+      message: "a ticket pointing to built behaviour is already-built",
+    },
+    {
+      when: r.duplicates.length > 0 && r.verdict.value !== "needs-a-human",
+      path: ["verdict", "value"],
+      message: "a ticket with duplicates goes to needs-a-human",
+    },
   ];
-  for (const [when, path, message] of broken) {
+  for (const { when, path, message } of broken) {
     // Stryker disable next-line StringLiteral: zodErrors reads only an issue's path and message
     if (when) ctx.addIssue({ code: "custom", path, message });
   }
