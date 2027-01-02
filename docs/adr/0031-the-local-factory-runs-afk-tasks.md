@@ -13,4 +13,4 @@ The **local factory** runs explore, implement and review as **AFK** steps, where
 ## Consequences
 
 - The local factory never merges, whatever the door: its implement run opens a draft PR, the local review run follows on its own, and a human decides whether to merge. Relabelling the PR for a cloud review hands the merge to the cloud factory (ADR-0025).
-- ADR-0006's `sf:local` owner label now routes implement and review as well as explore, so a local and a cloud run never handle the same ticket.
+- ADR-0006's `sf:local` owner label now routes implement and review as well as explore, and a child repo's cloud tasks skip a ticket or PR that carries it.
