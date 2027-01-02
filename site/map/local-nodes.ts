@@ -258,9 +258,10 @@ export const LOCAL_NODES: MapNode[] = [
     brakes: [],
     gates: [
       "A human runs it by hand on the closed PR: ./.sandcastle/start.sh retro N --post; the poller never does",
+      "Sandbox: the agent runs in a macOS Seatbelt sandbox, with the hub clone mounted read-only",
     ],
     exits: [
-      "A retro ticket with a sub-issue for each proposal worth building",
+      "Host write-back: the host files a retro ticket with a sub-issue for each proposal worth building",
       "No ticket record: only the cloud writes one",
     ],
     terms: ["Retro (/retro)", "Ticket record"],
