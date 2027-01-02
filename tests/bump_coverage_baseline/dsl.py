@@ -20,6 +20,9 @@ class _Given(GivenFiles):
     def a_coverage_report_reading(self, workdir: Workdir, report: str) -> None:
         self._uv_running(workdir, f'printf "{report}"\n')
 
+    def a_coverage_report_with_no_total_line(self, workdir: Workdir) -> None:
+        self.a_coverage_report_reading(workdir, "Name Stmts Miss Cover\\na.py 50 0 100%%\\n")
+
     def a_coverage_report_that_fails(self, workdir: Workdir) -> None:
         self._uv_running(workdir, "echo 'No data to report.'\nexit 1\n")
 
