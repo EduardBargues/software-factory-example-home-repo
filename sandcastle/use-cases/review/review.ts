@@ -1,6 +1,6 @@
 import { claudeResultIn } from "../../adapters/claude.ts";
 import type { ClaudeResult } from "../../adapters/claude.ts";
-import { GitError, commitAt, moveLocalBranch, originRepoOf } from "../../adapters/git.ts";
+import { GitError, commitAt, moveLocalBranch, originRepoOf } from "../../adapters/git/git.ts";
 import type { ClaudeSettings } from "../../claude-settings/interface.ts";
 import { messageOf, preservedWorktreeOf } from "./errors.ts";
 import { plainLine } from "./report-core.ts";

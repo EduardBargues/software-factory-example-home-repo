@@ -1,4 +1,4 @@
-import { pushTo } from "../../adapters/git.ts";
+import { pushTo } from "../../adapters/git/git.ts";
 import { GithubError } from "../../adapters/github/client.ts";
 import { commentOn } from "../../adapters/github/comments.ts";
 import { addLabels, removeLabel } from "../../adapters/github/issues.ts";

@@ -1,6 +1,12 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { GitError, changesBetween, commitAt, fetchBranch, originIs } from "../../adapters/git.ts";
+import {
+  GitError,
+  changesBetween,
+  commitAt,
+  fetchBranch,
+  originIs,
+} from "../../adapters/git/git.ts";
 import { GithubError } from "../../adapters/github/client.ts";
 import type { IssueRef } from "../../adapters/github/client.ts";
 import { commentsOn } from "../../adapters/github/comments.ts";

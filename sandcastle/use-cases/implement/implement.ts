@@ -1,4 +1,4 @@
-import { commitAt, originIs, originRepoOf, replaceOnOrigin } from "../../adapters/git.ts";
+import { commitAt, originIs, originRepoOf, replaceOnOrigin } from "../../adapters/git/git.ts";
 import type { IssueRef } from "../../adapters/github/client.ts";
 import type { ClaudeSettings } from "../../claude-settings/interface.ts";
 import { plainLine } from "./report-core.ts";

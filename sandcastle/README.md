@@ -303,13 +303,15 @@ use-cases/
   ├ retro.ts                the use case: chains the steps
   ├ cloud.ts                runs the one step the cloud names
   ├ step-files.ts           reads the files the cloud hands to a step
-  ├ request.ts              reads a developer's arguments, and the cloud's
+  ├ request.ts              reads a developer's arguments
+  ├ step-request.ts         reads the cloud's arguments for one step
   ├ local-setup.ts          a local run's settings and Claude credential
   ├ proposals.ts            how proposals and missing runs read
   ├ stage.ts, file.ts       the steps, one file each
   ├ close.ts, prs-checklist.ts  the close step: ticks a merged PR's item in its ticket's plan
   ├ runs.ts                 which runs belong to the cycle, and which are missing
-  ├ cycle-files.ts          how the staged PR, ticket and list of runs read
+  ├ cycle-files.ts          how the staged PR and list of runs read
+  ├ ticket-file.ts          how the staged ticket and its explore report read
   ├ tickets.ts              how the retro ticket and its sub-issues read
   └ report.ts               the step that checks the report, and rules that touch no technology
 adapters/

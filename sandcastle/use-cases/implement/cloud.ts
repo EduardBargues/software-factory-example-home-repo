@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { commitAt, pushTo, uncommittedFiles } from "../../adapters/git.ts";
+import { commitAt, pushTo, uncommittedFiles } from "../../adapters/git/git.ts";
 import { commentsOn } from "../../adapters/github/comments.ts";
 import { readIssue } from "../../adapters/github/issues.ts";
 import { messageOf } from "./errors.ts";

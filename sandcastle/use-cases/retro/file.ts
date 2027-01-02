@@ -17,7 +17,8 @@ import {
   renderUnlistedTicket,
   sameTitle,
 } from "./tickets.ts";
-import type { Listed, RetroFilingRequest } from "./tickets.ts";
+import type { Listed } from "./ticket-list.ts";
+import type { RetroFilingRequest } from "./tickets.ts";
 import { plainLine } from "./report-core.ts";
 import type { RetroProposal } from "./report.ts";
 

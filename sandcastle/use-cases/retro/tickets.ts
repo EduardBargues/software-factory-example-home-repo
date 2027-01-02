@@ -10,7 +10,10 @@ import {
 } from "./proposals.ts";
 import type { GoalSize } from "./proposals.ts";
 import type { RetroProposal } from "./report.ts";
-import type { RetroOrigin, StagedRetroCycle } from "./stage.ts";
+import type { StagedRetroCycle } from "./stage.ts";
+import { renderList } from "./ticket-list.ts";
+import type { Listed } from "./ticket-list.ts";
+import { originText, ref } from "./ticket-origin.ts";
 
 export type RetroFilingRequest = {
   cycle: StagedRetroCycle;
@@ -19,46 +22,6 @@ export type RetroFilingRequest = {
 };
 
 export const RETRO_LABEL = "retro";
-
-const ref = (repo: string, number: number, title: string): string =>
-  `${repo}#${number} "${shown(title)}"`;
-
-export type SecondPostKey = { kind: RetroOrigin["kind"]; url: string };
-
-const SECOND_POST_KEY_NAMES: Record<SecondPostKey["kind"], string> = {
-  pr: "PR",
-  explore: "Explore run",
-};
-
-const keyPrefix = ({ kind, url }: SecondPostKey): string =>
-  `- ${SECOND_POST_KEY_NAMES[kind]}: ${url} (`;
-
-export const isRetroTicketOf = (key: SecondPostKey, { body }: { body: string }): boolean =>
-  body.split("\n").some((line) => line.startsWith(keyPrefix(key)));
-
-type OriginText = { refs: string; outcome: string; keyLine: string; notes: string[] };
-
-function originText({ repo, ticket, origin }: StagedRetroCycle): OriginText {
-  const ticketRef = ref(repo, ticket.number, ticket.title);
-  if (origin.kind === "pr") {
-    const { number, title, url, outcome } = origin.pr;
-    return {
-      refs: `${ticketRef}, PR ${ref(repo, number, title)}`,
-      outcome,
-      keyLine: `${keyPrefix({ kind: "pr", url })}${outcome})`,
-      notes:
-        origin.prDiff === "too-large" ? ["- Diff: not staged, GitHub says it is too large"] : [],
-    };
-  }
-  const { verdict, reason, runUrl } = origin;
-  return {
-    refs: ticketRef,
-    outcome: `explore verdict ${verdict}: ${shown(reason).replace(/\.$/, "")}`,
-    keyLine: `${keyPrefix({ kind: "explore", url: runUrl })}${verdict})`,
-    notes: [],
-  };
-}
-
 const IMPACT_PREFIX = "impact:";
 
 const GOAL_TITLE = /^Retro: #\d/;
@@ -104,29 +67,6 @@ export function renderSubIssue(p: RetroProposal, cycle: StagedRetroCycle): NewIs
     labels: retroLabels(p),
   };
 }
-
-const forHuman = (p: RetroProposal): boolean => protectedOf(p.paths).length > 0;
-
-type InTicket = { proposal: RetroProposal; filed: CreatedIssue; recurred?: { title: string } };
-export type Listed = InTicket | { proposal: RetroProposal; filed?: undefined };
-
-const price = (p: RetroProposal): string =>
-  `impact ${p.impact.level} · effort ${p.effort.size}${forHuman(p) ? " · for a human" : ""}`;
-
-const entry = ({ proposal: p, filed, recurred }: InTicket): string =>
-  `1. ${ref(filed.repo, filed.number, recurred?.title ?? p.title)} — ${price(p)}${recurred ? " · seen before" : ""}`;
-
-const unfiled = (p: RetroProposal): string[] => [
-  "",
-  `<details><summary>${shown(p.title)} — ${price(p)}</summary>`,
-  "",
-  renderProposalBody(p),
-  "",
-  "</details>",
-];
-
-const inTicket = (l: Listed): l is InTicket => l.filed !== undefined;
-
 export function renderRecurrence(
   p: RetroProposal,
   cycle: StagedRetroCycle,
@@ -138,31 +78,6 @@ export function renderRecurrence(
     ...renderEvidence(p),
   ].join("\n");
 }
-
-const entries = (listed: readonly Listed[]): string[] => {
-  const filed = listed.filter(inTicket);
-  return [
-    ...(filed.length ? ["", ...filed.map(entry)] : []),
-    ...listed.filter((l) => !inTicket(l)).flatMap((l) => unfiled(l.proposal)),
-  ];
-};
-
-function renderList(listed: readonly Listed[]): string[] {
-  const { worth, skipped } = splitByWorth(listed, (l) => l.proposal);
-  return [
-    "## Proposals by impact over effort",
-    "",
-    ...(listed.length
-      ? [
-          "### Worth building",
-          ...(worth.length ? entries(worth) : ["", "None worth building."]),
-          ...(skipped.length ? ["", "### Not worth building", ...entries(skipped)] : []),
-        ]
-      : ["No proposals."]),
-    "",
-  ];
-}
-
 export const renderUnlistedTicket = ({ cycle, summary, ranked }: RetroFilingRequest): NewIssue =>
   renderTicket(cycle, summary, ranked, []);
 

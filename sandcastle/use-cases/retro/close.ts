@@ -10,7 +10,7 @@ import {
   prsSectionOf,
   tickNextPr,
 } from "./prs-checklist.ts";
-import { TICKET_IN_BRANCH } from "./stage.ts";
+import { TICKET_IN_BRANCH } from "./stopping.ts";
 
 const IMPLEMENT = "agent:implement";
 

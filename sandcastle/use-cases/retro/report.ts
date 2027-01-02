@@ -1,13 +1,6 @@
 import { z } from "zod";
-import {
-  OWNER_REPO,
-  inline,
-  leakErrors,
-  parseJson,
-  repoPath,
-  text,
-  zodErrors,
-} from "./report-core.ts";
+import { OWNER_REPO, inline, parseJson, repoPath, text, zodErrors } from "./report-core.ts";
+import { leakErrors } from "./report-leaks.ts";
 import { EFFORT_SIZES, FACTORY_ASPECTS, IMPACT_LEVELS } from "./proposals.ts";
 
 const HOME_REPO = "EduardBargues/software-factory-example-home-repo";

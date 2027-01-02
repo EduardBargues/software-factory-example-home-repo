@@ -1,4 +1,4 @@
-import { commitAt, uncommittedFiles } from "../../adapters/git.ts";
+import { commitAt, uncommittedFiles } from "../../adapters/git/git.ts";
 import { checkPush } from "../../adapters/push-checks.ts";
 import type { PushCheck } from "../../adapters/push-checks.ts";
 import { changedProtected, checkBroke, expectedFailureOf, leftUncommitted } from "./failure.ts";

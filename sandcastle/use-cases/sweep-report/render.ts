@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { GitError, ancestorOfHead, fileAt, linesChangedSince } from "../../adapters/git.ts";
+import { GitError, ancestorOfHead, fileAt, linesChangedSince } from "../../adapters/git/git.ts";
 import { prBodyOf } from "./pr-body.ts";
 import { adrsNamedIn, checkReport } from "./report.ts";
 

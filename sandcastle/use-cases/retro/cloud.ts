@@ -5,7 +5,7 @@ import { fileRetroReport } from "./file.ts";
 import type { RetroFilingResult } from "./file.ts";
 import { checkRetroReport, retroJsonSchema } from "./report.ts";
 import type { RetroCheckDependencies } from "./report.ts";
-import type { AcceptedRetroStep } from "./request.ts";
+import type { AcceptedRetroStep } from "./step-request.ts";
 import { stageRetro } from "./stage.ts";
 import type { RetroStagingDependencies } from "./stage.ts";
 import type { RetroStagingRequest } from "./stage.ts";

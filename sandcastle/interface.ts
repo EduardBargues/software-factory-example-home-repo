@@ -91,12 +91,10 @@ export type {
   RetroCheckRequest,
   RetroProposal,
 } from "./use-cases/retro/report.ts";
-export { readRetroRequest, readRetroStep } from "./use-cases/retro/request.ts";
-export type {
-  AcceptedRetroStep,
-  RetroRequest,
-  RetroStepRequest,
-} from "./use-cases/retro/request.ts";
+export { readRetroRequest } from "./use-cases/retro/request.ts";
+export type { RetroRequest } from "./use-cases/retro/request.ts";
+export { readRetroStep } from "./use-cases/retro/step-request.ts";
+export type { AcceptedRetroStep, RetroStepRequest } from "./use-cases/retro/step-request.ts";
 export type { RetroCredential } from "./use-cases/retro/local-setup.ts";
 export { runRetro } from "./use-cases/retro/retro.ts";
 export type {
@@ -166,7 +164,7 @@ export type {
   SweepRendering,
   SweepRequest,
 } from "./use-cases/sweep-report/render.ts";
-export { sweepJsonSchema } from "./use-cases/sweep-report/report.ts";
+export { sweepJsonSchema } from "./use-cases/sweep-report/shape.ts";
 export { checkTestGaps } from "./use-cases/test-gaps/check.ts";
 export { raiseMutationBaseline } from "./use-cases/test-gaps/raise.ts";
 export type { BaselineRaise, RaiseMutationBaseline } from "./use-cases/test-gaps/raise.ts";
