@@ -74,7 +74,7 @@ export const LABELS_THAT_MOVE_NO_STATE: LabelRow[] = [
   {
     labels: ["closes-ticket:N"],
     meaning:
-      "Ticket label: the PR is ticket N's last or only PR; the merge closes ticket N and the retro runs on it",
+      "Ticket label: the PR is ticket N's last or only PR; its merge closes ticket N, and the factory only merges a PR that has one",
     appliedBy:
       "The implement run, from the ticket's plan; by hand, whoever opens the PR (the pr skill)",
   },
