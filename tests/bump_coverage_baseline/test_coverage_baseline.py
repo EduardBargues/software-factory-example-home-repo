@@ -1,3 +1,5 @@
+import pytest
+
 from tests.bump_coverage_baseline.dsl import given, then, when
 from tests.workdir import Workdir
 
@@ -25,6 +27,32 @@ def test_the_settings_file_is_utf_8_whatever_the_locale(workdir: Workdir) -> Non
     when.the_check_runs_in_an_ascii_locale(workdir)
     then.it_failed(workdir, saying=["80% -> 85%"])
     then.the_file_was(workdir, "pyproject.toml", settings.replace("80", "85"))
+
+
+def test_a_commented_out_baseline_is_left_alone(workdir: Workdir) -> None:
+    settings = f"# fail_under = 99\n{PYPROJECT}"
+    given.files(workdir, {"pyproject.toml": settings})
+    given.a_coverage_report(workdir, statements=50, percent="85.00")
+    when.the_check_runs(workdir)
+    then.it_failed(workdir, saying=["80% -> 85%"])
+    then.the_file_was(workdir, "pyproject.toml", settings.replace("80", "85"))
+
+
+def test_a_fractional_baseline_is_replaced_whole(workdir: Workdir) -> None:
+    given.files(workdir, {"pyproject.toml": PYPROJECT.replace("80", "80.50")})
+    given.a_coverage_report(workdir, statements=50, percent="85.00")
+    when.the_check_runs(workdir)
+    then.it_failed(workdir, saying=["80% -> 85%"])
+    then.the_file_was(workdir, "pyproject.toml", PYPROJECT.replace("80", "85"))
+
+
+def test_only_the_total_line_counts_as_the_total(workdir: Workdir) -> None:
+    given.files(workdir, {"pyproject.toml": PYPROJECT})
+    given.a_coverage_report_reading(
+        workdir, "Name Stmts Miss Cover\\nSUBTOTAL.py 50 0 100%%\\nTOTAL 50 7 85%%\\n"
+    )
+    when.the_check_runs(workdir)
+    then.it_failed(workdir, saying=["80% -> 85%"])
 
 
 def test_when_coverage_is_above_the_cap(workdir: Workdir) -> None:
@@ -56,10 +84,11 @@ def test_when_there_are_too_few_statements(workdir: Workdir) -> None:
     then.it_passed(workdir)
 
 
-def test_when_running_in_ci(workdir: Workdir) -> None:
+@pytest.mark.parametrize("ci", ["true", "1"])
+def test_when_running_in_ci(workdir: Workdir, ci: str) -> None:
     given.files(workdir, {"pyproject.toml": PYPROJECT})
     given.a_coverage_report(workdir, statements=50, percent="99.00")
-    given.ci(workdir)
+    given.ci(workdir, ci)
     when.the_check_runs(workdir)
     then.it_passed(workdir)
     then.the_file_was(workdir, "pyproject.toml", PYPROJECT)

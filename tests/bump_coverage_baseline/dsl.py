@@ -35,8 +35,8 @@ class _Given(GivenFiles):
         workdir.monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
         workdir.write({".coverage": ""})
 
-    def ci(self, workdir: Workdir) -> None:
-        workdir.monkeypatch.setenv("CI", "true")
+    def ci(self, workdir: Workdir, value: str) -> None:
+        workdir.monkeypatch.setenv("CI", value)
 
 
 class _When:
