@@ -12,7 +12,10 @@ GRADED = Path("graded.json")
 NOW_IN_UTC = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d+\+00:00")
 
 
-def test_the_help_names_the_command_and_its_dates_file(capsys: pytest.CaptureFixture[str]) -> None:
+def test_the_help_names_the_command_and_its_dates_file(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("COLUMNS", "80")
     with pytest.raises(SystemExit):
         main(["--help"])
 
@@ -28,7 +31,9 @@ def test_the_help_names_the_command_and_its_dates_file(capsys: pytest.CaptureFix
 
 def test_the_dates_are_kept_sorted_indented_and_in_utc(scenario: Scenario) -> None:
     given.a_shop(scenario, test="total(100)")
-    GRADED.write_text(json.dumps({"src/shop/price.py": "2026-12-01T07:00:00+00:00"}))
+    GRADED.write_text(
+        json.dumps({"src/shop/price.py": "2026-12-01T07:00:00+00:00"}), encoding="utf-8"
+    )
 
     scenario.run(main, [str(GRADED)])
 
