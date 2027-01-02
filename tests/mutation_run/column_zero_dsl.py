@@ -1,6 +1,6 @@
-from checks.python.mutation_run.interface import Graded
 from tests.mutation_run.dsl import ENGINE_PRICE, Result
 from tests.mutation_run.dsl import given as shop
+from tests.mutation_run.dsl import then as shop_then
 from tests.workdir import Scenario
 
 AT_COLUMN_ZERO = (
@@ -18,9 +18,7 @@ class _Given:
 
 class _Then:
     def it_listed_the_engine_line_at_column_zero_as_a_survivor(self, result: Result) -> None:
-        assert isinstance(result, Graded), result
-        assert [(found.file, found.line) for found in result.survivors] == [(ENGINE_PRICE, 3)]
-        assert "+sum -= 21;" in result.survivors[0].diff
+        shop_then.it_listed(result, ENGINE_PRICE, 3, reached=True, broken="+sum -= 21;")
 
 
 given = _Given()
