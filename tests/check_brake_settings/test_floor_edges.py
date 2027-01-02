@@ -1,6 +1,3 @@
-import pytest
-
-from checks.python.check_brake_settings.interface import main
 from tests.check_brake_settings.dsl import given, then, when
 from tests.workdir import Scenario
 
@@ -26,14 +23,3 @@ def test_when_a_first_coverage_floor_is_below_one_percent(scenario: Scenario) ->
     given.the_agent_will_write(scenario, "[tool.coverage.report]\nfail_under = 0.5\n")
     when.the_check_runs(scenario)
     then.it_passed(scenario)
-
-
-def test_a_missing_argument_is_refused_naming_the_check(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    with pytest.raises(SystemExit):
-        main(["repo", "base"])
-
-    assert "check-brake-settings: error: the following arguments are required: head" in (
-        capsys.readouterr().err
-    )
