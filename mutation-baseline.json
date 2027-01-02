@@ -1,5 +1,9 @@
 {
   "files": {
+    "checks/common/check_file_size/check_file_size.py": {
+      "caught": 40,
+      "total": 40
+    },
     "checks/python/bump_coverage_baseline/bump_coverage_baseline.py": {
       "caught": 110,
       "total": 110
@@ -15,6 +19,10 @@
     "checks/python/deep_modules.py": {
       "caught": 33,
       "total": 33
+    },
+    "checks/python/test_scores/command.py": {
+      "caught": 26,
+      "total": 26
     }
   }
 }
