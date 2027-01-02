@@ -51,6 +51,10 @@
     "sandcastle/adapters/github/pulls.ts": {
       "caught": 102,
       "total": 102
+    },
+    "sandcastle/claude-settings/claude-settings.ts": {
+      "caught": 84,
+      "total": 84
     }
   }
 }
