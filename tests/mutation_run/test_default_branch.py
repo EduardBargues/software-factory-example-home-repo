@@ -6,8 +6,6 @@ from checks.python.mutation_run.interface import Graded
 from tests.mutation_run.dsl import PRICE, REFUND, TOTAL, given, when
 from tests.workdir import Scenario
 
-TAXED = TOTAL.replace("price + 5", "price + 21")
-
 
 def changed_lines_graded(scenario: Scenario) -> list[int]:
     result = when.the_changes_are_graded(scenario)
@@ -17,7 +15,7 @@ def changed_lines_graded(scenario: Scenario) -> list[int]:
 
 def a_feature_branch_taxing(scenario: Scenario) -> None:
     scenario.start_feature_branch_in_a_clone()
-    PRICE.write_text(PRICE.read_text(encoding="utf-8").replace(TOTAL, TAXED), encoding="utf-8")
+    given.tax_is_added()
     scenario.commit()
 
 
