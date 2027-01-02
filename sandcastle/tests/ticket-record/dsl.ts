@@ -328,6 +328,11 @@ export const given = {
     actionsRun(scenario, task, { ended: "cancelled", agent: "skipped" }).jobs = [];
   },
 
+  a_run_cancelled_before_its_first_step(scenario: Scenario, task: Task): void {
+    const [job] = actionsRun(scenario, task, { ended: "cancelled", agent: "skipped" }).jobs;
+    if (job) delete job.steps;
+  },
+
   a_run_cancelled_during_setup(scenario: Scenario, task: Task): void {
     actionsRun(scenario, task, { ended: "cancelled", agent: "skipped" });
   },

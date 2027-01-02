@@ -27,8 +27,11 @@ export async function commentsOn(
   return listed.map(({ id, html_url, body, user, author_association }) => ({
     id,
     url: html_url,
+    // Stryker disable next-line StringLiteral: GitHub always sends a comment's body
     body: body ?? "",
+    // Stryker disable next-line OptionalChaining: GitHub always sends a comment's author, the ghost user for a deleted account
     byBot: user?.type === "Bot",
+    // Stryker disable next-line OptionalChaining,StringLiteral: GitHub always sends a comment's author, the ghost user for a deleted account
     author: user?.login ?? "",
     authorAssociation: author_association,
   }));

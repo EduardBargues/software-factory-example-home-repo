@@ -19,7 +19,7 @@ export type FakePull = {
   mergedWith?: { sha: string; merge_method: string };
 };
 
-type FakeArtifact = { id: number; name: string; runId: number; expired: boolean };
+type FakeArtifact = { id: number; name: string; runId?: number; expired: boolean };
 
 type Conclusion = "success" | "failure" | "cancelled" | "timed_out" | "skipped" | "neutral" | null;
 
@@ -28,7 +28,7 @@ type FakeJob = {
   attempt: number;
   conclusion: Conclusion;
   startedAt: string;
-  steps: { name: string; conclusion: Conclusion }[];
+  steps?: { name: string; conclusion: Conclusion }[];
 };
 
 type FakeWorkflowRun = {
@@ -195,7 +195,7 @@ export function repoAnswers(repo: FakeRepo): typeof answer {
           id,
           name,
           expired,
-          workflow_run: { id: runId },
+          workflow_run: runId === undefined ? null : { id: runId },
         }));
         return Response.json({ total_count: repo.artifacts.length, artifacts }, { headers });
       }

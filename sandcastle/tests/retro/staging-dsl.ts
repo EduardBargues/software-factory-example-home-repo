@@ -119,7 +119,7 @@ export function prepare(
   github.issues = cycle.issues;
   const gh = fakeGh(t, cycle.repo);
   for (const { runId: id, name: artifact, files, expired } of keptRuns) {
-    if (files && !expired) gh.keep({ id, artifact, files });
+    if (files && !expired && id !== undefined) gh.keep({ id, artifact, files });
   }
   for (const { message, halfWrittenFile } of cycle.downloadFailures)
     gh.failNext(message, halfWrittenFile);

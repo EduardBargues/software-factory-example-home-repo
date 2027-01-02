@@ -127,7 +127,9 @@ export async function workflowRunsSince(
     octokit.rest.actions.listWorkflowRuns,
     { ...ownerAndName(repo), workflow_id: workflow, per_page: 100 },
     ({ data }, done) => {
+      // Stryker disable next-line MethodExpression,ConditionalExpression,EqualityOperator: the record keeps only jobs started since then, so this cutoff only saves requests
       const recent = data.filter(({ created_at }) => Date.parse(created_at) >= since.getTime());
+      // Stryker disable next-line ConditionalExpression,CallExpression: stopping at the first older run only saves requests
       if (recent.length < data.length) done();
       return recent.map(workflowRunFrom);
     },
@@ -155,11 +157,12 @@ export async function jobsOf(
   }));
 }
 
-const downloadErrorOf = (error: unknown, name: string): GithubError => {
-  const said = error instanceof Error && "stderr" in error ? String(error.stderr).trim() : "";
-  const reason = firstLineOf(said || error).replace(`error downloading ${name}: `, "");
-  const outcome = isRetryable(error) ? "unknown" : "rejected";
-  return new GithubError(undefined, reason, { outcome, reason });
+type GhFailure = Error & { stderr: string };
+
+const downloadErrorOf = (error: GhFailure, name: string): GithubError => {
+  const reason = firstLineOf(error.stderr || error).replace(`error downloading ${name}: `, "");
+  if (isRetryable(error)) return new GithubError(undefined, reason, { outcome: "unknown", reason });
+  return new GithubError(undefined, reason);
 };
 
 export async function downloadArtifact(
@@ -172,7 +175,7 @@ export async function downloadArtifact(
     try {
       await gh("gh", ["run", "download", String(runId), "-R", repo, "-n", name, "-D", folder]);
     } catch (error) {
-      throw downloadErrorOf(error, name);
+      throw downloadErrorOf(error as GhFailure, name);
     }
   });
 }
@@ -182,9 +185,11 @@ export async function readFromArtifact(
   artifact: Artifact,
   file: string,
 ): Promise<string> {
+  // Stryker disable next-line StringLiteral: the folder's name is never read
   const folder = await mkdtemp(join(tmpdir(), "artifact-"));
   try {
     await downloadArtifact(repo, artifact, folder);
+    // Stryker disable next-line StringLiteral: every caller parses it as JSON, which reads a Buffer the same
     return await readFile(join(folder, file), "utf8");
   } finally {
     await rm(folder, { recursive: true, force: true });

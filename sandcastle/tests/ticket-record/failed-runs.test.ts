@@ -42,6 +42,7 @@ test("when runs ended before their agent started, they don't count", async (t) =
   given.a_skipped_run(scenario, "explore");
   given.a_run_cancelled_in_the_queue(scenario, "explore");
   given.a_run_cancelled_during_setup(scenario, "implement");
+  given.a_run_cancelled_before_its_first_step(scenario, "review");
   await when.the_ticket_is_recorded(scenario);
   then.the_record_said(scenario, { failed_runs: 0 });
 });

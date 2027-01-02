@@ -54,6 +54,13 @@ test("the review shows CI's mutation score, rounded down", async (t) => {
   assert.equal(await ci.shown(), "graded, mutation score 83%");
 });
 
+test("an artifact whose workflow run is gone is passed over", async (t) => {
+  const ci = ciOf(t);
+  ci.shop.repository.artifacts.push({ id: 1, name: "coverage", expired: false });
+  ci.ran({ grading: ci.graded(5, GAP) });
+  assert.equal(await ci.shown(), "graded, mutation score 83%");
+});
+
 test("the review shows the score of the files CI graded whole", async (t) => {
   const ci = ciOf(t);
   const files = [
