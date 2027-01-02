@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ticket-links-${{ github.event.pull_request.number }}
+  group: ticket-links-${{ github.event.pull_request.number }}-${{ github.event.action == 'closed' && 'closed' || 'open' }}
   cancel-in-progress: ${{ github.event.action != 'closed' }}
 
 jobs:
