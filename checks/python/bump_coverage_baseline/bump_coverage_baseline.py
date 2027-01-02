@@ -16,7 +16,7 @@ def coverage_total() -> tuple[int, str]:
         if line.startswith("TOTAL"):
             total = line.split()
             return int(total[1]), total[-1].removesuffix("%")
-    return 0, "0"  # pragma: no mutate
+    return 0, "0"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -31,13 +31,13 @@ def main(argv: list[str] | None = None) -> int:
     if statements < args.min_statements:
         return 0
     new = min(int(percent.split(".")[0]), args.cap)
-    text = args.pyproject.read_text(encoding="utf-8")  # pragma: no mutate
+    text = args.pyproject.read_bytes().decode()
     found = FAIL_UNDER.search(text)
     current = int(found.group(1)) if found else 0
     if new <= current:
         return 0
     raised = FAIL_UNDER_LINE.sub(f"fail_under = {new}", text)
-    args.pyproject.write_text(raised, encoding="utf-8")  # pragma: no mutate
+    args.pyproject.write_bytes(raised.encode())
     print(
         f"Coverage improved to {percent}% — raised the baseline {current}% -> {new}% "
         f"in {args.pyproject}."
