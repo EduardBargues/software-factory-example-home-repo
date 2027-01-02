@@ -89,7 +89,8 @@ function successRateOf(tickets: Ticket[], task: TaskName): Figure {
   });
   const runs = sum(known.map((each) => each.runs));
   const usable = sum(known.map((each) => each.usable));
-  return { figure: runs > 0 ? (usable / runs) * 100 : null, isAtLeast: false };
+  const rate = usable < runs ? Math.min((usable / runs) * 100, 99.9) : 100;
+  return { figure: runs > 0 ? rate : null, isAtLeast: false };
 }
 
 function totalsOf(tickets: Ticket[]): Totals {

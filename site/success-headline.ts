@@ -12,8 +12,5 @@ export function successHeadline(
   }
   const tied = known.filter(({ figure }) => figure === weakest.figure).map(({ task }) => task);
   const [verb, whose] = tied.length === 1 ? ["succeeds", "its"] : ["succeed", "their"];
-  return [
-    tied.join(", "),
-    `${verb} least, in ${format(Math.min(weakest.figure, 99.9))} of ${whose} runs`,
-  ];
+  return [tied.join(", "), `${verb} least, in ${format(weakest.figure)} of ${whose} runs`];
 }

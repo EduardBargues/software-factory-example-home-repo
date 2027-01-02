@@ -51,6 +51,15 @@ test("when a ticket has more failed runs than runs, its failed runs are all its 
   then.the_success_rates_are(scenario, { ...NO_RUNS, implement: 25, review: 0 });
 });
 
+test("when a task failed a run in thousands, its success rate doesn't round up to 100%", async () => {
+  const scenario = given.no_child_repos();
+  given.a_repo_where_a_task_ran(scenario, "acme/shop", "explore", [
+    { task: { runs: 3000, failed_runs: 1 } },
+  ]);
+  await when.the_range_is_shown(scenario);
+  then.the_success_rates_are(scenario, { ...NO_RUNS, explore: 99.9 });
+});
+
 test("when no record has a task's runs, every success rate is missing", async () => {
   const scenario = given.no_child_repos();
   given.a_repo_with_records(scenario, "acme/shop", [{}]);
