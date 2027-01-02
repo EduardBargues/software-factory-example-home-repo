@@ -1,7 +1,24 @@
 import type { Edge, MapNode } from "./nodes.ts";
+import {
+  HUMAN_REVIEW,
+  READ_ONLY,
+  ALREADY_BUILT,
+  GRILL_IN_SLACK,
+  HUMAN_IMPLEMENTS,
+  PROTECTED_PATH,
+  AUTOMATED_REVIEW,
+  STAYS_DRAFT,
+  GRILLING_SKILL,
+  MUTATION_REASON,
+  GRILL_BOT_POLLS,
+  THREAD_QUIZ,
+  FRONTIER_EMPTY,
+  CI_CHECKS_TESTS,
+  CI_CHECKS_LINKS,
+  CI_CHECKS_BRAKES,
+} from "./nodes.ts";
 
 const NO_RETRO = "No retro: the local factory runs one only on a closed PR";
-const HUMAN_REVIEW = "Human review";
 
 export const LOCAL_NODES: MapNode[] = [
   {
@@ -41,12 +58,12 @@ export const LOCAL_NODES: MapNode[] = [
       "It explores an open ticket with sf:local and agent:explore and no verdict:* label",
       "Open blockers: the poller skips the ticket, saying so, and picks it up once they close",
       "Sandbox: the agent runs in a macOS Seatbelt sandbox, with the hub clone mounted read-only",
-      "Read-only: explore reads the code to trace a bug and never runs it",
+      READ_ONLY,
       "A missing or closed ticket, a PR or one with open blockers is refused before the agent runs",
     ],
     exits: [
       "A verdict comment, with sf:local and the verdict:* label, swapped rather than stacked",
-      "already-built: the run closes the ticket as completed",
+      ALREADY_BUILT,
     ],
     terms: ["Local factory engine", "Task", "Run", "Verdict", "Task skill", "Task prompt"],
     adrs: [2, 6, 7, 9, 14, 15, 23, 28, 29],
@@ -60,7 +77,7 @@ export const LOCAL_NODES: MapNode[] = [
     labels: ["verdict:easy-call"],
     skill: "explore",
     brakes: [],
-    gates: ["Protected path: a change naming one under Where doesn't advance; a human builds it"],
+    gates: [PROTECTED_PATH],
     exits: [
       "The explore run applies agent:implement, so the poller goes on to implement",
       "If that label fails, the run fails and the poller won't explore the ticket again: add agent:implement by hand",
@@ -77,12 +94,7 @@ export const LOCAL_NODES: MapNode[] = [
     skill: "explore",
     brakes: [],
     gates: [],
-    exits: [
-      "A stop: the ticket waits for a human",
-      "A human applies agent:grill-with-docs to grill it in Slack",
-      "A human who judges it safe applies agent:implement by hand",
-      NO_RETRO,
-    ],
+    exits: ["A stop: the ticket waits for a human", GRILL_IN_SLACK, HUMAN_IMPLEMENTS, NO_RETRO],
     terms: ["Verdict", "Stop"],
     adrs: [5, 16],
   },
@@ -108,14 +120,11 @@ export const LOCAL_NODES: MapNode[] = [
     column: 2,
     row: 3,
     labels: ["agent:grill-with-docs", "grilling:active"],
-    skill: "grilling, then to-spec and to-tickets (run by the grill-bot)",
+    skill: GRILLING_SKILL,
     brakes: [],
-    gates: [
-      "The grill-bot polls for agent:grill-with-docs and swaps it for grilling:active when the session opens",
-      "The user confirms the spec's seams and answers the ticket breakdown quiz, in the thread",
-    ],
+    gates: [GRILL_BOT_POLLS, THREAD_QUIZ],
     exits: [
-      "The frontier is empty: the spec lands on the issue and the tickets become its sub-issues",
+      FRONTIER_EMPTY,
       "The new tickets start drafted, without sf:local: a human hands each to the local factory again, sf:local first",
     ],
     terms: ["Grilling session", "Grill-bot", "Frontier (grilling)"],
@@ -154,12 +163,8 @@ export const LOCAL_NODES: MapNode[] = [
     row: 0,
     labels: [],
     skill: "none: plain CI, started by the developer's push",
-    brakes: [
-      "Automated check: the brakes CI job",
-      "Automated check: tests / gaps fails on an unanswered test gap or a PR over 1.8 times the grading budget",
-      "Automated check: ticket links refuses a PR without a ticket label",
-    ],
-    gates: ["A file scored below its mutation baseline needs a reason in the PR body"],
+    brakes: [CI_CHECKS_BRAKES, CI_CHECKS_TESTS, CI_CHECKS_LINKS],
+    gates: [MUTATION_REASON],
     exits: ["agent:review, stamped by implement, puts the PR first in the poller's queue"],
     terms: ["Draft PR", "Ticket label", "Grading budget", "Test gap", "Mutation baseline"],
     adrs: [8, 21, 26, 27, 30],
@@ -172,7 +177,7 @@ export const LOCAL_NODES: MapNode[] = [
     labels: ["sf:local", "agent:review"],
     skill: "review",
     brakes: [
-      "Automated review: standards (CODING_STANDARDS.md), spec, security and impact",
+      AUTOMATED_REVIEW,
       "Automated check: an invalid report, uncommitted changes, a changed protected path or brake setting, or new commits meanwhile publish nothing",
     ],
     gates: [
@@ -182,7 +187,7 @@ export const LOCAL_NODES: MapNode[] = [
     ],
     exits: [
       "good-as-is or fixed: the host pushes any fixes and marks the PR ready, whatever its door",
-      "changes-required: the PR stays a draft",
+      STAYS_DRAFT,
     ],
     terms: ["In review", "Review verdict", "Automated review"],
     adrs: [6, 8, 11, 12, 17, 18],
@@ -201,7 +206,7 @@ export const LOCAL_NODES: MapNode[] = [
       "The required review / verdict check comes only from the cloud review: to get it, remove sf:local and re-apply agent:review",
     ],
     exits: ["A human merges or closes the PR: the local factory never merges"],
-    terms: ["Ready for human review", "Human review"],
+    terms: ["Ready for human review", HUMAN_REVIEW],
     adrs: [8, 17],
   },
   {
