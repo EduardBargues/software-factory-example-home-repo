@@ -38,6 +38,10 @@ def shop_with(scenario: Scenario, test: str, settings: str = SETTINGS, price: st
     scenario.start_feature_branch_in_a_clone()
 
 
+def priced_functions(count: int) -> str:
+    return "".join(f"def price_{n}(p: int) -> int:\n    return p + {n}\n\n" for n in range(count))
+
+
 def change(scenario: Scenario, files: dict[str, str]) -> str:
     scenario.write(files)
     scenario.commit()

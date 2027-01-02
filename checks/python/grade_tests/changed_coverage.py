@@ -7,16 +7,23 @@ from checks.python.mutation_run.interface import Lines, changed_lines
 from checks.python.repo_python import run_module
 
 LONGEST = 5 * 60
+REPORT = "changed.json"
+DIFF = "changed.diff"
 
 
 def changed_coverage(repo: Path, base: str) -> float | None:
     with tempfile.TemporaryDirectory() as folder:
         covered = Path(folder) / "coverage.xml"
-        report = Path(folder) / "changed.json"
-        diff = Path(folder) / "changed.diff"
-        diff.write_text(_diff_of(changed_lines(repo, base)), encoding="utf-8")
+        report = Path(folder) / REPORT
+        diff = Path(folder) / DIFF
+        diff.write_bytes(_diff_of(changed_lines(repo, base)).encode())
         try:
-            run_module(repo, "pytest", f"--cov-report=xml:{covered}", seconds=LONGEST)
+            run_module(
+                repo,
+                "pytest",
+                f"--cov-report=xml:{covered}",
+                seconds=LONGEST,
+            )
         except subprocess.TimeoutExpired:
             return None
         run_module(
@@ -28,7 +35,7 @@ def changed_coverage(repo: Path, base: str) -> float | None:
         )
         if not report.exists():
             return None
-        measured = json.loads(report.read_text(encoding="utf-8"))
+        measured = json.loads(report.read_bytes())
     lines: int = measured["total_num_lines"]
     missed: int = measured["total_num_violations"]
     return round(100 - missed * 100 / lines, 2) if lines else None

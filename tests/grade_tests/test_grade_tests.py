@@ -134,4 +134,4 @@ def test_a_repo_without_commits_is_refused(scenario: Scenario) -> None:
     assert main([]) == 1
     printed = scenario.capsys.readouterr()
     assert printed.out == ""
-    assert "no commit to grade" in printed.err
+    assert printed.err == "no commit to grade\n"
