@@ -30,6 +30,8 @@ test("the agent gets the report's shape, with what each field means", () => {
   assert.deepEqual([minItems, maxItems], [1, 15]);
   assert.match(schema.properties.verdict.description, /the runner derives it from/);
   assert.match(schema.properties.fixed.description, /checks it against the branch/);
+  const { description } = schema.properties.spec.properties.criteria;
+  assert.match(description, /for a ticket the PR doesn't finish, only those the plan items/);
 });
 
 test("the comment shows what was fixed apart from what was left", async (t) => {

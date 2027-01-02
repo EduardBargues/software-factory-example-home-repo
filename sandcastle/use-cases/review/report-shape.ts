@@ -50,7 +50,9 @@ export const shape = z
           )
           .min(1)
           .max(15)
-          .describe("One entry per acceptance criterion in the spec."),
+          .describe(
+            "One entry per acceptance criterion in the spec; for a ticket the PR doesn't finish, only those the plan items it delivers promise, or one per delivered item when they promise none.",
+          ),
       })
       .describe("The SPEC axis."),
     verdict: z
