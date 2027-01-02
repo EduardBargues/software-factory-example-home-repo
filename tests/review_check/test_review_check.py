@@ -92,6 +92,10 @@ def test_the_run_posts_the_check_from_what_the_review_published() -> None:
     then.the_check_job_posts_what_the_review_published()
 
 
+def test_the_cloud_review_agent_gets_no_mutation_run_installed() -> None:
+    then.the_review_agent_starts_without_the_mutation_run()
+
+
 @pytest.mark.parametrize(
     "caller",
     [
