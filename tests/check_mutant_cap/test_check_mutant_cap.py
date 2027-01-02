@@ -133,3 +133,18 @@ def test_a_named_file_that_is_gone_is_passed_over(scenario: Scenario) -> None:
     scenario.run(main, ["src/shop/gone.py", "sandcastle/gone.ts"])
 
     assert scenario.outcome == Outcome(0, "")
+
+
+def test_python_files_alone_need_no_engine_packages(scenario: Scenario) -> None:
+    outcome = checked(scenario, {"src/shop/stock.py": python_mutants(2)}, listable=False)
+
+    assert outcome == Outcome(0, "")
+
+
+def test_engine_files_alone_list_no_python_mutants(scenario: Scenario) -> None:
+    a_shop_on_a_branch(scenario)
+    scenario.write({"sandcastle/stock.ts": engine_mutants(2), "src/shop/stock.py": "def price(:\n"})
+
+    scenario.run(main, ["sandcastle/stock.ts"])
+
+    assert scenario.outcome == Outcome(0, "")
