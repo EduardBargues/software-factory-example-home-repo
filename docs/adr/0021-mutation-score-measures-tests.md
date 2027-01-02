@@ -12,4 +12,4 @@ An unanswered new gap does block. CI grades every PR in the hub and in the child
 - **Leaving the grading to the agents that build and review.** Rejected: a PR opened any other way isn't graded, and the result is the agent's own word.
 - **A list of survivors with no score.** Rejected: nothing to compare between changes or over time.
 
-> **Update (#605, #678):** a factory review, cloud or local, no longer grades and runs no mutation tool, to finish inside its job limit: it judges survivor reasons and directives by reading the code, and its report repeats CI's grading. A review by hand still grades.
+> **Update (#605, #678):** a factory review run, cloud or local, no longer grades and runs no mutation tool, to finish inside its job limit: it judges survivor reasons and directives by reading the code, and its report repeats CI's grading. A review by hand still grades.
