@@ -114,6 +114,7 @@ def test_when_the_command_fails(scenario: Scenario) -> None:
         scenario,
         saying=["Mutation run failed: the tests already fail\n", "assert total(100) == 5"],
     )
+    assert not scenario.outcome.output.endswith("\n\n")
 
 
 def test_when_python_and_engine_mutants_survive(scenario: Scenario) -> None:
@@ -156,6 +157,7 @@ def test_the_report_shows_once_why_the_earlier_run_failed(scenario: Scenario) ->
     assert "price.py: 100% (2 of 2), no earlier score: the earlier tests fail\n" in output
     assert "stock.py: 0% (0 of 2), no earlier score: the earlier tests fail\n" in output
     assert output.count("\n\nNo earlier score: the earlier tests fail\n") == 1
+    assert "\n\n\n" not in output
     assert output.count("AssertionError: assert 105 == 121") == 1
 
 
