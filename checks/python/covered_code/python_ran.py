@@ -9,6 +9,7 @@ from checks.python.mutation_run.interface import repo_settings
 PYTEST = ("-m", "pytest", "-q", "-p", "no:cacheprovider", "--continue-on-collection-errors")
 COVERAGE = ("--cov-context=test", "--cov-report=", "--cov-fail-under=0")
 REPORT = ("-m", "coverage", "json", "-q", "--show-contexts")
+JSON_REPORT = "coverage.json"
 
 
 def run_target_for(earlier: Path, test: Path) -> str:
@@ -22,7 +23,7 @@ def run_target_for(earlier: Path, test: Path) -> str:
 
 def python_ran(python: Path, earlier: Path, tests: list[str], scratch: Path) -> set[str]:
     packages = repo_settings(earlier).packages
-    report = scratch / "coverage.json"
+    report = scratch / JSON_REPORT
     roots = [str((earlier / package).parent) for package in packages]
     env = {**environ, "PYTHONPATH": pathsep.join(roots)}
     measure = [*PYTEST, *COVERAGE, *(f"--cov={package}" for package in packages), *tests]
@@ -33,7 +34,7 @@ def python_ran(python: Path, earlier: Path, tests: list[str], scratch: Path) -> 
         return set()
     if not report.is_file():
         return set()
-    measured = json.loads(report.read_text(encoding="utf-8"))["files"]
+    measured = json.loads(report.read_bytes())["files"]
     return {
         file
         for file, lines in measured.items()
