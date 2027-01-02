@@ -15,9 +15,9 @@ def configure_mutmut(copy: Path, settings: RepoSettings, lines: Lines | None) ->
         "do_not_mutate": settings.left_out_of_coverage,
         "pytest_add_cli_args": ["--no-cov"] if settings.measures_coverage else [],
     }
-    with (copy / "pyproject.toml").open("a", encoding="utf-8") as pyproject:
-        pyproject.write("\n[tool.mutmut]\n")
-        pyproject.writelines(f"{key} = {json.dumps(value)}\n" for key, value in options.items())
+    table = "".join(f"{key} = {json.dumps(value)}\n" for key, value in options.items())
+    with (copy / "pyproject.toml").open("ab") as pyproject:
+        pyproject.write(f"\n[tool.mutmut]\n{table}".encode())
 
 
 def own_code(copy: Path, settings: RepoSettings) -> str:
@@ -27,6 +27,6 @@ def own_code(copy: Path, settings: RepoSettings) -> str:
 
 def own_packages() -> str:
     mutmut = find_spec("mutmut")
-    if mutmut is None or mutmut.origin is None:
-        raise ModuleNotFoundError("mutmut")
+    if mutmut is None or mutmut.origin is None:  # pragma: no mutate
+        raise ModuleNotFoundError("mutmut")  # pragma: no mutate
     return str(Path(mutmut.origin).parents[1])
