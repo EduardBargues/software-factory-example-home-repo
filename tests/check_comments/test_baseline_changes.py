@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from checks.common.check_comments.interface import main
 from tests.check_comments.dsl import BASELINE, given, when
 from tests.workdir import Outcome, Scenario
@@ -49,8 +51,9 @@ def test_a_file_deleted_but_not_staged_is_reported(scenario: Scenario) -> None:
     assert scenario.outcome == Outcome(1, f"{LOWERED}  a.py: 2 -> 0\n")
 
 
-def test_a_baseline_without_files_counts_nothing(scenario: Scenario) -> None:
-    given.a_repo_with(scenario, files={"a.py": "# one\nvalue = 1\n", BASELINE: "{}\n"})
+@pytest.mark.parametrize("baseline", ["{}\n", "", "\n"])
+def test_a_baseline_without_files_counts_nothing(scenario: Scenario, baseline: str) -> None:
+    given.a_repo_with(scenario, files={"a.py": "# one\nvalue = 1\n", BASELINE: baseline})
     when.the_check_runs(scenario)
     assert "\n  a.py: 1 comments, baseline allows 0\n" in scenario.outcome.output
 
