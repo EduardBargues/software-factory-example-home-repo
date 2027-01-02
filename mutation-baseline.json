@@ -36,6 +36,10 @@
       "caught": 81,
       "total": 81
     },
+    "checks/python/mutation_run/stryker_copy.py": {
+      "caught": 78,
+      "total": 78
+    },
     "checks/python/test_gaps/next_file.py": {
       "caught": 34,
       "total": 34
