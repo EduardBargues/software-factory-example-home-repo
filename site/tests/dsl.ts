@@ -138,6 +138,11 @@ export const given = {
     scenario.bugTickets = () => Response.json({ total_count: 101, items: [] });
   },
 
+  the_search_for_bug_tickets_times_out(scenario: Scenario): void {
+    scenario.bugTickets = () =>
+      Response.json({ total_count: 0, incomplete_results: true, items: [] });
+  },
+
   the_search_for_bug_tickets_cannot_be_reached(scenario: Scenario): void {
     scenario.bugTickets = () => {
       throw new TypeError("Failed to fetch");

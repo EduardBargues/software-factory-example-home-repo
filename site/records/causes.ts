@@ -26,11 +26,13 @@ async function searchCauses(repos: ChildRepo[], github: typeof fetch): Promise<s
   const url = `https://api.github.com/search/issues?q=${encodeURIComponent(query.join(" "))}&per_page=100`;
   const response = await github(url);
   if (!response.ok) return null;
-  const { total_count, items } = (await response.json()) as {
+  const { total_count, incomplete_results, items } = (await response.json()) as {
     total_count: number;
+    incomplete_results: boolean;
     items: Record<string, unknown>[];
   };
-  return total_count > items.length ? null : items.flatMap(causesIn);
+  const isPartial = incomplete_results || total_count > items.length;
+  return isPartial ? null : items.flatMap(causesIn);
 }
 
 export async function readCauses(repos: ChildRepo[], github: typeof fetch): Promise<Causes | null> {

@@ -97,6 +97,14 @@ test("when more bug tickets exist than one search returns, the defect rate is mi
   then.the_defect_rate_is(scenario, null);
 });
 
+test("when the search for bug tickets times out partway, the defect rate is missing", async () => {
+  const scenario = given.no_child_repos();
+  given.a_repo_with_records(scenario, "acme/shop", [{}]);
+  given.the_search_for_bug_tickets_times_out(scenario);
+  await when.the_range_is_shown(scenario);
+  then.the_defect_rate_is(scenario, null);
+});
+
 test("with no child repos, the defect rate is missing", async () => {
   const scenario = given.no_child_repos();
   given.the_search_for_bug_tickets_cannot_be_reached(scenario);
