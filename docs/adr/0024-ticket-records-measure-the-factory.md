@@ -31,7 +31,7 @@ The page is built around the questions someone would act on, not around one char
 | How many tickets go through without me? | Share of tickets merged without a stop, per week |
 | What do I get for the money? | Merged tickets and dollars, per week |
 | How long from asking to merged? | The time split above, on average |
-| How many runs are in flight at once? | The most runs at the same moment, per week, and the highest against the N tickets before: how far up the **trust ladder** the factory runs |
+| How many runs are in flight at once? | The most runs at the same moment, per week, and the highest against the N tickets before when all of them and the tickets picked kept run times: how far up the **trust ladder** the factory runs |
 
 A bug ticket names the ticket that caused it with a line in its body, `Caused by #12`, or `Caused by owner/repo#12` for a ticket in another repo. The page finds them with one GitHub search over every child repo, for issues the repos' owners opened, so a bug counts as soon as it is filed, whoever fixes it, and the record stays as it was written.
 

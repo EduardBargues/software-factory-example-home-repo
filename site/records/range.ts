@@ -137,6 +137,9 @@ function everyWeekAcross(weeks: number[]): number[] {
   return Array.from({ length: Math.max(...weeks) - first + 1 }, (_, index) => first + index);
 }
 
+const keptRunTimes = (tickets: Ticket[]): boolean =>
+  tickets.every(({ runSpans }) => runSpans !== null);
+
 function weeksOf(tickets: Ticket[]): Week[] {
   const byWeek = Map.groupBy(tickets, weekOf);
   return everyWeekAcross([...byWeek.keys()]).map((week) => ({
@@ -165,7 +168,7 @@ function runsInFlightOf(tickets: Ticket[]): PeakWeek[] {
   ]);
   return everyWeekAcross([...byWeek.keys(), ...weeksRunIn]).map((week) => {
     const ofWeek = byWeek.get(week) ?? [];
-    const isMeasured = ofWeek.length > 0 && ofWeek.every(({ runSpans }) => runSpans !== null);
+    const isMeasured = ofWeek.length > 0 && keptRunTimes(ofWeek);
     return { monday: mondayOf(week), peak: peakIn(spans, startOf(week), isMeasured) };
   });
 }
@@ -199,6 +202,7 @@ export const showRange: ShowRange = ({ tickets: all }, { repo: picked, last }) =
     ...figureIn(tickets),
     before: before.length > 0 ? figureIn(before) : null,
   });
+  const inFlight = compared(highestInFlightOf);
   const shown = NUMBER_NAMES.filter((name) =>
     tickets.some(({ numbers }) => numbers[name] !== null),
   );
@@ -206,7 +210,9 @@ export const showRange: ShowRange = ({ tickets: all }, { repo: picked, last }) =
     totals: totalsOf(tickets),
     weeks: weeksOf(tickets),
     runsInFlight: runsInFlightOf(tickets),
-    highestInFlight: compared(highestInFlightOf),
+    highestInFlight: keptRunTimes([...before, ...tickets])
+      ? inFlight
+      : { ...inFlight, before: null },
     numbers: shown.map((name) => ({
       name,
       ...compared((some) => figureOf(name, some, ({ numbers }) => numbers[name])),
