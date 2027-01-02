@@ -1,4 +1,6 @@
+import subprocess
 from pathlib import Path
+from typing import Protocol, cast
 
 import pytest
 
@@ -28,6 +30,29 @@ def engine_test(imports: str, body: str) -> str:
 
 def touched(scenario: Scenario) -> None:
     change(scenario, {str(ENGINE_TEST): ENGINE_TEST.read_text() + "\n"})
+
+
+class Run(Protocol):
+    def __call__(self, command: list[str], **settings: object) -> object: ...
+
+
+def node_never_ends(scenario: Scenario) -> None:
+    run = cast("Run", subprocess.run)
+
+    def hanging(command: list[str], **settings: object) -> object:
+        if command[0] == "node" and settings.get("timeout"):
+            raise subprocess.TimeoutExpired(command, 0)
+        return run(command, **settings)
+
+    scenario.monkeypatch.setattr(subprocess, "run", hanging)
+
+
+def test_an_engine_run_that_never_ends_is_stopped_and_covers_nothing(scenario: Scenario) -> None:
+    an_engine_on_a_branch(scenario, CHECKED)
+    touched(scenario)
+    node_never_ends(scenario)
+
+    assert covered(scenario) == []
 
 
 def test_an_engine_test_loads_the_packages_the_engine_installed(scenario: Scenario) -> None:
