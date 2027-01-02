@@ -1,5 +1,3 @@
-from pathlib import Path
-
 from checks.python.mutation_run.interface import Failed, Graded
 from tests.mutation_run.dsl import ENGINE_PRICE, given, when
 from tests.workdir import Scenario
@@ -20,10 +18,7 @@ def test_the_engine_test_output_has_no_colours(scenario: Scenario) -> None:
 
 def test_only_engine_test_files_run_as_tests(scenario: Scenario) -> None:
     given.an_engine_on_a_branch(scenario, test="total(100)")
-    Path("sandcastle/tests").mkdir()
-    Path("sandcastle/tests/helper.ts").write_text(
-        'throw new Error("not a test");\n', encoding="utf-8"
-    )
+    scenario.write({"sandcastle/tests/helper.ts": 'throw new Error("not a test");\n'})
     given.tax_is_added(ENGINE_PRICE)
     scenario.commit()
 
