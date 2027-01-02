@@ -29,6 +29,13 @@ test("when one task succeeds less than the others, the headline names it", () =>
   ]);
 });
 
+test("when a task failed a run in thousands, the headline doesn't round it up to 100%", () => {
+  assert.deepEqual(headlineOf([99.97, null, null, null]), [
+    "explore",
+    "succeeds least, in 99.9% of its runs",
+  ]);
+});
+
 test("when several tasks succeed the least, the headline names them all", () => {
   assert.deepEqual(headlineOf([50, 100, 50, null]), [
     "explore, review",
