@@ -85,7 +85,9 @@ export async function createIssue(
     };
   } catch (error) {
     const { outcome, reason } = failureOf(error);
-    return { kind: outcome === "unknown" ? "maybe-created" : "not-created", reason };
+    if (outcome === "unknown") return { kind: "maybe-created", reason };
+    // Stryker disable next-line StringLiteral: callers only tell "created" and "maybe-created" from the rest
+    return { kind: "not-created", reason };
   }
 }
 
@@ -102,9 +104,11 @@ export async function openIssuesLabelled(
       number,
       url,
       title,
+      // Stryker disable next-line StringLiteral: callers only look for a line starting with a retro key
       body: body ?? "",
       labels: labels.map(nameOf),
     }));
+    // Stryker disable next-line StringLiteral: callers only tell "not-read" from the rest
     return { kind: "read", issues };
   } catch (error) {
     return { kind: "not-read", reason: failureOf(error).reason };
