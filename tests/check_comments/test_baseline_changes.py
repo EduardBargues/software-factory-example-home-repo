@@ -106,3 +106,24 @@ def test_an_empty_base_name_falls_back_to_the_merge_base(scenario: Scenario) -> 
         "comment-check: the baseline was raised. Counts may only go down.\n"
         "  a.py: baseline 3, but HEAD allows 2\n"
     )
+
+
+def test_raises_are_listed_in_path_order(scenario: Scenario) -> None:
+    given.an_adopted_repo_with(scenario, files=COMMENTED)
+    given.a_baseline_edited_by_hand(scenario, counts={"c.py": 3, "a.py": 3})
+    when.the_check_runs(scenario)
+    assert scenario.outcome.output.startswith(
+        "comment-check: the baseline was raised. Counts may only go down.\n"
+        "  a.py: baseline 3, but HEAD allows 2\n"
+        "  c.py: baseline 3, but HEAD allows 2\n"
+    )
+
+
+def test_changes_are_listed_in_path_order(scenario: Scenario) -> None:
+    paths = [f"{name}.py" for name in "abcdef"]
+    given.an_adopted_repo_with(scenario, files=dict.fromkeys(paths, "# one\nvalue = 1\n"))
+    for path in paths:
+        given.a_staged_deletion(scenario, path=path)
+    when.the_check_runs(scenario)
+    listed = "".join(f"  {path}: 1 -> 0\n" for path in paths)
+    assert scenario.outcome == Outcome(1, f"{LOWERED}{listed}")
