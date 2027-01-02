@@ -54,22 +54,20 @@ class _Given:
         return checkout
 
 
+def _unignored(checkout: Checkout, inside: str = "") -> list[str]:
+    return [
+        install
+        for install in checkout.installs
+        if checkout.git("check-ignore", "--quiet", "--no-index", f"{install}{inside}").returncode
+    ]
+
+
 class _When:
     def git_is_asked_about_every_npm_install(self, checkout: Checkout) -> None:
-        checkout.unignored = [
-            folder
-            for folder in checkout.installs
-            if checkout.git(
-                "check-ignore", "--quiet", "--no-index", f"{folder}/installed"
-            ).returncode
-        ]
+        checkout.unignored = _unignored(checkout, inside="/installed")
 
     def git_is_asked_about_every_npm_install_link(self, checkout: Checkout) -> None:
-        checkout.unignored = [
-            link
-            for link in checkout.installs
-            if checkout.git("check-ignore", "--quiet", "--no-index", link).returncode
-        ]
+        checkout.unignored = _unignored(checkout)
 
 
 class _Then:
