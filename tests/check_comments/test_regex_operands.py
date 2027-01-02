@@ -24,6 +24,16 @@ from tests.workdir import Scenario
         ('echo "=~ a" # real', 1),
         ("x=1 # =~ a#b", 1),
         ("[[ $x =~ a#b", 0),
+        ("[[ $x =~ (a #b) ]]", 0),
+        ("[[ $x =~(a #b) ]]", 0),
+        ("[[ $x =~ (#b) ]]", 0),
+        ("[[ $x =~ a\\ #b ]]", 0),
+        ("[[ $x =~ a\\  #b ]]", 1),
+        ("[[ $x =~ Xa ]] # real", 1),
+        ('[[ $x =~ "a" (c #d) ]]', 1),
+        ("\\=~ (a #b)", 1),
+        ("[[ $x =~", 0),
+        ("[[ $x =~   ", 0),
     ],
 )
 def test_a_hash_inside_a_regex_operand_is_no_comment(
