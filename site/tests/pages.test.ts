@@ -48,6 +48,19 @@ test("the ticket records page explains the success rate among what the numbers m
   );
 });
 
+test("the ticket records page explains runs in flight among what the numbers mean", () => {
+  const runsInFlight = legend.match(/<dt>Runs in flight<\/dt>\s*<dd>([^<]*)<\/dd>/)?.[1] ?? "";
+  assert.match(
+    runsInFlight,
+    /^The most runs of the tickets picked that ran at the same moment, in each week shown, over every task and every repo picked\. A run counts in the week it ran\./,
+  );
+  assert.match(runsInFlight, /Local runs are never counted\./);
+  assert.match(
+    legend,
+    /<dt>Weeks<\/dt>\s*<dd>[^<]*except for runs in flight, which go by when each run ran\./,
+  );
+});
+
 test("the ticket records page explains the defect rate among what the numbers mean", () => {
   assert.match(
     legend,

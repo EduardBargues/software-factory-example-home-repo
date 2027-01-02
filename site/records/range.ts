@@ -1,8 +1,9 @@
-import { NUMBER_NAMES, TASK_NAMES, TASK_NUMBER_NAMES, TIME_PARTS } from "./load.ts";
+import { DAY, NUMBER_NAMES, TASK_NAMES, TASK_NUMBER_NAMES, TIME_PARTS } from "./load.ts";
 import type {
   ChildRepo,
   LoadedRecords,
   NumberName,
+  RunSpan,
   TaskName,
   TaskNumberName,
   Ticket,
@@ -32,9 +33,13 @@ export type Totals = {
 
 export type Week = Totals & { monday: string };
 
+export type PeakWeek = { monday: string; peak: number | null };
+
 export type RangeView = {
   totals: Totals;
   weeks: Week[];
+  runsInFlight: PeakWeek[];
+  highestInFlight: Compared;
   numbers: NumberView[];
   ticketsBefore: number;
   taskNumbers: TaskNumberView[];
@@ -47,7 +52,6 @@ export type RangeView = {
 
 export type ShowRange = (records: LoadedRecords, range: Range) => RangeView;
 
-const DAY = 24 * 60 * 60 * 1000;
 const WEEK = 7 * DAY;
 const FIRST_MONDAY = 4 * DAY;
 
@@ -119,18 +123,61 @@ function totalsOf(tickets: Ticket[]): Totals {
   };
 }
 
-const weekOf = ({ finishedAt }: Ticket): number =>
-  Math.floor((Date.parse(finishedAt) - FIRST_MONDAY) / WEEK);
+const weekAt = (moment: number): number => Math.floor((moment - FIRST_MONDAY) / WEEK);
+
+const weekOf = ({ finishedAt }: Ticket): number => weekAt(Date.parse(finishedAt));
+
+const startOf = (week: number): number => week * WEEK + FIRST_MONDAY;
+
+const mondayOf = (week: number): string => new Date(startOf(week)).toISOString().slice(0, 10);
+
+function everyWeekAcross(weeks: number[]): number[] {
+  if (weeks.length === 0) return [];
+  const first = Math.min(...weeks);
+  return Array.from({ length: Math.max(...weeks) - first + 1 }, (_, index) => first + index);
+}
+
+const keptRunTimes = (tickets: Ticket[]): boolean =>
+  tickets.every(({ runSpans }) => runSpans !== null);
 
 function weeksOf(tickets: Ticket[]): Week[] {
   const byWeek = Map.groupBy(tickets, weekOf);
-  const [first = 0, last = -1] = [tickets.at(0), tickets.at(-1)].map((ticket) =>
-    ticket ? weekOf(ticket) : undefined,
-  );
-  return Array.from({ length: last - first + 1 }, (_, index) => ({
-    monday: new Date((first + index) * WEEK + FIRST_MONDAY).toISOString().slice(0, 10),
-    ...totalsOf(byWeek.get(first + index) ?? []),
+  return everyWeekAcross([...byWeek.keys()]).map((week) => ({
+    monday: mondayOf(week),
+    ...totalsOf(byWeek.get(week) ?? []),
   }));
+}
+
+function peakIn(spans: RunSpan[], from: number, isMeasured: boolean): number | null {
+  const to = from + WEEK;
+  const moments = [from, ...spans.map(({ startedAt }) => startedAt)].filter(
+    (moment) => moment >= from && moment < to,
+  );
+  const inFlightAt = (moment: number): number =>
+    spans.filter(({ startedAt, finishedAt }) => startedAt <= moment && moment < finishedAt).length;
+  const peak = Math.max(...moments.map(inFlightAt));
+  return peak > 0 || isMeasured ? peak : null;
+}
+
+function runsInFlightOf(tickets: Ticket[]): PeakWeek[] {
+  const byWeek = Map.groupBy(tickets, weekOf);
+  const spans = tickets.flatMap(({ runSpans }) => runSpans ?? []);
+  const weeksRunIn = spans.flatMap(({ startedAt, finishedAt }) => [
+    weekAt(startedAt),
+    weekAt(finishedAt - 1),
+  ]);
+  return everyWeekAcross([...byWeek.keys(), ...weeksRunIn]).map((week) => {
+    const ofWeek = byWeek.get(week) ?? [];
+    const isMeasured = ofWeek.length > 0 && keptRunTimes(ofWeek);
+    return { monday: mondayOf(week), peak: peakIn(spans, startOf(week), isMeasured) };
+  });
+}
+
+function highestInFlightOf(tickets: Ticket[]): Figure {
+  const peaks = runsInFlightOf(tickets)
+    .map(({ peak }) => peak)
+    .filter((peak) => peak !== null);
+  return { figure: peaks.length > 0 ? Math.max(...peaks) : null, isAtLeast: false };
 }
 
 function timeToMergeOf(tickets: Ticket[]): RangeView["timeToMerge"] {
@@ -155,12 +202,17 @@ export const showRange: ShowRange = ({ tickets: all }, { repo: picked, last }) =
     ...figureIn(tickets),
     before: before.length > 0 ? figureIn(before) : null,
   });
+  const inFlight = compared(highestInFlightOf);
   const shown = NUMBER_NAMES.filter((name) =>
     tickets.some(({ numbers }) => numbers[name] !== null),
   );
   return {
     totals: totalsOf(tickets),
     weeks: weeksOf(tickets),
+    runsInFlight: runsInFlightOf(tickets),
+    highestInFlight: keptRunTimes([...before, ...tickets])
+      ? inFlight
+      : { ...inFlight, before: null },
     numbers: shown.map((name) => ({
       name,
       ...compared((some) => figureOf(name, some, ({ numbers }) => numbers[name])),

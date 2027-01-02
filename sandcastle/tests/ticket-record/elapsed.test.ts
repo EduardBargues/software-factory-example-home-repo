@@ -123,3 +123,41 @@ test("when no run was kept, a closed earlier PR doesn't split the time", async (
   await when.the_ticket_is_recorded(scenario);
   then.the_time_was_spent(scenario, null);
 });
+
+test("a record keeps when each of its kept runs started and finished, in order", async (t) => {
+  const scenario = given.a_merged_pr(t, CYCLE);
+  given.a_kept_run(scenario, "retro", { minutes: 30, at: "2026-12-27T12:01:00Z" });
+  given.a_kept_run(scenario, "explore", { minutes: 10, at: "2026-12-27T09:00:00Z" });
+  given.a_kept_run(scenario, "review", {
+    minutes: 5,
+    at: "2026-12-27T12:40:00Z",
+    ending: "failure",
+  });
+  given.a_kept_run(scenario, "implement", { minutes: 20, at: "2026-12-27T10:05:00Z" });
+  given.a_failed_run(scenario, "implement", { at: "2026-12-27T10:00:00Z" });
+  await when.the_ticket_is_recorded(scenario);
+  then.the_runs_spanned(scenario, [
+    { started_at: "2026-12-27T09:00:00.000Z", finished_at: "2026-12-27T09:10:00.000Z" },
+    { started_at: "2026-12-27T10:05:00.000Z", finished_at: "2026-12-27T10:25:00.000Z" },
+    { started_at: "2026-12-27T12:01:00.000Z", finished_at: "2026-12-27T12:31:00.000Z" },
+    { started_at: "2026-12-27T12:40:00.000Z", finished_at: "2026-12-27T12:45:00.000Z" },
+  ]);
+});
+
+test("when a run's artifact has expired, the record keeps no run times", async (t) => {
+  const scenario = given.a_merged_pr(t, CYCLE);
+  given.a_kept_run(scenario, "review", { minutes: 5, at: "2026-12-27T10:00:00Z" });
+  given.an_expired_run(scenario, "explore");
+  await when.the_ticket_is_recorded(scenario);
+  then.the_runs_spanned(scenario, null);
+});
+
+test("a closed earlier PR's stop is no run, so the record keeps no run time for it", async (t) => {
+  const scenario = given.a_merged_pr(t, CYCLE);
+  given.an_earlier_pr(scenario, { pr: 8, merged: false, at: "2026-12-27T09:30:00Z" });
+  given.a_kept_run(scenario, "review", { minutes: 5, at: "2026-12-27T10:00:00Z" });
+  await when.the_ticket_is_recorded(scenario);
+  then.the_runs_spanned(scenario, [
+    { started_at: "2026-12-27T10:00:00.000Z", finished_at: "2026-12-27T10:05:00.000Z" },
+  ]);
+});

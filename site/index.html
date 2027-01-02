@@ -43,7 +43,7 @@
           </div>
           <div>
             <dt>Weeks</dt>
-            <dd>From Monday to Sunday, by the day the ticket finished. The first week can be incomplete, because the range starts at a ticket and not at a Monday.</dd>
+            <dd>From Monday to Sunday, by the day the ticket finished, except for runs in flight, which go by when each run ran. The first week can be incomplete, because the range starts at a ticket and not at a Monday.</dd>
           </div>
           <div>
             <dt>From asking to merged</dt>
@@ -68,6 +68,10 @@
           <div>
             <dt>Defect rate</dt>
             <dd>The share of merged tickets that a later bug ticket names as its cause, with a line in its body such as <b>Caused by #12</b>, or <b>Caused by owner/repo#12</b> for a ticket in another repo. Only bug tickets the repo's owner opened count. A ticket counts once, however many bugs it caused. A bug found later raises the rate of tickets already shown, so recent tickets, which had less time to show their bugs, read lower than older ones.</dd>
+          </div>
+          <div>
+            <dt>Runs in flight</dt>
+            <dd>The most runs of the tickets picked that ran at the same moment, in each week shown, over every task and every repo picked. A run counts in the week it ran. The higher it is, the further up the trust ladder the factory runs. Only kept runs of finished tickets count, so a week can read low. Local runs are never counted. A runner that died kept no times, and an unfinished ticket has no record yet. A record keeps no review of a ticket's earlier PRs and no retro of a stop at explore. A ticket with an expired run, or recorded before run times were kept, adds none. The highest peak is set against the tickets before only when every ticket picked and before kept its run times.</dd>
           </div>
           <div>
             <dt>Agent minutes</dt>

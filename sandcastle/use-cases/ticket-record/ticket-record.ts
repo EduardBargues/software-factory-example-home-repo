@@ -2,7 +2,7 @@ import { GithubError } from "../../adapters/github/client.ts";
 import { createBranchWithOnly, readFileOn, replaceFileOn } from "../../adapters/github/files.ts";
 import { readIssue } from "../../adapters/github/issues.ts";
 import { closedPullsFrom, readPull } from "../../adapters/github/pulls.ts";
-import type { Elapsed } from "./elapsed.ts";
+import type { Elapsed, RunSpan } from "./elapsed.ts";
 import { RecordingError, failedJobsOf, runsOfTasks } from "./kept-runs.ts";
 import type { KeptRun, Task } from "./kept-runs.ts";
 import { numbersOf, recordOf } from "./numbers.ts";
@@ -37,6 +37,7 @@ export type TicketRecord = TestScores & {
   cost_usd: number;
   cost_complete: boolean;
   elapsed_minutes: Elapsed | null;
+  run_spans: RunSpan[] | null;
   tasks: Record<"explore" | "implement" | "review" | "retro", TaskNumbers>;
 };
 

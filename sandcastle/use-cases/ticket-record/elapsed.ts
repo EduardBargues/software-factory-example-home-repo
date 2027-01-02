@@ -5,7 +5,21 @@ export type Elapsed = {
   between_runs: number;
 };
 
-export type TimedRun = { started_at: string; duration_ms: number; isStop: boolean };
+export type Run = { started_at: string; duration_ms: number };
+
+export type TimedRun = Run & { isStop: boolean };
+
+export type RunSpan = { started_at: string; finished_at: string };
+
+const finishOf = ({ started_at, duration_ms }: Run): number => Date.parse(started_at) + duration_ms;
+
+export const spansOf = (runs: Run[]): RunSpan[] =>
+  runs
+    .map((run) => ({
+      started_at: new Date(run.started_at).toISOString(),
+      finished_at: new Date(finishOf(run)).toISOString(),
+    }))
+    .toSorted((one, other) => one.started_at.localeCompare(other.started_at));
 
 const minutes = (milliseconds: number): number => Math.round(milliseconds / 6000) / 10;
 
@@ -20,11 +34,10 @@ export function elapsedOf(runs: TimedRun[], from: number, to: number): Elapsed |
     reached = Math.max(reached, until);
   };
   const inOrder = runs.toSorted((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at));
-  for (const { started_at, duration_ms, isStop } of inOrder) {
-    const start = Date.parse(started_at);
-    spendUntil(start, idle);
-    spendUntil(start + duration_ms, "working");
-    idle = isStop ? "waiting_for_human" : "between_runs";
+  for (const run of inOrder) {
+    spendUntil(Date.parse(run.started_at), idle);
+    spendUntil(finishOf(run), "working");
+    idle = run.isStop ? "waiting_for_human" : "between_runs";
   }
   spendUntil(to, "waiting_for_human");
   return {

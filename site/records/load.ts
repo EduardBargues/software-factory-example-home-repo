@@ -22,6 +22,8 @@ export type TimePart = "before_start" | "working" | "waiting_for_human" | "betwe
 
 export type TimeSpent = Record<TimePart, number>;
 
+export type RunSpan = { startedAt: number; finishedAt: number };
+
 export type Ticket = {
   repo: ChildRepo;
   ticket: number;
@@ -35,6 +37,7 @@ export type Ticket = {
   tasks: Record<TaskName, TaskNumbers>;
   minutesSpent: TimeSpent | null;
   causedBug: boolean | null;
+  runSpans: RunSpan[] | null;
 };
 
 export type LoadedRepo =
@@ -100,6 +103,23 @@ function timeIn(elapsed: unknown): TimeSpent | null {
   return TIME_PARTS.every((part) => spent[part] !== null) ? (spent as TimeSpent) : null;
 }
 
+export const DAY = 24 * 60 * 60 * 1000;
+const FARTHEST_RUN = 90 * DAY;
+
+const momentIn = (moment: unknown): number =>
+  typeof moment === "string" ? Date.parse(moment) : Number.NaN;
+
+function spansIn(spans: unknown, ticketFinished: number): RunSpan[] | null {
+  if (!Array.isArray(spans)) return null;
+  const read = spans.map((span) => ({
+    startedAt: momentIn(span?.started_at),
+    finishedAt: momentIn(span?.finished_at),
+  }));
+  const moments = read.flatMap(({ startedAt, finishedAt }) => [startedAt, finishedAt]);
+  const isNear = (moment: number): boolean => Math.abs(moment - ticketFinished) <= FARTHEST_RUN;
+  return moments.every(isNear) ? read : null;
+}
+
 function parseTicket(repo: ChildRepo, line: string): RecordedTicket {
   const record: Record<string, unknown> = JSON.parse(line);
   const { ticket, pr, outcome, finished_at: finishedAt } = record;
@@ -129,6 +149,7 @@ function parseTicket(repo: ChildRepo, line: string): RecordedTicket {
       retro: taskIn(record.tasks, "retro"),
     },
     minutesSpent: timeIn(record.elapsed_minutes),
+    runSpans: spansIn(record.run_spans, Date.parse(finishedAt)),
   };
 }
 

@@ -18,6 +18,8 @@ Coverage is measured on the merge commit, never copied from the PR body, which a
 
 A record also splits the time from opening the ticket to finishing its PR: before the first run, agents working, waiting for a human (after a **stop**, and from the last run to the merge) and between runs. It is blank when a run's artifact has expired. An hour of waiting costs no agent minutes, so without this split it would stay invisible.
 
+A record also keeps when each kept run started and finished. Runs in flight at once cross tickets and repos, so only the page, which holds every record, can count them.
+
 The page is built around the questions someone would act on, not around one chart per number:
 
 | Question | Answer |
@@ -29,6 +31,7 @@ The page is built around the questions someone would act on, not around one char
 | How many tickets go through without me? | Share of tickets merged without a stop, per week |
 | What do I get for the money? | Merged tickets and dollars, per week |
 | How long from asking to merged? | The time split above, on average |
+| How many runs are in flight at once? | The most runs at the same moment, per week, and the highest against the N tickets before when all of them and the tickets picked kept run times: how far up the **trust ladder** the factory runs |
 
 A bug ticket names the ticket that caused it with a line in its body, `Caused by #12`, or `Caused by owner/repo#12` for a ticket in another repo. The page finds them with one GitHub search over every child repo, for issues the repos' owners opened, so a bug counts as soon as it is filed, whoever fixes it, and the record stays as it was written.
 
@@ -51,6 +54,7 @@ A bug ticket names the ticket that caused it with a line in its body, `Caused by
 - Records written before #586 "A PR can't lower the mutation score of a file it touches" also hold a mutation score of the whole repo and of the changed lines; later ones don't.
 - Records written before #647 "The ticket records page shows each task's success rate" leave failed runs that kept nothing out of a task's runs, so their success rate can read low. A stored record can't be corrected: only recording the ticket again, while its run artifacts exist, does.
 - Records start when this ships; earlier tickets have none. Local runs have none either, because their summaries never leave the developer's machine.
+- Records written before #649 "The ticket records page shows the peak of runs in flight" hold no run times, and no record holds the reviews of a ticket's earlier PRs or the retro of a stop at explore, so a week's peak can read low.
 - Few tickets finish each week, so only large effects show, and overlapping changes can't be told apart.
 - Security and legibility have no number: we found no honest measure to start with.
 - Anyone can open an issue on a public repo, so the search takes only bug tickets the child repos' owners opened: otherwise a stranger could set or blank the defect rate. A collaborator's or a bot's bug ticket doesn't count, and a repo owned by an organization would need its authors named.
