@@ -47,3 +47,20 @@ test("the ticket records page explains the success rate among what the numbers m
     /<dt>Success rate<\/dt>\s*<dd>The share of a task's runs that gave a usable result: every run that is not a failed run\./,
   );
 });
+
+test("the ticket records page explains the defect rate among what the numbers mean", () => {
+  const legend =
+    records.match(/<summary>What do these numbers mean\?<\/summary>([\s\S]*?)<\/details>/)?.[1] ??
+    "";
+  assert.match(
+    legend,
+    /<dt>Defect rate<\/dt>\s*<dd>The share of merged tickets that a later bug ticket names as its cause, with a line in its body such as <b>Caused by #12<\/b>/,
+  );
+});
+
+test("the ticket records page connects only to GitHub's raw files and its API", () => {
+  assert.match(
+    policyOf(records),
+    /connect-src https:\/\/raw\.githubusercontent\.com https:\/\/api\.github\.com;/,
+  );
+});

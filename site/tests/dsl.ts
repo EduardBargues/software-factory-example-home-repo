@@ -21,6 +21,7 @@ type Answer = () => Response;
 type Scenario = {
   repos: ChildRepo[];
   answers: Map<string, Answer>;
+  bugTickets?: () => Response;
   records?: LoadedRecords;
   view?: RangeView;
 };
@@ -29,6 +30,11 @@ type Figure = Pick<NumberView, "figure" | "isAtLeast">;
 
 const recordsUrl = (repo: ChildRepo): string =>
   `https://raw.githubusercontent.com/${repo}/metrics/ticket-records.jsonl`;
+
+const bugTicketsUrl = (repos: ChildRepo[]): string => {
+  const query = ['"caused by" in:body is:issue', ...repos.map((repo) => `repo:${repo}`)];
+  return `https://api.github.com/search/issues?q=${encodeURIComponent(query.join(" "))}&per_page=100`;
+};
 
 const recordOf = (pr: number, fields: StoredRecord): StoredRecord => ({
   ticket: pr - 1,
@@ -108,6 +114,24 @@ export const given = {
     given.a_repo_with_records(scenario, repo, records);
   },
 
+  bug_tickets(scenario: Scenario, tickets: { repo: ChildRepo; body: string | null }[]): void {
+    const items = tickets.map(({ repo, body }) => ({
+      repository_url: `https://api.github.com/repos/${repo}`,
+      body,
+    }));
+    scenario.bugTickets = () => Response.json({ items });
+  },
+
+  no_bug_tickets_can_be_searched(scenario: Scenario, status: number): void {
+    scenario.bugTickets = () => new Response("", { status });
+  },
+
+  the_search_for_bug_tickets_cannot_be_reached(scenario: Scenario): void {
+    scenario.bugTickets = () => {
+      throw new TypeError("Failed to fetch");
+    };
+  },
+
   a_repo_whose_file_is(scenario: Scenario, repo: ChildRepo, text: string): void {
     answerFor(scenario, repo, () => new Response(text));
   },
@@ -129,7 +153,12 @@ export const given = {
 
 export const when = {
   async the_range_is_shown(scenario: Scenario, range: Partial<Range> = {}): Promise<void> {
-    const github = fakeGithub(scenario.answers);
+    const answers = new Map(scenario.answers);
+    answers.set(
+      bugTicketsUrl(scenario.repos),
+      scenario.bugTickets ?? (() => Response.json({ items: [] })),
+    );
+    const github = fakeGithub(answers);
     scenario.records ??= await loadRecords(scenario.repos, { github });
     scenario.view = showRange(scenario.records, { repo: "all", last: "all", ...range });
   },
@@ -235,6 +264,14 @@ export const outcome = {
       successRatesBy(scenario, ({ before }) => before?.figure ?? null),
       expected,
     );
+  },
+
+  the_defect_rate_is(scenario: Scenario, expected: number | null): void {
+    assert.equal(viewOf(scenario).defectRate.figure, expected);
+  },
+
+  the_defect_rate_before_is(scenario: Scenario, expected: number | null): void {
+    assert.equal(viewOf(scenario).defectRate.before?.figure ?? null, expected);
   },
 
   the_task_numbers_are(scenario: Scenario, expected: TaskNumberName[]): void {
