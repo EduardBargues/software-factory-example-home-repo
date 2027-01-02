@@ -20,6 +20,10 @@
       "caught": 104,
       "total": 104
     },
+    "checks/common/lexed_tokens.py": {
+      "caught": 54,
+      "total": 54
+    },
     "checks/python/bump_coverage_baseline/bump_coverage_baseline.py": {
       "caught": 110,
       "total": 110
@@ -27,6 +31,10 @@
     "checks/python/check_brake_settings/brake_settings.py": {
       "caught": 58,
       "total": 58
+    },
+    "checks/python/check_interfaces/check_interfaces.py": {
+      "caught": 53,
+      "total": 53
     },
     "checks/python/check_test_conventions/check_test_conventions.py": {
       "caught": 52,
