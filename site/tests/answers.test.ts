@@ -160,9 +160,10 @@ test("a long history is charted week by week, across weeks without tickets or nu
 
 test("the time from asking to merged is written in the units that fit it", async () => {
   const written = await Promise.all(
-    [0, 0.4, 1500].map(
-      async (minutes) => (await headlinesOf([merged("2026-11-02", 1, 80, minutes)]))[5],
-    ),
+    [0, 0.4, 1500].map(async (minutes) => {
+      const answers = await answersFor([merged("2026-11-02", 1, 80, minutes)]);
+      return answerTo(answers, "How long from asking to merged?").headline;
+    }),
   );
   assert.deepEqual(
     written.map((headline) => headline?.split(" on average")[0]),
@@ -193,6 +194,19 @@ test("an unchanged highest peak reads as the same as before", async () => {
   assert.equal(
     answerTo(answers, IN_FLIGHT).headline,
     "1 at once at the highest weekly peak, same as before",
+  );
+});
+
+test("the runs in flight chart gives each week's peak", async () => {
+  const answers = await answersFor([
+    ranAt("2026-11-02", 2),
+    { finished_at: "2026-11-09T12:00:00Z" },
+    ranAt("2026-11-16", 3),
+  ]);
+  const card = answers.find((each) => each.all(({ tag }) => tag === "h2")[0]?.text === IN_FLIGHT);
+  assert.deepEqual(
+    card?.all(({ tag }) => tag === "title").map(({ text }) => text),
+    ["Week of Nov 2: 2", "Week of Nov 9: –", "Week of Nov 16: 3"],
   );
 });
 
