@@ -264,13 +264,15 @@ test("every ticket label form the glossary names is a row of the label table", (
   );
 });
 
+const labelsDeclaredIn = ([file, pattern]: (typeof provisioned)[number]): string[] => {
+  const source = readFileSync(new URL(file, import.meta.url), "utf8");
+  const found = [...source.matchAll(pattern)].map((match) => match[1] ?? "");
+  assert.ok(found.length > 0, `no label read from ${file}`);
+  return found;
+};
+
 test("every label the hub provisions in a child repo is a chip or a row of the label table", () => {
-  const labels = provisioned.flatMap(([file, pattern]) => {
-    const source = readFileSync(new URL(file, import.meta.url), "utf8");
-    const found = [...source.matchAll(pattern)].map((match) => match[1] ?? "");
-    assert.ok(found.length > 0, `no label read from ${file}`);
-    return found;
-  });
+  const labels = provisioned.flatMap(labelsDeclaredIn);
   assert.deepEqual(
     labels.filter((label) => !explained(label)),
     [],
@@ -278,13 +280,11 @@ test("every label the hub provisions in a child repo is a chip or a row of the l
 });
 
 test("every label the map says the merge step applies is provisioned in a child repo", () => {
-  const [file, pattern] = provisioned[1];
-  const script = readFileSync(new URL(file, import.meta.url), "utf8");
-  const declared = [...script.matchAll(pattern)].map((match) => match[1] ?? "");
+  const declared = labelsDeclaredIn(provisioned[1]);
   const applied = LABELS_THAT_MOVE_NO_STATE.filter((row) =>
     row.appliedBy.startsWith("The merge step"),
   ).flatMap((row) => row.labels);
-  assert.ok(applied.includes("sample-me"));
+  assert.deepEqual(applied, ["factory-merged", "sample-me"]);
   assert.deepEqual(
     applied.filter((label) => !declared.includes(label)),
     [],
