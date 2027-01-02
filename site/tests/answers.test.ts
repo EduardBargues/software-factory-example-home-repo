@@ -138,8 +138,22 @@ test("a long history is charted week by week, across weeks without tickets or nu
     merged("2026-09-28", 3, 80, 100),
   ];
   const answers = await answersFor(records);
-  const weeksCharted = answers.map((card) => card.all(({ tag }) => tag === "title").length);
-  assert.deepEqual(weeksCharted, [0, 0, 0, 13, 13, 4]);
+  const titles = answers.map((card) => card.all(({ tag }) => tag === "title").map((t) => t.text));
+  assert.deepEqual(
+    titles.map(({ length }) => length),
+    [0, 0, 0, 13, 13, 4],
+  );
+  const [, , , alone = [], money = []] = titles;
+  assert.deepEqual(alone.slice(0, 4), [
+    "Week of Jul 6: 1 of 1",
+    "Week of Jul 13: 1 of 1",
+    "Week of Jul 20: –",
+    "Week of Jul 27: –",
+  ]);
+  assert.deepEqual(
+    [money[0], money[3], money.at(-1)],
+    ["Week of Jul 6: 1", "Week of Jul 27: 0", "Week of Sep 28: 1"],
+  );
 });
 
 test("the time from asking to merged is written in the units that fit it", async () => {
