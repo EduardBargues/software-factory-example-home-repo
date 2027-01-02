@@ -41,6 +41,6 @@ test("the factory map has a toggle between the cloud and the local diagram, clou
 test("the ticket records page explains the success rate", () => {
   assert.match(
     records,
-    /<dt>Success rate<\/dt>\s*<dd>The share of a task's runs that gave a usable result/,
+    /<dt>Success rate<\/dt>\s*<dd>The share of a task's runs that gave a usable result: every run that is not a failed run\. It counts the runs of the tickets picked, so a ticket with many runs weighs more\.<\/dd>/,
   );
 });
