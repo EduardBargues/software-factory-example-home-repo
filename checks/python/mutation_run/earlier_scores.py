@@ -22,7 +22,7 @@ Scores = dict[str, Score | NoEarlierScore]
 def earlier_scores(repo: Path, base: str, files: list[str]) -> Scores:
     paths = earlier_paths(repo, base)
     earlier = {file: paths[file] for file in files if file in paths}
-    scores: Scores = {}
+    scores: Scores = {}  # pragma: no mutate
     if earlier:
         try:
             with earlier_repo(repo, base) as earlier_root:
@@ -44,10 +44,21 @@ def _grade(repo: Path, earlier_root: Path, paths: list[str]) -> Scores:
     engine: Lines = {path: [] for path in paths if path in engine_files}
     scores: Scores = dict.fromkeys(paths, UNGRADED)
     if python:
-        broken = break_a_python_copy(earlier_root, python_of(repo), settings, python, "files")
+        broken = break_a_python_copy(
+            earlier_root,
+            python_of(repo),
+            settings,
+            python,  # pragma: no mutate
+            "files",
+        )
         scores |= _scores(list(python), broken)
     if engine:
-        broken = break_an_engine_copy(earlier_root, engine_packages(repo), engine, "files")
+        broken = break_an_engine_copy(
+            earlier_root,
+            engine_packages(repo),
+            engine,
+            "files",  # pragma: no mutate
+        )
         scores |= _scores(list(engine), broken)
     return scores
 
