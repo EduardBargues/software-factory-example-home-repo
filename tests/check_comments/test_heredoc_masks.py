@@ -13,6 +13,7 @@ from tests.workdir import Scenario
         ("cat <<-EOF\n  EOF\n# not\nEOF\n# real\n", 1),
         ("cat <<-EOF\nXEOF\n# not\nEOF\n# real\n", 1),
         ("cat <<-EOF\n\t\tEOF\n# real\n", 1),
+        ('<<"END" cat\n# not\nEND\n', 0),
     ],
 )
 def test_a_heredoc_body_holds_no_comments(scenario: Scenario, source: str, comments: int) -> None:
