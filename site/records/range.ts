@@ -84,13 +84,14 @@ function successRateOf(tickets: Ticket[], task: TaskName): Figure {
   const known = tickets.flatMap(({ tasks }) => {
     const { runs, failed_runs } = tasks[task].numbers;
     if (runs === null || failed_runs === null) return [];
-    const all = Math.max(runs, failed_runs);
-    return [{ runs: all, usable: all - failed_runs }];
+    const total = Math.max(runs, failed_runs);
+    return [{ total, usable: total - failed_runs }];
   });
-  const runs = sum(known.map((each) => each.runs));
+  const runs = sum(known.map((each) => each.total));
+  if (runs === 0) return { figure: null, isAtLeast: false };
   const usable = sum(known.map((each) => each.usable));
-  const rate = usable < runs ? Math.min((usable / runs) * 100, 99.9) : 100;
-  return { figure: runs > 0 ? rate : null, isAtLeast: false };
+  const figure = usable < runs ? Math.min((usable / runs) * 100, 99.9) : 100;
+  return { figure, isAtLeast: false };
 }
 
 function totalsOf(tickets: Ticket[]): Totals {
