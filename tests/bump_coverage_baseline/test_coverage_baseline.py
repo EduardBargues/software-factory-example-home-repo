@@ -117,7 +117,7 @@ def test_a_report_with_no_total_line_keeps_the_baseline_whatever_the_floor(
 
 
 def test_a_statements_floor_that_is_not_a_number_is_refused(workdir: Workdir) -> None:
-    when.the_check_is_given(workdir, "--min-statements", "few")
+    when.the_check_refuses(workdir, "--min-statements", "few")
     then.it_was_refused(
         workdir, "bump-coverage-baseline: error: argument --min-statements: invalid int"
     )
