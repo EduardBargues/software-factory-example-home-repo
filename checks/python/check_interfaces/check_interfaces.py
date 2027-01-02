@@ -7,14 +7,13 @@ from checks.python.check_interfaces.shape_rule import check_composition_root, ch
 from checks.python.deep_modules import INTERFACE_FILE, TESTS
 
 
-def parsed(path: Path) -> ast.Module:
-    source = path.read_text(encoding="utf-8")  # pragma: no mutate
-    return ast.parse(source, filename=str(path))
-
-
 def python_files() -> dict[Path, ast.Module]:
     listed = git("ls-files", "-z", "*.py").stdout.split("\0")
-    return {path: parsed(path) for path in map(Path, filter(None, listed)) if path.is_file()}
+    return {
+        path: ast.parse(path.read_bytes(), filename=str(path))
+        for path in map(Path, filter(None, listed))
+        if path.is_file()
+    }
 
 
 def main() -> int:
