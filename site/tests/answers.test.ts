@@ -222,9 +222,19 @@ test("the runs in flight chart gives each week's peak", async () => {
     ranAt("2026-11-16", 3),
   ]);
   const card = answers.find((each) => each.all(({ tag }) => tag === "h2")[0]?.text === IN_FLIGHT);
+  assert.ok(card);
   assert.deepEqual(
-    card?.all(({ tag }) => tag === "title").map(({ text }) => text),
+    card.all(({ tag }) => tag === "title").map(({ text }) => text),
     ["Week of Nov 2: 2", "Week of Nov 9: –", "Week of Nov 16: 3"],
+  );
+  const heights = card
+    .all(({ tag }) => tag === "rect")
+    .map((bar) => Number(bar.getAttribute("height")));
+  const tallest = Math.max(...heights);
+  assert.ok(tallest > 0);
+  assert.deepEqual(
+    heights.map((height) => Math.round((height / tallest) * 3)),
+    [2, 0, 3],
   );
 });
 
