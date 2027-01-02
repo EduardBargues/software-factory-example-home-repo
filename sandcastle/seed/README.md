@@ -1,8 +1,8 @@
-# `.sandcastle/` — local factory runner (seed)
+# `.sandcastle/` — local factory seed
 
 This repo runs the factory's **explore** task locally, in `@ai-hero/sandcastle`'s macOS
 **Seatbelt** sandbox, **coexisting** with the cloud runner. Almost nothing lives here: the
-runner **engine** *and* the **onboarding** are **pulled** from the hub at a moving tag (`@v0`)
+**engine** *and* the **onboarding** are **pulled** from the hub at a moving tag (`@v0`)
 into a shared per-ref cache (`~/.factory/sandcastle/<ref>/`) the first time you run it. This
 repo carries only a ~30-line bash **seed** (`start.sh`) plus your per-dev credential — the
 super-thin shape decided in

@@ -95,7 +95,7 @@ Only for a ticket that ships as several PRs: name the plan items this PR deliver
 
 ### PRs
 
-Only for a ticket that ships as several PRs (the `implement` skill plans them): name the item this PR builds and the ones left, one unchecked item each, in landing order, this PR's first, and no ticked items. After them, draw the plan's three views (the `show-me` skill's "Showing an interface or a plan", GitHub form), each under a `###` heading so they stay in the section; a re-plan that leaves them out keeps the plan's. The runner moves them out of the PR body into the ticket's **plan**, a single comment on the ticket. A plan after the ticket's first PR merged:
+Only for a ticket that ships as several PRs (the `implement` skill plans them): name the item this PR builds and the ones left, one unchecked item each, in landing order, this PR's first, and no ticked items. After them, draw the plan's three views (the `show-me` skill's "Showing an interface or a plan", GitHub form), each under a `###` heading so they stay in the section; a re-plan that leaves them out keeps the plan's. The factory moves them out of the PR body into the ticket's **plan**, a single comment on the ticket. A plan after the ticket's first PR merged:
 
 ```markdown
 <!-- factory:plan -->

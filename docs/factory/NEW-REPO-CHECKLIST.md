@@ -11,6 +11,7 @@ Replace `<name>` with the new repo and `<owner>` with the GitHub owner throughou
 | Service | Product |
 |---|---|
 | Ticket tracker | GitHub Issues |
+| Ticket source | none yet: humans file every ticket |
 | Git host | GitHub |
 | Orchestrator | GitHub Actions |
 | Runner | cloud: a GitHub Actions ephemeral VM; local: a process confined by macOS Seatbelt, started by the local factory engine (`sandcastle/`) |

@@ -37,7 +37,7 @@ for now) and ride the same `@v0` pull as the engine, which reads them from the c
 its own dir. A child repo therefore carries no prompt files. The stack-specific toolchain + brake
 instructions (e.g. `uv sync`, commit-through-hooks) live **in the per-stack prompt**, which is what
 keeps the engines stack-agnostic. A task's procedure lives in its **task skill** in the hub's
-`.claude/skills/` (`explore`, `implement`, `review`), and the task prompt is only its runner adapter; the engine
+`.claude/skills/` (`explore`, `implement`, `review`), and the task prompt only adds what an unattended run needs; the engine
 mounts the hub clone read-only and adds it with `--add-dir`, so the agent loads the skill. Reading `stack` from `factory-lock.json` and adding
 `prompts/terraform/…` stays [T4 #52](https://github.com/EduardBargues/software-factory-example-grill-bot/issues/52).
 
