@@ -8,6 +8,6 @@ export function successHeadline(
   const [weakest] = known.toSorted((one, other) => one.figure - other.figure);
   if (!weakest) return null;
   return weakest.figure === 100
-    ? ["Every task", "gives a usable result in every run"]
+    ? ["Every task", "that ran gives a usable result in every run"]
     : [weakest.task, `succeeds least, in ${format(weakest.figure)} of its runs`];
 }

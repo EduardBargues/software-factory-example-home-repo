@@ -32,7 +32,14 @@ test("when one task succeeds less than the others, the headline names it", () =>
 test("when every run gave a usable result, the headline says every task does", () => {
   assert.deepEqual(headlineOf([100, 100, 100, 100]), [
     "Every task",
-    "gives a usable result in every run",
+    "that ran gives a usable result in every run",
+  ]);
+});
+
+test("when only some tasks ran, the headline speaks for those alone", () => {
+  assert.deepEqual(headlineOf([null, 100, null, null]), [
+    "Every task",
+    "that ran gives a usable result in every run",
   ]);
 });
 
