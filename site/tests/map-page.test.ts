@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { byId, linkTo } from "../elements.ts";
-import { ADRS, CLOUD_NODES, LOCAL_EDGES, LOCAL_NODES, RELEASE } from "../map/interface.ts";
+import {
+  ADRS,
+  CLOUD_NODES,
+  LABELS_THAT_MOVE_NO_STATE,
+  LOCAL_EDGES,
+  LOCAL_NODES,
+  RELEASE,
+} from "../map/interface.ts";
 import type { MapNode } from "../map/interface.ts";
 import { FakeKeyboardEvent, installPage } from "./fake-dom.ts";
 import type { FakeElement } from "./fake-dom.ts";
@@ -141,6 +148,27 @@ test("the release button opens the release panel, and the page lists every ADR",
   assert.equal(
     items.filter((item) => item.className === "superseded").length,
     ADRS.filter((adr) => adr.supersededBy !== undefined).length,
+  );
+});
+
+test("below the diagrams, a table explains each label that moves no state: what and who", () => {
+  const table = element("labels");
+  const heads = table.all((each) => each.tag === "th").map((each) => each.text);
+  assert.deepEqual(heads, ["Label", "What it means", "Who applies it"]);
+  const body = table.all((each) => each.tag === "tbody")[0];
+  const cells = (body?.all((each) => each.tag === "tr") ?? []).map((row) =>
+    row.all((each) => each.tag === "td").map((cell) => cell.text),
+  );
+  assert.deepEqual(cells[0], [
+    "impact:high, impact:medium, impact:low",
+    "Priority: how much a goal or a retro proposal improves the factory or the product",
+    "to-spec, to-tickets or wayfinder on a goal; the retro run on a retro ticket and each proposal",
+  ]);
+  assert.equal(cells.length, LABELS_THAT_MOVE_NO_STATE.length);
+  const codes = body?.all((each) => each.tag === "code").map((each) => each.text);
+  assert.deepEqual(
+    codes,
+    LABELS_THAT_MOVE_NO_STATE.flatMap((row) => row.labels),
   );
 });
 

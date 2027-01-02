@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
-import { ADRS, CLOUD_EDGES, CLOUD_NODES, LOCAL_EDGES, LOCAL_NODES, RELEASE } from "../interface.ts";
+import {
+  ADRS,
+  CLOUD_EDGES,
+  CLOUD_NODES,
+  LABELS_THAT_MOVE_NO_STATE,
+  LOCAL_EDGES,
+  LOCAL_NODES,
+  RELEASE,
+} from "../interface.ts";
 
 const adrFolder = new URL("../../../docs/adr/", import.meta.url);
 
@@ -177,4 +185,95 @@ test("the local factory's ADRs hang off local nodes, not the release panel", () 
     RELEASE.adrs.filter((number) => localAdrs.includes(number)),
     [],
   );
+});
+
+const GRILL_BOT_LABELS = [
+  "accessibility",
+  "bug",
+  "documentation",
+  "duplicate",
+  "enhancement",
+  "good first issue",
+  "help wanted",
+  "invalid",
+  "question",
+  "agent:explore",
+  "agent:implement",
+  "agent:review",
+  "agent:rebase",
+  "agent:grill-with-docs",
+  "grilling:active",
+  "wayfinder:map",
+  "wayfinder:grilling",
+  "wayfinder:research",
+  "wayfinder:prototype",
+  "wayfinder:task",
+  "sf:local",
+  "sf:github",
+  "verdict:easy-call",
+  "verdict:needs-a-human",
+  "verdict:blocked",
+  "comment-ratchet",
+  "tech-debt",
+  "parked",
+  "review:changes-required",
+  "impact:high",
+  "impact:medium",
+  "impact:low",
+  "effort:M",
+  "effort:S",
+  "effort:L",
+  "retro",
+  "factory-aspect:autonomy",
+  "factory-aspect:quality",
+  "factory-aspect:reliability",
+  "factory-aspect:speed",
+  "factory-aspect:cost",
+  "factory-aspect:security",
+  "factory-aspect:legibility",
+  "closes-ticket:213",
+  "closes-ticket:215",
+];
+
+const chips = new Set([...CLOUD_NODES, ...LOCAL_NODES].flatMap((node) => node.labels));
+const rows = LABELS_THAT_MOVE_NO_STATE.flatMap((row) => row.labels);
+const explained = (label: string): boolean =>
+  chips.has(label) || rows.includes(label.replace(/:\d+$/, ":N"));
+
+const provisioned = [
+  ["../../../scripts/new-factory-repo.sh", /^([^|\s]+)\|[0-9a-f]{6}\|/gm],
+  ["../../../scripts/provision-local-factory-labels.sh", /^([^\t\s]+)\t[0-9a-f]{6}\t/gm],
+  ["../../../.claude/skills/delete-comment/ADOPT.md", /gh label create (\S+)/g],
+] as const;
+
+test("every grill-bot label is a chip on a node or a row of the label table", () => {
+  assert.deepEqual(
+    GRILL_BOT_LABELS.filter((label) => !explained(label)),
+    [],
+  );
+});
+
+test("every label the hub provisions in a child repo is a chip or a row of the label table", () => {
+  const labels = provisioned.flatMap(([file, pattern]) =>
+    [...readFileSync(new URL(file, import.meta.url), "utf8").matchAll(pattern)].map(
+      (match) => match[1] ?? "",
+    ),
+  );
+  assert.ok(labels.includes("agent:rebase") && labels.includes("tech-debt"));
+  assert.deepEqual(
+    labels.filter((label) => !explained(label)),
+    [],
+  );
+});
+
+test("no label is both a chip and a row, no row repeats one, and every row says what and who", () => {
+  assert.deepEqual(
+    rows.filter((label) => chips.has(label)),
+    [],
+  );
+  assert.equal(new Set(rows).size, rows.length);
+  const bare = LABELS_THAT_MOVE_NO_STATE.filter(
+    ({ labels, meaning, appliedBy }) => !labels.length || !meaning || !appliedBy,
+  );
+  assert.deepEqual(bare, []);
 });

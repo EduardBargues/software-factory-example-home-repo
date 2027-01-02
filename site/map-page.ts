@@ -2,6 +2,7 @@ import { byId, html, svg } from "./elements.ts";
 import {
   ADRS,
   CLOUD_EDGES,
+  LABELS_THAT_MOVE_NO_STATE,
   CLOUD_NODES,
   LOCAL_EDGES,
   LOCAL_NODES,
@@ -219,6 +220,41 @@ function adrIndex(): HTMLElement {
   );
 }
 
+function labelTable(): HTMLElement {
+  const cell = (...children: (Node | string)[]) => html("td", "text wraps", ...children);
+  return html(
+    "table",
+    "",
+    html(
+      "thead",
+      "",
+      html(
+        "tr",
+        "",
+        ...["Label", "What it means", "Who applies it"].map((title) => html("th", "text", title)),
+      ),
+    ),
+    html(
+      "tbody",
+      "",
+      ...LABELS_THAT_MOVE_NO_STATE.map(({ labels, meaning, appliedBy }) =>
+        html(
+          "tr",
+          "",
+          cell(
+            ...labels.flatMap((label, index) => [
+              ...(index ? [", "] : []),
+              html("code", "", label),
+            ]),
+          ),
+          cell(meaning),
+          cell(appliedBy),
+        ),
+      ),
+    ),
+  );
+}
+
 const VIEWS = {
   cloud: {
     nodes: CLOUD_NODES,
@@ -250,4 +286,5 @@ for (const view of VIEW_NAMES) {
 }
 show("cloud");
 byId("release", HTMLButtonElement).addEventListener("click", () => openPanel(RELEASE));
+byId("labels", HTMLElement).append(labelTable());
 byId("adrs", HTMLElement).append(adrIndex());
