@@ -11,7 +11,7 @@ def script_metadata_lines(source: bytes) -> set[int]:
     start = 1 if lines and lines[0].startswith("#!") else 0
     if len(lines) <= start or lines[start].rstrip() != "# /// script":
         return set()
-    for end in range(start + 1, len(lines)):  # pragma: no mutate
+    for end in range(len(lines)):
         if not lines[end].startswith("#"):
             return set()
         if lines[end].rstrip() == "# ///":
