@@ -111,7 +111,7 @@ export const LOCAL_NODES: MapNode[] = [
       "A human adds what is missing, then runs ./.sandcastle/start.sh explore N --post: the poller skips a ticket that has a verdict",
       NO_RETRO,
     ],
-    terms: ["Verdict", "Stop"],
+    terms: ["Verdict"],
     adrs: [4, 16],
   },
   {
