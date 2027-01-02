@@ -83,3 +83,12 @@ def test_a_rename_whose_old_name_is_reused_lists_both_names(scenario: Scenario) 
     scenario.git("add", "-N", "a.py")
     when.the_check_runs(scenario)
     assert scenario.outcome == Outcome(1, f"{LOWERED}  a.py: 2 -> 1\n  b.py: 0 -> 2\n")
+
+
+def test_a_renamed_file_whose_comments_were_all_deleted_is_no_move(scenario: Scenario) -> None:
+    code = "first = 1\nsecond = 2\nthird = 3\nfourth = 4\nfifth = 5\n"
+    given.an_adopted_repo_with(scenario, files={"d.py": "# one\n" + code})
+    given.a_staged_rename(scenario, source="d.py", target="e.py")
+    given.a_staged_edit(scenario, path="e.py", text=code)
+    when.the_check_runs(scenario)
+    assert scenario.outcome == Outcome(1, f"{LOWERED}  d.py: 1 -> 0\n")
