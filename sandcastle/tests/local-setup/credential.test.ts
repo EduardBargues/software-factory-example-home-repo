@@ -122,6 +122,7 @@ test("--setup replaces the stored credential, keeps the other settings and insta
     "",
     'lines" # Sandbox credential',
     "  export CLAUDE_CODE_OAUTH_TOKEN = old-token",
+    "export \tANTHROPIC_API_KEY=older-key",
     "",
     "ANTHROPIC_API_KEY=old-key",
     "MY_ANTHROPIC_API_KEY=mine",

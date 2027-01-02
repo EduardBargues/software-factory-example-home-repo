@@ -11,12 +11,15 @@ export async function askWhichCredential(terminal: Terminal): Promise<Credential
     `  2) ${API_KEY.label}: API billing`,
   ];
   for (const text of choices) terminal.print({ kind: "info", text });
-  while (true) {
-    const answer = await answerTo(terminal, { text: "Choose [1/2]: ", isAnswerSecret: false });
-    if (answer === "" || answer === "1") return SUBSCRIPTION_TOKEN;
-    if (answer === "2") return API_KEY;
-    terminal.print({ kind: "warning", text: "Answer 1 or 2 (Enter picks 1)." });
-  }
+  return await chosenCredential(terminal);
+}
+
+async function chosenCredential(terminal: Terminal): Promise<Credential> {
+  const answer = await answerTo(terminal, { text: "Choose [1/2]: ", isAnswerSecret: false });
+  if (answer === "" || answer === "1") return SUBSCRIPTION_TOKEN;
+  if (answer === "2") return API_KEY;
+  terminal.print({ kind: "warning", text: "Answer 1 or 2 (Enter picks 1)." });
+  return await chosenCredential(terminal);
 }
 
 export function mintSubscriptionToken(programs: Programs, { print }: Terminal): void {
