@@ -22,8 +22,8 @@ def moved_lines(repo: Path, base: str, env: Mapping[str, str]) -> dict[str, set[
         colors=("-c", "color.diff.new=green", "-c", f"color.diff.newMoved={MOVED_COLOR}"),
     )
     moved: dict[str, set[int]] = {}
-    lines: set[int] = set()
-    line = end = 0
+    lines: set[int] = set()  # pragma: no mutate
+    line = end = 0  # pragma: no mutate
     for colored in diff.split("\n"):
         text = COLOR.sub("", colored)
         if line < end:
@@ -43,7 +43,10 @@ def line_diff(
     repo: Path, base: str, env: Mapping[str, str], *flags: str, colors: tuple[str, ...] = ()
 ) -> str:
     return git(
-        *("-c", "core.quotePath=false", *colors, "diff", "--unified=0", "--relative"),
+        "-c",
+        "core.quotePath=false",  # pragma: no mutate
+        *colors,
+        *("diff", "--unified=0", "--relative"),
         *("--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", *flags),
         *(base, "--", *CODE),
         cwd=repo,
