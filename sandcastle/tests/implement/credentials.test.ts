@@ -14,6 +14,8 @@ const SECRETS = {
   ACTIONS_ID_TOKEN_REQUEST_TOKEN: "fake-secret-3",
   GITHUB_OUTPUT: "fake-secret-file-1",
   GITHUB_ENV: "fake-secret-file-2",
+  GH_TOKEN_SPARE_TOKEN: "fake-secret-4",
+  FACTORY_GH_TOKEN: "fake-secret-5",
 };
 const WITH_LOGIN =
   /^-c credential\.helper= -c credential\.helper=!gh auth git-credential (fetch|push) /;

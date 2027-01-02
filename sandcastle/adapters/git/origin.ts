@@ -15,6 +15,7 @@ export async function tagOn(
 ): Promise<string | null> {
   const wanted = `refs/tags/${tag}`;
   for (const line of (await git(checkoutFolder, ["ls-remote", remote, wanted])).split("\n")) {
+    // Stryker disable next-line Regex: ls-remote parts each line with one tab
     const [commit, name] = line.trim().split(/\s+/);
     if (name === wanted && commit) return commit;
   }
@@ -26,6 +27,7 @@ export const originRepoOf = async (checkoutFolder: string): Promise<string | und
 
 export async function originIs(checkoutFolder: string, repo: string): Promise<boolean> {
   const url = await originUrl(checkoutFolder);
+  // Stryker disable next-line StringLiteral: split always returns a first part, so the default is never used
   const [name = "", owner] = url.replace(/\/$/, "").split(/[/:]/).reverse();
   return `${owner}/${name.replace(/\.git$/, "")}`.toLowerCase() === repo.toLowerCase();
 }

@@ -11,6 +11,7 @@ const environmentWith = (isKept: (name: string) => boolean): NodeJS.ProcessEnv =
       ([name]) => isKept(name) || !(CREDENTIAL.test(name) || LATER_STEPS_READ.test(name)),
     ),
   ),
+  // Stryker disable next-line StringLiteral: git reads any value, even an empty one, as set
   GIT_NO_REPLACE_OBJECTS: "1",
 });
 
@@ -35,7 +36,9 @@ export async function git(
     const options = { cwd: checkoutFolder, maxBuffer: MAX_OUTPUT_BYTES, env };
     return (await run("git", args, options)).stdout;
   } catch (error) {
+    // Stryker disable next-line ConditionalExpression: execFile only ever rejects with an Error
     if (!(error instanceof Error)) throw error;
+    // Stryker disable next-line StringLiteral: execFile's errors always carry stderr, so "" is never used
     const stderr = "stderr" in error ? String(error.stderr).trim() : "";
     throw new GitError(stderr || error.message, { cause: error });
   }
@@ -46,6 +49,7 @@ export async function gitOrNo(checkoutFolder: string, args: string[]): Promise<s
     return await git(checkoutFolder, args);
   } catch (error) {
     const cause = error instanceof GitError ? error.cause : undefined;
+    // Stryker disable next-line ConditionalExpression,LogicalOperator: git's errors always wrap an Error
     if (cause instanceof Error && "code" in cause && cause.code === NO) return null;
     throw error;
   }

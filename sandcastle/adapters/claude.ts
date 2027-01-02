@@ -19,7 +19,6 @@ const resultLine = z.union([
 export function claudeResultIn(line: string): ClaudeResult | undefined {
   try {
     return resultLine.safeParse(JSON.parse(line)).data;
-  } catch {
-    return undefined;
-  }
+  } catch {}
+  return undefined;
 }
