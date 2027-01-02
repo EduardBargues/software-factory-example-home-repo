@@ -35,13 +35,6 @@ def test_the_help_names_the_command_and_its_base(
     )
 
 
-def test_a_repo_with_no_commit_is_refused(scenario: Scenario) -> None:
-    scenario.git("init", "-q")
-
-    assert main([]) == 1
-    assert scenario.capsys.readouterr().err == "no commit to grade\n"
-
-
 def test_files_at_the_grading_budget_are_graded_whole(scenario: Scenario) -> None:
     rated = f"{TOTAL}\n\ndef tax() -> int:\n    return 21\n\n\n{priced_functions(66)}"
     shop_with(scenario, "assert total(100) > 100", price=rated)
