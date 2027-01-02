@@ -85,6 +85,7 @@ CASES = [
     ("editorconfig", ".editorconfig", "# a\n; b\nroot = true\n", [1, 2]),
     ("gitignore", ".gitignore", "# a\nnode_modules/\n  # b\nfile#name\n", [1, 3]),
     ("env example", ".env.example", "# a\nA=1\n", [1]),
+    ("no suffix and no shebang", "LICENSE", "# not a comment\n", []),
 ]
 
 
@@ -171,12 +172,6 @@ def test_a_comment_outside_python_is_listed_by_its_first_line(scenario: Scenario
     given.a_staged_edit(scenario, path="b.ts", text="/*\n  first\n  second\n*/\nlet x = 1;\n")
     when.the_check_runs(scenario)
     then.it_failed(scenario, saying=["    NEW b.ts:1  /*\n\nHow to fix"])
-
-
-def test_a_file_with_no_suffix_and_no_shebang_has_no_comments(scenario: Scenario) -> None:
-    given.a_repo_with_an_empty_baseline(scenario, files={"LICENSE": "# not a comment\n"})
-    when.the_check_runs(scenario)
-    then.it_passed(scenario)
 
 
 def test_a_comment_the_lexer_leaves_blank_is_still_listed(scenario: Scenario) -> None:
