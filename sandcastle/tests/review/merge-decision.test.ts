@@ -74,6 +74,12 @@ const cases: { when: string; change: Partial<MergeInputs>; merge: boolean; reaso
     reason: "its blast radius is medium, so a human merges",
   },
   {
+    when: "an approved one-way door has a large blast radius",
+    change: { door: { type: "one-way", approved: true }, blastRadius: "large" },
+    merge: false,
+    reason: "its blast radius is large, so a human merges",
+  },
+  {
     when: "an unapproved door has a large blast radius",
     change: { door: { type: "one-way", approved: false }, blastRadius: "large" },
     merge: false,

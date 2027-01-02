@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { runMergeStep } from "../../interface.ts";
 import { newIssue } from "../fakes/github.ts";
-import { HEAD, OTHER_COMMIT, REPO, aMergeablePr, exploreReport } from "./merge-dsl.ts";
+import { HEAD, OTHER_COMMIT, REPO, aMergeablePr, aReviewedPr, exploreReport } from "./merge-dsl.ts";
 
 const LEFT = "The PR stays as review left it, for a human.";
 const UNAPPROVED = /one-way door no human approved/;
@@ -189,7 +189,7 @@ test("the root pyproject.toml isn't a protected path", async (t) => {
 
 for (const level of ["medium", "large"] as const) {
   test(`a reviewed two-way door with a ${level} blast radius is left`, async (t) => {
-    const world = aMergeablePr(t);
+    const world = aReviewedPr(t);
     world.ticket.actionsSay.splice(0, 1, exploreReport("two-way", "easy-call", level));
     const end = await world.merge("fixed");
     assert.deepEqual(end, {

@@ -16,13 +16,13 @@ const TRUSTED_ASSOCIATIONS: readonly string[] = ["OWNER", "MEMBER", "COLLABORATO
 const isTrusted = ({ author, authorAssociation }: Comment): boolean =>
   author === FACTORY_BOT || TRUSTED_ASSOCIATIONS.includes(authorAssociation);
 
-type ExploreReport = { door: string; verdict: string; blastRadius: BlastRadius };
+type ExploreReport = { door: string; verdict: string; blastRadius: BlastRadius | null };
 
-export type Exploration = { door: Door; blastRadius: BlastRadius };
+export type Exploration = { door: Door; blastRadius: BlastRadius | null };
 
 const UNEXPLORED: Exploration = { door: UNAPPROVED, blastRadius: null };
 
-function blastRadiusIn(body: string): BlastRadius {
+function blastRadiusIn(body: string): BlastRadius | null {
   const level = EXPLORE_BLAST_RADIUS.exec(body)?.[1];
   return BLAST_RADII.find((known) => known === level) ?? null;
 }

@@ -5,14 +5,14 @@ export type Door = { type: "two-way" } | { type: "one-way"; approved: boolean };
 
 export const BLAST_RADII = ["small", "medium", "large"] as const;
 
-export type BlastRadius = (typeof BLAST_RADII)[number] | null;
+export type BlastRadius = (typeof BLAST_RADII)[number];
 
 export type RequiredChecks = "passed" | "failed" | "pending";
 
 export type MergeInputs = {
   verdict: ReviewVerdict;
   door: Door;
-  blastRadius: BlastRadius;
+  blastRadius: BlastRadius | null;
   protectedPaths: readonly string[];
   grading: TestGrading;
   checks: RequiredChecks;

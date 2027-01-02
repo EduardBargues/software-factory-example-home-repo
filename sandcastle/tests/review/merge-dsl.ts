@@ -15,7 +15,7 @@ type Conclusion = "success" | "failure" | "cancelled" | "neutral" | "skipped" | 
 export const exploreReport = (
   door: "one-way" | "two-way",
   verdict = "easy-call",
-  blastRadius: BlastRadius = "small",
+  blastRadius: BlastRadius | null = "small",
 ): string =>
   [
     "## Request",

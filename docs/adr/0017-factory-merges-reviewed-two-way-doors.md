@@ -15,7 +15,7 @@ Once a human applies `agent:explore`, an `easy-call` cycle runs to the end witho
 ## Considered options
 
 - **Merge a ticket's middle PRs too, reading the ticket from `part-of-ticket`.** Deferred: the step reads the door through the one ticket a PR closes, and a PR may be part of one ticket and close another, so reading both labels needs a rule for which door counts. Until then a many-PR ticket waits for a human on each PR but the last.
-- **Merge any blast radius, trusting the door and the review verdict.** Rejected: Matt Pocock's *Software Factories for Real Engineers* course merges only small-blast-radius two-way doors; a wrong verdict on a change that reaches far costs more than a human's look.
+- **Merge any blast radius, trusting the door and the review verdict.** Rejected: Matt Pocock's *Software Factories for Real Engineers* course merges automatically only small-blast-radius two-way doors (#643 "The factory closes its gaps with the software-factory course"); a wrong verdict on a change that reaches far costs more than a human's look.
 - **Exempt approved one-way doors from the blast radius.** Rejected: the human approved the design before the build, not how far the diff reaches.
 - **Wait for the checks as long as they run.** Rejected: a hung check would hold the merge job, and its runner, forever. A PR whose CI runs past the ceiling needs a human look anyway.
 - **Merge when the grading was skipped, since the other checks passed.** Rejected: the grading is what makes an unread PR trustworthy (ADR-0025); without it nothing checked the tests.

@@ -33,18 +33,12 @@ async function settle(
   if (pull.headCommit !== head) return { merge: false, reason: NEW_PUSH };
   const { door, blastRadius } = await explorationOf(ticket, pull.body, github);
   const protectedPaths = protectedOf(await filesOf(pr, github));
-  const early = blockBeforeCi({ verdict, door, blastRadius, protectedPaths });
+  const beforeCi = { verdict, door, blastRadius, protectedPaths };
+  const early = blockBeforeCi(beforeCi);
   if (early) return { merge: false, reason: early };
   const { checks, failed } = await settledChecks(pr.repo, head, dependencies);
   const grading = await readCiGrading({ repo: pr.repo, commit: head }, github);
-  const decision = decideMerge({
-    verdict,
-    door,
-    blastRadius,
-    protectedPaths,
-    grading,
-    checks,
-  });
+  const decision = decideMerge({ ...beforeCi, grading, checks });
   if (decision.reason !== CHECK_FAILED) return decision;
   return { merge: false, reason: `${CHECK_FAILED}: ${failed.join(", ")}` };
 }
