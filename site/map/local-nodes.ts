@@ -184,11 +184,13 @@ export const LOCAL_NODES: MapNode[] = [
     ],
     gates: [
       "The poller reviews an open draft PR with sf:local and agent:review before any other work",
-      "The host stages the diff, the spec and the base as files, so the sandbox needs no network",
+      "Sandbox: the agent commits its fixes through the brakes in a macOS Seatbelt sandbox, provisioned as implement's is",
+      "The host stages the diff, the spec and the base as files, so the agent reads them without GitHub",
       "A closed PR, a fork's or another repo's is refused",
     ],
     exits: [
-      "good-as-is or fixed: the host pushes any fixes and marks the PR ready, whatever its door",
+      "Host write-back: the host pushes any fixes and posts the report with the developer's own gh auth",
+      "good-as-is or fixed: the host marks the PR ready, whatever its door",
       STAYS_DRAFT,
     ],
     terms: ["In review", "Review verdict", "Automated review"],
