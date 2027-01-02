@@ -16,7 +16,7 @@ The local implement and review tasks run the agent inside a Seatbelt sandbox wit
 
 ## Consequences
 
-- The local tasks hardcode the `python` stack and uv; dispatching on the stack is tracked in #100.
+- The local factory engine hardcodes the `python` stack and uv; dispatching on the stack is tracked in #100.
 - `local.ts implement` and `run-review.ts` share this setup through `sandbox-provisioning.ts` (#78).
 
   > **Update (2026-12-30):** implement and review each prepare it in their own `sandbox.ts`, which hands it to the agent (ADR-0023, #314).

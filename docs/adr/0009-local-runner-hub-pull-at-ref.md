@@ -10,7 +10,7 @@ The factory now has a **local** runner — a developer can run a factory **task*
 **explore**) on their own machine in `@ai-hero/sandcastle`'s macOS Seatbelt sandbox, coexisting
 with the cloud runner (grill-bot wayfinder map
 [#49](https://github.com/EduardBargues/software-factory-example-grill-bot/issues/49)). The pilot
-built it as files committed inside grill-bot (`.sandcastle/run-explore.mjs`,
+built the engine as files committed inside grill-bot (`.sandcastle/run-explore.mjs`,
 `poll-explore.mjs`, `package.json` + lock). But the map's destination is an engine **any factory
 repo can adopt**, and an engine living only in grill-bot contradicts the whole DRY-the-pipeline
 premise (ADR-0003): every repo would **copy** the files in and they would drift. We must decide
