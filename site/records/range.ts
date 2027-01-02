@@ -83,7 +83,9 @@ function taskNumbersOf(tickets: Ticket[]): TaskNumberView[] {
 function successRateOf(tickets: Ticket[], task: TaskName): Figure {
   const known = tickets.flatMap(({ tasks }) => {
     const { runs, failed_runs } = tasks[task].numbers;
-    return runs === null || failed_runs === null ? [] : [{ runs, usable: runs - failed_runs }];
+    if (runs === null || failed_runs === null) return [];
+    const all = Math.max(runs, failed_runs);
+    return [{ runs: all, usable: all - failed_runs }];
   });
   const runs = sum(known.map((each) => each.runs));
   const usable = sum(known.map((each) => each.usable));

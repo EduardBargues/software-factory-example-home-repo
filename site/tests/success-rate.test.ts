@@ -37,6 +37,19 @@ test("when a ticket lacks a task's runs or failed runs, it is left out of the ra
   then.the_success_rates_are(scenario, { ...NO_RUNS, explore: 50 });
 });
 
+test("when a ticket has more failed runs than runs, its failed runs are all its runs", async () => {
+  const scenario = given.no_child_repos();
+  given.a_repo_where_a_task_ran(scenario, "acme/shop", "implement", [
+    { task: { runs: 1, failed_runs: 3 } },
+    { task: { runs: 1, failed_runs: 0 } },
+  ]);
+  given.a_repo_where_a_task_ran(scenario, "acme/blog", "review", [
+    { task: { runs: 0, failed_runs: 2 } },
+  ]);
+  await when.the_range_is_shown(scenario);
+  then.the_success_rates_are(scenario, { ...NO_RUNS, implement: 25, review: 0 });
+});
+
 test("when no record has a task's runs, every success rate is missing", async () => {
   const scenario = given.no_child_repos();
   given.a_repo_with_records(scenario, "acme/shop", [{}]);
