@@ -57,7 +57,7 @@ A PR moves **draft → in review → merged by the factory**, **ready for human 
 
 - **Draft PR** — a PR not yet offered for human review. Implement opens every PR as one.
 - **In review** — a PR whose review run is in progress.
-- **Ready for human review** — a PR whose review verdict is `good-as-is` or `fixed` and that waits for a human: in the cloud factory, because it holds a one-way door no human approved or has a blast radius that isn't `small`; in the local factory, which never merges, whatever its door (ADR-0008). Review fixes don't make a separate state. _Avoid: reviewed, PR ready._
+- **Ready for human review** — a PR whose review verdict is `good-as-is` or `fixed` and that waits for a human: in the cloud factory, because it holds a one-way door no human approved or has a blast radius that isn't `small`; in the local factory, which never merges, whatever its door. Review fixes don't make a separate state. _Avoid: reviewed, PR ready._
 - **Changes required** — a PR whose review verdict is `changes-required`. It stays a draft PR, labelled `review:changes-required`, until a human acts on it. _Avoid: blocked (that is an explore verdict)._
 
 ## Quality & control
