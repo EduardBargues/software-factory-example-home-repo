@@ -1,0 +1,34 @@
+import pytest
+
+from tests.check_comments.dsl import given, then, when
+from tests.workdir import Scenario
+
+
+@pytest.mark.parametrize(
+    ("line", "comments"),
+    [
+        ("[[ $x =~ a#b ]]", 0),
+        ("[[ $x =~ #b ]]", 1),
+        ("[[ $x =~   a#b ]]", 0),
+        ("[[ $x =~\ta#b ]]", 0),
+        ('[[ $x =~ "a b"#c ]]', 0),
+        ("[[ $x =~ 'a b'#c ]]", 0),
+        ('[[ $x =~ "a"b ]] # real', 1),
+        ("[[ $x =~ a\\ b#c ]]", 0),
+        ("[[ $x =~ (a b)#c ]]", 0),
+        ("[[ $x =~ ((a) b)#c ]]", 0),
+        ("[[ $x =~ a) #b ]]", 1),
+        ("[[ $x =~ a ]] # real", 1),
+        ("[[ $x =~ a#b ]] && [[ $y =~ c#d ]] # real", 1),
+        ('[[ "=" =~ a#b ]]', 0),
+        ('echo "=~ a" # real', 1),
+        ("x=1 # =~ a#b", 1),
+        ("[[ $x =~ a#b", 0),
+    ],
+)
+def test_a_hash_inside_a_regex_operand_is_no_comment(
+    scenario: Scenario, line: str, comments: int
+) -> None:
+    given.a_repo_with(scenario, files={"a.sh": f"{line}\n"})
+    when.the_ban_is_adopted(scenario)
+    then.the_baseline_counted(scenario, counts={"a.sh": comments} if comments else {})
