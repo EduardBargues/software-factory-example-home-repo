@@ -133,4 +133,4 @@ Code comments are banned. An existing comment is one of these four kinds, and th
 
 - **Grilling session** — a convened, multi-participant conversation in a messaging **thread** where humans and the agent grill a `needs-a-human` ticket to shared understanding, then synthesize a spec and tickets. Unlike a **run**, it *waits for humans*. _Avoid: chat._
 - **Grill-bot** — the always-on service that hosts grilling sessions and writes the result back to a child repo as factory-ready tickets. _Avoid: slackbot, agent service._
-- **Frontier (grilling)** — the decisions whose prerequisites are already settled: the questions askable *now*. The session ends when it is empty. Distinct from the **frontier** of tickets.
+- **Frontier (grilling)** — the decisions whose prerequisites are already settled: the questions askable *now*. The session ends when it is empty; distinct from the **frontier** of tickets.
