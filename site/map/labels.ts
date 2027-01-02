@@ -3,6 +3,9 @@ export type LabelRow = { labels: string[]; meaning: string; appliedBy: string };
 const PRIORITY_AND_SIZE_WRITERS =
   "to-spec, to-tickets or wayfinder on a goal; the retro run on a retro ticket and each proposal";
 
+const TICKET_LABEL_WRITERS =
+  "The implement run, from the ticket's plan; by hand, whoever opens the PR (the pr skill)";
+
 export const LABELS_THAT_MOVE_NO_STATE: LabelRow[] = [
   {
     labels: ["impact:high", "impact:medium", "impact:low"],
@@ -67,16 +70,15 @@ export const LABELS_THAT_MOVE_NO_STATE: LabelRow[] = [
   },
   {
     labels: ["part-of-ticket:N"],
-    meaning: "Ticket label: the PR is one of ticket N's PRs, and more are left after it",
-    appliedBy:
-      "The implement run, from the ticket's plan; by hand, whoever opens the PR (the pr skill); the ticket links check refuses a PR without a ticket label",
+    meaning:
+      "Ticket label: the PR is one of ticket N's PRs, and more are left after it; a check refuses a PR with no ticket label",
+    appliedBy: TICKET_LABEL_WRITERS,
   },
   {
     labels: ["closes-ticket:N"],
     meaning:
       "Ticket label: the PR is ticket N's last or only PR; its merge closes ticket N, and the factory only merges a PR that has one",
-    appliedBy:
-      "The implement run, from the ticket's plan; by hand, whoever opens the PR (the pr skill)",
+    appliedBy: TICKET_LABEL_WRITERS,
   },
   {
     labels: ["agent:rebase"],
