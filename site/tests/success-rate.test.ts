@@ -27,6 +27,18 @@ test("when earlier tickets exist, each task's success rate is compared with as m
   then.the_success_rates_before_are(scenario, { ...NO_RUNS, review: 50 });
 });
 
+test("when one repo is picked, the success rate counts only its tickets", async () => {
+  const scenario = given.no_child_repos();
+  given.a_repo_where_a_task_ran(scenario, "acme/shop", "implement", [
+    { task: { runs: 2, failed_runs: 1 } },
+  ]);
+  given.a_repo_where_a_task_ran(scenario, "acme/blog", "implement", [
+    { task: { runs: 2, failed_runs: 0 } },
+  ]);
+  await when.the_range_is_shown(scenario, { repo: "acme/shop" });
+  then.the_success_rates_are(scenario, { ...NO_RUNS, implement: 50 });
+});
+
 test("when a ticket lacks a task's runs or failed runs, it is left out of the rate", async () => {
   const scenario = given.no_child_repos();
   given.a_repo_where_a_task_ran(scenario, "acme/shop", "explore", [
