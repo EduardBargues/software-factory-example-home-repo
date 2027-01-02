@@ -16,6 +16,10 @@
       "caught": 40,
       "total": 40
     },
+    "checks/common/lexed_comments.py": {
+      "caught": 104,
+      "total": 104
+    },
     "checks/python/bump_coverage_baseline/bump_coverage_baseline.py": {
       "caught": 110,
       "total": 110
