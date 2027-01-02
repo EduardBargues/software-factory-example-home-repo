@@ -273,13 +273,30 @@ export function repoAnswers(repo: FakeRepo): typeof answer {
       }
       case "POST git/trees": {
         assert.equal(sent.base_tree, undefined);
-        const entries = sent.tree as { path: string; content: string }[];
+        const entries = sent.tree as {
+          path: string;
+          mode: string;
+          type: string;
+          content: string;
+        }[];
+        if (
+          entries.some(({ mode, type }) => !["100644", "100755"].includes(mode) || type !== "blob")
+        ) {
+          return error(422, "Invalid tree info");
+        }
         trees.push(Object.fromEntries(entries.map(({ path, content }) => [path, content])));
         return Response.json({ sha: `tree-${trees.length - 1}` }, { status: 201 });
       }
       case "POST git/commits": {
         const tree = trees[Number(sent.tree.replace("tree-", ""))];
         if (!tree) return error(422, "Tree SHA does not exist");
+        if (
+          (sent.parents ?? []).some(
+            (parent: string) => !commits[Number(parent.replace("commit-", ""))],
+          )
+        ) {
+          return error(422, "Parent SHA does not exist");
+        }
         repo.commitMessages?.push(sent.message);
         commits.push(tree);
         return Response.json({ sha: `commit-${commits.length - 1}` }, { status: 201 });

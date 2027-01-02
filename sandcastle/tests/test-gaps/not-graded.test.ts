@@ -63,10 +63,13 @@ test("a PR over the grading budget is blocked, and the comment says to split it"
   assert.match(pr.comments[0] ?? "", /\*\*Too big to grade:\*\* 80 Python lines, limit 72: split/);
 });
 
-test("an error that isn't GitHub's isn't reported as a failed check", async (t) => {
+test("a baseline GitHub sends without its contents fails the check", async (t) => {
   const pr = anOpenPr(t);
   pr.misanswer("GET", /\/contents\//, { type: "file", encoding: "base64" });
-  await assert.rejects(pr.check(gradedWhole([scored("src/poll.py", 1, 1)])));
+  assert.deepEqual(await pr.check(gradedWhole([scored("src/poll.py", 1, 1)])), {
+    result: "failed",
+    error: "GitHub did not send the contents of mutation-baseline.json on mutation-baseline",
+  });
 });
 
 test("an error that isn't GitHub's while commenting isn't swallowed", async (t) => {
