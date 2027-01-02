@@ -60,6 +60,23 @@ test("the check gives no credential to git, or to a program the agent planted", 
   );
 });
 
+test("the check keeps, for git, what only looks like a later step's file", async (t) => {
+  const shop = aShopWithWork(t);
+  const git = spiedGit(t);
+  const lookalikes = { MY_GITHUB_ENV: "fake-token-1", GITHUB_ENV_COPY: "fake-token-2" };
+  t.after(() => {
+    for (const name of Object.keys(lookalikes)) delete process.env[name];
+  });
+  Object.assign(process.env, lookalikes);
+  git.start();
+  assert.equal((await check(shop)).end.result, "done");
+  assert.notDeepEqual(git.calls(), []);
+  assert.deepEqual(
+    git.calls().filter(([, seen]) => seen.trim() !== "GITHUB_ENV_COPY MY_GITHUB_ENV"),
+    [],
+  );
+});
+
 test("while it has the token, publishing starts git only to push", async (t) => {
   const shop = aShopWithWork(t);
   const git = spiedGit(t);

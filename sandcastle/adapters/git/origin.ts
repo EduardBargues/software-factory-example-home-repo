@@ -6,6 +6,7 @@ export const originUrlOf = (checkoutFolder: string): Promise<string> =>
   git(checkoutFolder, ["remote", "get-url", "origin"]).then((url) => url.trim());
 
 const originUrl = (checkoutFolder: string): Promise<string> =>
+  // Stryker disable next-line StringLiteral: a placeholder with no GitHub address or owner reads as an empty one does
   originUrlOf(checkoutFolder).catch(() => "");
 
 export async function tagOn(
@@ -26,7 +27,8 @@ export const originRepoOf = async (checkoutFolder: string): Promise<string | und
 
 export async function originIs(checkoutFolder: string, repo: string): Promise<boolean> {
   const url = await originUrl(checkoutFolder);
+  const parts = url.replace(/\/$/, "").split(/[/:]/).reverse();
   // Stryker disable next-line StringLiteral: split always returns a first part, so the default is never used
-  const [name = "", owner] = url.replace(/\/$/, "").split(/[/:]/).reverse();
+  const [name = "", owner] = parts;
   return `${owner}/${name.replace(/\.git$/, "")}`.toLowerCase() === repo.toLowerCase();
 }

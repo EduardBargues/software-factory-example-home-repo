@@ -5,20 +5,19 @@ const CREDENTIAL = /(?:TOKEN|SECRET|PASSWORD|KEY|PAT)$/i;
 const GITHUB_LOGIN = /^(?:GH|GITHUB)_(?:ENTERPRISE_)?TOKEN$/;
 const LATER_STEPS_READ = /^GITHUB_(?:OUTPUT|ENV|PATH|STATE)$/;
 
-const environmentWith = (isKept: (name: string) => boolean): NodeJS.ProcessEnv => ({
+const environmentWith = (kept?: RegExp): NodeJS.ProcessEnv => ({
   ...Object.fromEntries(
     Object.entries(process.env).filter(
-      ([name]) => isKept(name) || !(CREDENTIAL.test(name) || LATER_STEPS_READ.test(name)),
+      ([name]) => kept?.test(name) || !(CREDENTIAL.test(name) || LATER_STEPS_READ.test(name)),
     ),
   ),
   // Stryker disable next-line StringLiteral: git reads any value, even an empty one, as set
   GIT_NO_REPLACE_OBJECTS: "1",
 });
 
-const withoutCredentials = (): NodeJS.ProcessEnv => environmentWith(() => false);
+const withoutCredentials = (): NodeJS.ProcessEnv => environmentWith();
 
-const withGithubLoginOnly = (): NodeJS.ProcessEnv =>
-  environmentWith((name) => GITHUB_LOGIN.test(name));
+const withGithubLoginOnly = (): NodeJS.ProcessEnv => environmentWith(GITHUB_LOGIN);
 
 export class GitError extends Error {
   readonly exitCode: unknown;
@@ -43,11 +42,9 @@ export async function git(
     const options = { cwd: checkoutFolder, maxBuffer: MAX_OUTPUT_BYTES, env };
     return (await run("git", args, options)).stdout;
   } catch (error) {
-    // Stryker disable next-line ConditionalExpression: execFile only ever rejects with an Error
-    if (!(error instanceof Error)) throw error;
-    // Stryker disable next-line StringLiteral: execFile's errors always carry stderr, so "" is never used
-    const stderr = "stderr" in error ? String(error.stderr).trim() : "";
-    throw new GitError(stderr || error.message, error);
+    const failed = error as Error & { stderr?: unknown };
+    const stderr = "stderr" in failed ? String(failed.stderr).trim() : "";
+    throw new GitError(stderr || failed.message, failed);
   }
 }
 
