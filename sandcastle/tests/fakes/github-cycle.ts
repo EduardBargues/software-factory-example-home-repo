@@ -11,7 +11,7 @@ type FakePull = FakeNumbered & {
   state: "OPEN" | "CLOSED" | "MERGED";
   closedAt: string | null;
   labels: string[];
-  commits: { by: string; at: string; headline: string; helpedBy?: string }[];
+  commits: { by: string | null; at: string; headline: string; helpedBy?: string }[];
   reviewComments: Fields[];
   timeline: Fields[];
   diff: string | { tooLargeMessage: string };
@@ -34,6 +34,7 @@ export type FakeCycle = {
   repo: string;
   oldName?: string;
   failsNextQuery?: boolean;
+  refusesNextQuery?: { type?: string; path?: string[]; message: string };
   pull: FakePull;
   tickets: FakeTicket[];
   isHidden: boolean;
@@ -204,6 +205,11 @@ function queried(cycle: FakeCycle, { query, variables }: any): Response {
   const { owner, name, number } = variables;
   const repo = `${owner}/${name}`;
   assert.ok([cycle.repo, cycle.oldName].includes(repo), repo);
+  if (cycle.refusesNextQuery) {
+    const error = cycle.refusesNextQuery;
+    cycle.refusesNextQuery = undefined;
+    return Response.json({ data: null, errors: [error] });
+  }
   if (cycle.failsNextQuery) {
     cycle.failsNextQuery = false;
     const message = "Something went wrong while executing your query. Please try again.";
