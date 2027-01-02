@@ -77,9 +77,9 @@ function override<T>(env: Environment, name: string, rule: z.ZodType<T>): T | un
   if (value === undefined) return undefined;
   const parsed = rule.safeParse(value);
   if (parsed.success) return parsed.data;
-  // Stryker disable next-line StringLiteral: a model id or a turn limit breaks one rule at a time, so no two messages are joined
-  const broken = parsed.error.issues.map((i) => i.message).join("; ");
-  throw new Error(`invalid ${name} '${value}': ${broken}`);
+  throw new Error(
+    `invalid ${name} '${value}': ${parsed.error.issues.map((i) => i.message).join("; ")}`,
+  );
 }
 
 export const cloudSettings = (task: string, file = SETTINGS_FILE): ClaudeSettings =>
