@@ -187,7 +187,7 @@ test("the local factory's ADRs hang off local nodes, not the release panel", () 
   );
 });
 
-const GRILL_BOT_LABELS = [
+const GRILL_BOT_LABELS_ON_2027_01_02 = [
   "accessibility",
   "bug",
   "documentation",
@@ -246,9 +246,9 @@ const provisioned = [
   ["../../../.claude/skills/delete-comment/ADOPT.md", /gh label create (\S+)/g],
 ] as const;
 
-test("every grill-bot label is a chip on a node or a row of the label table", () => {
+test("every label the grill-bot had on 2027-01-02 is a chip on a node or a row of the label table", () => {
   assert.deepEqual(
-    GRILL_BOT_LABELS.filter((label) => !explained(label)),
+    GRILL_BOT_LABELS_ON_2027_01_02.filter((label) => !explained(label)),
     [],
   );
 });

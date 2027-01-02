@@ -1,18 +1,18 @@
 export type LabelRow = { labels: string[]; meaning: string; appliedBy: string };
 
-const GOAL_WRITERS =
+const PRIORITY_AND_SIZE_WRITERS =
   "to-spec, to-tickets or wayfinder on a goal; the retro run on a retro ticket and each proposal";
 
 export const LABELS_THAT_MOVE_NO_STATE: LabelRow[] = [
   {
     labels: ["impact:high", "impact:medium", "impact:low"],
     meaning: "Priority: how much a goal or a retro proposal improves the factory or the product",
-    appliedBy: GOAL_WRITERS,
+    appliedBy: PRIORITY_AND_SIZE_WRITERS,
   },
   {
     labels: ["effort:S", "effort:M", "effort:L"],
     meaning: "Size: how much work a goal or a retro proposal takes",
-    appliedBy: GOAL_WRITERS,
+    appliedBy: PRIORITY_AND_SIZE_WRITERS,
   },
   {
     labels: [

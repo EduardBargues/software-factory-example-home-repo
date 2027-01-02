@@ -159,12 +159,15 @@ test("below the diagrams, a table explains each label that moves no state: what 
   const cells = (body?.all((each) => each.tag === "tr") ?? []).map((row) =>
     row.all((each) => each.tag === "td").map((cell) => cell.text),
   );
-  assert.deepEqual(cells[0], [
-    "impact:high, impact:medium, impact:low",
-    "Priority: how much a goal or a retro proposal improves the factory or the product",
-    "to-spec, to-tickets or wayfinder on a goal; the retro run on a retro ticket and each proposal",
-  ]);
-  assert.equal(cells.length, LABELS_THAT_MOVE_NO_STATE.length);
+  assert.deepEqual(cells[0]?.[0], "impact:high, impact:medium, impact:low");
+  assert.deepEqual(
+    cells,
+    LABELS_THAT_MOVE_NO_STATE.map(({ labels, meaning, appliedBy }) => [
+      labels.join(", "),
+      meaning,
+      appliedBy,
+    ]),
+  );
   const codes = body?.all((each) => each.tag === "code").map((each) => each.text);
   assert.deepEqual(
     codes,
