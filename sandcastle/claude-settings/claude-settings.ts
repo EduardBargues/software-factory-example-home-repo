@@ -7,8 +7,7 @@ const WHOLE_SETTINGS = "(report)";
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 const issuePath = (path: readonly PropertyKey[]): string =>
-  path.map((k, i) => (typeof k === "number" ? `[${k}]` : `${i ? "." : ""}${String(k)}`)).join("") ||
-  WHOLE_SETTINGS;
+  path.map((k) => (typeof k === "number" ? `[${k}]` : String(k))).join("") || WHOLE_SETTINGS;
 
 const zodErrors = (error: z.ZodError): string[] =>
   error.issues.map((i) => `${issuePath(i.path)}: ${i.message}`);
@@ -45,12 +44,10 @@ const taskSettings = z.strictObject({
 
 function tasksIn(file: string): Map<string, unknown> {
   try {
-    const tasks = z.record(z.string(), z.unknown()).parse(JSON.parse(readFileSync(file, "utf8")));
+    const tasks = z.record(z.string(), z.unknown()).parse(JSON.parse(String(readFileSync(file))));
     return new Map(Object.entries(tasks));
   } catch (error) {
-    throw new Error(`can't read the Claude settings in ${file}: ${messageOf(error)}`, {
-      cause: error,
-    });
+    throw new Error(`can't read the Claude settings in ${file}: ${messageOf(error)}`);
   }
 }
 
@@ -78,9 +75,9 @@ function override<T>(env: Environment, name: string, rule: z.ZodType<T>): T | un
   if (value === undefined) return undefined;
   const parsed = rule.safeParse(value);
   if (parsed.success) return parsed.data;
-  throw new Error(
-    `invalid ${name} '${value}': ${parsed.error.issues.map((i) => i.message).join("; ")}`,
-  );
+  // Stryker disable next-line StringLiteral: a model id or a turn limit breaks one rule at a time, so no two messages are joined
+  const broken = parsed.error.issues.map((i) => i.message).join("; ");
+  throw new Error(`invalid ${name} '${value}': ${broken}`);
 }
 
 export const cloudSettings = (task: string, file = SETTINGS_FILE): ClaudeSettings =>

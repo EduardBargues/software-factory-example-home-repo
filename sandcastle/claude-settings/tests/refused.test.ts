@@ -25,10 +25,34 @@ test("when several settings are missing or invalid", (t) => {
   then.it_was_refused(scenario, "explore", "max_turns", "permission_mode", "allowed_tools");
 });
 
+test("the refusal says where each broken setting is and why", (t) => {
+  const scenario = given.the_file_will_hold_explore_with(t, {
+    model: "two words",
+    permission_mode: "bypassPermissions",
+    allowed_tools: ["Read", " Bash"],
+    max_turns: 0,
+    max_turn: 5,
+  });
+  when.a_cloud_run_starts(scenario, "explore");
+  then.it_was_refused_with(
+    scenario,
+    (file) =>
+      `invalid Claude settings for explore in ${file}: model: must be a model id; ` +
+      'permission_mode: Invalid option: expected one of "plan"|"acceptEdits"; ' +
+      "allowed_tools[1]: must be a tool name on one line; " +
+      'max_turns: Too small: expected number to be >=1; (report): Unrecognized key: "max_turn"',
+  );
+});
+
 test("when only one of the two runs has a model", (t) => {
   const scenario = given.the_file_will_hold_explore_with(t, { model: { local: "opus" } });
   when.a_local_run_starts(scenario, "explore");
-  then.it_was_refused(scenario, "explore", "model");
+  then.it_was_refused_with(
+    scenario,
+    (file) =>
+      `invalid Claude settings for explore in ${file}: ` +
+      "model: must be a model id, or one for `local` and one for `cloud`",
+  );
 });
 
 test("when a setting is misspelled", (t) => {

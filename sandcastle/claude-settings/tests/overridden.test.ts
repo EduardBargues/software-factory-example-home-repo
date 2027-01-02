@@ -30,6 +30,16 @@ test("when an override is not a turn limit", () => {
   then.it_was_refused(scenario, "SANDCASTLE_REVIEW_MAX_TURNS", "'lots'");
 });
 
+test("when an override is not a model id", () => {
+  const scenario = given.the_hubs_file_will_be_read();
+  given.the_developer_will_set(scenario, "SANDCASTLE_EXPLORE_MODEL", "two words");
+  when.a_local_run_starts(scenario, "explore");
+  then.it_was_refused_with(
+    scenario,
+    () => "invalid SANDCASTLE_EXPLORE_MODEL 'two words': must be a model id",
+  );
+});
+
 test("when an override leaves the model empty", () => {
   const scenario = given.the_hubs_file_will_be_read();
   given.the_developer_will_set(scenario, "SANDCASTLE_RETRO_MODEL", "");
