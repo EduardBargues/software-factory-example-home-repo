@@ -48,7 +48,7 @@ def _grade(repo: Path, earlier_root: Path, paths: list[str]) -> Scores:
             earlier_root,
             python_of(repo),
             settings,
-            python,  # pragma: no mutate
+            python,
             "files",
         )
         scores |= _scores(list(python), broken)
