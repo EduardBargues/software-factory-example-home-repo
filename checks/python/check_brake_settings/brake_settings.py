@@ -38,7 +38,7 @@ def settings_under(prefix: Setting, value: object) -> dict[Setting, object]:
 
 
 def brake_settings(repo: str, commit: str) -> dict[Setting, object]:
-    if not git(repo, "ls-tree", "--name-only", commit, "--", PYPROJECT):
+    if not git(repo, "ls-tree", commit, PYPROJECT):
         return {}
     tools = tomllib.loads(git(repo, "show", f"{commit}:{PYPROJECT}")).get("tool", {})
     return settings_under(("tool",), {name: tools[name] for name in BRAKE_TOOLS if name in tools})
