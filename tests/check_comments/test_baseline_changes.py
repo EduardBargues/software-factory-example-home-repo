@@ -65,12 +65,13 @@ def test_a_baseline_the_base_lacks_is_adopted(scenario: Scenario) -> None:
 
 def test_the_base_can_be_named(scenario: Scenario) -> None:
     given.an_adopted_repo_with(scenario, files=COMMENTED)
+    given.a_committed_edit(scenario, path=BASELINE, text='{"files": {"a.py": 2, "c.py": 1}}')
     given.a_baseline_edited_by_hand(scenario, counts={"a.py": 2, "c.py": 3})
-    scenario.monkeypatch.setenv("COMMENT_BASELINE_BASE", "HEAD~0")
+    scenario.monkeypatch.setenv("COMMENT_BASELINE_BASE", "HEAD~1")
     scenario.run(main, [])
     assert scenario.outcome.output.startswith(
         "comment-check: the baseline was raised. Counts may only go down.\n"
-        "  c.py: baseline 3, but HEAD~0 allows 2\n"
+        "  c.py: baseline 3, but HEAD~1 allows 2\n"
     )
 
 
