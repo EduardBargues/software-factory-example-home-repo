@@ -97,7 +97,7 @@ test("a waiting ticket or PR has an arrow back, and an approved PR one to the me
     "needs-a-human > implement: human",
     "changes-required > in-review: agent:review",
     "ready-for-human-review > merge: human",
-    "in-review > merge: two-way or approved door",
+    "in-review > merge: two-way or approved door, small blast radius",
   ].filter((arrow) => !arrows.has(arrow));
   assert.deepEqual(missing, []);
 });
