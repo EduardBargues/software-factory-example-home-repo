@@ -40,6 +40,15 @@ test("a ticket mentioned without naming it as the cause is no defect", async () 
   then.the_defect_rate_is(scenario, 0);
 });
 
+test("only bug tickets the repos' owners opened are searched, so a stranger's can't count", async () => {
+  const scenario = given.no_child_repos();
+  given.a_repo_with_records(scenario, "acme/shop", [{}]);
+  given.a_repo_with_records(scenario, "acme/blog", [{}]);
+  given.a_repo_with_records(scenario, "globex/bot", [{}]);
+  await when.the_range_is_shown(scenario);
+  then.the_search_for_bug_tickets_is_limited_to_authors(scenario, ["acme", "globex"]);
+});
+
 test("the defect rate counts only merged tickets", async () => {
   const scenario = given.no_child_repos();
   given.a_repo_with_records(scenario, "acme/shop", [{ outcome: "closed" }, {}]);

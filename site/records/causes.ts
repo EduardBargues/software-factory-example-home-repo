@@ -12,8 +12,17 @@ function causesIn({ repository_url, body }: Record<string, unknown>): string[] {
   return [...text.matchAll(CAUSE)].map(([, named = repo, ticket]) => keyOf(named, String(ticket)));
 }
 
+function queryFor(repos: ChildRepo[]): string[] {
+  const owners = new Set(repos.map((repo) => repo.slice(0, repo.indexOf("/"))));
+  return [
+    '"caused by" in:body is:issue',
+    ...repos.map((repo) => `repo:${repo}`),
+    ...[...owners].map((owner) => `author:${owner}`),
+  ];
+}
+
 async function searchCauses(repos: ChildRepo[], github: typeof fetch): Promise<string[] | null> {
-  const query = ['"caused by" in:body is:issue', ...repos.map((repo) => `repo:${repo}`)];
+  const query = queryFor(repos);
   const url = `https://api.github.com/search/issues?q=${encodeURIComponent(query.join(" "))}&per_page=100`;
   const response = await github(url);
   if (!response.ok) return null;

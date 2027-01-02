@@ -30,7 +30,7 @@ The page is built around the questions someone would act on, not around one char
 | What do I get for the money? | Merged tickets and dollars, per week |
 | How long from asking to merged? | The time split above, on average |
 
-A bug ticket names the ticket that caused it with a line in its body, `Caused by #12`, or `Caused by owner/repo#12` for a ticket in another repo. The page finds them with one GitHub search over every child repo, so a bug counts as soon as it is filed, whoever fixes it, and the record stays as it was written.
+A bug ticket names the ticket that caused it with a line in its body, `Caused by #12`, or `Caused by owner/repo#12` for a ticket in another repo. The page finds them with one GitHub search over every child repo, for issues the repos' owners opened, so a bug counts as soon as it is filed, whoever fixes it, and the record stays as it was written.
 
 ## Considered options
 
@@ -53,4 +53,5 @@ A bug ticket names the ticket that caused it with a line in its body, `Caused by
 - Records start when this ships; earlier tickets have none. Local runs have none either, because their summaries never leave the developer's machine.
 - Few tickets finish each week, so only large effects show, and overlapping changes can't be told apart.
 - Security and legibility have no number: we found no honest measure to start with.
+- Anyone can open an issue on a public repo, so the search takes only bug tickets the child repos' owners opened: otherwise a stranger could set or blank the defect rate. A collaborator's or a bot's bug ticket doesn't count, and a repo owned by an organization would need its authors named.
 - The defect rate counts only bugs someone traced to a ticket. Recent tickets had less time to show their bugs, so now reads lower than before. It reads missing when GitHub's search fails, for instance past its limit of requests without a token, or finds more than the 100 tickets one search returns.

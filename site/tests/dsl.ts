@@ -22,6 +22,7 @@ type Scenario = {
   repos: ChildRepo[];
   answers: Map<string, Answer>;
   bugTickets?: Answer;
+  requests: string[];
   records?: LoadedRecords;
   view?: RangeView;
 };
@@ -32,7 +33,12 @@ const recordsUrl = (repo: ChildRepo): string =>
   `https://raw.githubusercontent.com/${repo}/metrics/ticket-records.jsonl`;
 
 const bugTicketsUrl = (repos: ChildRepo[]): string => {
-  const query = ['"caused by" in:body is:issue', ...repos.map((repo) => `repo:${repo}`)];
+  const owners = new Set(repos.map((repo) => repo.split("/")[0]));
+  const query = [
+    '"caused by" in:body is:issue',
+    ...repos.map((repo) => `repo:${repo}`),
+    ...[...owners].map((owner) => `author:${owner}`),
+  ];
   return `https://api.github.com/search/issues?q=${encodeURIComponent(query.join(" "))}&per_page=100`;
 };
 
@@ -63,9 +69,11 @@ const tasksWith = (task: TaskName, fields: StoredRecord): StoredRecord =>
   );
 
 const fakeGithub =
-  (answers: Map<string, Answer>): typeof fetch =>
-  async (url) =>
-    (answers.get(String(url)) ?? (() => new Response("404: Not Found", { status: 404 })))();
+  (answers: Map<string, Answer>, requests: string[]): typeof fetch =>
+  async (url) => {
+    requests.push(String(url));
+    return (answers.get(String(url)) ?? (() => new Response("404: Not Found", { status: 404 })))();
+  };
 
 const answerFor = (scenario: Scenario, repo: ChildRepo, answer: Answer): void => {
   scenario.repos.push(repo);
@@ -92,7 +100,7 @@ const successRatesBy = (
 
 export const given = {
   no_child_repos(): Scenario {
-    return { repos: [], answers: new Map() };
+    return { repos: [], answers: new Map(), requests: [] };
   },
 
   a_repo_with_records(scenario: Scenario, repo: ChildRepo, records: StoredRecord[]): void {
@@ -162,7 +170,7 @@ export const when = {
       bugTicketsUrl(scenario.repos),
       scenario.bugTickets ?? (() => Response.json({ total_count: 0, items: [] })),
     );
-    const github = fakeGithub(answers);
+    const github = fakeGithub(answers, scenario.requests);
     scenario.records ??= await loadRecords(scenario.repos, { github });
     scenario.view = showRange(scenario.records, { repo: "all", last: "all", ...range });
   },
@@ -268,6 +276,14 @@ export const outcome = {
       successRatesBy(scenario, ({ before }) => before?.figure ?? null),
       expected,
     );
+  },
+
+  the_search_for_bug_tickets_is_limited_to_authors(scenario: Scenario, expected: string[]): void {
+    const searches = scenario.requests.filter((url) => url.includes("/search/issues"));
+    const authors = searches.flatMap((url) =>
+      [...decodeURIComponent(url).matchAll(/author:([\w-]+)/g)].map(([, author]) => author),
+    );
+    assert.deepEqual(authors, expected);
   },
 
   the_defect_rate_is(scenario: Scenario, expected: number | null): void {
