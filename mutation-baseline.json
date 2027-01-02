@@ -39,6 +39,10 @@
     "checks/python/test_scores/command.py": {
       "caught": 26,
       "total": 26
+    },
+    "sandcastle/adapters/github/pulls.ts": {
+      "caught": 102,
+      "total": 102
     }
   }
 }
