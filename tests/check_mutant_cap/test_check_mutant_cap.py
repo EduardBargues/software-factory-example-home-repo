@@ -21,16 +21,18 @@ GRILL_BOT = "https://github.com/EduardBargues/software-factory-example-grill-bot
 
 
 def python_mutants(count: int) -> str:
-    return "".join(
+    pairs = "".join(
         f"def price_{n}(p):\n    return p + {n}\n\n" for n in range(count // MUTANTS_PER_FUNCTION)
     )
+    return pairs + ("def tax():\n    return 21\n\n" if count % MUTANTS_PER_FUNCTION else "")
 
 
 def engine_mutants(count: int) -> str:
-    return "".join(
+    pairs = "".join(
         f"export function price{n}(p: number): number {{\n  return p + {n};\n}}\n"
         for n in range(count // MUTANTS_PER_FUNCTION)
     )
+    return pairs + ("export const taxed = true;\n" if count % 2 else "")
 
 
 def checked(
@@ -59,7 +61,7 @@ def checked(
 @pytest.mark.parametrize(
     "files",
     [
-        {"sandcastle/stock.ts": engine_mutants(134), "src/shop/stock.py": python_mutants(134)},
+        {"sandcastle/stock.ts": engine_mutants(135), "src/shop/stock.py": python_mutants(135)},
         {"sandcastle/stock.ts": engine_mutants(134), "sandcastle/price.ts": engine_mutants(134)},
     ],
 )
@@ -72,11 +74,11 @@ def test_an_engine_file_over_the_cap_fails_naming_it_its_count_and_the_cap(
 ) -> None:
     outcome = checked(
         scenario,
-        {"sandcastle/stock.ts": engine_mutants(136), "sandcastle/price.ts": engine_mutants(20)},
+        {"sandcastle/stock.ts": engine_mutants(137), "sandcastle/price.ts": engine_mutants(20)},
     )
 
     assert outcome == Outcome(
-        1, "sandcastle/stock.ts: 136 engine mutants, cap 135: split it along a seam\n"
+        1, "sandcastle/stock.ts: 137 engine mutants, cap 135: split it along a seam\n"
     )
 
 
