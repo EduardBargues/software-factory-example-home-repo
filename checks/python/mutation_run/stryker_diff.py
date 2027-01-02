@@ -2,6 +2,8 @@ from difflib import unified_diff
 
 from checks.python.mutation_run.stryker_types import Position, StrykerMutant
 
+JS_UNITS = "utf-16-le"  # pragma: no mutate
+
 
 def mutant_diff(file: str, source: str, mutant: StrykerMutant) -> str:
     before, _ = _split(source, mutant["location"]["start"])
@@ -15,8 +17,8 @@ def mutant_diff(file: str, source: str, mutant: StrykerMutant) -> str:
 def _split(source: str, position: Position) -> tuple[str, str]:
     lines = source.split("\n")
     index = position["line"] - 1
-    line = lines[index].encode("utf-16-le")
+    line = lines[index].encode(JS_UNITS)
     column = (position["column"] - 1) * 2
-    before = "\n".join([*lines[:index], line[:column].decode("utf-16-le")])
-    after = "\n".join([line[column:].decode("utf-16-le"), *lines[index + 1 :]])
+    before = "\n".join([*lines[:index], line[:column].decode(JS_UNITS)])
+    after = "\n".join([line[column:].decode(JS_UNITS), *lines[index + 1 :]])
     return before, after
