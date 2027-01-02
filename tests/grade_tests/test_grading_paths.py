@@ -4,13 +4,18 @@ from pathlib import Path
 import pytest
 
 from checks.python.grade_tests.interface import GradedTests, grade_tests, main
-from tests.grade_tests.dsl import PRICE, REFUND, TAXED, TOTAL, change, graded, shop_with
+from tests.grade_tests.dsl import (
+    PRICE,
+    REFUND,
+    TAXED,
+    TOTAL,
+    change,
+    graded,
+    priced_functions,
+    shop_with,
+)
 from tests.shop_mutants import a_shop_on_a_branch, engine_mutants
 from tests.workdir import Scenario
-
-
-def many_mutants(count: int) -> str:
-    return "".join(f"def price_{n}(p: int) -> int:\n    return p + {n}\n\n" for n in range(count))
 
 
 def test_the_help_names_the_command_and_its_base(
@@ -38,7 +43,7 @@ def test_a_repo_with_no_commit_is_refused(scenario: Scenario) -> None:
 
 
 def test_files_at_the_grading_budget_are_graded_whole(scenario: Scenario) -> None:
-    rated = f"{TOTAL}\n\ndef tax() -> int:\n    return 21\n\n\n{many_mutants(66)}"
+    rated = f"{TOTAL}\n\ndef tax() -> int:\n    return 21\n\n\n{priced_functions(66)}"
     shop_with(scenario, "assert total(100) > 100", price=rated)
     change(scenario, {str(PRICE): rated.replace(TOTAL, TAXED)})
 
@@ -50,7 +55,7 @@ def test_files_at_the_grading_budget_are_graded_whole(scenario: Scenario) -> Non
 def test_files_over_the_budget_are_graded_on_the_lines_changed_since_the_named_base(
     scenario: Scenario,
 ) -> None:
-    big = many_mutants(70)
+    big = priced_functions(70)
     test = "assert total(100) > 100 and __import__('shop.price').price.price_0(1) == 1"
     shop_with(scenario, test, price=f"{TOTAL}\n\n{REFUND}\n\n{big}")
     change(scenario, {str(PRICE): f"{TOTAL}\n\n{REFUND.replace('21', '22')}\n\n{big}"})
