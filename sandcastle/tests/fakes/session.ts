@@ -6,10 +6,7 @@ export const keyMarker = (edge: "BEGIN" | "END", kind = "RSA"): string =>
   `-----${edge} ${kind} PRIVATE ${"KEY"}-----`;
 
 export const toolResult = (content: string): string =>
-  JSON.stringify({
-    type: "user",
-    message: { content: [{ type: "tool_result", content }] },
-  });
+  JSON.stringify({ type: "user", message: { content: [{ type: "tool_result", content }] } });
 
 const KEY_TEXT = "MIIfake";
 const START = `${keyMarker("BEGIN")}\n${KEY_TEXT}`;
@@ -114,11 +111,7 @@ const modelMessage = (id: string, input: number, output: number): string =>
     type: "assistant",
     message: {
       id,
-      usage: {
-        input_tokens: input,
-        output_tokens: output,
-        cache_read_input_tokens: 10,
-      },
+      usage: { input_tokens: input, output_tokens: output, cache_read_input_tokens: 10 },
     },
   });
 
@@ -136,10 +129,7 @@ export const USAGE_IN_SESSIONS = [
   [
     "each model message counted once",
     [...MODEL_MESSAGES, '{"costUSD":0.25}', '{"costUSD":0.5}'].join("\n"),
-    {
-      tokens: { input: 8, output: 9, cache_read: 20, cache_creation: 0 },
-      cost_usd: 0.75,
-    },
+    { tokens: { input: 8, output: 9, cache_read: 20, cache_creation: 0 }, cost_usd: 0.75 },
   ],
   [
     "the figures of its result",
@@ -159,10 +149,7 @@ export const USAGE_IN_SESSIONS = [
       '{"type":"user","total_cost_usd":9,"usage":{"input_tokens":9}}',
       '{"type":"result"}',
     ].join("\n"),
-    {
-      tokens: { input: 100, output: 50, cache_read: 1, cache_creation: 2 },
-      cost_usd: 1.5,
-    },
+    { tokens: { input: 100, output: 50, cache_read: 1, cache_creation: 2 }, cost_usd: 1.5 },
   ],
   ["no figures", '{"type":"user"}', {}],
   [
