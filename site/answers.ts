@@ -241,11 +241,11 @@ function inFlight({ runsInFlight: weeks, highestInFlight }: RangeView): HTMLElem
     value: runsInFlight,
     label: runsInFlight === null ? MISSING : `${runsInFlight}`,
   }));
-  const { figure, before } = highestInFlight;
-  const against =
-    (before?.figure ?? null) === null
-      ? ""
-      : `, ${changeText(IN_FLIGHT, highestInFlight)} than before`;
+  const { figure } = highestInFlight;
+  const change = changeOf(IN_FLIGHT, highestInFlight);
+  const against = change
+    ? `, ${changeText(IN_FLIGHT, highestInFlight)} ${change === "same" ? "as" : "than"} before`
+    : "";
   const [answer, note] =
     figure === null
       ? [MISSING, "no week here has its run times yet"]

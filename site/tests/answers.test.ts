@@ -188,6 +188,14 @@ test("the runs in flight answer gives the highest weekly peak against the ticket
   );
 });
 
+test("an unchanged highest peak reads as the same as before", async () => {
+  const answers = await answersFor([ranAt("2026-11-02", 1), ranAt("2026-11-09", 1)], 1);
+  assert.equal(
+    answerTo(answers, IN_FLIGHT).headline,
+    "1 at most the highest weekly peak, same as before",
+  );
+});
+
 test("without earlier tickets, the runs in flight answer gives the highest weekly peak alone", async () => {
   const answers = await answersFor([ranAt("2026-11-02", 2)]);
   assert.equal(answerTo(answers, IN_FLIGHT).headline, "2 at most the highest weekly peak");
