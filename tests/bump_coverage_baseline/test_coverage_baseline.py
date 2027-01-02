@@ -26,7 +26,7 @@ def test_a_settings_file_with_windows_line_endings_keeps_them(workdir: Workdir) 
     given.a_coverage_report(workdir, statements=50, percent="85.00")
     when.the_check_runs(workdir)
     then.it_failed(workdir, saying=["80% -> 85%"])
-    then.the_file_held(workdir, "pyproject.toml", settings.replace("80", "85").encode())
+    then.the_file_bytes_were(workdir, "pyproject.toml", settings.replace("80", "85").encode())
 
 
 def test_the_settings_file_is_utf_8_whatever_the_locale(workdir: Workdir) -> None:
