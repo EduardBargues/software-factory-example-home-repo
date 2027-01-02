@@ -212,3 +212,52 @@ def test_when_declared_seams_name_a_file_behind_an_interface(workdir: Workdir) -
     )
     when.the_check_runs(workdir, "tests/test_a.py")
     then.it_failed(workdir, saying=["only through 'pkg.orders.interface'"])
+
+
+def test_a_name_with_two_leading_underscores_only_is_private(workdir: Workdir) -> None:
+    given.files(workdir, {"tests/test_a.py": "from pkg.mod import __hidden\n"})
+    when.the_check_runs(workdir, "tests/test_a.py")
+    then.it_failed(workdir, saying=["not '__hidden'"])
+
+
+def test_a_file_named_interface_beside_the_package_is_not_its_interface(
+    workdir: Workdir,
+) -> None:
+    given.files(
+        workdir,
+        PACKAGE
+        | {"src/interface.py": "", "tests/test_a.py": "from pkg.orders.pricing import total\n"},
+    )
+    when.the_check_runs(workdir, "tests/test_a.py")
+    then.it_failed(workdir, saying=["only through 'pkg.orders.interface'"])
+
+
+def test_the_errors_go_to_the_error_stream(workdir: Workdir) -> None:
+    given.files(workdir, {"tests/test_a.py": "from pkg.mod import _private\n"})
+    when.the_check_runs(workdir, "tests/test_a.py")
+    assert workdir.capsys.readouterr().out == ""
+    assert workdir.outcome.code == 1
+
+
+def test_with_no_arguments_it_checks_the_files_on_its_command_line(
+    workdir: Workdir, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    given.files(
+        workdir,
+        {
+            "tests/test_a.py": "from pkg.mod import _a\n",
+            "tests/test_b.py": "from pkg.mod import _b\n",
+        },
+    )
+    monkeypatch.setattr("sys.argv", ["check-test-conventions", "tests/test_a.py"])
+    workdir.run(lambda _: main(), [])
+    assert workdir.outcome == Outcome(
+        1, "tests/test_a.py:1: import only public names from the package, not '_a'\n"
+    )
+
+
+def test_a_test_that_does_not_parse_is_named(workdir: Workdir) -> None:
+    given.files(workdir, {"tests/test_a.py": "def broken(:\n"})
+    with pytest.raises(SyntaxError) as failed:
+        main(["tests/test_a.py"])
+    assert failed.value.filename == "tests/test_a.py"
