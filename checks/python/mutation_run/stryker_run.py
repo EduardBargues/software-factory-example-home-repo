@@ -6,20 +6,24 @@ from checks.python.mutation_run.broken_copy import Stopped
 
 STRYKER = "node_modules/@stryker-mutator/core/bin/stryker.js"
 TESTS_FAILED = "There were failed tests in the initial test run"
+CONFIG = "stryker.json"
+SCRATCH = "stryker"
+TEST_RUNNER = "tap"
+REPORTER = "json"
 
 
 def run_stryker(engine: Path, mutate: list[str], report: Path) -> Stopped | None:
-    config = report.with_name("stryker.json")  # pragma: no mutate
+    config = report.with_name(CONFIG)
     options = {
-        "testRunner": "tap",  # pragma: no mutate
+        "testRunner": TEST_RUNNER,
         "tap": {
             "testFiles": ["**/*.test.ts"],
             "nodeArgs": ["--test-reporter=tap", "-r", "{{hookFile}}", "{{testFile}}"],
         },
         "mutate": mutate,
         "inPlace": True,
-        "tempDirName": str(report.with_name("stryker")),  # pragma: no mutate
-        "reporters": ["json"],  # pragma: no mutate
+        "tempDirName": str(report.with_name(SCRATCH)),  # pragma: no mutate
+        "reporters": [REPORTER],
         "jsonReporter": {"fileName": str(report)},
         "allowConsoleColors": False,
     }

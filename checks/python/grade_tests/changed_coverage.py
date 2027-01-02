@@ -7,13 +7,15 @@ from checks.python.mutation_run.interface import Lines, changed_lines
 from checks.python.repo_python import run_module
 
 LONGEST = 5 * 60
+REPORT = "changed.json"
+DIFF = "changed.diff"
 
 
 def changed_coverage(repo: Path, base: str) -> float | None:
     with tempfile.TemporaryDirectory() as folder:
         covered = Path(folder) / "coverage.xml"
-        report = Path(folder) / "changed.json"  # pragma: no mutate
-        diff = Path(folder) / "changed.diff"  # pragma: no mutate
+        report = Path(folder) / REPORT
+        diff = Path(folder) / DIFF
         diff.write_bytes(_diff_of(changed_lines(repo, base)).encode())
         try:
             run_module(
