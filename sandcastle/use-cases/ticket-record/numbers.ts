@@ -26,11 +26,11 @@ const tokensOf = (runs: KeptRun[], kind: keyof TaskNumbers["tokens"]): number =>
 
 export const isStop = ({ detail }: KeptRun): boolean => STOPPING_VERDICTS.includes(detail);
 
-export const numbersOf = (runs: KeptRun[], failedRuns: Set<string>): TaskNumbers => ({
+export const numbersOf = (runs: KeptRun[], failedRunIds: Set<string>): TaskNumbers => ({
   stops: runs.filter(isStop).length,
-  runs: new Set([...runs.map(({ id }) => id), ...failedRuns]).size,
+  runs: new Set([...runs.map(({ id }) => id), ...failedRunIds]).size,
   models: [...new Set(runs.map(({ model }) => model))].toSorted(),
-  failed_runs: failedRuns.size,
+  failed_runs: failedRunIds.size,
   agent_minutes: minutesOf(runs),
   cost_usd: dollarsOf(runs),
   tokens: {
