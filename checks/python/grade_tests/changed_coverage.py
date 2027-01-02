@@ -20,7 +20,7 @@ def changed_coverage(repo: Path, base: str) -> float | None:
                 repo,
                 "pytest",
                 f"--cov-report=xml:{covered}",
-                seconds=LONGEST,  # pragma: no mutate
+                seconds=LONGEST,
             )
         except subprocess.TimeoutExpired:
             return None

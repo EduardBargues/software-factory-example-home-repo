@@ -12,12 +12,12 @@ def run_stryker(engine: Path, mutate: list[str], report: Path) -> Stopped | None
     config = report.with_name("stryker.json")  # pragma: no mutate
     options = {
         "testRunner": "tap",  # pragma: no mutate
-        "tap": {  # pragma: no mutate
+        "tap": {
             "testFiles": ["**/*.test.ts"],
             "nodeArgs": ["--test-reporter=tap", "-r", "{{hookFile}}", "{{testFile}}"],
         },
         "mutate": mutate,
-        "inPlace": True,  # pragma: no mutate
+        "inPlace": True,
         "tempDirName": str(report.with_name("stryker")),  # pragma: no mutate
         "reporters": ["json"],  # pragma: no mutate
         "jsonReporter": {"fileName": str(report)},
