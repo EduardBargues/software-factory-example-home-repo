@@ -11,6 +11,12 @@ def changed_lines_graded(scenario: Scenario) -> list[int]:
     return sorted({survivor.line for survivor in result.survivors})
 
 
+def a_refund_added_leaving_behind(scenario: Scenario, stale: str) -> None:
+    scenario.git("branch", stale)
+    PRICE.write_text(f"{TOTAL}\n\n{REFUND}", encoding="utf-8")
+    scenario.commit()
+
+
 def a_feature_branch_taxing(scenario: Scenario) -> None:
     scenario.start_feature_branch_in_a_clone()
     given.tax_is_added()
@@ -19,9 +25,7 @@ def a_feature_branch_taxing(scenario: Scenario) -> None:
 
 def test_a_pr_is_compared_with_the_branch_it_targets(scenario: Scenario) -> None:
     given.a_shop(scenario, test="total(100)")
-    scenario.git("branch", "release")
-    PRICE.write_text(f"{TOTAL}\n\n{REFUND}", encoding="utf-8")
-    scenario.commit()
+    a_refund_added_leaving_behind(scenario, "release")
     a_feature_branch_taxing(scenario)
     scenario.monkeypatch.setenv("GITHUB_BASE_REF", "release")
 
@@ -31,6 +35,7 @@ def test_a_pr_is_compared_with_the_branch_it_targets(scenario: Scenario) -> None
 def test_the_default_branch_is_the_origins(scenario: Scenario) -> None:
     given.a_shop(scenario, test="total(100)")
     scenario.git("branch", "-m", "trunk")
+    a_refund_added_leaving_behind(scenario, "main")
     a_feature_branch_taxing(scenario)
 
     assert changed_lines_graded(scenario) == [2]
