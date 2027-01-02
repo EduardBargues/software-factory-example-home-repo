@@ -59,10 +59,10 @@ def break_a_python_copy(
             env={**environ, "PYTHONPATH": own_code(copy, settings)},
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
-            encoding="utf-8",  # pragma: no mutate
             check=False,  # pragma: no mutate
         )
-        if run.returncode != 0 and NO_TEST_RUNS_A_MUTANT not in run.stdout:
-            failed = any(message in run.stdout for message in TESTS_FAILED)
-            return Stopped("mutmut", run.stdout, by_the_tests=failed)
+        out = run.stdout.decode()
+        if run.returncode != 0 and NO_TEST_RUNS_A_MUTANT not in out:
+            failed = any(message in out for message in TESTS_FAILED)
+            return Stopped("mutmut", out, by_the_tests=failed)
         return [Mutant(**entry) for entry in json.loads(report.read_bytes())]
