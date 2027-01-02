@@ -1,5 +1,9 @@
 {
   "files": {
+    "checks/python/bump_coverage_baseline/bump_coverage_baseline.py": {
+      "caught": 110,
+      "total": 110
+    },
     "checks/python/check_test_conventions/check_test_conventions.py": {
       "caught": 52,
       "total": 52
