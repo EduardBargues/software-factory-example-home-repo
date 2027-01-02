@@ -157,7 +157,7 @@ def test_when_the_coverage_report_fails(workdir: Workdir) -> None:
     given.files(workdir, {"pyproject.toml": PYPROJECT})
     given.a_coverage_report_that_fails(workdir)
     when.the_check_breaks(workdir)
-    then.it_failed(workdir, saying=["returned non-zero exit status 1"])
+    then.it_broke(workdir, saying="returned non-zero exit status 1")
 
 
 def test_a_statements_floor_that_is_not_a_number_is_refused(workdir: Workdir) -> None:

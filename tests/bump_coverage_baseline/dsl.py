@@ -69,6 +69,9 @@ class _When:
 
 
 class _Then(ThenOutcome):
+    def it_broke(self, workdir: Workdir, *, saying: str) -> None:
+        assert saying in workdir.outcome.output, workdir.outcome.output
+
     def it_was_refused(self, workdir: Workdir, text: str) -> None:
         assert workdir.outcome.code == 2, workdir.outcome.output
         assert text in workdir.outcome.output, workdir.outcome.output
