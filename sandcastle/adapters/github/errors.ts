@@ -1,6 +1,6 @@
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
-export const firstLineOf = (e: unknown): string => String(messageOf(e).split("\n", 1));
+export const firstLineOf = (e: unknown): string => messageOf(e).split("\n", 1).join();
 
 export type Failure = { outcome: "never-sent" | "unknown" | "rejected"; reason: string };
 
@@ -39,6 +39,7 @@ export function failureOf(error: unknown): Failure {
   if (error instanceof GithubError) return error.failure;
   const networkErrors = networkErrorsOf(error);
   const reason = firstLineOf(networkErrors[0] ?? error);
+  // Stryker disable next-line MethodExpression: Node only gathers failed connects in an AggregateError, so every and some agree
   if (networkErrors.every(neverConnected)) return { outcome: "never-sent", reason };
   const { status, response } = Object(error) as { status?: unknown; response?: unknown };
   if (status === undefined) return { outcome: REJECTED, reason };

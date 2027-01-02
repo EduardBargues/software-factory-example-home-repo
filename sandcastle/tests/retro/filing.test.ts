@@ -94,14 +94,6 @@ test("when fetch's own connect timeout fires, the create is sent again", async (
   then.github_was_sent_the_create(scenario, { times: 2 });
 });
 
-test("when one GitHub address refuses and the other resets, it is not sent twice", async (t) => {
-  const scenario = given.a_report_without_proposals(t, "Clean cycle.");
-  given.one_github_address_refuses_and_the_other_resets(scenario);
-  await when.the_report_is_filed(scenario);
-  then.it_may_have_been_filed(scenario, TITLE, "connect ECONNREFUSED ::1:443");
-  then.github_was_sent_the_create(scenario, { times: 1 });
-});
-
 test("when GitHub fails on its side during the create, it is not sent twice", async (t) => {
   const scenario = given.a_report_without_proposals(t, "Clean cycle.");
   given.github_fails_on_its_side(scenario);

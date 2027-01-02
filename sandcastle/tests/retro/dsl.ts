@@ -142,10 +142,6 @@ export const given = {
     github.failures = ["connect-timeout-fired"];
   },
 
-  one_github_address_refuses_and_the_other_resets({ github }: FilingScenario): void {
-    github.failures = ["one-address-resets"];
-  },
-
   github_fails_on_its_side({ github }: FilingScenario): void {
     github.failures = ["server-error"];
   },

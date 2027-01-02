@@ -17,7 +17,6 @@ type Failure =
   | "dropped"
   | "route-lost"
   | "connect-timeout-fired"
-  | "one-address-resets"
   | "answer-cut-off"
   | "timeout"
   | "timeout-page"
@@ -71,7 +70,6 @@ export type FakeGithub = {
   replaceToken: () => void;
   keepTokenInGh: () => void;
   holdNoToken: () => void;
-  ghAnswers: (script: string) => void;
 };
 
 const FIRST_NUMBER = 100;
@@ -161,13 +159,6 @@ const answerTo = (failure: Failure, method: string | undefined): Response => {
           code: "UND_ERR_CONNECT_TIMEOUT",
         }),
       );
-    case "one-address-resets":
-      throw fetchFailed(
-        new AggregateError([
-          refusedAt("::1:443"),
-          systemError("ECONNRESET", "read", "read ECONNRESET"),
-        ]),
-      );
     case "answer-cut-off":
       return cutOff(method === "POST" ? 201 : 200);
     case "timeout":
@@ -198,10 +189,16 @@ export function fakeGithub(
     for (const name of Object.keys(process.env)) if (!(name in saved)) delete process.env[name];
     Object.assign(process.env, saved);
   });
-  t.mock.method(globalThis, "setTimeout", (resume: () => void) => setImmediate(resume));
   t.mock.method(timers, "setTimeout", () => new Promise(setImmediate));
 
   let tokens = 0;
+  const ghAnswers = (script: string): void => {
+    const bin = mkdtempSync(join(tmpdir(), "fake-gh-"));
+    t.after(() => rmSync(bin, { recursive: true }));
+    writeFileSync(join(bin, "gh"), `#!/bin/sh\n${script}`, { mode: 0o755 });
+    process.env.PATH = `${bin}${delimiter}${process.env.PATH}`;
+    delete process.env.GH_TOKEN;
+  };
   const github: FakeGithub = {
     issues: [],
     writes: [],
@@ -214,17 +211,10 @@ export function fakeGithub(
       process.env.GH_TOKEN = `fake-token-${++tokens}`;
     },
     keepTokenInGh() {
-      github.ghAnswers(`[ "$*" = "auth token" ] && echo fake-token-${tokens}\n`);
+      ghAnswers(`[ "$*" = "auth token" ] && echo fake-token-${tokens}\n`);
     },
     holdNoToken() {
-      github.ghAnswers("echo 'You are not logged into any GitHub hosts.' >&2\nexit 1\n");
-    },
-    ghAnswers(script) {
-      const bin = mkdtempSync(join(tmpdir(), "fake-gh-"));
-      t.after(() => rmSync(bin, { recursive: true }));
-      writeFileSync(join(bin, "gh"), `#!/bin/sh\n${script}`, { mode: 0o755 });
-      process.env.PATH = `${bin}${delimiter}${process.env.PATH}`;
-      delete process.env.GH_TOKEN;
+      ghAnswers("echo 'no oauth token found for github.com' >&2\nexit 1\n");
     },
     async fetch(input, init) {
       const { pathname, searchParams } = new URL(String(input));
