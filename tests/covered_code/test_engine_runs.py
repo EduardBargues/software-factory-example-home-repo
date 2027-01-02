@@ -9,7 +9,6 @@ from tests.covered_code.dsl import (
     an_engine_on_a_branch,
     change,
     covered,
-    engine_test,
 )
 from tests.workdir import Scenario
 
@@ -61,8 +60,8 @@ def test_an_engine_run_that_writes_no_report_covers_nothing(scenario: Scenario) 
 
 
 def test_an_engine_test_loads_the_packages_the_engine_installed(scenario: Scenario) -> None:
-    test = engine_test('import "fee";\nimport { total } from "./price.ts";', ENGINE_CHECKED)
-    an_engine_on_a_branch(scenario, ENGINE_CHECKED, {str(ENGINE_TEST): test})
+    imports = 'import "fee";\nimport { total } from "./price.ts";'
+    an_engine_on_a_branch(scenario, ENGINE_CHECKED, imports=imports)
     scenario.write(
         {
             f"{PACKAGE}/package.json": '{"name": "fee", "type": "module", "main": "index.js"}\n',
@@ -76,18 +75,18 @@ def test_an_engine_test_loads_the_packages_the_engine_installed(scenario: Scenar
 
 def test_engine_code_a_test_imports_only_while_running_is_covered(scenario: Scenario) -> None:
     body = 'const { total } = await import("./price.ts");\n  ' + ENGINE_CHECKED
-    an_engine_on_a_branch(scenario, ENGINE_CHECKED, {str(ENGINE_TEST): engine_test("", body)})
+    an_engine_on_a_branch(scenario, body, imports="")
     touch_the_engine_test(scenario)
 
     assert covered(scenario) == [str(ENGINE_PRICE)]
 
 
 def test_a_method_whose_name_holds_a_comma_is_read_from_the_report(scenario: Scenario) -> None:
-    test = engine_test(
-        'import { Till } from "./price.ts";', 'assert.equal(new Till()["ring,up"](100), 105)'
-    )
     an_engine_on_a_branch(
-        scenario, ENGINE_CHECKED, {str(ENGINE_PRICE): TILL, str(ENGINE_TEST): test}
+        scenario,
+        'assert.equal(new Till()["ring,up"](100), 105)',
+        {str(ENGINE_PRICE): TILL},
+        imports='import { Till } from "./price.ts";',
     )
     touch_the_engine_test(scenario)
 
@@ -99,8 +98,8 @@ def test_an_engine_file_whose_name_holds_a_colon_is_read_from_the_report(
 ) -> None:
     till = "sandcastle/till:price.ts"
     source = "export const total = (price: number): number => price + 5;\n"
-    test = engine_test('import { total } from "./till:price.ts";', ENGINE_CHECKED)
-    an_engine_on_a_branch(scenario, ENGINE_CHECKED, {till: source, str(ENGINE_TEST): test})
+    imports = 'import { total } from "./till:price.ts";'
+    an_engine_on_a_branch(scenario, ENGINE_CHECKED, {till: source}, imports=imports)
     touch_the_engine_test(scenario)
 
     assert covered(scenario) == [till]
