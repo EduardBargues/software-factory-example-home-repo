@@ -17,9 +17,7 @@ class _Given(GivenFiles):
         )
 
     def a_coverage_report_reading(self, workdir: Workdir, report: str) -> None:
-        self._uv_running(
-            workdir, f'[ "$*" = "run coverage report" ] || exit 3\nprintf "{report}"\n'
-        )
+        self._uv_running(workdir, f'printf "{report}"\n')
 
     def a_coverage_report_that_fails(self, workdir: Workdir) -> None:
         self._uv_running(workdir, "echo 'No data to report.'\nexit 1\n")
@@ -29,7 +27,7 @@ class _Given(GivenFiles):
         bin_dir.mkdir(exist_ok=True)
         uv = bin_dir / "uv"
         uv.write_text(
-            f"#!/bin/sh\n{script}",
+            f'#!/bin/sh\n[ "$*" = "run coverage report" ] || exit 3\n{script}',
             encoding="utf-8",
         )
         uv.chmod(uv.stat().st_mode | stat.S_IXUSR)
