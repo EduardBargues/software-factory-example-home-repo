@@ -51,7 +51,11 @@ test("the ticket records page explains the success rate among what the numbers m
 test("the ticket records page explains runs in flight among what the numbers mean", () => {
   assert.match(
     legend,
-    /<dt>Runs in flight<\/dt>\s*<dd>The most runs of the tickets picked that ran at the same moment, in each week shown, over every task and every repo picked\. A run counts in the week it ran\.[^<]*trust ladder[^<]*an unfinished ticket has no record yet\./,
+    /<dt>Runs in flight<\/dt>\s*<dd>The most runs of the tickets picked that ran at the same moment, in each week shown, over every task and every repo picked\. A run counts in the week it ran\. The higher it is, the further up the trust ladder the factory runs\. Only kept runs of finished tickets count, so a week can read low\. A runner that died kept no times, and an unfinished ticket has no record yet\. A record keeps no review of a ticket's earlier PRs and no retro of a stop at explore\. A ticket with an expired run, or recorded before run times were kept, adds none\.<\/dd>/,
+  );
+  assert.match(
+    legend,
+    /<dt>Weeks<\/dt>\s*<dd>[^<]*except for runs in flight, which go by when each run ran\./,
   );
 });
 

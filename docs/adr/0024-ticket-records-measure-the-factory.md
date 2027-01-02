@@ -54,6 +54,7 @@ A bug ticket names the ticket that caused it with a line in its body, `Caused by
 - Records written before #586 "A PR can't lower the mutation score of a file it touches" also hold a mutation score of the whole repo and of the changed lines; later ones don't.
 - Records written before #647 "The ticket records page shows each task's success rate" leave failed runs that kept nothing out of a task's runs, so their success rate can read low. A stored record can't be corrected: only recording the ticket again, while its run artifacts exist, does.
 - Records start when this ships; earlier tickets have none. Local runs have none either, because their summaries never leave the developer's machine.
+- Records written before #649 "The ticket records page shows the peak of runs in flight" hold no run times, and no record holds the reviews of a ticket's earlier PRs or the retro of a stop at explore, so a week's peak can read low.
 - Few tickets finish each week, so only large effects show, and overlapping changes can't be told apart.
 - Security and legibility have no number: we found no honest measure to start with.
 - Anyone can open an issue on a public repo, so the search takes only bug tickets the child repos' owners opened: otherwise a stranger could set or blank the defect rate. A collaborator's or a bot's bug ticket doesn't count, and a repo owned by an organization would need its authors named.
