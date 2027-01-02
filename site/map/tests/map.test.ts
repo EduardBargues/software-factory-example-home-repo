@@ -265,12 +265,12 @@ test("every ticket label form the glossary names is a row of the label table", (
 });
 
 test("every label the hub provisions in a child repo is a chip or a row of the label table", () => {
-  const labels = provisioned.flatMap(([file, pattern]) =>
-    [...readFileSync(new URL(file, import.meta.url), "utf8").matchAll(pattern)].map(
-      (match) => match[1] ?? "",
-    ),
-  );
-  assert.ok(labels.includes("agent:rebase") && labels.includes("tech-debt"));
+  const labels = provisioned.flatMap(([file, pattern]) => {
+    const source = readFileSync(new URL(file, import.meta.url), "utf8");
+    const found = [...source.matchAll(pattern)].map((match) => match[1] ?? "");
+    assert.ok(found.length > 0, `no label read from ${file}`);
+    return found;
+  });
   assert.deepEqual(
     labels.filter((label) => !explained(label)),
     [],
