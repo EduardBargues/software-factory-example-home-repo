@@ -13,7 +13,7 @@ test("a bug ticket can name its cause in another repo", async () => {
   const scenario = given.no_child_repos();
   given.a_repo_with_records(scenario, "acme/shop", [{}, {}]);
   given.a_repo_with_records(scenario, "acme/blog", [{}, {}]);
-  given.bug_tickets(scenario, [{ repo: "acme/blog", body: "caused by: acme/shop#1" }]);
+  given.bug_tickets(scenario, [{ repo: "acme/blog", body: "caused by Acme/Shop#1" }]);
   await when.the_range_is_shown(scenario, { repo: "acme/shop" });
   then.the_defect_rate_is(scenario, 50);
 });
@@ -34,7 +34,7 @@ test("a ticket mentioned without naming it as the cause is no defect", async () 
   const scenario = given.no_child_repos();
   given.a_repo_with_records(scenario, "acme/shop", [{}, {}]);
   given.bug_tickets(scenario, [
-    { repo: "acme/shop", body: "Not caused by #1, see #2. Caused by #12" },
+    { repo: "acme/shop", body: "Not caused by #1, see #2. Caused by #12\nCaused by\n#0" },
   ]);
   await when.the_range_is_shown(scenario);
   then.the_defect_rate_is(scenario, 0);
@@ -67,7 +67,7 @@ test("when no ticket merged, the defect rate is missing", async () => {
 test("when the bug tickets can't be searched, the defect rate is missing", async () => {
   const scenario = given.no_child_repos();
   given.a_repo_with_records(scenario, "acme/shop", [{}]);
-  given.no_bug_tickets_can_be_searched(scenario, 403);
+  given.the_search_for_bug_tickets_fails(scenario, 403);
   await when.the_range_is_shown(scenario);
   then.the_defect_rate_is(scenario, null);
 });
@@ -75,6 +75,21 @@ test("when the bug tickets can't be searched, the defect rate is missing", async
 test("when the search for bug tickets can't be reached, the defect rate is missing", async () => {
   const scenario = given.no_child_repos();
   given.a_repo_with_records(scenario, "acme/shop", [{}]);
+  given.the_search_for_bug_tickets_cannot_be_reached(scenario);
+  await when.the_range_is_shown(scenario);
+  then.the_defect_rate_is(scenario, null);
+});
+
+test("when more bug tickets exist than one search returns, the defect rate is missing", async () => {
+  const scenario = given.no_child_repos();
+  given.a_repo_with_records(scenario, "acme/shop", [{}]);
+  given.more_bug_tickets_than_one_search_returns(scenario);
+  await when.the_range_is_shown(scenario);
+  then.the_defect_rate_is(scenario, null);
+});
+
+test("with no child repos, the defect rate is missing", async () => {
+  const scenario = given.no_child_repos();
   given.the_search_for_bug_tickets_cannot_be_reached(scenario);
   await when.the_range_is_shown(scenario);
   then.the_defect_rate_is(scenario, null);

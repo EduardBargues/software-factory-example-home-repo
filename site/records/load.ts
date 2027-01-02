@@ -1,3 +1,4 @@
+import { readCauses } from "./causes.ts";
 export type ChildRepo = `${string}/${string}`;
 
 export type RecordsDependencies = { github: typeof fetch };
@@ -75,7 +76,9 @@ export const TIME_PARTS: TimePart[] = [
   "between_runs",
 ];
 
-type LoadedFile = { repo: LoadedRepo; tickets: Ticket[] };
+type Recorded = Omit<Ticket, "causedBug">;
+
+type LoadedFile = { repo: LoadedRepo; tickets: Recorded[] };
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
@@ -97,7 +100,7 @@ function timeIn(elapsed: unknown): TimeSpent | null {
   return TIME_PARTS.every((part) => spent[part] !== null) ? (spent as TimeSpent) : null;
 }
 
-function parseTicket(repo: ChildRepo, line: string): Ticket {
+function parseTicket(repo: ChildRepo, line: string): Recorded {
   const record: Record<string, unknown> = JSON.parse(line);
   const { ticket, pr, outcome, finished_at: finishedAt } = record;
   if (
@@ -126,11 +129,10 @@ function parseTicket(repo: ChildRepo, line: string): Ticket {
       retro: taskIn(record.tasks, "retro"),
     },
     minutesSpent: timeIn(record.elapsed_minutes),
-    causedBug: null,
   };
 }
 
-function parseTickets(repo: ChildRepo, text: string): Ticket[] {
+function parseTickets(repo: ChildRepo, text: string): Recorded[] {
   const lines = text.split("\n").filter(Boolean);
   return lines.map((line, index) => {
     try {
@@ -141,7 +143,7 @@ function parseTickets(repo: ChildRepo, text: string): Ticket[] {
   });
 }
 
-async function readTickets(repo: ChildRepo, github: typeof fetch): Promise<Ticket[]> {
+async function readTickets(repo: ChildRepo, github: typeof fetch): Promise<Recorded[]> {
   const url = `https://raw.githubusercontent.com/${repo}/metrics/ticket-records.jsonl`;
   const response = await github(url);
   if (response.status === 404) return [];
@@ -159,27 +161,6 @@ async function loadRepo(repo: ChildRepo, github: typeof fetch): Promise<LoadedFi
   }
 }
 
-const CAUSE = /^caused by:?\s+([\w.-]+\/[\w.-]+)?#(\d+)\b/gim;
-
-function causesIn({ repository_url, body }: Record<string, unknown>): string[] {
-  const repo = String(repository_url).replace("https://api.github.com/repos/", "");
-  const text = typeof body === "string" ? body : "";
-  return [...text.matchAll(CAUSE)].map(([, named = repo, ticket]) => `${named}#${ticket}`);
-}
-
-async function readCauses(repos: ChildRepo[], github: typeof fetch): Promise<Set<string> | null> {
-  const query = ['"caused by" in:body is:issue', ...repos.map((repo) => `repo:${repo}`)];
-  const url = `https://api.github.com/search/issues?q=${encodeURIComponent(query.join(" "))}&per_page=100`;
-  try {
-    const response = await github(url);
-    if (!response.ok) return null;
-    const { items } = (await response.json()) as { items: Record<string, unknown>[] };
-    return new Set(items.flatMap(causesIn));
-  } catch {
-    return null;
-  }
-}
-
 export const loadRecords: LoadRecords = async (repos, { github }) => {
   const [files, causes] = await Promise.all([
     Promise.all(repos.map((repo) => loadRepo(repo, github))),
@@ -191,7 +172,7 @@ export const loadRecords: LoadRecords = async (repos, { github }) => {
       .flatMap(({ tickets }) => tickets)
       .map((ticket) => ({
         ...ticket,
-        causedBug: causes && causes.has(`${ticket.repo}#${ticket.ticket}`),
+        causedBug: causes?.has(ticket.repo, ticket.ticket) ?? null,
       }))
       .toSorted((one, other) => Date.parse(one.finishedAt) - Date.parse(other.finishedAt)),
   };

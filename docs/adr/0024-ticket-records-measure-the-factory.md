@@ -53,4 +53,4 @@ A bug ticket names the ticket that caused it with a line in its body, `Caused by
 - Records start when this ships; earlier tickets have none. Local runs have none either, because their summaries never leave the developer's machine.
 - Few tickets finish each week, so only large effects show, and overlapping changes can't be told apart.
 - Security and legibility have no number: we found no honest measure to start with.
-- The defect rate counts only bugs someone traced to a ticket. It reads missing when GitHub's search fails, for instance past its limit of requests without a token, and it reads only the first 100 bug tickets found.
+- The defect rate counts only bugs someone traced to a ticket. Recent tickets had less time to show their bugs, so now reads lower than before. It reads missing when GitHub's search fails, for instance past its limit of requests without a token, or finds more than the 100 tickets one search returns.

@@ -21,7 +21,7 @@ type Answer = () => Response;
 type Scenario = {
   repos: ChildRepo[];
   answers: Map<string, Answer>;
-  bugTickets?: () => Response;
+  bugTickets?: Answer;
   records?: LoadedRecords;
   view?: RangeView;
 };
@@ -119,11 +119,15 @@ export const given = {
       repository_url: `https://api.github.com/repos/${repo}`,
       body,
     }));
-    scenario.bugTickets = () => Response.json({ items });
+    scenario.bugTickets = () => Response.json({ total_count: items.length, items });
   },
 
-  no_bug_tickets_can_be_searched(scenario: Scenario, status: number): void {
+  the_search_for_bug_tickets_fails(scenario: Scenario, status: number): void {
     scenario.bugTickets = () => new Response("", { status });
+  },
+
+  more_bug_tickets_than_one_search_returns(scenario: Scenario): void {
+    scenario.bugTickets = () => Response.json({ total_count: 101, items: [] });
   },
 
   the_search_for_bug_tickets_cannot_be_reached(scenario: Scenario): void {
@@ -156,7 +160,7 @@ export const when = {
     const answers = new Map(scenario.answers);
     answers.set(
       bugTicketsUrl(scenario.repos),
-      scenario.bugTickets ?? (() => Response.json({ items: [] })),
+      scenario.bugTickets ?? (() => Response.json({ total_count: 0, items: [] })),
     );
     const github = fakeGithub(answers);
     scenario.records ??= await loadRecords(scenario.repos, { github });
