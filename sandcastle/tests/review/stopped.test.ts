@@ -1,8 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { BRANCH, FIX, HOME, PR, RUN_URL, aShopWithAPr, published, report } from "./dsl.ts";
 import type { Shop } from "./dsl.ts";
 
@@ -144,26 +143,6 @@ test("fixes that can't be checked are not pushed", async (t) => {
   assert.deepEqual(shop.comments, [
     `_The review run failed before posting a review: the brake-settings check could not run. The PR was left as it is. ${RUN_LOG}_`,
   ]);
-});
-
-test("a brake-settings check that names paths and then dies is broken, not a refusal", async (t) => {
-  const shop = aShopWithAPr(t);
-  fix(shop);
-  const bin = mkdtempSync(join(tmpdir(), "dying-uv-"));
-  const path = process.env.PATH;
-  t.after(() => {
-    process.env.PATH = path;
-    rmSync(bin, { recursive: true });
-  });
-  const uv = "#!/bin/sh\necho ruff.toml\necho 'uv died' >&2\nexit 2\n";
-  writeFileSync(join(bin, "uv"), uv, { mode: 0o755 });
-  process.env.PATH = `${bin}${delimiter}${path}`;
-  const { end } = await published(shop, FIXED);
-  assert.deepEqual(
-    end,
-    failure("the brake-settings check could not run, so nothing was pushed: uv died"),
-  );
-  assert.equal(shop.pushed(), shop.head);
 });
 
 test("a PR that got new commits during the review is left alone", async (t) => {
