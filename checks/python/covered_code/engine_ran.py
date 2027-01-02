@@ -6,6 +6,8 @@ from checks.typescript.engine_files import ENGINE, TEST_FILE
 
 NO_TEST_RUNS = "--test-skip-pattern=."
 NODE_TEST = ("node", "--test", "--experimental-test-coverage", "--test-reporter=lcov")
+TESTED_REPORT = "tested.lcov"
+IMPORTED_REPORT = "imported.lcov"
 
 
 def engine_ran(repo: Path, engine: Path, tests: list[Path], scratch: Path) -> set[str]:
@@ -16,10 +18,8 @@ def engine_ran(repo: Path, engine: Path, tests: list[Path], scratch: Path) -> se
     if not named:
         return set()
     try:
-        tested_report = scratch / "tested.lcov"  # pragma: no mutate
-        imported_report = scratch / "imported.lcov"  # pragma: no mutate
-        tested = _engine_calls(engine, named, tested_report, [])
-        imported = _engine_calls(engine, named, imported_report, [NO_TEST_RUNS])
+        tested = _engine_calls(engine, named, scratch / TESTED_REPORT, [])
+        imported = _engine_calls(engine, named, scratch / IMPORTED_REPORT, [NO_TEST_RUNS])
     except subprocess.TimeoutExpired:
         return set()
     return {
