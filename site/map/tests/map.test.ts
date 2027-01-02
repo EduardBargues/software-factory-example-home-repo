@@ -236,9 +236,9 @@ const GRILL_BOT_LABELS_ON_2027_01_02 = [
 ];
 
 const chips = new Set([...CLOUD_NODES, ...LOCAL_NODES].flatMap((node) => node.labels));
-const rows = LABELS_THAT_MOVE_NO_STATE.flatMap((row) => row.labels);
+const rowLabels = LABELS_THAT_MOVE_NO_STATE.flatMap((row) => row.labels);
 const explained = (label: string): boolean =>
-  chips.has(label) || rows.includes(label.replace(/:\d+$/, ":N"));
+  chips.has(label) || rowLabels.includes(label.replace(/:\d+$/, ":N"));
 
 const provisioned = [
   ["../../../scripts/new-factory-repo.sh", /^([^|\s]+)\|[0-9a-f]{6}\|/gm],
@@ -268,10 +268,10 @@ test("every label the hub provisions in a child repo is a chip or a row of the l
 
 test("no label is both a chip and a row, no row repeats one, and every row says what and who", () => {
   assert.deepEqual(
-    rows.filter((label) => chips.has(label)),
+    rowLabels.filter((label) => chips.has(label)),
     [],
   );
-  assert.equal(new Set(rows).size, rows.length);
+  assert.equal(new Set(rowLabels).size, rowLabels.length);
   const bare = LABELS_THAT_MOVE_NO_STATE.filter(
     ({ labels, meaning, appliedBy }) => !labels.length || !meaning || !appliedBy,
   );
