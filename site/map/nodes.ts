@@ -236,7 +236,6 @@ export const CLOUD_NODES: MapNode[] = [
     gates: [
       "Squash-merges only a good-as-is or fixed PR whose door is two-way or approved, that touches no protected path and whose tests were graded",
       "Only a closes-ticket:N PR, whose door comes from a trusted explore report; a part-of-ticket:N PR waits for a human",
-      "The mutation score never decides a merge",
     ],
     exits: [
       "A PR the merge job doesn't merge gets a comment saying why and waits for a human",
