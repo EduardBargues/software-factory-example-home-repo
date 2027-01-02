@@ -1,3 +1,4 @@
+import locale
 import os
 import stat
 import subprocess
@@ -41,6 +42,14 @@ class _Given(GivenFiles):
 class _When:
     def the_check_runs(self, workdir: Workdir, *args: str) -> None:
         workdir.run(main, list(args))
+
+    def the_check_runs_in_an_ascii_locale(self, workdir: Workdir) -> None:
+        before = locale.setlocale(locale.LC_CTYPE)
+        locale.setlocale(locale.LC_CTYPE, "C")
+        try:
+            workdir.run(main, [])
+        finally:
+            locale.setlocale(locale.LC_CTYPE, before)
 
     def the_check_refuses(self, workdir: Workdir, *args: str) -> None:
         with pytest.raises(SystemExit) as stopped:

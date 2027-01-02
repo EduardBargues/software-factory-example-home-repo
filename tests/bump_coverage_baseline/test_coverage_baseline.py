@@ -18,6 +18,15 @@ def test_when_coverage_improved(workdir: Workdir) -> None:
     then.the_file_was(workdir, "pyproject.toml", PYPROJECT.replace("80", "85"))
 
 
+def test_the_settings_file_is_utf_8_whatever_the_locale(workdir: Workdir) -> None:
+    settings = PYPROJECT.replace('name = "a"', 'name = "café"')
+    given.files(workdir, {"pyproject.toml": settings})
+    given.a_coverage_report(workdir, statements=50, percent="85.00")
+    when.the_check_runs_in_an_ascii_locale(workdir)
+    then.it_failed(workdir, saying=["80% -> 85%"])
+    then.the_file_was(workdir, "pyproject.toml", settings.replace("80", "85"))
+
+
 def test_when_coverage_is_above_the_cap(workdir: Workdir) -> None:
     given.files(workdir, {"pyproject.toml": PYPROJECT})
     given.a_coverage_report(workdir, statements=50, percent="99.00")
