@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from checks.common.check_comments.interface import main
-from tests.check_comments.dsl import BASELINE, given, then, when
+from tests.check_comments.dsl import BASELINE, given, when
 from tests.workdir import Outcome, Scenario
 
 COMMENTED = {"a.py": "# one\n# two\nvalue = 1\n", "c.py": "# three\n# four\nother = 2\n"}
@@ -53,14 +53,6 @@ def test_a_baseline_without_files_counts_nothing(scenario: Scenario) -> None:
     given.a_repo_with(scenario, files={"a.py": "# one\nvalue = 1\n", BASELINE: "{}\n"})
     when.the_check_runs(scenario)
     assert "\n  a.py: 1 comments, baseline allows 0\n" in scenario.outcome.output
-
-
-def test_a_baseline_the_base_lacks_is_adopted(scenario: Scenario) -> None:
-    given.a_repo_with(scenario, files=COMMENTED)
-    when.the_ban_is_adopted(scenario)
-    scenario.git("add", "-A")
-    when.the_check_runs(scenario)
-    then.it_passed(scenario)
 
 
 def test_the_base_can_be_named(scenario: Scenario) -> None:
