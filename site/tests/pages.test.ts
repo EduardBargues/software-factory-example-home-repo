@@ -20,4 +20,13 @@ test("the factory map keeps the ticket records page's security policy, and conne
   assert.equal(policyOf(map), policyOf(records).replace(/connect-src [^;]*/, "connect-src 'none'"));
   assert.match(policyOf(map), /^default-src 'none'; script-src 'self'; style-src 'self';/);
   assert.doesNotMatch(map, /<style|\sstyle=|\son[a-z]+=|<script(?![^>]*\ssrc=)/);
+  assert.doesNotMatch(map, /\s(?:src|href)="(?:[a-z]+:|\/\/)/i);
+});
+
+test("each page's script is built", () => {
+  const { include } = JSON.parse(read("tsconfig.build.json")) as { include: string[] };
+  const missing = [records, map]
+    .map((page) => page.match(/<script[^>]*\ssrc="([^"]+)\.js"/)?.[1])
+    .filter((script) => !include.includes(`${script}.ts`));
+  assert.deepEqual(missing, []);
 });
