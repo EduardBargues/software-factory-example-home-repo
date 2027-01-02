@@ -122,13 +122,12 @@ function whereItGoes({ taskNumbers, taskModels }: RangeView): HTMLElement {
     (one, other) => shareOf("cost_usd", other) - shareOf("cost_usd", one),
   );
   const share = shareOf("cost_usd", costliest);
-  const rows = TASKS.map((task, index) => {
+  const rows = taskModels.map(({ task, models }, index) => {
     const cells = TASK_NUMBERS.map((name) => {
       const { figure, isAtLeast } = figureOf(name, task);
       const value = written(TASK_LABELS[name], figure, isAtLeast);
       return html("td", "", value, shareBar(shareOf(name, task), `series-${index + 2}`));
     });
-    const models = taskModels.filter((each) => each.task === task).flatMap((each) => each.models);
     return html(
       "tr",
       "",
