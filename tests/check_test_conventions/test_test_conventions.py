@@ -252,12 +252,16 @@ def test_when_main_gets_no_argv_it_checks_the_files_on_its_command_line(
         {
             "tests/test_a.py": "from pkg.mod import _a\n",
             "tests/test_b.py": "from pkg.mod import _b\n",
+            "tests/test_c.py": "from pkg.mod import _c\n",
         },
     )
-    workdir.monkeypatch.setattr("sys.argv", ["check-test-conventions", "tests/test_a.py"])
+    workdir.monkeypatch.setattr(
+        "sys.argv", ["check-test-conventions", "tests/test_a.py", "tests/test_b.py"]
+    )
     assert main() == 1
     assert capsys.readouterr().err == (
         "tests/test_a.py:1: import only public names from the package, not '_a'\n"
+        "tests/test_b.py:1: import only public names from the package, not '_b'\n"
     )
 
 
