@@ -54,6 +54,6 @@ test("the ticket records page explains runs in flight among what the numbers mea
     "";
   assert.match(
     legend,
-    /<dt>Runs in flight<\/dt>\s*<dd>The most runs of the tickets picked that ran at the same moment, in each week shown[^<]*trust ladder/,
+    /<dt>Runs in flight<\/dt>\s*<dd>The most runs of the tickets picked that ran at the same moment, in each week shown, over every task and every repo picked\. A run counts in the week it ran\.[^<]*trust ladder[^<]*an unfinished ticket has no record yet\./,
   );
 });
