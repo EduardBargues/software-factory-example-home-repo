@@ -30,7 +30,7 @@ The local factory **engine** lives in [`sandcastle/`](sandcastle/) — hub-owned
 
 - Look up every fact yourself (filesystem, `git`, `gh`). Bring decisions, not raw dumps.
 - Use subagents for exploration (reading another repo, mapping unfamiliar code) and for automated review; keep the main context for decisions and edits.
-- Adding, retitling or superseding an ADR also updates `site/map/adrs.ts`, and every ADR that isn't superseded is linked from a node or the release panel in `site/map/nodes.ts`, or CI's site tests fail.
+- Adding, retitling or superseding an ADR also updates `site/map/adrs.ts`, and every ADR that isn't superseded is linked from a node in `site/map/nodes.ts` or `site/map/local-nodes.ts`, or from the release panel, or CI's site tests fail.
 - A hub commit runs only the fast **automated checks**, not the test suites. Before you finish, run all of them once, test suites included, as CI does: `uv run pre-commit run --all-files --hook-stage manual`. It needs `npm ci` in `sandcastle/`. For the Python suite alone: `uv run pytest -n auto`. After a Python or engine change, then grade its tests with `uv run mutation-run`.
 - Opening a PR here, and each later push to it, starts a review run, which pushes its fixes and posts the review report: don't run `/review` on it by hand. Wait for the report before merging; a `review:changes-required` PR is back in draft. To review again without a push, apply `agent:review`, removing it first if the PR already has it.
 - File issues in **each repo's own** GitHub Issues, not here.
