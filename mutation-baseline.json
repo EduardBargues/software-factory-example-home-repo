@@ -8,6 +8,10 @@
       "caught": 87,
       "total": 87
     },
+    "checks/common/check_comments/python_comments.py": {
+      "caught": 80,
+      "total": 80
+    },
     "checks/common/check_file_size/check_file_size.py": {
       "caught": 40,
       "total": 40
