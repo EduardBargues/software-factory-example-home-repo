@@ -48,6 +48,7 @@ export type OpenPr = {
   comments: string[];
   peopleSay: string[];
   rewriteBody: (body: string) => void;
+  misanswer: (method: string, path: RegExp, answer: unknown) => void;
   check: (grading: object | string | null, number?: number) => Promise<TestGapsCheck>;
 };
 
@@ -63,11 +64,20 @@ export function anOpenPr(t: TestContext, body = "", baseline?: string): OpenPr {
   });
   const issue = newIssue({ repo: REPO, number: NUMBER, title: "Tax", isPullRequest: true });
   github.issues.push(issue);
+  const misanswers: { method: string; path: RegExp; answer: unknown }[] = [];
+  const fetch: typeof globalThis.fetch = async (input, init) => {
+    const { pathname } = new URL(String(input));
+    const method = init?.method ?? "GET";
+    const misanswer = misanswers.find((one) => one.method === method && one.path.test(pathname));
+    if (!misanswer) return github.fetch(input, init);
+    return Object.defineProperty(Response.json(misanswer.answer), "url", { value: String(input) });
+  };
   return {
     github,
     comments: issue.comments,
     peopleSay: issue.peopleSay,
     rewriteBody: (text) => pulls.splice(0, 1, { ...pull, merged: false, body: text }),
+    misanswer: (method, path, answer) => misanswers.push({ method, path, answer }),
     check: (grading, number = NUMBER) =>
       checkTestGaps(
         {
@@ -77,7 +87,7 @@ export function anOpenPr(t: TestContext, body = "", baseline?: string): OpenPr {
           grading:
             typeof grading === "string" || grading === null ? grading : JSON.stringify(grading),
         },
-        { github: github.fetch },
+        { github: fetch },
       ),
   };
 }

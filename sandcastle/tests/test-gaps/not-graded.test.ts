@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { COMMIT, anOpenPr, gap, gradedWith } from "./dsl.ts";
+import { COMMIT, anOpenPr, gap, gradedWhole, gradedWith, scored } from "./dsl.ts";
 
 const SKIPPED = { result: "passed", because: "skipped" };
 
@@ -61,4 +61,16 @@ test("a PR over the grading budget is blocked, and the comment says to split it"
     reason,
   });
   assert.match(pr.comments[0] ?? "", /\*\*Too big to grade:\*\* 80 Python lines, limit 72: split/);
+});
+
+test("an error that isn't GitHub's isn't reported as a failed check", async (t) => {
+  const pr = anOpenPr(t);
+  pr.misanswer("GET", /\/contents\//, { type: "file", encoding: "base64" });
+  await assert.rejects(pr.check(gradedWhole([scored("src/poll.py", 1, 1)])));
+});
+
+test("an error that isn't GitHub's while commenting isn't swallowed", async (t) => {
+  const pr = anOpenPr(t);
+  pr.misanswer("GET", /\/comments$/, [null]);
+  await assert.rejects(pr.check(gradedWith([])));
 });
