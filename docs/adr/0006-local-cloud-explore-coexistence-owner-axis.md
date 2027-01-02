@@ -15,6 +15,6 @@ A factory repo can now run the **explore** task two ways — the existing cloud 
 - **The guard is standardized here, in the hub.** It lives in the shared reusable explore logic, not hand-patched into any one repo, so each factory repo stays a clean copy-in.
 - **Owner doubles as provenance.** `sf:local`/`sf:github` carry both "who owns/runs this" (input) and "whose verdict this is" (output); there is deliberately no separate provenance label family.
 - **Ordering caveat.** Apply the owner label *before* the stage label: the cloud gate reads current labels at run time, so labelling owner-first closes a sub-second race where cloud could boot before `sf:local` lands. Contradictory owners resolve in favour of `sf:local` (the guard makes cloud step aside).
-- **Scope.** Applies to the explore stage during the local-runner pilot. Implement/review remain cloud-only (no local counterpart yet); the same owner-axis pattern extends to them when local versions are built.
+- **Scope.** Applies to the explore stage during the local-runner pilot. Implement/review remain cloud-only (no local counterpart yet); the same owner-axis pattern extends to them when local versions are built. _(Update, ADR-0031: local implement and review exist now, and `sf:local` routes them too.)_
 
 See the wayfinder decision: software-factory-example-grill-bot#51 (T3 · Coexistence discipline).

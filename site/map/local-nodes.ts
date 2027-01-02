@@ -45,7 +45,7 @@ export const LOCAL_NODES: MapNode[] = [
       "Local factory seed",
       "Local factory per-ref cache",
     ],
-    adrs: [4, 6, 9, 10, 20],
+    adrs: [4, 6, 9, 10, 20, 31],
   },
   {
     id: "explore",

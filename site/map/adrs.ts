@@ -161,4 +161,9 @@ export const ADRS: Adr[] = [
     file: "0030-a-pr-names-its-ticket-by-label.md",
     title: "A PR names its ticket through a label, never a closing keyword",
   },
+  {
+    number: 31,
+    file: "0031-the-local-factory-runs-afk-tasks.md",
+    title: "The local factory runs AFK tasks",
+  },
 ];
