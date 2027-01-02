@@ -70,6 +70,12 @@ repos:
         language: system
         args: [--max-tokens=6000]
         types_or: [python, ts]
+      - id: check-mutant-cap
+        name: per-file mutant cap (hub, the grading budget)
+        entry: uv run check-mutant-cap
+        language: system
+        types_or: [python, ts]
+        require_serial: true
       - id: mypy
         name: mypy (strict)
         entry: uv run mypy

@@ -86,6 +86,7 @@ repos:
       - id: check-comments
       - id: check-file-size
         types: [python]
+      - id: check-mutant-cap
       - id: check-test-conventions
       - id: check-interfaces
       - id: bump-coverage-baseline

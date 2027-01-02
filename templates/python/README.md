@@ -21,7 +21,7 @@ CI check:
 - `ruff` (+`ANN`/`N`/`DTZ`/`C90`/`LOG`/`T20`), `ruff-format`, `gitleaks`, `bandit`,
   `vulture` (dead code), `actionlint`, `zizmor` (workflow security), `shellcheck`,
   `check-toml`/`check-json`, and the hub's Shared checks: the comment ban, the file-size
-  cap and the test conventions.
+  cap, the per-file mutant cap and the test conventions.
 - `mypy --strict`, `pytest` (+coverage), `diff-cover` (90% coverage of changed lines),
   `pip-audit`.
 
