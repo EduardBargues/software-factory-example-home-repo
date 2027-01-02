@@ -103,7 +103,8 @@ function timeIn(elapsed: unknown): TimeSpent | null {
   return TIME_PARTS.every((part) => spent[part] !== null) ? (spent as TimeSpent) : null;
 }
 
-const FARTHEST_RUN = 90 * 24 * 60 * 60 * 1000;
+export const DAY = 24 * 60 * 60 * 1000;
+const FARTHEST_RUN = 90 * DAY;
 
 const momentIn = (moment: unknown): number =>
   typeof moment === "string" ? Date.parse(moment) : Number.NaN;

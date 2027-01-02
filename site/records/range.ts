@@ -1,4 +1,4 @@
-import { NUMBER_NAMES, TASK_NAMES, TASK_NUMBER_NAMES, TIME_PARTS } from "./load.ts";
+import { DAY, NUMBER_NAMES, TASK_NAMES, TASK_NUMBER_NAMES, TIME_PARTS } from "./load.ts";
 import type {
   ChildRepo,
   LoadedRecords,
@@ -52,7 +52,6 @@ export type RangeView = {
 
 export type ShowRange = (records: LoadedRecords, range: Range) => RangeView;
 
-const DAY = 24 * 60 * 60 * 1000;
 const WEEK = 7 * DAY;
 const FIRST_MONDAY = 4 * DAY;
 
