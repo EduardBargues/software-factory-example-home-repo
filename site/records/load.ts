@@ -76,9 +76,9 @@ export const TIME_PARTS: TimePart[] = [
   "between_runs",
 ];
 
-type Recorded = Omit<Ticket, "causedBug">;
+type RecordedTicket = Omit<Ticket, "causedBug">;
 
-type LoadedFile = { repo: LoadedRepo; tickets: Recorded[] };
+type LoadedFile = { repo: LoadedRepo; tickets: RecordedTicket[] };
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
@@ -100,7 +100,7 @@ function timeIn(elapsed: unknown): TimeSpent | null {
   return TIME_PARTS.every((part) => spent[part] !== null) ? (spent as TimeSpent) : null;
 }
 
-function parseTicket(repo: ChildRepo, line: string): Recorded {
+function parseTicket(repo: ChildRepo, line: string): RecordedTicket {
   const record: Record<string, unknown> = JSON.parse(line);
   const { ticket, pr, outcome, finished_at: finishedAt } = record;
   if (
@@ -132,7 +132,7 @@ function parseTicket(repo: ChildRepo, line: string): Recorded {
   };
 }
 
-function parseTickets(repo: ChildRepo, text: string): Recorded[] {
+function parseTickets(repo: ChildRepo, text: string): RecordedTicket[] {
   const lines = text.split("\n").filter(Boolean);
   return lines.map((line, index) => {
     try {
@@ -143,7 +143,7 @@ function parseTickets(repo: ChildRepo, text: string): Recorded[] {
   });
 }
 
-async function readTickets(repo: ChildRepo, github: typeof fetch): Promise<Recorded[]> {
+async function readTickets(repo: ChildRepo, github: typeof fetch): Promise<RecordedTicket[]> {
   const url = `https://raw.githubusercontent.com/${repo}/metrics/ticket-records.jsonl`;
   const response = await github(url);
   if (response.status === 404) return [];

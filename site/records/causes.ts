@@ -36,8 +36,8 @@ async function searchCauses(repos: ChildRepo[], github: typeof fetch): Promise<s
 }
 
 export async function readCauses(repos: ChildRepo[], github: typeof fetch): Promise<Causes | null> {
-  const named = repos.length === 0 ? [] : await searchCauses(repos, github).catch(() => null);
-  if (!named) return null;
-  const causes = new Set(named);
+  const causeKeys = repos.length === 0 ? [] : await searchCauses(repos, github).catch(() => null);
+  if (!causeKeys) return null;
+  const causes = new Set(causeKeys);
   return { has: (repo, ticket) => causes.has(keyOf(repo, ticket)) };
 }
