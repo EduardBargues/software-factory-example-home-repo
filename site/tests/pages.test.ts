@@ -38,9 +38,12 @@ test("the factory map has a toggle between the cloud and the local diagram, clou
   );
 });
 
-test("the ticket records page explains the success rate", () => {
+test("the ticket records page explains the success rate among what the numbers mean", () => {
+  const legend =
+    records.match(/<summary>What do these numbers mean\?<\/summary>([\s\S]*?)<\/details>/)?.[1] ??
+    "";
   assert.match(
-    records,
-    /<dt>Success rate<\/dt>\s*<dd>The share of a task's runs that gave a usable result: every run that is not a failed run\. It counts the runs of the tickets picked, so a ticket with many runs weighs more\.<\/dd>/,
+    legend,
+    /<dt>Success rate<\/dt>\s*<dd>The share of a task's runs that gave a usable result: every run that is not a failed run\. It counts the runs of the tickets picked, so a ticket with many runs weighs more\. Older tickets can read low: their runs leave out those that kept nothing, such as after a crashed runner\.<\/dd>/,
   );
 });

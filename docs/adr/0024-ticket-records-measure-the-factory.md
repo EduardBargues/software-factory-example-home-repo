@@ -44,6 +44,7 @@ The page is built around the questions someone would act on, not around one char
 
 - A record missing because its job failed can be rewritten only while the ticket's run artifacts exist, 30 days (ADR-0015).
 - Records written before #586 "A PR can't lower the mutation score of a file it touches" also hold a mutation score of the whole repo and of the changed lines; later ones don't.
+- Records written before #647 "The ticket records page shows each task's success rate" leave failed runs that kept nothing out of a task's runs, so their success rate can read low. A stored record can't be corrected: only recording the ticket again, while its run artifacts exist, does.
 - Records start when this ships; earlier tickets have none. Local runs have none either, because their summaries never leave the developer's machine.
 - Few tickets finish each week, so only large effects show, and overlapping changes can't be told apart.
 - Security and legibility have no number, and escaped bugs aren't counted: we found no honest measure to start with.
