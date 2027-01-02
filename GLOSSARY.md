@@ -22,7 +22,7 @@ Canonical, repo-independent vocabulary for the factory. Shared across every repo
 - **Ticket tracker** — where tickets live, and the factory's human interface: humans schedule work by filing tickets and talk to agents in their comments. _Avoid: issue tracker, ticket manager, project board._
 - **Ticket source** — anything outside the factory that files tickets in the **ticket tracker**: a feedback button, a monitor, an error tracker. Distinct from a **data source**. _Avoid: data source, trigger source, intake._
 - **Git host** — where branches, PRs, and reviews live. _Avoid: code host, forge, repo._
-- **Runner** — any disposable machine a **run** executes on, long-lived or not; nothing on it survives the run. The *local runner* is a confined process on a developer's machine, the *cloud runner* a CI virtual machine. _Avoid: server, host, box, compute, sandbox._
+- **Runner** — any disposable machine a **run** executes on, long-lived or not; nothing on it survives the run. The *local runner* is the confined part of a developer's machine a run executes in, the *cloud runner* a CI virtual machine. _Avoid: server, host, box, compute, sandbox._
 - **Orchestrator** — receives triggers, starts runs on runners, records what's queued, in flight or finished. _Avoid: dispatcher, scheduler, control plane._
 - **Observability platform** — where a human sees what happened inside each run: its logs, traces and status. _Avoid: observability, logs, monitoring, dashboard._
 - **Harness** — the coding agent a run drives, behind a single swappable agent definition every task imports.
