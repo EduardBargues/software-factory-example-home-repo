@@ -1,5 +1,7 @@
 import re
 from collections.abc import Iterator
+from functools import partial
+from itertools import takewhile
 
 from checks.common.lexed_tokens import Found, lexed
 from checks.common.shell_masks import shell
@@ -13,23 +15,25 @@ PINNED_USES_VERSION = re.compile(
 
 def embedded_blocks(source: str) -> Iterator[tuple[int, str, str]]:
     lines = source.split("\n")
-    index = 0
-    while index < len(lines):
-        opener = EMBEDDED_BLOCK.match(lines[index])
-        index += 1
+    numbered = iter(enumerate(lines, 1))
+    for start, line in numbered:
+        opener = EMBEDDED_BLOCK.match(line)
         if not opener:
             continue
-        start = index
-        content = [line for line in lines[start:] if line.strip()]
-        indent = len(content[0]) - len(content[0].lstrip()) if content else 0
+        content = [rest for rest in lines[start:] if rest.strip()]
+        if not content:
+            return
+        indent = len(content[0]) - len(content[0].lstrip())
         if indent <= len(opener[1]):
             continue
-        while index < len(lines) and (
-            not lines[index].strip() or len(lines[index]) - len(lines[index].lstrip()) >= indent
-        ):
-            index += 1
-        body = "\n".join(line[indent:] for line in lines[start:index])
-        yield start, EMBEDDED_LANGUAGE[opener[2]], body
+        body = list(takewhile(partial(_inside, indent), lines[start:]))
+        for _ in body:
+            next(numbered)
+        yield start, EMBEDDED_LANGUAGE[opener[2]], "\n".join(rest[indent:] for rest in body)
+
+
+def _inside(indent: int, line: str) -> bool:
+    return not line.strip() or len(line) - len(line.lstrip()) >= indent
 
 
 def yaml(source: str) -> list[Found]:
