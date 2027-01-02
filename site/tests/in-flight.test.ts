@@ -30,14 +30,18 @@ test("the highest peak is that of the week with the most runs in flight", async 
   given.a_repo_with_records(scenario, "acme/shop", [
     {
       finished_at: "2026-12-10T00:00:00Z",
-      run_spans: [
-        span("2026-12-08T09:00:00Z", "2026-12-08T10:00:00Z"),
-        span("2026-12-08T09:00:00Z", "2026-12-08T10:00:00Z"),
-      ],
+      run_spans: [span("2026-12-08T09:00:00Z", "2026-12-08T10:00:00Z")],
     },
     {
       finished_at: "2026-12-17T00:00:00Z",
-      run_spans: [span("2026-12-15T09:00:00Z", "2026-12-15T10:00:00Z")],
+      run_spans: [
+        span("2026-12-15T09:00:00Z", "2026-12-15T10:00:00Z"),
+        span("2026-12-15T09:00:00Z", "2026-12-15T10:00:00Z"),
+      ],
+    },
+    {
+      finished_at: "2026-12-24T00:00:00Z",
+      run_spans: [span("2026-12-22T09:00:00Z", "2026-12-22T10:00:00Z")],
     },
   ]);
   await when.the_range_is_shown(scenario);
