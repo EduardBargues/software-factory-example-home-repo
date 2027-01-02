@@ -33,10 +33,11 @@ def _engine_calls(
     engine: Path, tests: list[str], report: Path, only: list[str]
 ) -> dict[tuple[str, str], int]:
     run_quietly([*NODE_TEST, f"--test-reporter-destination={report}", *only, *tests], engine)
+    if not report.is_file():
+        return {}
     calls: dict[tuple[str, str], int] = {}
     source = ""  # pragma: no mutate
-    written = report.read_bytes().decode() if report.is_file() else ""  # pragma: no mutate
-    for line in written.splitlines():
+    for line in report.read_bytes().decode().splitlines():
         key, _, value = line.partition(":")
         if key == "SF":
             source = str(ENGINE / value)
