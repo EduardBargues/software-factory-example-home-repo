@@ -59,6 +59,10 @@
     "sandcastle/claude-settings/claude-settings.ts": {
       "caught": 84,
       "total": 84
+    },
+    "sandcastle/task-skills/task-skills.ts": {
+      "caught": 74,
+      "total": 74
     }
   }
 }
