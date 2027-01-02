@@ -39,6 +39,13 @@ def test_when_an_engine_test_follows_the_conventions(scenario: Scenario) -> None
     then.it_passed(scenario)
 
 
+def test_a_name_inside_a_template_is_not_an_import(scenario: Scenario) -> None:
+    source = f"{GOOD}const title = `${{from}}`;\n"
+    given.an_engine(scenario, files={PATH: source}, interfaces=[INTERFACE])
+    when.the_check_runs(scenario)
+    then.it_passed(scenario)
+
+
 def test_plain_engine_test_passes(scenario: Scenario) -> None:
     source = """\
 import { test } from "node:test";
