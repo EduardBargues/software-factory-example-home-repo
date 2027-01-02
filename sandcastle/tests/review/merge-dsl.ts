@@ -1,6 +1,6 @@
 import type { TestContext } from "node:test";
 import { readMergeStep, runMergeStep } from "../../interface.ts";
-import type { MergeStepEnd, MergeStepReading } from "../../interface.ts";
+import type { BlastRadius, MergeStepEnd, MergeStepReading } from "../../interface.ts";
 import { fakeGh } from "../fakes/gh.ts";
 import { fakeGithub, newIssue } from "../fakes/github.ts";
 import type { FakeGithub, FakeIssue } from "../fakes/github.ts";
@@ -12,11 +12,16 @@ export const OTHER_COMMIT = "b".repeat(40);
 
 type Conclusion = "success" | "failure" | "cancelled" | "neutral" | "skipped" | null;
 
-export const exploreReport = (door: "one-way" | "two-way", verdict = "easy-call"): string =>
+export const exploreReport = (
+  door: "one-way" | "two-way",
+  verdict = "easy-call",
+  blastRadius: BlastRadius | null = "small",
+): string =>
   [
     "## Request",
     "Poll once.",
     "",
+    ...(blastRadius === null ? [] : ["## Blast radius", `**${blastRadius}** — why`, ""]),
     "## Door",
     `**${door}** — why`,
     "",

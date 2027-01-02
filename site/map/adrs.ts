@@ -92,7 +92,8 @@ export const ADRS: Adr[] = [
   {
     number: 17,
     file: "0017-factory-merges-reviewed-two-way-doors.md",
-    title: "The factory merges two-way-door PRs whose review verdict is good-as-is or fixed",
+    title:
+      "The factory merges small-blast-radius two-way-door PRs whose review verdict is good-as-is or fixed",
   },
   {
     number: 18,

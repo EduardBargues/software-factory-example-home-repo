@@ -51,11 +51,11 @@ Canonical, repo-independent vocabulary for the factory. Shared across every repo
 
 ## PR lifecycle
 
-A PR moves **draft → in review → merged by the factory**, **ready for human review** or **changes required → merged or closed**. The factory merges a PR whose review verdict is `good-as-is` or `fixed`, unless it holds a one-way door no human approved (ADR-0017, ADR-0025); every other merge and every close stays a human decision, and the local factory never merges (ADR-0008).
+A PR moves **draft → in review → merged by the factory**, **ready for human review** or **changes required → merged or closed**. The factory merges a PR whose review verdict is `good-as-is` or `fixed`, unless it holds a one-way door no human approved or its blast radius isn't `small` (ADR-0017, ADR-0025); every other merge and every close stays a human decision, and the local factory never merges (ADR-0008).
 
 - **Draft PR** — a PR not yet offered for human review. Implement opens every PR as one.
 - **In review** — a PR whose review run is in progress.
-- **Ready for human review** — a PR whose review verdict is `good-as-is` or `fixed` and that waits for a human: in the cloud factory, because it holds a one-way door no human approved; in the local factory, which never merges, whatever its door (ADR-0008). Review fixes don't make a separate state. _Avoid: reviewed, PR ready._
+- **Ready for human review** — a PR whose review verdict is `good-as-is` or `fixed` and that waits for a human: in the cloud factory, because it holds a one-way door no human approved or has a blast radius that isn't `small`; in the local factory, which never merges, whatever its door (ADR-0008). Review fixes don't make a separate state. _Avoid: reviewed, PR ready._
 - **Changes required** — a PR whose review verdict is `changes-required`. It stays a draft PR, labelled `review:changes-required`, until a human acts on it. _Avoid: blocked (that is an explore verdict)._
 
 ## Quality & control
@@ -72,7 +72,8 @@ A PR moves **draft → in review → merged by the factory**, **ready for human 
 - **No-op** — a standard line you can delete with no change to agent output. Cut it.
 - **Sediment** — stale, duplicate, or contradictory standards. Prune them.
 - **Trust ladder** — removing human gates one at a time as `/retro` shows the agent reliably handles a hand-off.
-- **Two-way door / one-way door** — a reversible vs hard-to-reverse change; drives blast-radius and auto-merge eligibility. Creating or changing a **deep module**'s **interface** is a one-way door. A human approves a one-way door before it is built, from its design, not from the PR (ADR-0025).
+- **Blast radius** — how far a change reaches: `small`, `medium` or `large`. Explore classes it from the ticket, before the build, and the factory merges a PR only when explore classed it `small` (ADR-0017); the PR body's Blast Radius line doesn't count.
+- **Two-way door / one-way door** — a reversible vs hard-to-reverse change; drives auto-merge eligibility. Creating or changing a **deep module**'s **interface** is a one-way door. A human approves a one-way door before it is built, from its design, not from the PR (ADR-0025).
 
 ## Feedback loop
 

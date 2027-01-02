@@ -54,6 +54,7 @@ export type {
 } from "./use-cases/implement/step-request.ts";
 export { decideMerge } from "./use-cases/review/merge-decision.ts";
 export type {
+  BlastRadius,
   Door,
   MergeDecision,
   MergeInputs,

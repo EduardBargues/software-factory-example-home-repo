@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { runMergeStep } from "../../interface.ts";
 import { newIssue } from "../fakes/github.ts";
-import { HEAD, OTHER_COMMIT, REPO, aMergeablePr, exploreReport } from "./merge-dsl.ts";
+import { HEAD, OTHER_COMMIT, REPO, aMergeablePr, aReviewedPr, exploreReport } from "./merge-dsl.ts";
 
 const LEFT = "The PR stays as review left it, for a human.";
 const UNAPPROVED = /one-way door no human approved/;
@@ -185,4 +185,76 @@ for (const file of [
 test("the root pyproject.toml isn't a protected path", async (t) => {
   const world = aMergeablePr(t, { files: [{ filename: "pyproject.toml" }] });
   assert.equal((await world.merge()).outcome, "merged");
+});
+
+for (const level of ["medium", "large"] as const) {
+  test(`a reviewed two-way door with a ${level} blast radius is left`, async (t) => {
+    const world = aReviewedPr(t);
+    world.ticket.actionsSay.splice(0, 1, exploreReport("two-way", "easy-call", level));
+    const end = await world.merge("fixed");
+    assert.deepEqual(end, {
+      outcome: "left",
+      detail: `its blast radius is ${level}, so a human merges`,
+      posted: true,
+    });
+    assert.equal(world.pull.merged, false);
+    assert.equal(world.pull.draft ?? false, false);
+    assert.deepEqual(world.prComments, [
+      `## Factory merge\n\nNot merged: its blast radius is ${level}, so a human merges. ${LEFT}`,
+    ]);
+    assert.deepEqual(world.waits, []);
+  });
+}
+
+test("an explore report with no blast radius leaves the PR", async (t) => {
+  const world = aMergeablePr(t);
+  world.ticket.actionsSay.splice(0, 1, exploreReport("two-way", "easy-call", null));
+  assert.equal(
+    (await world.merge()).detail,
+    "explore didn't class its blast radius, so a human merges",
+  );
+});
+
+test("the blast radius comes from the latest explore report", async (t) => {
+  const world = aMergeablePr(t);
+  world.ticket.actionsSay.push(exploreReport("two-way", "easy-call", "large"));
+  assert.match((await world.merge()).detail, /blast radius is large/);
+});
+
+test("an approved one-way door with a medium blast radius is left", async (t) => {
+  const world = aMergeablePr(t);
+  world.ticket.actionsSay.push(exploreReport("one-way", "easy-call", "medium"));
+  assert.match((await world.merge()).detail, /blast radius is medium/);
+});
+
+test("a blast radius with Windows line ends counts", async (t) => {
+  const world = aMergeablePr(t);
+  const report = exploreReport("two-way", "easy-call", "medium").replaceAll("\n", "\r\n");
+  world.ticket.actionsSay.splice(0, 1, report);
+  assert.match((await world.merge()).detail, /blast radius is medium/);
+});
+
+test("a blast radius heading inside a line doesn't count", async (t) => {
+  const world = aMergeablePr(t);
+  const report = exploreReport("two-way", "easy-call", null).replace(
+    "## Risks / open questions\n- none",
+    "## Risks / open questions\n- a quoted ## Blast radius\n**small** — why",
+  );
+  assert.match(report, /a quoted ## Blast radius/);
+  world.ticket.actionsSay.splice(0, 1, report);
+  assert.match((await world.merge()).detail, /didn't class its blast radius/);
+});
+
+test("a newer explore report with no blast radius replaces a small one", async (t) => {
+  const world = aMergeablePr(t);
+  world.ticket.actionsSay.push(exploreReport("two-way", "easy-call", null));
+  assert.match((await world.merge()).detail, /didn't class its blast radius/);
+});
+
+test("a blast radius level explore doesn't use counts as unclassed", async (t) => {
+  const world = aMergeablePr(t);
+  const report = exploreReport("two-way", "easy-call", "small").replace("**small**", "**tiny**");
+  assert.match(report, /\*\*tiny\*\*/);
+  world.ticket.actionsSay.splice(0, 1, report);
+  assert.match((await world.merge()).detail, /didn't class its blast radius/);
 });

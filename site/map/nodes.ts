@@ -192,8 +192,8 @@ export const CLOUD_NODES: MapNode[] = [
     brakes: [AUTOMATED_REVIEW, PUSH_CHECK],
     gates: [LABELER_GATE, "sf:local: the cloud run skips the local factory's PR"],
     exits: [
-      "good-as-is or fixed on a two-way or approved door: the merge job",
-      "good-as-is or fixed on a one-way door no human approved: ready for human review",
+      "good-as-is or fixed on a two-way or approved door with a small blast radius: the merge job",
+      "good-as-is or fixed on a one-way door no human approved, or a blast radius that isn't small: ready for human review",
       STAYS_DRAFT,
     ],
     terms: [
@@ -239,8 +239,8 @@ export const CLOUD_NODES: MapNode[] = [
     skill: "none: plain code (the merge job)",
     brakes: ["Automated check: brakes and tests / gaps must pass, waiting up to 30 minutes"],
     gates: [
-      "Squash-merges only a good-as-is or fixed PR whose door is two-way or approved, that touches no protected path and whose tests were graded",
-      "The door comes from a trusted explore report on the closes-ticket:N ticket; a PR with no closes-ticket:N label waits for a human",
+      "Squash-merges only a good-as-is or fixed PR whose door is two-way or approved and whose blast radius is small, that touches no protected path and whose tests were graded",
+      "The door and blast radius come from a trusted explore report on the closes-ticket:N ticket; a PR with no closes-ticket:N label waits for a human",
     ],
     exits: [
       "A PR the merge job doesn't merge gets a comment saying why and waits for a human",
@@ -284,7 +284,7 @@ export const CLOUD_EDGES: Edge[] = [
   { from: "easy-call", to: "implement" },
   { from: "implement", to: "draft-pr" },
   { from: "draft-pr", to: "in-review" },
-  { from: "in-review", to: "merge", label: "two-way or approved door" },
+  { from: "in-review", to: "merge", label: "two-way or approved door, small blast radius" },
   { from: "in-review", to: "ready-for-human-review" },
   { from: "in-review", to: "changes-required" },
   { from: "changes-required", to: "in-review", label: "agent:review" },
