@@ -151,6 +151,7 @@ export function aShopWithATicket(t: TestContext): Shop {
       gitIn(root, "clone", "--quiet", "--branch", branch, origin, theirs);
       gitIn(theirs, "config", "user.name", "someone");
       gitIn(theirs, "config", "user.email", "someone@example.invalid");
+      gitIn(theirs, "config", "maintenance.auto", "false");
       const made = commitIn(theirs, { "src/theirs.py": "theirs()\n" });
       gitIn(theirs, "push", "--quiet");
       return made;
