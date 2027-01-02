@@ -115,4 +115,6 @@ def test_engine_files_over_the_budget_are_graded_on_their_changed_lines(
 
     grading = graded(scenario, "HEAD^")
 
-    assert (grading["files"], grading["caught"]) == (None, 0)
+    gaps = grading["gaps"]
+    assert isinstance(gaps, list)
+    assert (grading["files"], grading["caught"], {gap["line"] for gap in gaps}) == (None, 0, {3})
