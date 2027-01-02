@@ -1,3 +1,5 @@
+import locale
+
 import pytest
 
 from checks.python.check_test_conventions.interface import main
@@ -270,3 +272,14 @@ def test_a_test_that_does_not_parse_is_named_in_the_syntax_error(workdir: Workdi
     with pytest.raises(SyntaxError) as failed:
         main(["tests/test_a.py"])
     assert failed.value.filename == "tests/test_a.py"
+
+
+def test_a_test_is_read_as_utf8_whatever_the_locale(workdir: Workdir) -> None:
+    given.files(workdir, {"tests/test_a.py": "NAME = 'é'\n"})
+    before = locale.setlocale(locale.LC_CTYPE)
+    locale.setlocale(locale.LC_CTYPE, "C")
+    try:
+        when.the_check_runs(workdir, "tests/test_a.py")
+    finally:
+        locale.setlocale(locale.LC_CTYPE, before)
+    then.it_passed(workdir)
