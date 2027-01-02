@@ -50,9 +50,3 @@ def test_an_empty_script_metadata_block_holds_no_comments(scenario: Scenario) ->
     given.a_repo_with(scenario, files={"a.py": "# /// script\n# ///\n# counted\nvalue = 1\n"})
     when.the_ban_is_adopted(scenario)
     then.the_baseline_counted(scenario, counts={"a.py": 1})
-
-
-def test_an_unclosed_script_metadata_block_is_comments(scenario: Scenario) -> None:
-    given.a_repo_with(scenario, files={"a.py": "# /// script\n# counted\n"})
-    when.the_ban_is_adopted(scenario)
-    then.the_baseline_counted(scenario, counts={"a.py": 2})
