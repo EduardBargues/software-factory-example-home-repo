@@ -27,6 +27,6 @@ def own_code(copy: Path, settings: RepoSettings) -> str:
 
 def own_packages() -> str:
     mutmut = find_spec("mutmut")
-    if mutmut is None or mutmut.origin is None:  # pragma: no mutate
-        raise ModuleNotFoundError("mutmut")  # pragma: no mutate
+    if mutmut is None or mutmut.origin is None:
+        raise ModuleNotFoundError("mutmut")
     return str(Path(mutmut.origin).parents[1])
