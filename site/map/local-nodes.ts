@@ -207,7 +207,7 @@ export const LOCAL_NODES: MapNode[] = [
     skill: "none: a human",
     brakes: [HUMAN_REVIEW],
     gates: [
-      "The required review / verdict check comes only from the cloud review: to get it, remove sf:local and re-apply agent:review",
+      "The required review / verdict check comes only from the cloud review: to get it, remove sf:local and re-apply agent:review; the cloud merge job may then merge the PR",
     ],
     exits: ["A human merges or closes the PR: the local factory never merges"],
     terms: ["Ready for human review", HUMAN_REVIEW],
