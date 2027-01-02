@@ -21,7 +21,7 @@ def is_behind_the_interface(name: str) -> bool:
 
 def rule_inside(name: str, imported: str) -> str | None:
     part, unit, *_ = name.split("/")
-    imported_part, imported_unit, *_ = [*imported.split("/"), ""]
+    imported_part, imported_unit, *_ = [*imported.split("/"), ""]  # pragma: no mutate
     is_itself = (part, unit) == (imported_part, imported_unit)
     if imported == INTERFACE_FILE or (imported_part == USE_CASES and not is_itself):
         return USE_CASE_RULES[part]

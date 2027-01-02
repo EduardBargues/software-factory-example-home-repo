@@ -15,7 +15,7 @@ TEST_FILE = re.compile(r"\.test\.ts$")
 
 
 def engine_files() -> list[str]:
-    listed = git("ls-files", "-z", "--", str(ENGINE)).stdout.split("\0")
+    listed = git("ls-files", "-z", str(ENGINE)).stdout.split("\0")
     return [
         Path(path).relative_to(ENGINE).as_posix()
         for path in listed
