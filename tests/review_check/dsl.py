@@ -1,10 +1,12 @@
 import json
 import os
+import re
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-ACTION = Path(__file__).resolve().parents[2] / ".github" / "actions" / "review-check"
+HUB = Path(__file__).resolve().parents[2]
+ACTION = HUB / ".github" / "actions" / "review-check"
 REPO = "acme/app"
 PR_HEAD = "a" * 40
 REVIEWED_HEAD = "b" * 40
@@ -26,6 +28,11 @@ if args == ["api", os.environ["FAKE_GH_LOOKUP"]]:
 elif args[:4] != ["api", "--method", "POST", os.environ["FAKE_GH_POSTS"]]:
     sys.exit(f"unexpected gh call: {args}")
 """
+
+
+def _job(workflow: str, name: str) -> str:
+    [_, after] = (HUB / workflow).read_text(encoding="utf-8").split(f"\n  {name}:\n")
+    return re.split(r"\n(?=  [\w-]+:\n)", after)[0]
 
 
 @dataclass
@@ -94,6 +101,36 @@ class _When:
 
 
 class _Then:
+    def the_check_job_runs_however_the_review_ends(self) -> None:
+        job = _job(".github/workflows/agent-review.yml", "check")
+        assert "needs: [reviewed, prepare, review, publish]\n" in job
+        assert (
+            "if: always() && needs.reviewed.result == 'success' "
+            "&& needs.reviewed.outputs.reviewed != 'true'\n"
+        ) in job
+        assert "checks: write\n" in job
+
+    def the_check_job_posts_what_the_review_published(self) -> None:
+        job = _job(".github/workflows/agent-review.yml", "check")
+        action = (ACTION / "action.yml").read_text(encoding="utf-8")
+        assert (
+            "uses: EduardBargues/software-factory-example-home-repo/.github/actions/review-check@"
+            in job
+        )
+        for name, value, env in [
+            ("pr-head", "github.event.pull_request.head.sha", "PR_HEAD"),
+            ("outcome", "needs.publish.outputs.outcome", "OUTCOME"),
+            ("detail", "needs.publish.outputs.verdict", "DETAIL"),
+            ("reviewed-head", "needs.publish.outputs.head", "REVIEWED_HEAD"),
+        ]:
+            assert f"{name}: ${{{{ {value} }}}}\n" in job
+            assert f"{env}: ${{{{ inputs.{name} }}}}\n" in action
+
+    def the_caller_reviews_pushes_and_may_post_the_check(self, caller: str) -> None:
+        text = (HUB / caller).read_text(encoding="utf-8")
+        assert re.search(r"^    types: \[.*\bsynchronize\b.*\]$", text, re.MULTILINE)
+        assert "checks: write\n" in _job(caller, "review")
+
     def the_check_passed_on(self, pr: Pr, head: str, title: str) -> None:
         assert pr.code == 0, pr.error
         assert pr.posted() == {

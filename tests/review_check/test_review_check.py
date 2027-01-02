@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from tests.review_check.dsl import PR_HEAD, REVIEWED_HEAD, given, then, when
 
 
@@ -80,3 +82,23 @@ def test_when_the_head_cannot_be_read_it_fails_with_the_error(tmp_path: Path) ->
     given.github_will_fail(pr, "gh: Server Error (HTTP 502)")
     when.a_push_asks_for_a_review(pr)
     then.it_failed_with(pr, "gh: Server Error (HTTP 502)")
+
+
+def test_however_a_review_ends_its_run_goes_on_to_the_check() -> None:
+    then.the_check_job_runs_however_the_review_ends()
+
+
+def test_the_run_posts_the_check_from_what_the_review_published() -> None:
+    then.the_check_job_posts_what_the_review_published()
+
+
+@pytest.mark.parametrize(
+    "caller",
+    [
+        ".github/workflows/agent-review-caller.yml",
+        "templates/python/.github/workflows/agent-review.yml",
+    ],
+    ids=["hub", "child-template"],
+)
+def test_a_repo_reviews_pushes_and_lets_the_run_post_the_check(caller: str) -> None:
+    then.the_caller_reviews_pushes_and_may_post_the_check(caller)
