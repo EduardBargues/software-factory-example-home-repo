@@ -63,6 +63,6 @@ def test_a_comment_outside_python_is_listed_by_its_first_line(scenario: Scenario
 
 
 def test_a_file_with_no_suffix_and_no_shebang_has_no_comments(scenario: Scenario) -> None:
-    given.an_adopted_repo_with(scenario, files={**COMMENTED, "LICENSE": "# not a comment\n"})
+    given.a_repo_with_an_empty_baseline(scenario, files={"LICENSE": "# not a comment\n"})
     when.the_check_runs(scenario)
     then.it_passed(scenario)
