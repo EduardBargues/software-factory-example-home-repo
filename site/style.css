@@ -394,6 +394,16 @@ body:has(> main.map) {
   font-size: 16px;
 }
 
+.node.skipped rect {
+  stroke-dasharray: 6 4;
+}
+
+.node .skip {
+  fill: var(--muted);
+  font-size: 14px;
+  font-style: italic;
+}
+
 .node .chip {
   fill: var(--series-0);
   font: 16px ui-monospace, monospace;
@@ -415,6 +425,17 @@ body:has(> main.map) {
   paint-order: stroke;
   stroke: var(--card);
   stroke-width: 5px;
+}
+
+#views {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+#views button[aria-pressed="true"] {
+  border-color: var(--series-0);
+  font-weight: 600;
 }
 
 #panel {

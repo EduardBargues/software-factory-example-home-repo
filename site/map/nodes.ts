@@ -10,6 +10,7 @@ export type MapNode = {
   exits: string[];
   terms: string[];
   adrs: number[];
+  cloudSkips?: string;
 };
 
 export type Panel = Omit<MapNode, "column" | "row">;
@@ -303,5 +304,5 @@ export const RELEASE: Panel = {
     "The local factory pulls the engine into its per-ref cache",
   ],
   terms: ["Release", "Home repo", "Shared skill", "Shared check", "Local factory engine"],
-  adrs: [1, 2, 3, 7, 8, 9, 10, 12, 19, 23, 25],
+  adrs: [1, 2, 3, 7, 19, 25],
 };
