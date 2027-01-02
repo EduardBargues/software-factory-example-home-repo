@@ -4,48 +4,43 @@ import { leakErrors } from "./leaks.ts";
 import { shape } from "./report-shape.ts";
 
 const exploreReportSchema = shape.superRefine((r, ctx) => {
-  if (!r.readiness.ready && r.readiness.gaps.length === 0) {
-    ctx.addIssue({
-      code: "custom",
-      path: ["readiness", "gaps"],
-      message: "a not-ready ticket must name at least one gap",
-    });
-  }
-  if (r.verdict.value === "easy-call" && !r.readiness.ready) {
-    ctx.addIssue({
-      code: "custom",
-      path: ["verdict", "value"],
-      message: "easy-call contradicts readiness.ready=false",
-    });
-  }
-  if (r.verdict.value === "easy-call" && r.risks.length) {
-    ctx.addIssue({
-      code: "custom",
-      path: ["verdict", "value"],
-      message: "easy-call contradicts a non-empty risks list",
-    });
-  }
   const alreadyBuilt = r.verdict.value === "already-built";
-  if (alreadyBuilt && !r.built.length) {
-    ctx.addIssue({
-      code: "custom",
-      path: ["built"],
-      message: "an already-built ticket must point to where the behaviour lives",
-    });
-  }
-  if (r.built.length && !alreadyBuilt) {
-    ctx.addIssue({
-      code: "custom",
-      path: ["verdict", "value"],
-      message: "a ticket pointing to built behaviour is already-built",
-    });
-  }
-  if (r.duplicates.length && r.verdict.value !== "needs-a-human") {
-    ctx.addIssue({
-      code: "custom",
-      path: ["verdict", "value"],
-      message: "a ticket with duplicates goes to needs-a-human",
-    });
+  const easyCall = r.verdict.value === "easy-call";
+  const broken: [boolean, string[], string][] = [
+    [
+      !r.readiness.ready && r.readiness.gaps.length === 0,
+      ["readiness", "gaps"],
+      "a not-ready ticket must name at least one gap",
+    ],
+    [
+      easyCall && !r.readiness.ready,
+      ["verdict", "value"],
+      "easy-call contradicts readiness.ready=false",
+    ],
+    [
+      easyCall && r.risks.length > 0,
+      ["verdict", "value"],
+      "easy-call contradicts a non-empty risks list",
+    ],
+    [
+      alreadyBuilt && !r.built.length,
+      ["built"],
+      "an already-built ticket must point to where the behaviour lives",
+    ],
+    [
+      r.built.length > 0 && !alreadyBuilt,
+      ["verdict", "value"],
+      "a ticket pointing to built behaviour is already-built",
+    ],
+    [
+      r.duplicates.length > 0 && r.verdict.value !== "needs-a-human",
+      ["verdict", "value"],
+      "a ticket with duplicates goes to needs-a-human",
+    ],
+  ];
+  for (const [when, path, message] of broken) {
+    // Stryker disable next-line StringLiteral: zodErrors reads only an issue's path and message
+    if (when) ctx.addIssue({ code: "custom", path, message });
   }
 });
 

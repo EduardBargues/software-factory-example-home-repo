@@ -207,9 +207,9 @@ test("a read that times out is tried again", async (t) => {
   assert.equal(run.result, "explored");
 });
 
-test("settings in the file count", async (t) => {
+test("settings in the file count, over empty ones in the shell", async (t) => {
   const { asked, summary } = await explore(t, {
-    shell: {},
+    shell: { ANTHROPIC_API_KEY: "" },
     change: ({ settingsFile }) =>
       writeFileSync(settingsFile, "ANTHROPIC_API_KEY=file-key\nSANDCASTLE_EXPLORE_MODEL=opus\n"),
   });
@@ -295,21 +295,20 @@ test("two credentials are refused before GitHub is contacted, naming both", asyn
 
 test("no credential is refused before GitHub is contacted, saying how to get one", async (t) => {
   const { run, requests } = await explore(t, { shell: {} });
-  assert.ok(run.result === "refused", JSON.stringify(run));
-  for (const text of [
-    "claude setup-token",
-    ".sandcastle/.env",
-    "CLAUDE_CODE_OAUTH_TOKEN",
-    "ANTHROPIC_API_KEY",
-  ]) {
-    assert.ok(run.reason.includes(text), run.reason);
-  }
+  assert.deepEqual(run, {
+    result: "refused",
+    reason: [
+      "no Claude credential is set, and the sandbox can't use your Keychain login. Set one of these in your shell or in .sandcastle/.env:",
+      "  CLAUDE_CODE_OAUTH_TOKEN, from `claude setup-token` (subscription billing)",
+      "  ANTHROPIC_API_KEY (API billing)",
+    ].join("\n"),
+  });
   assert.deepEqual(requests, []);
 });
 
 const EXITED = "claude-code exited with code 1:\nclaude: unrecognized model";
 const REFUSED_BY_ANTHROPIC =
-  '{"type":"result","subtype":"success","is_error":true,"result":"401 Invalid bearer token"}';
+  '{"type":"result","subtype":"success","is_error":true,"result":"  401  <Invalid>\\tbearer token  "}';
 
 for (const [how, lines, reason] of [
   ["crashes", [], "claude-code exited with code 1: claude: unrecognized model"],

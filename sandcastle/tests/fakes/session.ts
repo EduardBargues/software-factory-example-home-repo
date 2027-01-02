@@ -6,7 +6,10 @@ export const keyMarker = (edge: "BEGIN" | "END", kind = "RSA"): string =>
   `-----${edge} ${kind} PRIVATE ${"KEY"}-----`;
 
 export const toolResult = (content: string): string =>
-  JSON.stringify({ type: "user", message: { content: [{ type: "tool_result", content }] } });
+  JSON.stringify({
+    type: "user",
+    message: { content: [{ type: "tool_result", content }] },
+  });
 
 const KEY_TEXT = "MIIfake";
 const START = `${keyMarker("BEGIN")}\n${KEY_TEXT}`;
@@ -60,16 +63,21 @@ const SECRETS = [
   "sk-ant-oat01-FAKEFAKE",
   "xoxb-0000000000-FAKEfakeFAKE",
   `ghp_${"F".repeat(36)}`,
+  `github_pat_${"F".repeat(22)}`,
+  `xapp-${"F".repeat(12)}`,
   `AKIA${"F".repeat(16)}`,
   `eyJ${"a".repeat(8)}.eyJ${"b".repeat(8)}.${"c".repeat(8)}`,
 ].join(" ");
 
 const REDACTED_SECRETS =
-  "<redacted:anthropic> <redacted:slack> <redacted:github> <redacted:aws> <redacted:jwt>";
+  "<redacted:anthropic> <redacted:slack> <redacted:github> <redacted:github> <redacted:slack> <redacted:aws> <redacted:jwt>";
+
+const NOT_OBJECTS = ["null", "5", '"text"', '[{"toolUseResult":1}]'];
 
 const withSecrets = (secrets: string) => ({
   content: [
-    { type: "tool_result", content: secrets },
+    "plain",
+    { type: "tool_result", content: secrets, signature: "kept" },
     { type: "thinking", thinking: "", signature: "EqQBCkYIBxgCKkB" },
   ],
 });
@@ -82,6 +90,7 @@ export const SESSION_WITH_SECRETS = [
   }),
   JSON.stringify({ type: "user", tool_use_result: { stdout: SECRETS } }),
   "not json",
+  ...NOT_OBJECTS,
 ].join("\n");
 
 export const SECRETS_REDACTED = [
@@ -89,13 +98,15 @@ export const SECRETS_REDACTED = [
     type: "user",
     message: {
       content: [
-        { type: "tool_result", content: REDACTED_SECRETS },
+        "plain",
+        { type: "tool_result", content: REDACTED_SECRETS, signature: "kept" },
         { type: "thinking", thinking: "" },
       ],
     },
   }),
   JSON.stringify({ type: "user" }),
   "not json",
+  ...NOT_OBJECTS,
 ].join("\n");
 
 const modelMessage = (id: string, input: number, output: number): string =>
@@ -103,7 +114,11 @@ const modelMessage = (id: string, input: number, output: number): string =>
     type: "assistant",
     message: {
       id,
-      usage: { input_tokens: input, output_tokens: output, cache_read_input_tokens: 10 },
+      usage: {
+        input_tokens: input,
+        output_tokens: output,
+        cache_read_input_tokens: 10,
+      },
     },
   });
 
@@ -113,13 +128,18 @@ const MODEL_MESSAGES = [
   modelMessage("b", 3, 2),
   "not json",
   '{"type":"user"}',
+  '{"type":"user","message":{"id":"u","usage":{"input_tokens":1000}}}',
+  '{"type":"assistant","message":{"usage":{"input_tokens":1000}}}',
 ];
 
 export const USAGE_IN_SESSIONS = [
   [
     "each model message counted once",
     [...MODEL_MESSAGES, '{"costUSD":0.25}', '{"costUSD":0.5}'].join("\n"),
-    { tokens: { input: 8, output: 9, cache_read: 20, cache_creation: 0 }, cost_usd: 0.75 },
+    {
+      tokens: { input: 8, output: 9, cache_read: 20, cache_creation: 0 },
+      cost_usd: 0.75,
+    },
   ],
   [
     "the figures of its result",
@@ -136,8 +156,26 @@ export const USAGE_IN_SESSIONS = [
           cache_creation_input_tokens: 2,
         },
       }),
+      '{"type":"user","total_cost_usd":9,"usage":{"input_tokens":9}}',
+      '{"type":"result"}',
     ].join("\n"),
-    { tokens: { input: 100, output: 50, cache_read: 1, cache_creation: 2 }, cost_usd: 1.5 },
+    {
+      tokens: { input: 100, output: 50, cache_read: 1, cache_creation: 2 },
+      cost_usd: 1.5,
+    },
   ],
   ["no figures", '{"type":"user"}', {}],
+  [
+    "only its cost, when its figures are not objects",
+    [
+      "null",
+      "5",
+      "[]",
+      '{"type":"assistant","message":{"id":"x","usage":[]}}',
+      '{"type":"assistant","message":{"id":"y","usage":7}}',
+      '{"type":"result","usage":[]}',
+      '{"costUSD":0.5}',
+    ].join("\n"),
+    { cost_usd: 0.5 },
+  ],
 ] as const;

@@ -10,6 +10,7 @@ for (const [args, expected] of [
   ["9 --dry-run", { kind: "dry-run", ticket: 9, repo: null }],
   ["9 --post", { kind: "post", ticket: 9, repo: null }],
   ["--repo acme/shop --post 120", { kind: "post", ticket: 120, repo: "acme/shop" }],
+  ["9 --repo acme/.github", { kind: "dry-run", ticket: 9, repo: "acme/.github" }],
 ] as const) {
   test(`"explore ${args}" is a ${expected.kind} of ticket ${expected.ticket}`, () => {
     assert.deepEqual(readExploreRequest(args.split(" ")), expected);

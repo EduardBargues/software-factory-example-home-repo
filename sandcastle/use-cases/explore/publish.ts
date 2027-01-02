@@ -1,8 +1,8 @@
-import { GithubError } from "../../adapters/github/client.ts";
+import { failureOf } from "../../adapters/github/client.ts";
 import type { IssueRef } from "../../adapters/github/client.ts";
 import { commentOn } from "../../adapters/github/comments.ts";
 import { addLabels, closeIssue, removeLabel } from "../../adapters/github/issues.ts";
-import { nextStepOf } from "./next-step.ts";
+import { easyCallNextStep, nextStepOf } from "./next-step.ts";
 import type { NextStep, Owner } from "./next-step.ts";
 import { renderReport } from "./report-render.ts";
 import type { ExploreReport } from "./report.ts";
@@ -19,8 +19,7 @@ async function sendInOrder(parts: readonly Part[]): Promise<void> {
     try {
       await send();
     } catch (error) {
-      if (!(error instanceof GithubError)) throw error;
-      const { outcome, reason } = error.failure;
+      const { outcome, reason } = failureOf(error);
       const maybe = outcome === "unknown" ? " (it may have worked anyway)" : "";
       throw new ExploreStopped(
         "failed",
@@ -34,7 +33,7 @@ async function sendInOrder(parts: readonly Part[]): Promise<void> {
 
 function setLabels(ticket: IssueRef, owner: Owner, value: Verdict, github: typeof fetch): Part[] {
   const verdict = `verdict:${value}`;
-  let labels: string[] = [];
+  let labels: string[];
   return [
     {
       does: "set the labels",
@@ -117,9 +116,10 @@ export async function handOff(
 ): Promise<void> {
   const { value } = report.verdict;
   if (value !== "easy-call") {
+    // Stryker disable next-line StringLiteral: only the cloud hands off, and it fails the step whatever the result
     throw new ExploreStopped("failed", `only an easy-call is handed off, not ${value}`);
   }
-  const next = nextStepOf(report, ticket, "sf:github");
+  const next = easyCallNextStep(report);
   await sendInOrder([
     ...startImplement(next, ticket, github),
     comment("post the next step", ticket, next.note, github),

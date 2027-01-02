@@ -136,6 +136,34 @@ test("each place a change lands is its own line", async (t) => {
   assert.ok(report.includes("## Where\n- `a.py` — one\n- `b.py` — two\n\n"), report);
 });
 
+test("a text's runs of blanks show as one space, with none at its ends", async (t) => {
+  const report = await reportOf(t, reporting({ request: "  two  blanks\there  " }));
+  assert.ok(report.includes("## Request\ntwo blanks here\n"), report);
+});
+
+for (const path of ["a.py x", "src/.."]) {
+  test(`a place that isn't a plain repo path is invalid: ${path}`, async (t) => {
+    assert.deepEqual(await errorsOf(t, JSON.stringify(where(path))), [`where[0].path: ${PATH}`]);
+  });
+}
+
+test("a place can name a single line", async (t) => {
+  const report = await reportOf(t, JSON.stringify(where("a.py:10")));
+  assert.ok(report.includes("- `a.py:10` — x"), report);
+});
+
+test("a Slack link over http or without a label passes", async (t) => {
+  await reportOf(t, reporting({ request: "see <http://a.com|t> and <https://b.com>" }));
+});
+
+for (const request of ["/home/x", "see /private/x"]) {
+  test(`a local path at the start or after a space fails: ${request}`, async (t) => {
+    assert.deepEqual(await errorsOf(t, reporting({ request })), [
+      "request: contains a local/absolute path",
+    ]);
+  });
+}
+
 test("a local path right after a Slack link still fails", async (t) => {
   assert.deepEqual(
     await errorsOf(t, reporting({ risks: ["<https://a.com|t>/Users/x"], verdict: HUMAN })),
@@ -339,6 +367,28 @@ test("the schema tells Claude the shape, the limits and what each field means", 
   ]);
   assert.match(schema.properties.size.properties.note.description, /ONE user-facing verb/);
   assert.match(schema.properties.door.properties.note.description, /approved/);
+});
+
+test("the schema is draft-07 and describes every field but the listed items and the level and door type", () => {
+  const schema = JSON.parse(exploreJsonSchema);
+  const undescribed: string[] = [];
+  type Node = { description?: string; properties?: Record<string, Node>; items?: Node };
+  const walk = (node: Node, path: string): void => {
+    const { description, properties = {}, items } = node;
+    if (description === undefined) undescribed.push(path);
+    else assert.match(description, /^\S.*\S$/, path);
+    for (const [name, field] of Object.entries(properties)) walk(field, `${path}.${name}`);
+    if (items) walk(items, `${path}[]`);
+  };
+  walk(schema, "");
+  assert.equal(schema.$schema, "http://json-schema.org/draft-07/schema#");
+  assert.deepEqual(undescribed, [
+    ".where[]",
+    ".blast_radius.level",
+    ".door.type",
+    ".duplicates[]",
+    ".built[]",
+  ]);
 });
 
 test("the schema carries the verdict rules, so that Claude corrects them itself", () => {

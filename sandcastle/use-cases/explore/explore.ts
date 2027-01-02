@@ -95,7 +95,7 @@ async function exploreTicket(
     skillsFolder: hubFolder,
     branch: `sandcastle-explore/issue-${ticket.number}`,
   });
-  record.session({ iterations: sessionFile ? [{ sessionFilePath: sessionFile }] : [] });
+  record.session(sessionFile);
   const checked = checkExploreReport(output, { checkout, home });
   if (checked.kind === "invalid") {
     throw new ExploreStopped("failed", `invalid report: ${checked.errors.join("; ")}`);
@@ -117,7 +117,7 @@ export async function runExplore(
   dependencies: ExploreRunDependencies,
 ): Promise<ExploreRun> {
   const setup = readLocalSetup(dependencies.settingsFile);
-  if (setup.kind === "refused") return { result: "refused", reason: setup.reason };
+  if (setup.kind !== "ready") return { result: "refused", reason: setup.reason };
   const { settings, credential } = setup;
   const { checkout, localRunsFolder } = dependencies;
   const repo = request.repo ?? (await originRepoOf(checkout));
@@ -128,14 +128,17 @@ export async function runExplore(
 
   const ticket = { repo, number: request.ticket };
   const willPost = request.kind === "post";
-  const record = recordRun({
-    task: "explore",
-    repo,
-    target: { kind: "issue", number: ticket.number },
-    model: settings.model,
-    posted: willPost,
-    dir: localRunsFolder,
-  });
+  const record = recordRun(
+    {
+      task: "explore",
+      repo,
+      target: { kind: "issue", number: ticket.number },
+      model: settings.model,
+      posted: willPost,
+      dir: localRunsFolder,
+    },
+    dependencies.now,
+  );
   const write = (exitCode: number): void => {
     const file = record.write(exitCode);
     if (file) console.error(`[explore] run summary: ${file}`);

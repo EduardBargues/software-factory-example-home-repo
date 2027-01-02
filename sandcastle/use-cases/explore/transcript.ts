@@ -37,6 +37,7 @@ function trimLine(line: string): string {
   let entry: unknown;
   try {
     entry = JSON.parse(line);
+    // Stryker disable next-line BlockStatement: a line that isn't JSON leaves entry undefined, which isObj turns back into the line
   } catch {
     return line;
   }

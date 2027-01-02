@@ -12,6 +12,7 @@ export function usageFromSession(jsonl: string): { tokens?: Tokens; cost_usd?: n
     let entry: unknown;
     try {
       entry = JSON.parse(line);
+      // Stryker disable next-line BlockStatement: a line that isn't JSON leaves entry undefined, which the next check skips
     } catch {
       continue;
     }
@@ -28,18 +29,13 @@ export function usageFromSession(jsonl: string): { tokens?: Tokens; cost_usd?: n
   }
   const n = (u: Record<string, unknown>, k: string): number =>
     typeof u[k] === "number" ? (u[k] as number) : 0;
-  const out: { tokens?: Tokens; cost_usd?: number } = {};
-  if (final || byMessage.size) {
-    const all = final ? [final] : [...byMessage.values()];
-    const sum = (k: string) => all.reduce((acc, u) => acc + n(u, k), 0);
-    out.tokens = {
-      input: sum("input_tokens"),
-      output: sum("output_tokens"),
-      cache_read: sum("cache_read_input_tokens"),
-      cache_creation: sum("cache_creation_input_tokens"),
-    };
-  }
-  const usd = total ?? cost;
-  if (usd !== undefined) out.cost_usd = usd;
-  return out;
+  const all = final ? [final] : [...byMessage.values()];
+  const sum = (k: string) => all.reduce((acc, u) => acc + n(u, k), 0);
+  const tokens = {
+    input: sum("input_tokens"),
+    output: sum("output_tokens"),
+    cache_read: sum("cache_read_input_tokens"),
+    cache_creation: sum("cache_creation_input_tokens"),
+  };
+  return { ...(all.length ? { tokens } : {}), cost_usd: total ?? cost };
 }

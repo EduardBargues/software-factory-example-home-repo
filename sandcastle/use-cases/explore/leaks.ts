@@ -3,7 +3,7 @@ import { WHOLE_REPORT } from "./report-core.ts";
 const HOST_LEAK_RE =
   /(?:^|[\s`'"(<>|])(?:\/Users\/|\/home\/|\/private\/|\/var\/folders\/|~\/)|\.sandcastle\/worktrees/;
 const TAG_START_RE = /<\/?[A-Za-z!]/;
-const ESCAPE_OR_BACKTICKS_RE = /\\[\s\S]|`+/g;
+const ESCAPE_OR_BACKTICKS_RE = /\\.|`+/g;
 const SLACK_LINK_RE = /<https?:\/\/[^\s<>|]+(?:\|[^<>]*)?>/g;
 
 type CheckerOptions = {
@@ -13,6 +13,7 @@ type CheckerOptions = {
 };
 
 function outsideCodeSpans(v: string): string {
+  // Stryker disable next-line StringLiteral: text put before the kept parts holds no <, so it starts no tag
   let kept = "";
   let from = 0;
   for (const m of v.matchAll(ESCAPE_OR_BACKTICKS_RE)) {
@@ -40,11 +41,7 @@ function leakIn(v: string, { repoRoot, home, slackLinks }: CheckerOptions): stri
 export function leakErrors(v: unknown, opts: CheckerOptions = {}, path = ""): string[] {
   if (typeof v === "string") return leakIn(v, opts).map((e) => `${path || WHOLE_REPORT}: ${e}`);
   if (Array.isArray(v)) return v.flatMap((x: unknown, i) => leakErrors(x, opts, `${path}[${i}]`));
-  if (isObj(v)) {
-    return Object.entries(v).flatMap(([k, x]) => leakErrors(x, opts, path ? `${path}.${k}` : k));
-  }
-  return [];
+  return Object.entries(Object(v)).flatMap(([k, x]) =>
+    leakErrors(x, opts, path ? `${path}.${k}` : k),
+  );
 }
-
-const isObj = (v: unknown): v is Record<string, unknown> =>
-  v !== null && typeof v === "object" && !Array.isArray(v);
