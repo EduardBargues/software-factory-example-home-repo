@@ -29,7 +29,7 @@ def python_ran(python: Path, earlier: Path, tests: list[str], scratch: Path) -> 
     measure = [*PYTEST, *COVERAGE, *(f"--cov={package}" for package in packages), *tests]
     try:
         run_quietly([python, *measure], earlier, env)
-        run_quietly([python, *REPORT, "-o", str(report)], earlier)
+        run_quietly([python, *REPORT, "-o", str(report)], earlier, env)
     except subprocess.TimeoutExpired:
         return set()
     if not report.is_file():
