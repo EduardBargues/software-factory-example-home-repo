@@ -4,6 +4,10 @@
       "caught": 110,
       "total": 110
     },
+    "checks/common/check_comments/comment_baseline.py": {
+      "caught": 87,
+      "total": 87
+    },
     "checks/common/check_file_size/check_file_size.py": {
       "caught": 40,
       "total": 40
