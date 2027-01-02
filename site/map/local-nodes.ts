@@ -287,5 +287,5 @@ export const LOCAL_EDGES: Edge[] = [
   { from: "in-review", to: "changes-required" },
   { from: "changes-required", to: "in-review", label: "review again" },
   { from: "ready-for-human-review", to: "merge", label: "human" },
-  { from: "merge", to: "retro" },
+  { from: "merge", to: "retro", label: "human" },
 ];

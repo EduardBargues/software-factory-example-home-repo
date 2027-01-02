@@ -161,7 +161,7 @@ test("in the local diagram, a human sends a ticket or PR back, merges a reviewed
       "draft-pr > in-review: undefined",
       "changes-required > in-review: review again",
       "ready-for-human-review > merge: human",
-      "merge > retro: undefined",
+      "merge > retro: human",
     ],
   );
 });
