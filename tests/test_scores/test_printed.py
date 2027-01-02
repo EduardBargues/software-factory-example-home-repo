@@ -14,7 +14,10 @@ class _StdoutKeptOnlyWhenFlushed(StringIO):
         self.kept = self.getvalue()
 
 
-def test_the_help_names_the_command_and_what_it_prints(capsys: pytest.CaptureFixture[str]) -> None:
+def test_the_help_names_the_command_and_what_it_prints(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("COLUMNS", "200")
     with pytest.raises(SystemExit):
         main(["--help"])
 
