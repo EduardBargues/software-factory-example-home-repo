@@ -2,6 +2,8 @@ import subprocess
 from os import environ, pathsep
 from typing import Protocol, cast
 
+import pytest
+
 from tests.covered_code.dsl import (
     ENGINE_CHECKED,
     ENGINE_PRICE,
@@ -13,6 +15,7 @@ from tests.covered_code.dsl import (
 from tests.workdir import Scenario
 
 AN_HOUR = 60 * 60
+IMPORT_ONLY = "--test-skip-pattern=."
 PACKAGE = "sandcastle/node_modules/fee"
 TILL = 'export class Till {\n  "ring,up"(price: number): number {\n    return price + 5;\n  }\n}\n'
 
@@ -25,22 +28,30 @@ class Run(Protocol):
     def __call__(self, command: list[str], **settings: object) -> object: ...
 
 
-def node_never_ends(scenario: Scenario) -> None:
+def node_never_ends(scenario: Scenario, import_only: bool) -> None:
     run = cast("Run", subprocess.run)
 
     def hanging(command: list[str], **settings: object) -> object:
         timeout = settings.get("timeout")
-        if command[0] == "node" and isinstance(timeout, int) and timeout <= AN_HOUR:
+        if (
+            command[0] == "node"
+            and (IMPORT_ONLY in command) is import_only
+            and isinstance(timeout, int | float)
+            and timeout <= AN_HOUR
+        ):
             raise subprocess.TimeoutExpired(command, 0)
         return run(command, **settings)
 
     scenario.monkeypatch.setattr(subprocess, "run", hanging)
 
 
-def test_an_engine_run_that_never_ends_is_stopped_and_covers_nothing(scenario: Scenario) -> None:
+@pytest.mark.parametrize("import_only", [False, True], ids=["tested", "imported"])
+def test_an_engine_run_that_never_ends_is_stopped_and_covers_nothing(
+    scenario: Scenario, import_only: bool
+) -> None:
     an_engine_on_a_branch(scenario, ENGINE_CHECKED)
     touch_the_engine_test(scenario)
-    node_never_ends(scenario)
+    node_never_ends(scenario, import_only)
 
     assert covered(scenario) == []
 
