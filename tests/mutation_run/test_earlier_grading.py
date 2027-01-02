@@ -1,8 +1,8 @@
 from pathlib import Path
 
 from checks.python.mutation_run.interface import NoEarlierScore, Score
-from tests.mutation_run.dsl import PRICE, PYPROJECT, STOCK, TOTAL, given, then, traced
-from tests.mutation_run.test_touched_files import graded
+from tests.mutation_run.dsl import PRICE, PYPROJECT, STOCK, given, then, traced
+from tests.mutation_run.test_touched_files import TAXED, graded
 from tests.workdir import Scenario
 
 
@@ -11,7 +11,7 @@ def test_unreadable_earlier_settings_name_the_error(scenario: Scenario) -> None:
     Path("pyproject.toml").write_text("[tool\n", encoding="utf-8")
     scenario.commit()
     scenario.start_feature_branch_in_a_clone()
-    scenario.write({"pyproject.toml": PYPROJECT, str(PRICE): TOTAL.replace("5", "21")})
+    scenario.write({"pyproject.toml": PYPROJECT, str(PRICE): TAXED})
 
     [file] = graded(scenario).files
 
@@ -35,7 +35,7 @@ def test_the_earlier_grading_breaks_only_the_graded_files(scenario: Scenario) ->
     )
     scenario.commit()
     scenario.start_feature_branch_in_a_clone()
-    scenario.write({str(PRICE): TOTAL.replace("5", "21")})
+    scenario.write({str(PRICE): TAXED})
 
     [file] = graded(scenario).files
 
