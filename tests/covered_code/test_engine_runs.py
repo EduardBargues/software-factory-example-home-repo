@@ -1,15 +1,10 @@
 import subprocess
 from os import environ, pathsep
-from pathlib import Path
 from typing import Protocol, cast
-
-import pytest
 
 from tests.covered_code.dsl import (
     ENGINE_PRICE,
     ENGINE_TEST,
-    PYTHON_TEST,
-    a_shop_on_a_branch,
     an_engine_on_a_branch,
     change,
     covered,
@@ -115,14 +110,3 @@ def test_an_engine_file_whose_name_holds_a_colon_is_read_from_the_report(
     touched(scenario)
 
     assert covered(scenario) == [till]
-
-
-def test_the_runs_print_nothing(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
-) -> None:
-    scenario = Scenario(tmp_path, monkeypatch, capfd)
-    a_shop_on_a_branch(scenario, "assert total(100) == 105")
-    change(scenario, {str(PYTHON_TEST): PYTHON_TEST.read_text().replace("== 105", ">= 0")})
-    covered(scenario)
-
-    assert capfd.readouterr() == ("", "")

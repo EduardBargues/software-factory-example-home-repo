@@ -1,3 +1,7 @@
+from pathlib import Path
+
+import pytest
+
 from tests.covered_code.dsl import (
     PRICE,
     PYTHON_TEST,
@@ -94,3 +98,14 @@ def test_an_unknown_base_covers_nothing(scenario: Scenario) -> None:
     a_shop_on_a_branch(scenario, CHECKED)
 
     assert covered(scenario, "no-such-commit") == []
+
+
+def test_a_run_prints_nothing_of_its_own(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
+) -> None:
+    scenario = Scenario(tmp_path, monkeypatch, capfd)
+    a_shop_on_a_branch(scenario, CHECKED)
+    change(scenario, {str(PYTHON_TEST): PYTHON_TEST.read_text().replace("== 105", ">= 0")})
+
+    assert covered(scenario) == [str(PRICE)]
+    assert capfd.readouterr() == ("", "")
