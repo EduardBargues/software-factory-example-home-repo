@@ -8,6 +8,10 @@
       "caught": 110,
       "total": 110
     },
+    "checks/python/check_brake_settings/brake_settings.py": {
+      "caught": 58,
+      "total": 58
+    },
     "checks/python/check_test_conventions/check_test_conventions.py": {
       "caught": 52,
       "total": 52
@@ -19,6 +23,10 @@
     "checks/python/deep_modules.py": {
       "caught": 33,
       "total": 33
+    },
+    "checks/python/test_gaps/next_file.py": {
+      "caught": 34,
+      "total": 34
     },
     "checks/python/test_scores/command.py": {
       "caught": 26,
