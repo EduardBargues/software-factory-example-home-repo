@@ -232,11 +232,16 @@ def test_a_file_named_interface_beside_the_package_is_not_its_interface(
     then.it_failed(workdir, saying=["only through 'pkg.orders.interface'"])
 
 
-def test_the_errors_go_to_the_error_stream(workdir: Workdir) -> None:
+def test_the_errors_go_to_the_error_stream(
+    workdir: Workdir, capsys: pytest.CaptureFixture[str]
+) -> None:
     given.files(workdir, {"tests/test_a.py": "from pkg.mod import _private\n"})
-    when.the_check_runs(workdir, "tests/test_a.py")
-    assert workdir.capsys.readouterr().out == ""
-    assert workdir.outcome.code == 1
+    assert main(["tests/test_a.py"]) == 1
+    printed = capsys.readouterr()
+    assert printed.out == ""
+    assert printed.err == (
+        "tests/test_a.py:1: import only public names from the package, not '_private'\n"
+    )
 
 
 def test_with_no_arguments_it_checks_the_files_on_its_command_line(
