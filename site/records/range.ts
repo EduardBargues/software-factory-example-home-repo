@@ -33,7 +33,7 @@ export type Totals = {
 
 export type Week = Totals & { monday: string };
 
-export type PeakWeek = { monday: string; runsInFlight: number | null };
+export type PeakWeek = { monday: string; peak: number | null };
 
 export type RangeView = {
   totals: Totals;
@@ -160,20 +160,20 @@ function peakIn(spans: RunSpan[], from: number, isMeasured: boolean): number | n
 function runsInFlightOf(tickets: Ticket[]): PeakWeek[] {
   const byWeek = Map.groupBy(tickets, weekOf);
   const spans = tickets.flatMap(({ runSpans }) => runSpans ?? []);
-  const ran = spans.flatMap(({ startedAt, finishedAt }) => [
+  const weeksRunIn = spans.flatMap(({ startedAt, finishedAt }) => [
     weekAt(startedAt),
     weekAt(finishedAt - 1),
   ]);
-  return everyWeekAcross([...byWeek.keys(), ...ran]).map((week) => {
+  return everyWeekAcross([...byWeek.keys(), ...weeksRunIn]).map((week) => {
     const ofWeek = byWeek.get(week) ?? [];
     const isMeasured = ofWeek.length > 0 && ofWeek.every(({ runSpans }) => runSpans !== null);
-    return { monday: mondayOf(week), runsInFlight: peakIn(spans, startOf(week), isMeasured) };
+    return { monday: mondayOf(week), peak: peakIn(spans, startOf(week), isMeasured) };
   });
 }
 
 function highestInFlightOf(tickets: Ticket[]): Figure {
   const peaks = runsInFlightOf(tickets)
-    .map(({ runsInFlight }) => runsInFlight)
+    .map(({ peak }) => peak)
     .filter((peak) => peak !== null);
   return { figure: peaks.length > 0 ? Math.max(...peaks) : null, isAtLeast: false };
 }

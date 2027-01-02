@@ -250,9 +250,9 @@ function howLong({ timeToMerge }: RangeView): HTMLElement {
 
 function inFlight({ runsInFlight: weeks, highestInFlight }: RangeView): HTMLElement {
   const question = "How many runs are in flight at once?";
-  const chart = weeklyBars(weeks, "series-5", question, ({ runsInFlight }) => ({
-    value: runsInFlight,
-    label: runsInFlight === null ? MISSING : `${runsInFlight}`,
+  const chart = weeklyBars(weeks, "series-5", question, ({ peak }) => ({
+    value: peak,
+    label: peak === null ? MISSING : `${peak}`,
   }));
   const { figure } = highestInFlight;
   const change = changeOf(IN_FLIGHT, highestInFlight);

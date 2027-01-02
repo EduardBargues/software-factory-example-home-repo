@@ -191,9 +191,9 @@ test("the time from asking to merged is written in the units that fit it", async
 
 const IN_FLIGHT = "How many runs are in flight at once?";
 
-const ranAt = (day: string, spans: number) => ({
+const ranAt = (day: string, runs: number) => ({
   finished_at: `${day}T12:00:00Z`,
-  run_spans: Array.from({ length: spans }, () => ({
+  run_spans: Array.from({ length: runs }, () => ({
     started_at: `${day}T09:00:00Z`,
     finished_at: `${day}T10:00:00Z`,
   })),
