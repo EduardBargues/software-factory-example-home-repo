@@ -245,7 +245,7 @@ export const CLOUD_NODES: MapNode[] = [
       "The close job ticks the PR's item in the plan and re-applies agent:implement while items remain",
     ],
     terms: ["Ticket label", "Plan", "Mutation baseline", "Mutation score"],
-    adrs: [17, 21, 26, 27, 30],
+    adrs: [17, 21, 25, 26, 27, 30],
   },
   {
     id: "retro",
@@ -302,5 +302,5 @@ export const RELEASE: Panel = {
     "The local factory pulls the engine into its per-ref cache",
   ],
   terms: ["Release", "Home repo", "Shared skill", "Shared check", "Local factory engine"],
-  adrs: [1, 2, 3, 7, 8, 9, 10, 12, 19, 23],
+  adrs: [1, 2, 3, 7, 8, 9, 10, 12, 19, 23, 25],
 };
