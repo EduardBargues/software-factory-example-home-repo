@@ -5,16 +5,15 @@ import { promisify } from "node:util";
 const CREDENTIAL = /(?:TOKEN|SECRET|PASSWORD|KEY|PAT)$/i;
 const LATER_STEPS_READ = /^GITHUB_(?:OUTPUT|ENV|PATH|STATE)$/;
 
-const environmentWith = (isKept: (name: string) => boolean): NodeJS.ProcessEnv => ({
+const withoutCredentials = (): NodeJS.ProcessEnv => ({
   ...Object.fromEntries(
     Object.entries(process.env).filter(
-      ([name]) => isKept(name) || !(CREDENTIAL.test(name) || LATER_STEPS_READ.test(name)),
+      ([name]) => !(CREDENTIAL.test(name) || LATER_STEPS_READ.test(name)),
     ),
   ),
+  // Stryker disable next-line StringLiteral: git reads any value, even an empty one, as set
   GIT_NO_REPLACE_OBJECTS: "1",
 });
-
-const withoutCredentials = (): NodeJS.ProcessEnv => environmentWith(() => false);
 
 export type PushCheck = "protected-paths" | "brake-settings";
 
@@ -35,17 +34,15 @@ export async function checkPush(
   { base, head }: { base: string; head: string },
 ): Promise<PushChecked> {
   try {
-    await run("bash", [scriptOf(check), base, head], {
+    await run(scriptOf(check), [base, head], {
       cwd: checkoutFolder,
       env: withoutCredentials(),
     });
     return { kind: "checked", refused: [] };
   } catch (error) {
-    if (!(error instanceof Error && "stdout" in error && "stderr" in error)) throw error;
-    const refused = String(error.stdout).split("\n").filter(Boolean);
-    if ("code" in error && error.code === REFUSED && refused.length > 0) {
-      return { kind: "checked", refused };
-    }
-    return { kind: "broken", error: String(error.stderr).trim() || error.message };
+    const failed = error as Error & { code?: unknown; stdout: string; stderr: string };
+    const refused = failed.stdout.split("\n").filter(Boolean);
+    if (failed.code === REFUSED && refused.length > 0) return { kind: "checked", refused };
+    return { kind: "broken", error: failed.stderr.trim() || failed.message };
   }
 }
