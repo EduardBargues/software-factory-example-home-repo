@@ -95,3 +95,14 @@ def test_a_renamed_file_whose_comments_were_all_deleted_is_no_move(scenario: Sce
     given.a_staged_edit(scenario, path="e.py", text=code)
     when.the_check_runs(scenario)
     assert scenario.outcome == Outcome(1, f"{LOWERED}  d.py: 1 -> 0\n")
+
+
+def test_an_empty_base_name_falls_back_to_the_merge_base(scenario: Scenario) -> None:
+    given.an_adopted_repo_with(scenario, files=COMMENTED)
+    given.a_baseline_edited_by_hand(scenario, counts={"a.py": 3, "c.py": 2})
+    scenario.monkeypatch.setenv("COMMENT_BASELINE_BASE", "")
+    scenario.run(main, [])
+    assert scenario.outcome.output.startswith(
+        "comment-check: the baseline was raised. Counts may only go down.\n"
+        "  a.py: baseline 3, but HEAD allows 2\n"
+    )
