@@ -77,10 +77,10 @@ export async function runMergeStep(
     const merged = refusal === null;
     posted = merged;
     const reason = refusal ?? settled.reason;
+    if (merged) await markFactoryMerge(request.pr, github, print);
     await commentOn(request.pr, commentFor(merged, reason), github);
     posted = true;
     print(reason);
-    if (merged) await markFactoryMerge(request.pr, github, print);
     return { outcome: merged ? "merged" : "left", detail: reason, posted };
   } catch (error) {
     if (!(error instanceof GithubError)) throw error;

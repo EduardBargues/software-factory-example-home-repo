@@ -15,7 +15,7 @@ function afterFactoryMerges(t: TestContext, count: number, humanMerges = 0) {
       state: "closed",
       labels,
     });
-  for (let i = 0; i < count; i++) world.github.issues.push(merged(20 + i, ["factory-merged"]));
+  for (let i = 0; i < count; i++) world.github.issues.push(merged(1000 + i, ["factory-merged"]));
   for (let i = 0; i < humanMerges; i++) world.github.issues.push(merged(40 + i, []));
   world.prIssue.state = "closed";
   return world;
@@ -42,7 +42,7 @@ test("the twentieth factory merge carries sample-me too", async (t) => {
 });
 
 test("a human merge doesn't count toward the sample", async (t) => {
-  const world = afterFactoryMerges(t, 8, 3);
+  const world = afterFactoryMerges(t, 6, 3);
   await world.merge();
   assert.deepEqual(world.prIssue.labels, ["factory-merged"]);
 });
@@ -76,4 +76,23 @@ test("a sample GitHub won't label still counts as a factory merge", async (t) =>
   assert.equal((await world.merge()).outcome, "merged");
   assert.deepEqual(world.prIssue.labels, ["factory-merged"]);
   assert.match(world.printed.join("\n"), /couldn't label the merge/);
+});
+
+test("the eleventh factory merge doesn't carry sample-me", async (t) => {
+  const world = afterFactoryMerges(t, 10);
+  await world.merge();
+  assert.deepEqual(world.prIssue.labels, ["factory-merged"]);
+});
+
+test("a merged PR GitHub doesn't list as closed yet still counts itself", async (t) => {
+  const world = afterFactoryMerges(t, 9);
+  world.prIssue.state = "open";
+  await world.merge();
+  assert.deepEqual(world.prIssue.labels, ["factory-merged", "sample-me"]);
+});
+
+test("the count reads every page of earlier factory merges", async (t) => {
+  const world = afterFactoryMerges(t, 109);
+  await world.merge();
+  assert.deepEqual(world.prIssue.labels, ["factory-merged", "sample-me"]);
 });
