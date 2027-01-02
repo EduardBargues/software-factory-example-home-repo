@@ -15,7 +15,7 @@ const onDisk = adrFiles.map((file) => {
     .replace(/^ADR-\d{4} — /, "")
     .replaceAll("`", "");
   const successor = text.match(
-    /^(?:> \*\*Superseded\*\*.*?\[|status:.*superseded by )ADR-(\d{4})/m,
+    /^(?:> \*\*Superseded\*\*.*?\[|- \*\*Superseded by:\*\*.*?\[|status:.*superseded by )ADR-(\d{4})/m,
   )?.[1];
   return {
     number: Number(file.slice(0, 4)),
