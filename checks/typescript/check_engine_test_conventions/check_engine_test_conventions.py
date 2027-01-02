@@ -73,7 +73,7 @@ def check_file(name: str) -> list[str]:
     path = f"{ENGINE}/{name}"
     if not TEST_FILE.search(name):
         return [f"{path}:1: name the test file <scenarios>.test.ts"]
-    code = code_tokens((ENGINE / name).read_bytes().decode())
+    code = code_tokens((ENGINE / name).read_text(encoding="utf-8"))
     errors = unreadable_lines(path, code)
     home = home_of(name)
     if home:
