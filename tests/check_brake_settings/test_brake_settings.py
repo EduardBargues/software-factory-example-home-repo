@@ -6,8 +6,10 @@ from tests.workdir import Scenario
 FLOOR = "tool.coverage.report.fail_under"
 
 
-@pytest.mark.parametrize("floor", ["79", "79.99", "0", "-1", "nan", "true", '"90"', "101", "inf"])
-def test_when_the_coverage_floor_is_lowered_or_not_a_percentage(
+@pytest.mark.parametrize(
+    "floor", ["80.0", "79", "79.99", "0", "-1", "nan", "true", '"90"', "101", "inf"]
+)
+def test_when_the_coverage_floor_is_not_raised_or_not_a_percentage(
     scenario: Scenario, floor: str
 ) -> None:
     given.a_repo_with_every_brake_setting(scenario)
@@ -19,13 +21,6 @@ def test_when_the_coverage_floor_is_lowered_or_not_a_percentage(
 def test_when_the_coverage_floor_is_removed(scenario: Scenario) -> None:
     given.a_repo_with_every_brake_setting(scenario)
     given.the_agent_will_replace(scenario, "fail_under = 80\n", "")
-    when.the_check_runs(scenario)
-    then.it_refused_naming(scenario, FLOOR)
-
-
-def test_when_the_coverage_floor_is_rewritten_without_raising_it(scenario: Scenario) -> None:
-    given.a_repo_with_every_brake_setting(scenario)
-    given.the_agent_will_replace(scenario, "fail_under = 80", "fail_under = 80.0")
     when.the_check_runs(scenario)
     then.it_refused_naming(scenario, FLOOR)
 
