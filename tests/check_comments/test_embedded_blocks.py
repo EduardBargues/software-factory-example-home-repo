@@ -15,6 +15,14 @@ CASES = [
         'run: |\n  [[ "$first" =~ ^(#{1,6}[[:space:]]*)?Request ]] && echo ok\n  # real\n',
         [3],
     ),
+    (
+        "a line shaped like an opener inside a block opens no second block",
+        "run: |\n  cat <<EOF\n  run: |\n    # not\n  EOF\n  # real\n",
+        [6],
+    ),
+    ("blank lines do not end a block", "run: |\n\n  echo\n\n  # real\n", [5]),
+    ("an opener may carry a comment", "run: | # one\n  # two\n", [1, 2]),
+    ("an opener may carry indentation and chomping indicators", "run: |2-\n  # real\n", [2]),
 ]
 
 
