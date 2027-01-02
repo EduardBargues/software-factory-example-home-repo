@@ -116,8 +116,11 @@ export async function handOff(
 ): Promise<void> {
   const { value } = report.verdict;
   if (value !== "easy-call") {
-    // Stryker disable next-line StringLiteral: only the cloud hands off, and it fails the step whatever the result
-    throw new ExploreStopped("failed", `only an easy-call is handed off, not ${value}`);
+    throw new ExploreStopped(
+      // Stryker disable next-line StringLiteral: only the cloud hands off, and it fails the step whatever the result
+      "failed",
+      `only an easy-call is handed off, not ${value}`,
+    );
   }
   const next = easyCallNextStep(report);
   await sendInOrder([
