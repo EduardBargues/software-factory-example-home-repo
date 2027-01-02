@@ -132,7 +132,7 @@ poll      [--interval 60] [--once] [--dry-run] [--repo owner/name]   # → poll.
   no PR / applies no labels — prints the plan); `--post` performs the write-back. It stops at a
   **draft PR** — never auto-ready, never auto-merge (the two human gates stay intact). The
   `sf:local` label on the PR is what makes the cloud `agent-review` gate skip it (T11 #66). A local review posts no
-  `review / verdict`, the check main requires, so to merge the PR remove `sf:local` and `agent:review`, then add `agent:review` again (ADR-0025); the cloud merge step may then merge it. The work starts at the latest `main` of
+  `review / verdict`, the check main requires, so to merge the PR remove `sf:local` and `agent:review`, then add `agent:review` again (ADR-0025); the cloud merge step may then merge it, so relabelling gives up the local human merge gate. The work starts at the latest `main` of
   `origin`, whatever the checkout is on. A ticket that doesn't exist, is closed, has open blockers, is really a PR or
   belongs to another repo than the checkout's is **refused** before the agent runs. On a ticket with a plan (a
   `<!-- factory:plan -->` comment holding its "## PRs" checklist), the branch's last closed PR is handled first, as the cloud's `close` step does: a merged one ticks its
