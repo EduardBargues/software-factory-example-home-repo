@@ -20,7 +20,7 @@ Once a human applies `agent:explore`, an `easy-call` cycle runs to the end witho
 - **Wait for the checks as long as they run.** Rejected: a hung check would hold the merge job, and its runner, forever. A PR whose CI runs past the ceiling needs a human look anyway.
 - **Merge when the grading was skipped, since the other checks passed.** Rejected: the grading is what makes an unread PR trustworthy (ADR-0025); without it nothing checked the tests.
 - **Keep a human merging every PR.** Rejected: reviewing every diff is the load this removes; the review run's verdict already separates the PRs that need a human.
-- **Audit-sample human review, lowering the share as metrics earn it.** Rejected for now: it needs per-cycle metrics, which belong to a separate observability effort measuring the factory from outside.
+- **Audit-sample human review, lowering the share as metrics earn it.** Rejected for now: it needs per-cycle metrics, which belong to a separate observability effort measuring the factory from outside. A fixed sample needs none, so one runs (see Consequences).
 - **Let retro file every proposal as a ticket.** Rejected: two cycles opened 23 tickets, 17 of them rated not worth building.
 - **Let retro file no tickets.** Rejected: a good proposal in a report nobody acts on is lost. The human still brakes by choosing which tickets to start.
 
@@ -28,5 +28,5 @@ Once a human applies `agent:explore`, an `easy-call` cycle runs to the end witho
 
 - A one-way door no human approved never auto-merges. One they approved before it was built merges like a two-way door ([ADR-0025](0025-one-way-doors-are-approved-before-they-are-built.md)).
 - A PR that creates or changes a **deep module**'s **interface** counts as a one-way door, since later code builds on it.
-- A wrong `good-as-is` or `fixed` verdict merges unseen; the retro after the merge is where it surfaces.
+- A wrong `good-as-is` or `fixed` verdict merges unseen; the retro after the merge is where it surfaces, or the **human sample**: a human reads every tenth PR the factory merges in a repo, after the merge (#645 "The factory labels every tenth PR it merges for a human sample").
 - Home repo PRs and PRs that touch the brakes or workflows never merge through the step (ADR-0025).
