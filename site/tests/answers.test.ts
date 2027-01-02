@@ -260,3 +260,16 @@ test("the highest peak isn't set against tickets before when a ticket picked kep
   );
   assert.equal(answerTo(answers, IN_FLIGHT).headline, "1 at once at the highest weekly peak");
 });
+
+test("a week measured with nothing in flight reads 0, not as unmeasured", async () => {
+  const idle = { finished_at: "2026-11-02T12:00:00Z", run_spans: [] };
+  const answers = await answersFor([idle]);
+  assert.equal(answerTo(answers, IN_FLIGHT).headline, "0 at once at the highest weekly peak");
+  const titles = answers
+    .find((each) => each.all(({ tag }) => tag === "h2")[0]?.text === IN_FLIGHT)
+    ?.all(({ tag }) => tag === "title");
+  assert.deepEqual(
+    titles?.map(({ text }) => text),
+    ["Week of Nov 2: 0"],
+  );
+});

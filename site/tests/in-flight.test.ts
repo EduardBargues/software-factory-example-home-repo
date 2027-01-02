@@ -100,7 +100,7 @@ test("a ticket with a run time that is not a date has no run times measured", as
     },
     {
       finished_at: "2026-12-15T00:00:00Z",
-      run_spans: [{ started_at: 3, finished_at: "2026-12-15T10:00:00Z" }],
+      run_spans: [{ started_at: ["2026-12-15T09:00:00Z"], finished_at: "2026-12-15T10:00:00Z" }],
     },
   ]);
   await when.the_range_is_shown(scenario);
@@ -132,6 +132,38 @@ test("a run a month before its ticket finished is still counted", async () => {
     },
   ]);
   await when.the_range_is_shown(scenario);
+  then.the_highest_peak_is(scenario, 1);
+});
+
+test("a run more than 90 days from the day its ticket finished is dropped", async () => {
+  const scenario = given.no_child_repos();
+  given.a_repo_with_records(scenario, "acme/shop", [
+    {
+      finished_at: "2026-12-10T00:00:00Z",
+      run_spans: [span("2026-09-11T00:00:00Z", "2026-09-11T01:00:00Z")],
+    },
+    {
+      finished_at: "2026-12-10T00:00:00Z",
+      run_spans: [
+        span("2026-09-10T00:00:00Z", "2026-09-10T01:00:00Z"),
+        span("2026-09-10T00:00:00Z", "2026-09-10T01:00:00Z"),
+      ],
+    },
+  ]);
+  await when.the_range_is_shown(scenario);
+  then.the_highest_peak_is(scenario, 1);
+});
+
+test("with one repo picked, only its tickets' runs are in flight", async () => {
+  const scenario = given.no_child_repos();
+  const ran = {
+    finished_at: "2026-12-10T00:00:00Z",
+    run_spans: [span("2026-12-08T09:00:00Z", "2026-12-08T10:00:00Z")],
+  };
+  given.a_repo_with_records(scenario, "acme/shop", [ran]);
+  given.a_repo_with_records(scenario, "acme/api", [ran]);
+  await when.the_range_is_shown(scenario, { repo: "acme/shop" });
+  then.the_runs_in_flight_are(scenario, { "2026-12-07": 1 });
   then.the_highest_peak_is(scenario, 1);
 });
 
