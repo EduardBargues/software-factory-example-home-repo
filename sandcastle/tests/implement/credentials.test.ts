@@ -14,6 +14,8 @@ const SECRETS = {
   ACTIONS_ID_TOKEN_REQUEST_TOKEN: "fake-secret-3",
   GITHUB_OUTPUT: "fake-secret-file-1",
   GITHUB_ENV: "fake-secret-file-2",
+  GH_TOKEN_SPARE_TOKEN: "fake-secret-4",
+  FACTORY_GH_TOKEN: "fake-secret-5",
 };
 const WITH_LOGIN =
   /^-c credential\.helper= -c credential\.helper=!gh auth git-credential (fetch|push) /;
@@ -54,6 +56,23 @@ test("the check gives no credential to git, or to a program the agent planted", 
   assert.doesNotMatch(readFileSync(seen, "utf8"), /fake-(token|secret)/);
   assert.deepEqual(
     git.calls().filter(([, secrets]) => secrets.trim() !== ""),
+    [],
+  );
+});
+
+test("the check keeps, for git, what only looks like a later step's file", async (t) => {
+  const shop = aShopWithWork(t);
+  const git = spiedGit(t);
+  const lookalikes = { MY_GITHUB_ENV: "fake-token-1", GITHUB_ENV_COPY: "fake-token-2" };
+  t.after(() => {
+    for (const name of Object.keys(lookalikes)) delete process.env[name];
+  });
+  Object.assign(process.env, lookalikes);
+  git.start();
+  assert.equal((await check(shop)).end.result, "done");
+  assert.notDeepEqual(git.calls(), []);
+  assert.deepEqual(
+    git.calls().filter(([, seen]) => seen.trim() !== "GITHUB_ENV_COPY MY_GITHUB_ENV"),
     [],
   );
 });

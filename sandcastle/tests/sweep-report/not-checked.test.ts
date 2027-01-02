@@ -66,3 +66,9 @@ test("git's error is given when git can't read the checkout", async (t) => {
   assert.equal(rendering.result, "failed");
   assert.match(rendering.result === "failed" ? rendering.gitError : "", /not a git repository/);
 });
+
+test("git's error is given when git can't even start", async (t) => {
+  const rendering = await aSweptBranch(t).render(report(), { baseCommit: "abc\0" });
+  assert.equal(rendering.result, "failed");
+  assert.match(rendering.result === "failed" ? rendering.gitError : "", /null bytes/);
+});

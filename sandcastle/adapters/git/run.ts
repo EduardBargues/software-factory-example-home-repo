@@ -5,21 +5,28 @@ const CREDENTIAL = /(?:TOKEN|SECRET|PASSWORD|KEY|PAT)$/i;
 const GITHUB_LOGIN = /^(?:GH|GITHUB)_(?:ENTERPRISE_)?TOKEN$/;
 const LATER_STEPS_READ = /^GITHUB_(?:OUTPUT|ENV|PATH|STATE)$/;
 
-const environmentWith = (isKept: (name: string) => boolean): NodeJS.ProcessEnv => ({
+const environmentWith = (kept?: RegExp): NodeJS.ProcessEnv => ({
   ...Object.fromEntries(
     Object.entries(process.env).filter(
-      ([name]) => isKept(name) || !(CREDENTIAL.test(name) || LATER_STEPS_READ.test(name)),
+      ([name]) => kept?.test(name) || !(CREDENTIAL.test(name) || LATER_STEPS_READ.test(name)),
     ),
   ),
+  // Stryker disable next-line StringLiteral: git reads any value, even an empty one, as set
   GIT_NO_REPLACE_OBJECTS: "1",
 });
 
-const withoutCredentials = (): NodeJS.ProcessEnv => environmentWith(() => false);
+const withoutCredentials = (): NodeJS.ProcessEnv => environmentWith();
 
-const withGithubLoginOnly = (): NodeJS.ProcessEnv =>
-  environmentWith((name) => GITHUB_LOGIN.test(name));
+const withGithubLoginOnly = (): NodeJS.ProcessEnv => environmentWith(GITHUB_LOGIN);
 
-export class GitError extends Error {}
+export class GitError extends Error {
+  readonly exitCode: unknown;
+
+  constructor(message: string, failed: Error & { code?: unknown }) {
+    super(message);
+    this.exitCode = failed.code;
+  }
+}
 
 const run = promisify(execFile);
 
@@ -35,9 +42,9 @@ export async function git(
     const options = { cwd: checkoutFolder, maxBuffer: MAX_OUTPUT_BYTES, env };
     return (await run("git", args, options)).stdout;
   } catch (error) {
-    if (!(error instanceof Error)) throw error;
-    const stderr = "stderr" in error ? String(error.stderr).trim() : "";
-    throw new GitError(stderr || error.message, { cause: error });
+    const failed = error as Error & { stderr?: unknown };
+    const stderr = "stderr" in failed ? String(failed.stderr).trim() : "";
+    throw new GitError(stderr || failed.message, failed);
   }
 }
 
@@ -45,8 +52,7 @@ export async function gitOrNo(checkoutFolder: string, args: string[]): Promise<s
   try {
     return await git(checkoutFolder, args);
   } catch (error) {
-    const cause = error instanceof GitError ? error.cause : undefined;
-    if (cause instanceof Error && "code" in cause && cause.code === NO) return null;
+    if ((error as GitError).exitCode === NO) return null;
     throw error;
   }
 }

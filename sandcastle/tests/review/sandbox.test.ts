@@ -50,6 +50,14 @@ test("a checkout without a root pyproject.toml mounts none", async (t) => {
 for (const [what, hubChange, reason] of [
   ["has no v0", (hub) => hub.dropTag(), (url: string) => `the hub ${url} has no tag v0`],
   [
+    "only has a branch named like its tag",
+    (hub) => {
+      hub.dropTag();
+      hub.branch("refs/tags/v0");
+    },
+    (url: string) => `the hub ${url} has no tag v0`,
+  ],
+  [
     "only has a tag that ends like v0",
     (hub) => {
       hub.dropTag();
@@ -67,6 +75,7 @@ for (const [what, hubChange, reason] of [
     const { hub, run, asked, summary } = await review(t, { hubChange });
     const said = `can't prepare the sandbox: ${reason(hub.url)}`;
     assert.ok(run.result === "failed" && run.reason.startsWith(said), JSON.stringify(run));
+    assert.equal(run.reason, run.reason.trim());
     assert.deepEqual(asked, []);
     assert.partialDeepStrictEqual(summary, { outcome: "failure" });
   });

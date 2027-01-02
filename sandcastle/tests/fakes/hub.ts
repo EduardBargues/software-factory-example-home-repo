@@ -13,6 +13,7 @@ export type FakeHub = {
   commit: string;
   moveTag: () => string;
   tag: (name: string) => void;
+  branch: (name: string) => void;
   dropTag: () => void;
 };
 
@@ -48,6 +49,9 @@ export function aHubClone(root: string): FakeHub {
     },
     tag(name) {
       gitIn(url, "tag", name);
+    },
+    branch(name) {
+      gitIn(url, "branch", name);
     },
     dropTag() {
       gitIn(url, "tag", "--delete", "v0");
