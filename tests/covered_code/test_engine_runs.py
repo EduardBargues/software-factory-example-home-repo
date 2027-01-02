@@ -3,28 +3,21 @@ from os import environ, pathsep
 from typing import Protocol, cast
 
 from tests.covered_code.dsl import (
+    ENGINE_CHECKED,
     ENGINE_PRICE,
     ENGINE_TEST,
     an_engine_on_a_branch,
     change,
     covered,
+    engine_test,
 )
 from tests.workdir import Scenario
 
-CHECKED = "assert.equal(total(100), 105)"
 PACKAGE = "sandcastle/node_modules/fee"
 TILL = 'export class Till {\n  "ring,up"(price: number): number {\n    return price + 5;\n  }\n}\n'
 
 
-def engine_test(imports: str, body: str) -> str:
-    return (
-        'import assert from "node:assert/strict";\nimport { test } from "node:test";\n'
-        f"{imports}\n"
-        f'test("price", async () => {{\n  {body};\n}});\n'
-    )
-
-
-def touched(scenario: Scenario) -> None:
+def touch_the_engine_test(scenario: Scenario) -> None:
     change(scenario, {str(ENGINE_TEST): ENGINE_TEST.read_text() + "\n"})
 
 
@@ -44,8 +37,8 @@ def node_never_ends(scenario: Scenario) -> None:
 
 
 def test_an_engine_run_that_never_ends_is_stopped_and_covers_nothing(scenario: Scenario) -> None:
-    an_engine_on_a_branch(scenario, CHECKED)
-    touched(scenario)
+    an_engine_on_a_branch(scenario, ENGINE_CHECKED)
+    touch_the_engine_test(scenario)
     node_never_ends(scenario)
 
     assert covered(scenario) == []
@@ -60,31 +53,31 @@ def a_node_that_writes_no_report(scenario: Scenario) -> None:
 
 
 def test_an_engine_run_that_writes_no_report_covers_nothing(scenario: Scenario) -> None:
-    an_engine_on_a_branch(scenario, CHECKED)
-    touched(scenario)
+    an_engine_on_a_branch(scenario, ENGINE_CHECKED)
+    touch_the_engine_test(scenario)
     a_node_that_writes_no_report(scenario)
 
     assert covered(scenario) == []
 
 
 def test_an_engine_test_loads_the_packages_the_engine_installed(scenario: Scenario) -> None:
-    test = engine_test('import "fee";\nimport { total } from "./price.ts";', CHECKED)
-    an_engine_on_a_branch(scenario, CHECKED, {str(ENGINE_TEST): test})
+    test = engine_test('import "fee";\nimport { total } from "./price.ts";', ENGINE_CHECKED)
+    an_engine_on_a_branch(scenario, ENGINE_CHECKED, {str(ENGINE_TEST): test})
     scenario.write(
         {
             f"{PACKAGE}/package.json": '{"name": "fee", "type": "module", "main": "index.js"}\n',
             f"{PACKAGE}/index.js": "export const fee = 5;\n",
         }
     )
-    touched(scenario)
+    touch_the_engine_test(scenario)
 
     assert covered(scenario) == [str(ENGINE_PRICE)]
 
 
 def test_engine_code_a_test_imports_only_while_running_is_covered(scenario: Scenario) -> None:
-    body = 'const { total } = await import("./price.ts");\n  ' + CHECKED
-    an_engine_on_a_branch(scenario, CHECKED, {str(ENGINE_TEST): engine_test("", body)})
-    touched(scenario)
+    body = 'const { total } = await import("./price.ts");\n  ' + ENGINE_CHECKED
+    an_engine_on_a_branch(scenario, ENGINE_CHECKED, {str(ENGINE_TEST): engine_test("", body)})
+    touch_the_engine_test(scenario)
 
     assert covered(scenario) == [str(ENGINE_PRICE)]
 
@@ -93,8 +86,10 @@ def test_a_method_whose_name_holds_a_comma_is_read_from_the_report(scenario: Sce
     test = engine_test(
         'import { Till } from "./price.ts";', 'assert.equal(new Till()["ring,up"](100), 105)'
     )
-    an_engine_on_a_branch(scenario, CHECKED, {str(ENGINE_PRICE): TILL, str(ENGINE_TEST): test})
-    touched(scenario)
+    an_engine_on_a_branch(
+        scenario, ENGINE_CHECKED, {str(ENGINE_PRICE): TILL, str(ENGINE_TEST): test}
+    )
+    touch_the_engine_test(scenario)
 
     assert covered(scenario) == [str(ENGINE_PRICE)]
 
@@ -103,10 +98,9 @@ def test_an_engine_file_whose_name_holds_a_colon_is_read_from_the_report(
     scenario: Scenario,
 ) -> None:
     till = "sandcastle/till:price.ts"
-    test = engine_test(
-        'import { Till } from "./till:price.ts";', 'assert.equal(new Till()["ring,up"](100), 105)'
-    )
-    an_engine_on_a_branch(scenario, CHECKED, {till: TILL, str(ENGINE_TEST): test})
-    touched(scenario)
+    source = "export const total = (price: number): number => price + 5;\n"
+    test = engine_test('import { total } from "./till:price.ts";', ENGINE_CHECKED)
+    an_engine_on_a_branch(scenario, ENGINE_CHECKED, {till: source, str(ENGINE_TEST): test})
+    touch_the_engine_test(scenario)
 
     assert covered(scenario) == [till]

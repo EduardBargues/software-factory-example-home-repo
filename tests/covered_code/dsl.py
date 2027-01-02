@@ -59,6 +59,15 @@ def covered(scenario: Scenario, base: str = "origin/main") -> list[str]:
 
 ENGINE_PRICE = Path("sandcastle/price.ts")
 ENGINE_TEST = Path("sandcastle/price.test.ts")
+ENGINE_CHECKED = "assert.equal(total(100), 105)"
+
+
+def engine_test(imports: str, body: str) -> str:
+    return (
+        'import assert from "node:assert/strict";\nimport { test } from "node:test";\n'
+        f"{imports}\n\n"
+        f'test("price", async () => {{\n  {body};\n}});\n'
+    )
 
 
 def an_engine_on_a_branch(
@@ -74,12 +83,7 @@ def an_engine_on_a_branch(
                 "const fee = (): number => 5;\nconst FEE = fee();\n"
                 "export const total = (price: number): number => price + FEE;\n"
             ),
-            str(ENGINE_TEST): (
-                'import assert from "node:assert/strict";\n'
-                'import { test } from "node:test";\n'
-                'import { total } from "./price.ts";\n\n'
-                f'test("price", () => {{\n  {test};\n}});\n'
-            ),
+            str(ENGINE_TEST): engine_test('import { total } from "./price.ts";', test),
             **(files or {}),
         }
     )
