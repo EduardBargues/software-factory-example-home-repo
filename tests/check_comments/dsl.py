@@ -6,6 +6,7 @@ from checks.common.check_comments.interface import main
 from tests.workdir import Outcome, Scenario, ThenOutcome
 
 BASELINE = ".comment-baseline.json"
+COMMENTED = {"a.py": "# one\n# two\nvalue = 1\n", "clean.py": "value = 2\n"}
 
 
 def run_check(scenario: Scenario, *args: str) -> Outcome:

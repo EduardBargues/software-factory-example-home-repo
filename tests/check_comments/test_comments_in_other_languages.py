@@ -1,9 +1,8 @@
 import pytest
 
-from tests.check_comments.dsl import given, then, when
+from tests.check_comments.dsl import COMMENTED, given, then, when
 from tests.workdir import Scenario
 
-COMMENTED = {"a.py": "# one\n# two\nvalue = 1\n", "clean.py": "value = 2\n"}
 SHA = "11d5960a326750d5838078e36cf38b85af677262"
 
 CASES = [

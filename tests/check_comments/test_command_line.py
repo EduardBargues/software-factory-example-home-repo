@@ -1,10 +1,8 @@
 import pytest
 
 from checks.common.check_comments.interface import main
-from tests.check_comments.dsl import baseline_counts, given, run_check, then, when
+from tests.check_comments.dsl import COMMENTED, baseline_counts, given, run_check, then, when
 from tests.workdir import Outcome, Scenario
-
-COMMENTED = {"a.py": "# one\n# two\nvalue = 1\n", "clean.py": "value = 2\n"}
 
 
 def test_adopting_the_ban_reports_what_it_wrote(scenario: Scenario) -> None:
