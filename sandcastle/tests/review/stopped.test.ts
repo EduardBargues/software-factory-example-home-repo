@@ -146,7 +146,7 @@ test("fixes that can't be checked are not pushed", async (t) => {
   ]);
 });
 
-test("a check that names paths but then dies is read as broken, not as a refusal", async (t) => {
+test("a brake-settings check that names paths and then dies is broken, not a refusal", async (t) => {
   const shop = aShopWithAPr(t);
   fix(shop);
   const bin = mkdtempSync(join(tmpdir(), "dying-uv-"));
