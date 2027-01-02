@@ -8,9 +8,9 @@ from checks.python.deep_modules import INTERFACE_FILE, TESTS
 
 
 def python_files() -> dict[Path, ast.Module]:
-    listed = git("ls-files", "-z", "--", "*.py").stdout.split("\0")
+    listed = git("ls-files", "-z", "*.py").stdout.split("\0")
     return {
-        path: ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        path: ast.parse(path.read_bytes(), filename=str(path))
         for path in map(Path, filter(None, listed))
         if path.is_file()
     }
