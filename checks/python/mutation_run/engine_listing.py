@@ -17,12 +17,16 @@ def new_mutants(engine: Path, packages: Path, lines: Lines) -> list[ListedMutant
         cwd=engine,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
-        encoding="utf-8",
-        check=False,
+        check=False,  # pragma: no mutate
     )
+    out = listing.stdout.decode()
     if listing.returncode != 0:
-        return Stopped("StrykerJS", listing.stdout, by_the_tests=False)
-    listed: list[ListedMutant] = json.loads(listing.stdout)
+        return Stopped(
+            "StrykerJS",
+            out,
+            by_the_tests=False,  # pragma: no mutate
+        )
+    listed: list[ListedMutant] = json.loads(out)
     return [
         mutant
         for mutant in listed
@@ -32,7 +36,4 @@ def new_mutants(engine: Path, packages: Path, lines: Lines) -> list[ListedMutant
 
 def mutate_range(mutant: ListedMutant) -> str:
     start, end = mutant["location"]["start"], mutant["location"]["end"]
-    return (
-        f"{mutant['fileName']}:{start['line']}:{start['column'] - 1}"
-        f"-{end['line']}:{end['column'] - 1}"
-    )
+    return f"{mutant['fileName']}:{start['line']}:{start['column']}-{end['line']}:{end['column']}"

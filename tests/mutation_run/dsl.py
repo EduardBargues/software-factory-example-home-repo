@@ -464,25 +464,25 @@ class _When:
 
 class _Then:
     def it_listed_the_changed_line_as_a_survivor(self, result: Result) -> None:
-        self._it_listed(result, PRICE, 2, reached=True, broken="+    return price - 21")
+        self.it_listed(result, PRICE, 2, reached=True, broken="+    return price - 21")
 
     def it_listed_the_added_function_as_run_by_no_test(self, result: Result) -> None:
-        self._it_listed(result, PRICE, 6, reached=False, broken="+    return price + 21")
+        self.it_listed(result, PRICE, 6, reached=False, broken="+    return price + 21")
 
     def it_listed_the_changed_line_as_run_by_no_test(self, result: Result) -> None:
-        self._it_listed(result, PRICE, 2, reached=False, broken="+    return price - 21")
+        self.it_listed(result, PRICE, 2, reached=False, broken="+    return price - 21")
 
     def it_listed_the_untracked_line_as_run_by_no_test(self, result: Result) -> None:
-        self._it_listed(result, STOCK, 2, reached=False, broken="+    return price + 21")
+        self.it_listed(result, STOCK, 2, reached=False, broken="+    return price + 21")
 
     def it_listed_the_unchanged_line_as_a_survivor(self, result: Result) -> None:
-        self._it_listed(result, PRICE, 6, reached=True, broken="+    return price + 21")
+        self.it_listed(result, PRICE, 6, reached=True, broken="+    return price + 21")
 
     def it_listed_the_changed_engine_line_as_a_survivor(self, result: Result) -> None:
-        self._it_listed(result, ENGINE_PRICE, 2, reached=True, broken="+  return price - 21;")
+        self.it_listed(result, ENGINE_PRICE, 2, reached=True, broken="+  return price - 21;")
 
     def it_listed_the_changed_engine_line_as_run_by_no_test(self, result: Result) -> None:
-        self._it_listed(result, ENGINE_PRICE, 2, reached=False, broken="+  return price - 21;")
+        self.it_listed(result, ENGINE_PRICE, 2, reached=False, broken="+  return price - 21;")
 
     def it_listed_the_added_engine_function_as_run_by_no_test(self, result: Result) -> None:
         self._it_listed_a_function_run_by_no_test(result, ENGINE_PRICE, first_line=5)
@@ -512,7 +512,7 @@ class _Then:
         assert found == [(file, first_line, False), (file, first_line + 1, False)]
 
     def it_listed_the_engine_line_with_an_emoji_as_a_survivor(self, result: Result) -> None:
-        self._it_listed(
+        self.it_listed(
             result,
             ENGINE_PRICE,
             5,
@@ -521,7 +521,7 @@ class _Then:
         )
 
     def it_listed_the_unchanged_engine_line_as_a_survivor(self, result: Result) -> None:
-        self._it_listed(result, ENGINE_PRICE, 6, reached=True, broken="+  return price + 21;")
+        self.it_listed(result, ENGINE_PRICE, 6, reached=True, broken="+  return price + 21;")
 
     def no_mutant_of_an_unchanged_line_ran(self, scenario: Scenario) -> None:
         assert not traced(scenario).exists()
@@ -555,7 +555,7 @@ class _Then:
     def it_failed_with_the_error_from_mutmut(self, result: Result) -> None:
         self._it_failed(result, "mutmut failed", output="none match any mutant key")
 
-    def _it_listed(
+    def it_listed(
         self, result: Result, file: Path, line: int, *, reached: bool, broken: str
     ) -> None:
         assert isinstance(result, Graded), result
