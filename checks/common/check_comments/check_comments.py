@@ -35,7 +35,7 @@ def check(baseline: Path, in_ci: bool) -> int:
             " which runs this check with --init."
         )
         return 1
-    current = read_baseline(baseline.read_text(encoding="utf-8"))  # pragma: no mutate
+    current = read_baseline(baseline.read_bytes().decode())
     base = base_ref()
     moved = renames(base)
     previous = base_baseline(base, baseline)
