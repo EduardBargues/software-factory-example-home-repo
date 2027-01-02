@@ -24,6 +24,7 @@ The page is built around the questions someone would act on, not around one char
 |---|---|
 | Is the factory getting better? | Every number for the last N tickets against the N before |
 | Which task uses or wastes the most? | Cost, agent minutes, runs, failed runs and stops per task |
+| How often does each task give a usable result? | Each task's success rate, its runs that didn't fail, against the N tickets before |
 | How many tickets go through without me? | Share of tickets merged without a stop, per week |
 | What do I get for the money? | Merged tickets and dollars, per week |
 | How long from asking to merged? | The time split above, on average |
