@@ -65,11 +65,17 @@ def test_each_file_over_the_cap_is_named(scenario: Scenario) -> None:
     )
 
 
-def test_each_repo_has_its_own_cap(scenario: Scenario) -> None:
-    outcome = checked(scenario, {"src/shop/stock.py": python_mutants(5002)}, origin=GRILL_BOT)
+def test_each_repo_has_its_own_cap_for_each_language(scenario: Scenario) -> None:
+    outcome = checked(
+        scenario,
+        {"src/shop/stock.py": python_mutants(5002), "sandcastle/stock.ts": engine_mutants(136)},
+        origin=GRILL_BOT,
+    )
 
     assert outcome == Outcome(
-        1, "src/shop/stock.py: 5002 Python mutants, cap 5000: split it along a seam\n"
+        1,
+        "sandcastle/stock.ts: 136 engine mutants, cap 135: split it along a seam\n"
+        "src/shop/stock.py: 5002 Python mutants, cap 5000: split it along a seam\n",
     )
 
 
@@ -93,6 +99,7 @@ def test_mutants_that_cant_be_listed_fail_the_brake(scenario: Scenario) -> None:
 
     assert outcome.code == 2
     assert outcome.output.startswith("The mutants could not be listed: StrykerJS failed")
+    assert "ERR_MODULE_NOT_FOUND" in outcome.output
     assert not outcome.output.endswith("\n\n")
 
 
@@ -101,4 +108,28 @@ def test_python_mutants_that_cant_be_listed_fail_the_brake(scenario: Scenario) -
 
     assert outcome.code == 2
     assert outcome.output.startswith("The mutants could not be listed: mutmut failed")
+    assert "invalid python syntax" in outcome.output
     assert not outcome.output.endswith("\n\n")
+
+
+def test_only_the_named_files_are_checked(scenario: Scenario) -> None:
+    a_shop_on_a_branch(scenario)
+    scenario.write(
+        {
+            "sandcastle/stock.ts": engine_mutants(137),
+            "src/shop/stock.py": python_mutants(136),
+            "src/shop/price.py": python_mutants(2),
+        }
+    )
+
+    scenario.run(main, ["src/shop/price.py"])
+
+    assert scenario.outcome == Outcome(0, "")
+
+
+def test_a_named_file_that_is_gone_is_passed_over(scenario: Scenario) -> None:
+    a_shop_on_a_branch(scenario)
+
+    scenario.run(main, ["src/shop/gone.py", "sandcastle/gone.ts"])
+
+    assert scenario.outcome == Outcome(0, "")
