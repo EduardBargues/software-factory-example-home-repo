@@ -69,7 +69,9 @@ for (const [when, now, isListed] of [
   ["longer ago", "2027-03-01T00:00:01Z", false],
 ] as const) {
   test(`a ticket closed ${when} is ${isListed ? "listed" : "left out"}`, async (t) => {
-    const { index } = await indexWith(t, [another(2, { state: "closed" })], { now });
+    const { index } = await indexWith(t, [another(2, { state: "closed" })], {
+      clock: () => new Date(now),
+    });
     assert.equal(index?.includes("## #2 (closed)"), isListed);
   });
 }
