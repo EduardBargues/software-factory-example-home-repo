@@ -73,6 +73,9 @@ class _Then(ThenOutcome):
     def the_file_was(self, workdir: Workdir, path: str, text: str) -> None:
         assert Path(path).read_text(encoding="utf-8") == text
 
+    def the_file_held(self, workdir: Workdir, path: str, data: bytes) -> None:
+        assert Path(path).read_bytes() == data
+
 
 given = _Given()
 when = _When()

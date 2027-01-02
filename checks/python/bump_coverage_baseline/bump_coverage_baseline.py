@@ -5,7 +5,7 @@ import subprocess
 from pathlib import Path
 
 FAIL_UNDER = re.compile(r"^fail_under = (\d+)", re.MULTILINE)
-FAIL_UNDER_LINE = re.compile(r"^fail_under = .*$", re.MULTILINE)
+FAIL_UNDER_LINE = re.compile(r"^fail_under = [^\r\n]*", re.MULTILINE)
 
 
 def coverage_total() -> tuple[int, str]:
