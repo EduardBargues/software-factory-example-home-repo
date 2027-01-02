@@ -135,7 +135,9 @@ export const given = {
   },
 
   more_bug_tickets_than_one_search_returns(scenario: Scenario): void {
-    scenario.bugTickets = () => Response.json({ total_count: 101, items: [] });
+    const other = { repository_url: "https://api.github.com/repos/acme/shop", body: null };
+    const items = Array.from({ length: 100 }, () => other);
+    scenario.bugTickets = () => Response.json({ total_count: 101, items });
   },
 
   the_search_for_bug_tickets_times_out(scenario: Scenario): void {
@@ -289,6 +291,13 @@ export const outcome = {
       [...decodeURIComponent(url).matchAll(/author:([\w-]+)/g)].map(([, author]) => author),
     );
     assert.deepEqual(authors, expected);
+  },
+
+  the_search_for_bug_tickets_is_not_made(scenario: Scenario): void {
+    assert.deepEqual(
+      scenario.requests.filter((url) => url.includes("/search/issues")),
+      [],
+    );
   },
 
   the_defect_rate_is(scenario: Scenario, expected: number | null): void {

@@ -62,9 +62,18 @@ test("only bug tickets the repos' owners opened are searched, so a stranger's ca
 
 test("the defect rate counts only merged tickets", async () => {
   const scenario = given.no_child_repos();
-  given.a_repo_with_records(scenario, "acme/shop", [{ outcome: "closed" }, {}]);
-  given.bug_tickets(scenario, [{ repo: "acme/shop", body: "Caused by #0" }]);
+  given.a_repo_with_records(scenario, "acme/shop", [{ outcome: "closed" }, {}, {}]);
+  given.bug_tickets(scenario, [{ repo: "acme/shop", body: "Caused by #0\nCaused by #1" }]);
   await when.the_range_is_shown(scenario);
+  then.the_defect_rate_is(scenario, 50);
+});
+
+test("a cause named without a repo is a ticket of the bug ticket's own repo", async () => {
+  const scenario = given.no_child_repos();
+  given.a_repo_with_records(scenario, "acme/shop", [{}, {}]);
+  given.a_repo_with_records(scenario, "acme/blog", [{}, {}]);
+  given.bug_tickets(scenario, [{ repo: "acme/blog", body: "Caused by #1" }]);
+  await when.the_range_is_shown(scenario, { repo: "acme/shop" });
   then.the_defect_rate_is(scenario, 0);
 });
 
@@ -116,9 +125,9 @@ test("when the search for bug tickets times out partway, the defect rate is miss
   then.the_defect_rate_is(scenario, null);
 });
 
-test("with no child repos, the defect rate is missing", async () => {
+test("with no child repos, GitHub isn't searched and the defect rate is missing", async () => {
   const scenario = given.no_child_repos();
-  given.the_search_for_bug_tickets_cannot_be_reached(scenario);
   await when.the_range_is_shown(scenario);
+  then.the_search_for_bug_tickets_is_not_made(scenario);
   then.the_defect_rate_is(scenario, null);
 });
