@@ -72,11 +72,4 @@ export function duration(minutes: number): string {
   return whole === 0 && minutes > 0 ? "< 1 min" : `${rest} min`;
 }
 
-export const dateOf = (finishedAt: string): string =>
-  new Date(finishedAt).toLocaleDateString("en", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-
 export const nameOf = (repo: string): string => repo.split("/")[1] ?? repo;

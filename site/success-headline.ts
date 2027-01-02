@@ -1,8 +1,8 @@
+import { SUCCESS_RATE } from "./labels.ts";
 import type { RangeView } from "./records/interface.ts";
 
 export function successHeadline(
   rates: RangeView["successRates"],
-  format: (figure: number) => string,
 ): [answer: string, note: string] | null {
   const known = rates.flatMap(({ task, figure }) => (figure === null ? [] : [{ task, figure }]));
   const [weakest] = known.toSorted((one, other) => one.figure - other.figure);
@@ -12,5 +12,8 @@ export function successHeadline(
   }
   const tied = known.filter(({ figure }) => figure === weakest.figure).map(({ task }) => task);
   const [verb, whose] = tied.length === 1 ? ["succeeds", "its"] : ["succeed", "their"];
-  return [tied.join(", "), `${verb} least, in ${format(weakest.figure)} of ${whose} runs`];
+  return [
+    tied.join(", "),
+    `${verb} least, in ${SUCCESS_RATE.format(weakest.figure)} of ${whose} runs`,
+  ];
 }

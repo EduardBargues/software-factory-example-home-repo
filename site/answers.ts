@@ -70,7 +70,7 @@ function changeText(label: Label, number: Compared): string {
   const change = changeOf(label, number);
   if (!change) return MISSING;
   if (change === "same") return "same";
-  const difference = (number.figure ?? 0) - (number.before?.figure ?? 0);
+  const difference = Number(number.figure) - Number(number.before?.figure);
   const size = Math.abs(difference);
   const amount = label.isPercentage ? `${decimal(size)} points` : label.format(size);
   return `${difference > 0 ? "↑" : "↓"} ${amount}, ${change}`;
@@ -128,7 +128,7 @@ function whereItGoes({ taskNumbers, taskModels }: RangeView): HTMLElement {
       const value = written(TASK_LABELS[name], figure, isAtLeast);
       return html("td", "", value, shareBar(shareOf(name, task), `series-${index + 2}`));
     });
-    const models = taskModels.find((each) => each.task === task)?.models ?? [];
+    const models = taskModels.filter((each) => each.task === task).flatMap((each) => each.models);
     return html(
       "tr",
       "",
@@ -150,10 +150,7 @@ function howOftenItWorks({ successRates }: RangeView): HTMLElement {
   const rows = successRates.map((rate) =>
     html("tr", "", ...comparedCells(rate.task, SUCCESS_RATE, rate)),
   );
-  const [answer, note] = successHeadline(successRates, SUCCESS_RATE.format) ?? [
-    MISSING,
-    "no runs recorded yet",
-  ];
+  const [answer, note] = successHeadline(successRates) ?? [MISSING, "no runs recorded yet"];
   return card(
     "How often does each task give a usable result?",
     answer,

@@ -1,0 +1,153 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { answersOf } from "../answers.ts";
+import { loadRecords, showRange } from "../records/interface.ts";
+import type { Range, TaskName } from "../records/interface.ts";
+import { installPage } from "./fake-dom.ts";
+import type { FakeElement } from "./fake-dom.ts";
+
+installPage("index.html");
+
+type Ran = Partial<Record<TaskName, [runs: number, failed: number]>>;
+
+const ran = (tasks: Ran) => ({
+  tasks: Object.fromEntries(
+    Object.entries(tasks).map(([task, [runs, failed_runs]]) => [task, { runs, failed_runs }]),
+  ),
+});
+
+async function answersFor(records: object[], last: Range["last"] = "all"): Promise<FakeElement[]> {
+  const lines = records.map((fields, index) =>
+    JSON.stringify({
+      ticket: index + 1,
+      pr: index + 101,
+      outcome: "merged",
+      finished_at: `2026-12-01T00:00:${String(index).padStart(2, "0")}Z`,
+      ...fields,
+    }),
+  );
+  const github = async (): Promise<Response> => new Response(lines.join("\n"));
+  const loaded = await loadRecords(["acme/shop"], { github });
+  return answersOf(showRange(loaded, { repo: "all", last })) as unknown as FakeElement[];
+}
+
+function answerTo(answers: FakeElement[], question: string) {
+  const card = answers.find((each) => each.all(({ tag }) => tag === "h2")[0]?.text === question);
+  assert.ok(card, `no answer to ${question}`);
+  return {
+    headline: card.all(({ className }) => className === "figure")[0]?.text,
+    rows: card
+      .all(({ tag }) => tag === "tr")
+      .map((row) => row.all(({ tag }) => tag === "th" || tag === "td").map(({ text }) => text)),
+  };
+}
+
+const SUCCESS = "How often does each task give a usable result?";
+
+const successOf = async (records: object[], last?: Range["last"]) =>
+  answerTo(await answersFor(records, last), SUCCESS);
+
+test("each task's success rate is shown before, now and as a change, higher being better", async () => {
+  const answer = await successOf(
+    [
+      ran({ explore: [1, 0], implement: [2, 1], review: [1, 0] }),
+      ran({ explore: [1, 0], implement: [4, 1], review: [2, 1] }),
+    ],
+    1,
+  );
+  assert.deepEqual(answer, {
+    headline: "review succeeds least, in 50% of its runs",
+    rows: [
+      ["Task", "Before", "Now", "Change"],
+      ["explore", "100%", "100%", "same"],
+      ["implement", "50%", "75%", "↑ 25 points, better"],
+      ["review", "100%", "50%", "↓ 50 points, worse"],
+      ["retro", "–", "–", "–"],
+    ],
+  });
+});
+
+test("when several tasks succeed the least, the headline names them all", async () => {
+  const { headline } = await successOf([ran({ explore: [2, 1], review: [2, 1], retro: [1, 0] })]);
+  assert.equal(headline, "explore, review succeed least, in 50% of their runs");
+});
+
+test("when every run of the tasks that ran gave a usable result, the headline says so", async () => {
+  const { headline } = await successOf([ran({ implement: [2, 0] })]);
+  assert.equal(headline, "Every task that ran gives a usable result in every run");
+});
+
+test("when no task has a success rate, the headline says no runs are recorded", async () => {
+  const { headline } = await successOf([{}]);
+  assert.equal(headline, "– no runs recorded yet");
+});
+
+const headlinesOf = async (records: object[], last?: Range["last"]) => {
+  const answers = await answersFor(records, last);
+  return answers.map(
+    (card) => card.all(({ className }) => className === "figure")[0]?.text ?? "no headline",
+  );
+};
+
+const merged = (day: string, cost: number, coverage: number, minutes: number) => ({
+  finished_at: `${day}T00:00:00Z`,
+  stops: 0,
+  coverage,
+  cost_usd: cost,
+  cost_complete: true,
+  elapsed_minutes: {
+    before_start: minutes,
+    working: 0,
+    waiting_for_human: 0,
+    between_runs: 0,
+  },
+  tasks: { implement: { cost_usd: cost, models: ["opus"] } },
+});
+
+test("the other answers sum up cost, coverage, stops and time", async () => {
+  const records = [merged("2026-11-02", 2, 80, 90), merged("2026-11-09", 1, 90, 30)];
+  assert.deepEqual(await headlinesOf(records, 1), [
+    "2 better, 0 worse last 1 ticket against the 1 before",
+    "implement takes 100% of the dollars",
+    "– no runs recorded yet",
+    "100% 1 of 1 ticket merged without a stop",
+    "1 ticket merged for $1.00, or $1.00 each",
+    "30 min on average, over 1 merged ticket",
+  ]);
+});
+
+test("with nothing measured, the other answers say so", async () => {
+  const unmerged = { outcome: "closed", cost_complete: false, coverage: 90 };
+  assert.deepEqual(await headlinesOf([unmerged]), [
+    "Too early to tell there are no earlier tickets to compare with",
+    "– no costs yet",
+    "– no runs recorded yet",
+    "– 0 of 0 tickets merged without a stop",
+    "0 tickets merged for –, or – each",
+    "– no ticket here has its time recorded yet",
+  ]);
+});
+
+test("a long history is charted week by week, across weeks without tickets or numbers", async () => {
+  const records = [
+    merged("2026-07-06", 1, 80, 0),
+    merged("2026-07-13", 1, 80, 2000),
+    { finished_at: "2026-07-20T00:00:00Z" },
+    merged("2026-09-28", 3, 80, 100),
+  ];
+  const answers = await answersFor(records);
+  const weeksCharted = answers.map((card) => card.all(({ tag }) => tag === "title").length);
+  assert.deepEqual(weeksCharted, [0, 0, 0, 13, 13, 4]);
+});
+
+test("the time from asking to merged is written in the units that fit it", async () => {
+  const written = await Promise.all(
+    [0, 0.4, 1500].map(async (minutes) =>
+      (await headlinesOf([merged("2026-11-02", 1, 80, minutes)])).at(-1),
+    ),
+  );
+  assert.deepEqual(
+    written.map((headline) => headline?.split(" on average")[0]),
+    ["0 min", "< 1 min", "1 d 1 h"],
+  );
+});
