@@ -39,7 +39,7 @@ def test_a_repo_without_the_coverage_plugin_is_graded(scenario: Scenario) -> Non
     then.it_caught(result, mutants=2)
 
 
-def test_a_repo_with_its_own_python_is_graded(scenario: Scenario) -> None:
+def test_a_repo_whose_python_lacks_mutmut_is_graded(scenario: Scenario) -> None:
     given.a_shop(scenario, test="assert total(100) == 105")
     subprocess.run([sys.executable, "-m", "venv", "--without-pip", ".venv"], check=True)
     result = mutation_run(Path.cwd(), "all")
