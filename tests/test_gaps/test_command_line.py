@@ -1,5 +1,7 @@
 import json
 import re
+import time
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -10,6 +12,15 @@ from tests.workdir import Scenario
 
 GRADED = Path("graded.json")
 NOW_IN_UTC = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d+\+00:00")
+
+
+@pytest.fixture
+def local_time_ahead_of_utc(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    with monkeypatch.context() as local:
+        local.setenv("TZ", "IST-05:30")
+        time.tzset()
+        yield
+    time.tzset()
 
 
 def test_the_help_names_the_command_and_its_dates_file(
@@ -29,6 +40,7 @@ def test_the_help_names_the_command_and_its_dates_file(
     )
 
 
+@pytest.mark.usefixtures("local_time_ahead_of_utc")
 def test_the_dates_are_kept_sorted_indented_and_in_utc(scenario: Scenario) -> None:
     given.a_shop(scenario, test="total(100)")
     GRADED.write_text(
