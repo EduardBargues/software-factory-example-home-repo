@@ -12,7 +12,6 @@ def run_stryker(engine: Path, mutate: list[str], report: Path) -> Stopped | None
     config = report.with_name("stryker.json")  # pragma: no mutate
     options = {
         "testRunner": "tap",  # pragma: no mutate
-        "plugins": ["@stryker-mutator/tap-runner"],  # pragma: no mutate
         "tap": {  # pragma: no mutate
             "testFiles": ["**/*.test.ts"],
             "nodeArgs": ["--test-reporter=tap", "-r", "{{hookFile}}", "{{testFile}}"],
@@ -22,7 +21,7 @@ def run_stryker(engine: Path, mutate: list[str], report: Path) -> Stopped | None
         "tempDirName": str(report.with_name("stryker")),  # pragma: no mutate
         "reporters": ["json"],  # pragma: no mutate
         "jsonReporter": {"fileName": str(report)},
-        "allowConsoleColors": False,  # pragma: no mutate
+        "allowConsoleColors": False,
     }
     config.write_bytes(json.dumps(options).encode())
     run = subprocess.run(
@@ -30,9 +29,9 @@ def run_stryker(engine: Path, mutate: list[str], report: Path) -> Stopped | None
         cwd=engine,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
-        encoding="utf-8",  # pragma: no mutate
         check=False,  # pragma: no mutate
     )
     if run.returncode != 0:
-        return Stopped("StrykerJS", run.stdout, by_the_tests=TESTS_FAILED in run.stdout)
+        out = run.stdout.decode()
+        return Stopped("StrykerJS", out, by_the_tests=TESTS_FAILED in out)
     return None
