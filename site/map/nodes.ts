@@ -19,6 +19,9 @@ export type Edge = { from: string; to: string; label?: string };
 const TASK_RUN_ADRS = [2, 3, 7, 14, 15];
 const LABELER_GATE =
   "Authorize the labeler: only a triage-role-or-above collaborator starts the run";
+const PUSH_CHECK = "Automated check: protected-paths and brake-settings before the push";
+const EXPLORE_RETRO = "The explore workflow's retro job reviews the ticket writing";
+const HUMAN_REVIEW = "Human review";
 
 export const CLOUD_NODES: MapNode[] = [
   {
@@ -85,7 +88,7 @@ export const CLOUD_NODES: MapNode[] = [
       "A stop: the ticket waits for a human",
       "A human applies agent:grill-with-docs to grill it in Slack",
       "A human who judges it safe applies agent:implement by hand",
-      "The explore workflow's retro job reviews the ticket writing",
+      EXPLORE_RETRO,
     ],
     terms: ["Verdict", "Stop", "Retro (/retro)"],
     adrs: [5, 16],
@@ -101,7 +104,7 @@ export const CLOUD_NODES: MapNode[] = [
     gates: [],
     exits: [
       "A human supplies the missing information or clears the blocker, then re-applies agent:explore",
-      "The explore workflow's retro job reviews the ticket writing",
+      EXPLORE_RETRO,
     ],
     terms: ["Verdict", "Retro (/retro)"],
     adrs: [4, 16],
@@ -132,10 +135,7 @@ export const CLOUD_NODES: MapNode[] = [
     row: 0,
     labels: ["agent:implement"],
     skill: "implement",
-    brakes: [
-      "Automated check: the pre-commit hook runs the brakes on every commit",
-      "Automated check: protected-paths and brake-settings before the push",
-    ],
+    brakes: ["Automated check: the pre-commit hook runs the brakes on every commit", PUSH_CHECK],
     gates: [
       LABELER_GATE,
       "Open blockers: the run skips the ticket and comments",
@@ -181,7 +181,7 @@ export const CLOUD_NODES: MapNode[] = [
     skill: "review",
     brakes: [
       "Automated review: standards (CODING_STANDARDS.md), spec, security and impact",
-      "Automated check: protected-paths and brake-settings before the push",
+      PUSH_CHECK,
     ],
     gates: [LABELER_GATE, "sf:local: the cloud run skips the local factory's PR"],
     exits: [
@@ -204,7 +204,7 @@ export const CLOUD_NODES: MapNode[] = [
     row: 1,
     labels: [],
     skill: "none: a human",
-    brakes: ["Human review"],
+    brakes: [HUMAN_REVIEW],
     gates: [],
     exits: ["A human merges or closes the PR"],
     terms: ["Ready for human review", "Human review", "Two-way door / one-way door"],
@@ -217,7 +217,7 @@ export const CLOUD_NODES: MapNode[] = [
     row: 2,
     labels: ["review:changes-required"],
     skill: "none: a human",
-    brakes: ["Human review"],
+    brakes: [HUMAN_REVIEW],
     gates: [],
     exits: [
       "A stop: the PR waits for a human",
