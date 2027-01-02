@@ -66,9 +66,10 @@ test("a PR over the grading budget is blocked, and the comment says to split it"
 test("a baseline GitHub sends without its contents fails the check", async (t) => {
   const pr = anOpenPr(t);
   pr.misanswer("GET", /\/contents\//, { type: "file", encoding: "base64" });
-  const checked = await pr.check(gradedWhole([scored("src/poll.py", 1, 1)]));
-  assert.equal(checked.result, "failed");
-  assert.match(checked.result === "failed" ? checked.error : "", /did not send the contents/);
+  assert.deepEqual(await pr.check(gradedWhole([scored("src/poll.py", 1, 1)])), {
+    result: "failed",
+    error: "GitHub did not send the contents of mutation-baseline.json on mutation-baseline",
+  });
 });
 
 test("an error that isn't GitHub's while commenting isn't swallowed", async (t) => {
