@@ -35,10 +35,15 @@ def changed_code(repo: Path, base: str, whole: Collection[str] = ()) -> ChangedC
 
 
 def every_line(repo: Path, lines: Lines) -> Lines:
-    return {
-        file: list(range(1, len((repo / file).read_bytes().splitlines()) + 1))  # pragma: no mutate
-        for file in lines
-    }
+    return {file: _numbers_up_to(_line_count(repo / file)) for file in lines}
+
+
+def _line_count(path: Path) -> int:
+    return len(path.read_bytes().splitlines())
+
+
+def _numbers_up_to(count: int) -> list[int]:
+    return list(range(1, count + 1))  # pragma: no mutate
 
 
 def only_changed(lines: Lines) -> Lines:
