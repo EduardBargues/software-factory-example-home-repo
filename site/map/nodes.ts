@@ -27,7 +27,7 @@ export const CLOUD_NODES: MapNode[] = [
     column: 0,
     row: 0,
     labels: [],
-    skill: "none: a person or the grill-bot's to-tickets writes the ticket",
+    skill: "none: a person, a retro or the grill-bot's to-tickets writes the ticket",
     brakes: [],
     gates: ["Only a human applies agent:explore; no triage labels come first"],
     exits: ["A human applies agent:explore, which starts the cycle"],
@@ -220,7 +220,7 @@ export const CLOUD_NODES: MapNode[] = [
     gates: [],
     exits: [
       "A stop: the PR waits for a human",
-      "A human fixes it and re-applies agent:review, or closes it",
+      "A human pushes a fix or re-applies agent:review, or closes it",
     ],
     terms: ["Changes required", "Review verdict", "Stop"],
     adrs: [17],
@@ -235,7 +235,7 @@ export const CLOUD_NODES: MapNode[] = [
     brakes: ["Automated check: brakes and tests / gaps must pass, waiting up to 30 minutes"],
     gates: [
       "Squash-merges only a good-as-is or fixed PR whose door is two-way or approved, that touches no protected path and whose tests were graded",
-      "Only a closes-ticket:N PR, whose door comes from a trusted explore report; a part-of-ticket:N PR waits for a human",
+      "The door comes from a trusted explore report on the closes-ticket:N ticket; a PR with no closes-ticket:N label waits for a human",
     ],
     exits: [
       "A PR the merge job doesn't merge gets a comment saying why and waits for a human",
