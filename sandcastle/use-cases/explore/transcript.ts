@@ -34,12 +34,13 @@ function trimEntry(entry: Record<string, unknown>): Record<string, unknown> {
 }
 
 function trimLine(line: string): string {
+  let entry: unknown;
   try {
-    const entry: unknown = JSON.parse(line);
-    return isObj(entry) ? JSON.stringify(trimEntry(entry)) : line;
+    entry = JSON.parse(line);
   } catch {
     return line;
   }
+  return JSON.stringify(isObj(entry) ? trimEntry(entry) : entry);
 }
 
 function redactLine(line: string): string {
