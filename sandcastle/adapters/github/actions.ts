@@ -127,9 +127,7 @@ export async function workflowRunsSince(
     octokit.rest.actions.listWorkflowRuns,
     { ...ownerAndName(repo), workflow_id: workflow, per_page: 100 },
     ({ data }, done) => {
-      // Stryker disable next-line MethodExpression,ConditionalExpression,EqualityOperator: the record keeps only jobs started since then, so this cutoff only saves requests
       const recent = data.filter(({ created_at }) => Date.parse(created_at) >= since.getTime());
-      // Stryker disable next-line ConditionalExpression,CallExpression: stopping at the first older run only saves requests
       if (recent.length < data.length) done();
       return recent.map(workflowRunFrom);
     },

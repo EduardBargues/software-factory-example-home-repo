@@ -60,12 +60,7 @@ test("reading the kept runs leaves no downloaded files behind", async (t) => {
   const scenario = given.a_merged_pr(t);
   given.a_kept_run(scenario, "implement", { dollars: 0.7 });
   const scratch = mkdtempSync(join(tmpdir(), "record-"));
-  const saved = process.env.TMPDIR;
-  t.after(() => {
-    if (saved === undefined) delete process.env.TMPDIR;
-    else process.env.TMPDIR = saved;
-    rmSync(scratch, { recursive: true });
-  });
+  t.after(() => rmSync(scratch, { recursive: true }));
   process.env.TMPDIR = scratch;
   await when.the_ticket_is_recorded(scenario);
   then.the_records_are_for(scenario, [9]);
