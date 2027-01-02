@@ -7,6 +7,7 @@ Read these before proposing changes, and use their terms exactly:
 - [`GLOSSARY.md`](GLOSSARY.md) — shared, repo-independent factory vocabulary.
 - [`GLOSSARY-MAP.md`](GLOSSARY-MAP.md) — index of the repos' glossaries and how they relate.
 - [`docs/adr/`](docs/adr/) — system-wide Architecture Decision Records.
+- [`CODING_STANDARDS.md`](CODING_STANDARDS.md) — the home repo's coding standards, which its review run enforces.
 - [`docs/factory/SPEC.md`](docs/factory/SPEC.md) — the multi-repo design and scaffolding plan.
 - [`docs/factory/RUNBOOK.md`](docs/factory/RUNBOOK.md) — how to operate and debug a child repo's factory pipeline.
 - [`docs/factory/NEW-REPO-CHECKLIST.md`](docs/factory/NEW-REPO-CHECKLIST.md) — how to stand up a new factory child repo (labels, secrets, Claude credential, smoke test).
