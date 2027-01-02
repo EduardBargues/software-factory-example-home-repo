@@ -33,3 +33,5 @@ This narrows ADR-0025's "One ticket, one PR". That rule came from dropping PR st
 
 - A large ticket takes longer from start to merge, because its PRs wait on each other, but each push is graded in minutes.
 - The numbers are a measurement, not a principle. Recalibrate a repo when its gradings drift from its setup and per-mutant cost; a new repo starts on the hub's numbers until it has graded runs.
+
+> **Update (#651):** the ticket's **plan** comment is marked by starting with `<!-- factory:plan -->`.
