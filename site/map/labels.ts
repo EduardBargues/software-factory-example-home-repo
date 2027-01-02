@@ -41,7 +41,7 @@ export const LABELS_THAT_MOVE_NO_STATE: LabelRow[] = [
   },
   {
     labels: ["parked"],
-    meaning: "Paused with the Terraform child (ADR-0013): no run picks it up",
+    meaning: "Paused with the Terraform child (ADR-0013): no run reads it; humans leave it alone",
     appliedBy: "A human",
   },
   {
@@ -52,7 +52,7 @@ export const LABELS_THAT_MOVE_NO_STATE: LabelRow[] = [
   {
     labels: ["comment-ratchet"],
     meaning:
-      "Comment ratchet: a PR that sweeps one file's comments; once it merges, the comment-ratchet workflow lowers that file's baseline",
+      "Comment ratchet: a PR that sweeps one file's comments and drops its comment baseline entry; its merge starts the next sweep",
     appliedBy: "The comment sweep, on the PR it opens",
   },
   {
@@ -69,13 +69,14 @@ export const LABELS_THAT_MOVE_NO_STATE: LabelRow[] = [
     labels: ["part-of-ticket:N"],
     meaning: "Ticket label: the PR is one of ticket N's PRs, and more are left after it",
     appliedBy:
-      "Whoever opens the PR (the implement run, by the pr skill); the ticket links check refuses a PR without a ticket label",
+      "The implement run, from the ticket's plan; by hand, whoever opens the PR (the pr skill); the ticket links check refuses a PR without a ticket label",
   },
   {
     labels: ["closes-ticket:N"],
     meaning:
       "Ticket label: the PR is ticket N's last or only PR; the merge closes ticket N and the retro runs on it",
-    appliedBy: "Whoever opens the PR (the implement run, by the pr skill)",
+    appliedBy:
+      "The implement run, from the ticket's plan; by hand, whoever opens the PR (the pr skill)",
   },
   {
     labels: ["agent:rebase"],
