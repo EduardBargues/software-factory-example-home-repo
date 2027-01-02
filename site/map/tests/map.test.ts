@@ -177,7 +177,7 @@ test("in the local diagram, a human sends a ticket or PR back, merges a reviewed
 });
 
 test("the local factory's ADRs hang off local nodes, not the release panel", () => {
-  const localAdrs = [6, 8, 9, 10, 12, 23];
+  const localAdrs = [6, 8, 9, 10, 12, 23, 31];
   const local = new Set(LOCAL_NODES.flatMap((node) => node.adrs));
   const missing = localAdrs.filter((number) => !local.has(number));
   assert.deepEqual(missing, []);

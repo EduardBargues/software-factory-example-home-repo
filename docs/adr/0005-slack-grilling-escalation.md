@@ -78,7 +78,7 @@ tickets — not as prose a human then has to re-file.
 ## Consequences
 
 - **Extends ADR-0004's escalation line**: "launched from the hub harness" becomes "convened
-  in Slack by the grill-bot." The **hub stays issue-free** — the bot writes only to child repos.
+  in Slack by the grill-bot." The bot writes only to child repos.
 - **ADR-0004's blocked-gate and `to-tickets`' native edges lock together**: blocked children
   are ⛔-skipped by `explore` until their blockers close; humans **pull the frontier**.
 - **Run local-first; defer the Fargate cost.** Socket Mode is outbound, so for learning the grill-bot runs on a **developer's laptop** during a session — **€0 hosting**, and `claude` locally uses a **Claude subscription** (no API tokens). The always-on Fargate deploy (ticket 12) is **deferred to "productionize"**; only then do we pay the ~€9/mo idle task for concurrent, unattended grillings. **Factory CI** runs on the owner's subscription token by default, with pay-per-token federation (WIF → Anthropic **API**) as opt-in ([ADR-0014](0014-subscription-token-claude-credential.md), which supersedes this ADR's metered factory, chosen then because a single-owner `CLAUDE_CODE_OAUTH_TOKEN` funnels every agent run through one account's rate limits), kept cheap with **Haiku 5.5 for `explore`**, Sonnet 5.6 for implement/review (the local factory runs implement/review on Opus 5.6, see `sandcastle/README.md`), and deliberate one-at-a-time runs on free public-repo Actions minutes.
