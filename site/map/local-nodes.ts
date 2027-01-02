@@ -240,7 +240,7 @@ export const LOCAL_NODES: MapNode[] = [
     brakes: [HUMAN_REVIEW],
     gates: ["A human merges: the local factory has no merge job"],
     exits: [
-      "The ticket links check closes every ticket a closes-ticket:N label names",
+      "The ticket links close job closes every ticket a closes-ticket:N label names",
       "The mutation baseline of every file its grading scored whole is set from it",
       "The next local implement run of the ticket ticks the PR's item in its plan",
     ],
