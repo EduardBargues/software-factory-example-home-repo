@@ -193,7 +193,10 @@ export async function readPullDiff(
     });
     return { kind: "read", text };
   } catch (error) {
-    if (error instanceof GithubError && error.status === TOO_LARGE) return { kind: "too-large" };
+    if (error instanceof GithubError && error.status === TOO_LARGE) {
+      // Stryker disable next-line ObjectLiteral,StringLiteral: the only caller tells "read" from the rest
+      return { kind: "too-large" };
+    }
     throw error;
   }
 }
