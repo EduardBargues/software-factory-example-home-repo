@@ -20,7 +20,7 @@ Replace `<name>` with the new repo and `<owner>` with the GitHub owner throughou
 
 ## Before you start: install the brakes on every clone
 
-Once per machine, make every `git clone` and `git init` install the pre-commit hook, so no local commit skips the **brakes**:
+Once per machine, make every `git clone` and `git init` install the pre-commit hook, so no local commit skips the **brakes** (their **brake settings** are the `pyproject.toml` ones for coverage, pytest, ruff, mypy, import-linter and vulture):
 
 ```bash
 pre-commit init-templatedir ~/.git-template
