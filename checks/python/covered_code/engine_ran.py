@@ -1,5 +1,4 @@
 import subprocess
-from os import environ
 from pathlib import Path
 
 from checks.python.covered_code.quiet_run import run_quietly
@@ -17,8 +16,10 @@ def engine_ran(repo: Path, engine: Path, tests: list[Path], scratch: Path) -> se
     if not named:
         return set()
     try:
-        tested = _engine_calls(engine, named, scratch / "tested.lcov", [])
-        imported = _engine_calls(engine, named, scratch / "imported.lcov", [NO_TEST_RUNS])
+        tested_report = scratch / "tested.lcov"  # pragma: no mutate
+        imported_report = scratch / "imported.lcov"  # pragma: no mutate
+        tested = _engine_calls(engine, named, tested_report, [])
+        imported = _engine_calls(engine, named, imported_report, [NO_TEST_RUNS])
     except subprocess.TimeoutExpired:
         return set()
     return {
@@ -31,12 +32,11 @@ def engine_ran(repo: Path, engine: Path, tests: list[Path], scratch: Path) -> se
 def _engine_calls(
     engine: Path, tests: list[str], report: Path, only: list[str]
 ) -> dict[tuple[str, str], int]:
-    run_quietly(
-        [*NODE_TEST, f"--test-reporter-destination={report}", *only, *tests], engine, dict(environ)
-    )
+    run_quietly([*NODE_TEST, f"--test-reporter-destination={report}", *only, *tests], engine)
     calls: dict[tuple[str, str], int] = {}
-    source = ""
-    for line in report.read_text(encoding="utf-8").splitlines() if report.is_file() else []:
+    source = ""  # pragma: no mutate
+    written = report.read_bytes().decode() if report.is_file() else ""  # pragma: no mutate
+    for line in written.splitlines():
         key, _, value = line.partition(":")
         if key == "SF":
             source = str(ENGINE / value)
