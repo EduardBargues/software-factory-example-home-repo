@@ -240,9 +240,19 @@ const rowLabels = LABELS_THAT_MOVE_NO_STATE.flatMap((row) => row.labels);
 const explained = (label: string): boolean =>
   chips.has(label) || rowLabels.includes(label.replace(/:\d+$/, ":N"));
 
+const LABEL_SCRIPT = [
+  "../../../scripts/provision-local-factory-labels.sh",
+  /^([^\t\s]+)\t[0-9a-f]{6}\t/gm,
+] as const;
+
+const MERGE_STEP_CODE = [
+  "../../../sandcastle/use-cases/review/merge-labels.ts",
+  /^const \w+ = "([a-z-]+)";$/gm,
+] as const;
+
 const provisioned = [
   ["../../../scripts/new-factory-repo.sh", /^([^|\s]+)\|[0-9a-f]{6}\|/gm],
-  ["../../../scripts/provision-local-factory-labels.sh", /^([^\t\s]+)\t[0-9a-f]{6}\t/gm],
+  LABEL_SCRIPT,
   ["../../../.claude/skills/delete-comment/ADOPT.md", /gh label create (\S+)/g],
 ] as const;
 
@@ -264,7 +274,7 @@ test("every ticket label form the glossary names is a row of the label table", (
   );
 });
 
-const labelsDeclaredIn = ([file, pattern]: (typeof provisioned)[number]): string[] => {
+const labelsDeclaredIn = ([file, pattern]: readonly [string, RegExp]): string[] => {
   const source = readFileSync(new URL(file, import.meta.url), "utf8");
   const found = [...source.matchAll(pattern)].map((match) => match[1] ?? "");
   assert.ok(found.length > 0, `no label read from ${file}`);
@@ -279,12 +289,13 @@ test("every label the hub provisions in a child repo is a chip or a row of the l
   );
 });
 
-test("every label the map says the merge step applies is provisioned in a child repo", () => {
-  const declared = labelsDeclaredIn(provisioned[1]);
-  const applied = LABELS_THAT_MOVE_NO_STATE.filter((row) =>
+test("the labels the merge step applies are the ones the map says it does, each provisioned", () => {
+  const applied = labelsDeclaredIn(MERGE_STEP_CODE);
+  const declared = labelsDeclaredIn(LABEL_SCRIPT);
+  const mapped = LABELS_THAT_MOVE_NO_STATE.filter((row) =>
     row.appliedBy.startsWith("The merge step"),
   ).flatMap((row) => row.labels);
-  assert.deepEqual(applied, ["factory-merged", "sample-me"]);
+  assert.deepEqual(mapped, applied);
   assert.deepEqual(
     applied.filter((label) => !declared.includes(label)),
     [],
