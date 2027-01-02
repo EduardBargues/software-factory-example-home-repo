@@ -78,7 +78,7 @@ test("an error that isn't GitHub's while commenting isn't swallowed", async (t) 
 test("a comment by a deleted account is passed over, and the grading is still posted", async (t) => {
   const pr = anOpenPr(t);
   const ghost = { id: 1, html_url: "https://github.com/acme/shop/pull/7#c1", user: null };
-  pr.misanswer("GET", /\/comments$/, [{ ...ghost, body: null, author_association: "NONE" }]);
+  pr.misanswer("GET", /\/issues\/7\/comments$/, [{ ...ghost, author_association: "NONE" }]);
   assert.deepEqual(await pr.check(gradedWith([])), { result: "passed", because: "no-gaps" });
   assert.equal(pr.comments.length, 1);
 });

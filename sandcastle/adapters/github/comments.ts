@@ -27,10 +27,10 @@ export async function commentsOn(
   return listed.map(({ id, html_url, body, user, author_association }) => ({
     id,
     url: html_url,
-    // Stryker disable next-line StringLiteral: no caller tells a missing body from any other text without its marker
+    // Stryker disable next-line StringLiteral: callers only look for a marker, heading or stop text in the body
     body: body ?? "",
     byBot: user?.type === "Bot",
-    // Stryker disable next-line StringLiteral: no caller tells a missing author from any other name that isn't theirs
+    // Stryker disable next-line StringLiteral: callers only compare the author with the factory bot's name
     author: user?.login ?? "",
     authorAssociation: author_association,
   }));

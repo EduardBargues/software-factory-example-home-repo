@@ -183,7 +183,6 @@ export async function readFromArtifact(
   artifact: Artifact,
   file: string,
 ): Promise<string> {
-  // Stryker disable next-line StringLiteral: the folder's name is never read
   const folder = await mkdtemp(join(tmpdir(), "artifact-"));
   try {
     await downloadArtifact(repo, artifact, folder);
