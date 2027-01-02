@@ -277,6 +277,20 @@ test("every label the hub provisions in a child repo is a chip or a row of the l
   );
 });
 
+test("every label the map says the merge step applies is provisioned in a child repo", () => {
+  const [file, pattern] = provisioned[1];
+  const script = readFileSync(new URL(file, import.meta.url), "utf8");
+  const declared = [...script.matchAll(pattern)].map((match) => match[1] ?? "");
+  const applied = LABELS_THAT_MOVE_NO_STATE.filter((row) =>
+    row.appliedBy.startsWith("The merge step"),
+  ).flatMap((row) => row.labels);
+  assert.ok(applied.includes("sample-me"));
+  assert.deepEqual(
+    applied.filter((label) => !declared.includes(label)),
+    [],
+  );
+});
+
 test("no label is both a chip and a row, no row repeats one, and every row says what and who", () => {
   assert.deepEqual(
     rowLabels.filter((label) => chips.has(label)),
