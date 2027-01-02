@@ -5,7 +5,7 @@ import {
   MISSING,
   TASKS,
   TASK_LABELS,
-  TASK_RATE_LABELS,
+  SUCCESS_RATE,
   TIME_LABELS,
   counted,
   decimal,
@@ -15,6 +15,7 @@ import {
 } from "./labels.ts";
 import type { Label } from "./labels.ts";
 import type {
+  Compared,
   Figure,
   RangeView,
   TaskName,
@@ -50,8 +51,6 @@ function tableOf(headings: string[], rows: HTMLElement[]): HTMLElement {
   const head = html("thead", "", html("tr", "", ...cells));
   return html("div", "scroll", html("table", "", head, html("tbody", "", ...rows)));
 }
-
-type Compared = Figure & { before: Figure | null };
 
 function changeOf(label: Label, { figure, before }: Compared): "better" | "worse" | "same" | null {
   const then = before?.figure ?? null;
@@ -138,19 +137,23 @@ function whereItGoes({ taskNumbers, taskModels }: RangeView): HTMLElement {
   );
 }
 
-function howOftenItWorks({ taskRates }: RangeView): HTMLElement {
-  const label = TASK_RATE_LABELS.success_rate;
-  const byTask = taskRates.find(({ name }) => name === "success_rate")?.byTask ?? [];
-  const [weakest] = byTask
-    .filter(({ figure }) => figure !== null)
-    .toSorted((one, other) => (one.figure ?? 0) - (other.figure ?? 0));
-  const rows = byTask.map((rate) => html("tr", "", ...comparedCells(rate.task, label, rate)));
+function howOftenItWorks({ successRates }: RangeView): HTMLElement {
+  const known = successRates.flatMap(({ task, figure }) =>
+    figure === null ? [] : [{ task, figure }],
+  );
+  const [weakest] = known.toSorted((one, other) => one.figure - other.figure);
+  const rows = successRates.map((rate) =>
+    html("tr", "", ...comparedCells(rate.task, SUCCESS_RATE, rate)),
+  );
+  const [answer, note] = !weakest
+    ? [MISSING, "no runs recorded yet"]
+    : weakest.figure === 100
+      ? ["Every task", "gives a usable result in every run"]
+      : [weakest.task, `succeeds least, in ${SUCCESS_RATE.format(weakest.figure)} of its runs`];
   return card(
     "How often does each task give a usable result?",
-    weakest ? weakest.task : MISSING,
-    weakest
-      ? `succeeds least, in ${written(label, weakest.figure)} of its runs`
-      : "no runs recorded yet",
+    answer,
+    note,
     tableOf(["Task", "Before", "Now", "Change"], rows),
   );
 }

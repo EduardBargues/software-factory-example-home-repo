@@ -14,7 +14,7 @@ test("when a task ran, its success rate is the share of its runs that didn't fai
   then.the_success_rates_before_are(scenario, NO_RUNS);
 });
 
-test("when earlier tickets exist, each task's success rate is compared with as many", async () => {
+test("when earlier tickets exist, each task's success rate is compared with as many of them", async () => {
   const scenario = given.no_child_repos();
   given.a_repo_where_a_task_ran(scenario, "acme/shop", "review", [
     { task: { runs: 4, failed_runs: 4 } },
@@ -37,9 +37,9 @@ test("when a ticket lacks a task's runs or failed runs, it is left out of the ra
   then.the_success_rates_are(scenario, { ...NO_RUNS, explore: 50 });
 });
 
-test("when no record has a task's runs, every success rate is left out", async () => {
+test("when no record has a task's runs, every success rate is missing", async () => {
   const scenario = given.no_child_repos();
   given.a_repo_with_records(scenario, "acme/shop", [{}]);
   await when.the_range_is_shown(scenario);
-  then.the_task_rates_are(scenario, []);
+  then.the_success_rates_are(scenario, NO_RUNS);
 });

@@ -10,7 +10,6 @@ import type {
   RangeView,
   TaskName,
   TaskNumberName,
-  TaskRateName,
   Totals,
   Week,
 } from "../records/interface.ts";
@@ -79,9 +78,11 @@ const byTaskIn = (
   viewOf(scenario).taskNumbers.find((number) => number.name === name)?.byTask ??
   assert.fail(`${name} is left out`);
 
-const rateIn = (scenario: Scenario, name: TaskRateName): RangeView["taskRates"][0]["byTask"] =>
-  viewOf(scenario).taskRates.find((rate) => rate.name === name)?.byTask ??
-  assert.fail(`${name} is left out`);
+const successRatesBy = (
+  scenario: Scenario,
+  pick: (rate: RangeView["successRates"][0]) => number | null,
+): Record<string, number | null> =>
+  Object.fromEntries(viewOf(scenario).successRates.map((rate) => [rate.task, pick(rate)]));
 
 export const given = {
   no_child_repos(): Scenario {
@@ -214,9 +215,7 @@ export const outcome = {
 
   the_success_rates_are(scenario: Scenario, expected: Record<TaskName, number | null>): void {
     assert.deepEqual(
-      Object.fromEntries(
-        rateIn(scenario, "success_rate").map(({ task, figure }) => [task, figure]),
-      ),
+      successRatesBy(scenario, ({ figure }) => figure),
       expected,
     );
   },
@@ -226,16 +225,7 @@ export const outcome = {
     expected: Record<TaskName, number | null>,
   ): void {
     assert.deepEqual(
-      Object.fromEntries(
-        rateIn(scenario, "success_rate").map(({ task, before }) => [task, before?.figure ?? null]),
-      ),
-      expected,
-    );
-  },
-
-  the_task_rates_are(scenario: Scenario, expected: TaskRateName[]): void {
-    assert.deepEqual(
-      viewOf(scenario).taskRates.map(({ name }) => name),
+      successRatesBy(scenario, ({ before }) => before?.figure ?? null),
       expected,
     );
   },
