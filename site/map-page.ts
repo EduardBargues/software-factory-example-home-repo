@@ -153,7 +153,7 @@ function diagram(nodes: MapNode[], edges: Edge[]): SVGElement {
   const rows = Math.max(...nodes.map((node) => node.row)) + 1;
   const width = 2 * MARGIN + columns * NODE_WIDTH + (columns - 1) * COLUMN_GAP;
   const height = 2 * MARGIN + rows * NODE_HEIGHT + (rows - 1) * ROW_GAP;
-  const head = svg(
+  const arrowhead = svg(
     "marker",
     {
       id: "arrowhead",
@@ -173,7 +173,7 @@ function diagram(nodes: MapNode[], edges: Edge[]): SVGElement {
       role: "group",
       "aria-label": "A ticket's cycle through the cloud factory",
     },
-    svg("defs", {}, head),
+    svg("defs", {}, arrowhead),
     ...edges.map((edge) => arrow(edge, nodes)),
     ...nodes.map(nodeShape),
   );
