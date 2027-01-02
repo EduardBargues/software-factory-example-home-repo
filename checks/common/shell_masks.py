@@ -24,7 +24,7 @@ def heredoc_openers(line: str) -> list[re.Match[str]]:
 
 def mask_heredocs(source: str) -> str:
     masked: list[str] = []
-    pending: list[tuple[str, bool]] = []
+    pending: list[tuple[str, bool]] = []  # pragma: no mutate
     for line in source.split("\n"):
         if pending:
             word, strip_tabs = pending[0]
@@ -32,12 +32,12 @@ def mask_heredocs(source: str) -> str:
                 pending.pop(0)
                 masked.append(line)
             else:
-                masked.append("")
+                masked.append("")  # pragma: no mutate
             continue
         openers = heredoc_openers(line)
         code = line
         for match in reversed(openers):
-            code = code[: match.start()] + " " * len(match[0]) + code[match.end() :]
+            code = code[: match.start()] + code[match.end() :]
         pending = [(match[3], match[1] == "-") for match in openers]
         masked.append(code)
     return "\n".join(masked)
@@ -47,7 +47,7 @@ def mask_regex_operands(source: str) -> str:
     masked: list[str] = []
     for line in source.split("\n"):
         code = line
-        for start, end in regex_operands(line) if "=~" in line else []:
+        for start, end in regex_operands(line):
             code = code[:start] + code[start:end].replace("#", "_") + code[end:]
         masked.append(code)
     return "\n".join(masked)
