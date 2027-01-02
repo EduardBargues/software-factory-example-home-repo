@@ -2,8 +2,7 @@ import { test } from "node:test";
 import { given, when, outcome as then } from "./dsl.ts";
 
 const cost = (figure: number | null, isAtLeast = false) => ({ figure, isAtLeast });
-const NO_TOTALS = { merged: 0, closed: 0, stopsKnown: 0, withoutHuman: 0, cost: cost(0) };
-const EMPTY_WEEK = { ...NO_TOTALS, runsInFlight: null };
+const EMPTY = { merged: 0, closed: 0, stopsKnown: 0, withoutHuman: 0, cost: cost(0) };
 
 test("when tickets finish in different weeks, each week from Monday to Sunday has its totals", async () => {
   const scenario = given.no_child_repos();
@@ -14,16 +13,9 @@ test("when tickets finish in different weeks, each week from Monday to Sunday ha
   ]);
   await when.the_range_is_shown(scenario);
   then.the_weeks_are(scenario, [
+    { ...EMPTY, monday: "2026-12-07", merged: 2, stopsKnown: 2, withoutHuman: 1, cost: cost(3) },
     {
-      ...EMPTY_WEEK,
-      monday: "2026-12-07",
-      merged: 2,
-      stopsKnown: 2,
-      withoutHuman: 1,
-      cost: cost(3),
-    },
-    {
-      ...EMPTY_WEEK,
+      ...EMPTY,
       monday: "2026-12-14",
       merged: 1,
       stopsKnown: 1,
@@ -40,10 +32,10 @@ test("when nothing finished in a week, the week is there and empty", async () =>
     { finished_at: "2026-12-22T00:00:00Z" },
   ]);
   await when.the_range_is_shown(scenario);
-  const busy = { ...EMPTY_WEEK, merged: 1, stopsKnown: 1, withoutHuman: 1, cost: cost(1) };
+  const busy = { ...EMPTY, merged: 1, stopsKnown: 1, withoutHuman: 1, cost: cost(1) };
   then.the_weeks_are(scenario, [
     { ...busy, monday: "2026-12-07" },
-    { ...EMPTY_WEEK, monday: "2026-12-14" },
+    { ...EMPTY, monday: "2026-12-14" },
     { ...busy, monday: "2026-12-21" },
   ]);
 });
@@ -53,7 +45,7 @@ test("when no ticket is in the range, there are no weeks", async () => {
   given.a_repo_with_records(scenario, "acme/shop", [{}]);
   await when.the_range_is_shown(scenario, { last: 0 });
   then.the_weeks_are(scenario, []);
-  then.the_totals_are(scenario, NO_TOTALS);
+  then.the_totals_are(scenario, EMPTY);
 });
 
 test("when a PR closed unmerged, it didn't go through, but its cost counts", async () => {

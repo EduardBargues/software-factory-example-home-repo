@@ -1,5 +1,4 @@
 import { svg } from "./elements.ts";
-import type { Week } from "./records/interface.ts";
 
 type Point = { x: number; y: number };
 
@@ -47,11 +46,11 @@ export function trendOf(values: (number | null)[], about: string): SVGElement {
 const shortDate = (day: string): string =>
   new Date(day).toLocaleDateString("en", { day: "numeric", month: "short", timeZone: "UTC" });
 
-export function weeklyBars(
-  weeks: Week[],
+export function weeklyBars<Of extends { monday: string }>(
+  weeks: Of[],
   series: string,
   about: string,
-  barOf: (week: Week) => WeekBar,
+  barOf: (week: Of) => WeekBar,
   top?: number,
 ): SVGElement {
   const bars = weeks.map((week) => ({ ...barOf(week), monday: week.monday }));

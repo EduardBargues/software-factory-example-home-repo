@@ -171,3 +171,37 @@ test("the highest peak of the tickets picked is set against that of as many tick
   then.the_highest_peak_is(scenario, 2);
   then.the_highest_peak_before_is(scenario, 1);
 });
+
+test("runs count in the week they ran, before or after every ticket's finish week", async () => {
+  const scenario = given.no_child_repos();
+  given.a_repo_with_records(scenario, "acme/shop", [
+    {
+      finished_at: "2026-12-15T00:00:00Z",
+      run_spans: [
+        span("2026-12-04T09:00:00Z", "2026-12-04T10:00:00Z"),
+        span("2026-12-04T09:00:00Z", "2026-12-04T10:00:00Z"),
+        span("2026-12-22T09:00:00Z", "2026-12-22T10:00:00Z"),
+      ],
+    },
+  ]);
+  await when.the_range_is_shown(scenario);
+  then.the_runs_in_flight_are(scenario, {
+    "2026-11-30": 2,
+    "2026-12-07": null,
+    "2026-12-14": 0,
+    "2026-12-21": 1,
+  });
+  then.the_highest_peak_is(scenario, 2);
+});
+
+test("a run that finishes as Monday starts adds no week", async () => {
+  const scenario = given.no_child_repos();
+  given.a_repo_with_records(scenario, "acme/shop", [
+    {
+      finished_at: "2026-12-10T00:00:00Z",
+      run_spans: [span("2026-12-13T23:00:00Z", "2026-12-14T00:00:00Z")],
+    },
+  ]);
+  await when.the_range_is_shown(scenario);
+  then.the_runs_in_flight_are(scenario, { "2026-12-07": 1 });
+});

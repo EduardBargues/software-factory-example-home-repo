@@ -181,7 +181,10 @@ export const outcome = {
   },
 
   the_runs_in_flight_are(scenario: Scenario, expected: Record<string, number | null>): void {
-    const peaks = viewOf(scenario).weeks.map(({ monday, runsInFlight }) => [monday, runsInFlight]);
+    const peaks = viewOf(scenario).runsInFlight.map(({ monday, runsInFlight }) => [
+      monday,
+      runsInFlight,
+    ]);
     assert.deepEqual(Object.fromEntries(peaks), expected);
   },
 

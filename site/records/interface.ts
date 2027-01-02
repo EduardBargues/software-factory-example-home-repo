@@ -19,6 +19,7 @@ export type {
   Compared,
   Figure,
   NumberView,
+  PeakWeek,
   Range,
   RangeView,
   ShowRange,

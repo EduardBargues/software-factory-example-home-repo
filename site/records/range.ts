@@ -31,11 +31,14 @@ export type Totals = {
   cost: Figure;
 };
 
-export type Week = Totals & { monday: string; runsInFlight: number | null };
+export type Week = Totals & { monday: string };
+
+export type PeakWeek = { monday: string; runsInFlight: number | null };
 
 export type RangeView = {
   totals: Totals;
   weeks: Week[];
+  runsInFlight: PeakWeek[];
   highestInFlight: Compared;
   numbers: NumberView[];
   ticketsBefore: number;
@@ -112,8 +115,27 @@ function totalsOf(tickets: Ticket[]): Totals {
   };
 }
 
-const weekOf = ({ finishedAt }: Ticket): number =>
-  Math.floor((Date.parse(finishedAt) - FIRST_MONDAY) / WEEK);
+const weekAt = (moment: number): number => Math.floor((moment - FIRST_MONDAY) / WEEK);
+
+const weekOf = ({ finishedAt }: Ticket): number => weekAt(Date.parse(finishedAt));
+
+const startOf = (week: number): number => week * WEEK + FIRST_MONDAY;
+
+const mondayOf = (week: number): string => new Date(startOf(week)).toISOString().slice(0, 10);
+
+function everyWeekAcross(weeks: number[]): number[] {
+  if (weeks.length === 0) return [];
+  const first = Math.min(...weeks);
+  return Array.from({ length: Math.max(...weeks) - first + 1 }, (_, index) => first + index);
+}
+
+function weeksOf(tickets: Ticket[]): Week[] {
+  const byWeek = Map.groupBy(tickets, weekOf);
+  return everyWeekAcross([...byWeek.keys()]).map((week) => ({
+    monday: mondayOf(week),
+    ...totalsOf(byWeek.get(week) ?? []),
+  }));
+}
 
 function peakIn(spans: RunSpan[], from: number, isMeasured: boolean): number | null {
   const to = from + WEEK;
@@ -126,26 +148,22 @@ function peakIn(spans: RunSpan[], from: number, isMeasured: boolean): number | n
   return peak > 0 || isMeasured ? peak : null;
 }
 
-function weeksOf(tickets: Ticket[]): Week[] {
+function runsInFlightOf(tickets: Ticket[]): PeakWeek[] {
   const byWeek = Map.groupBy(tickets, weekOf);
-  const [first = 0, last = -1] = [tickets.at(0), tickets.at(-1)].map((ticket) =>
-    ticket ? weekOf(ticket) : undefined,
-  );
   const spans = tickets.flatMap(({ runSpans }) => runSpans ?? []);
-  return Array.from({ length: last - first + 1 }, (_, index) => {
-    const from = (first + index) * WEEK + FIRST_MONDAY;
-    const ofWeek = byWeek.get(first + index) ?? [];
+  const ran = spans.flatMap(({ startedAt, finishedAt }) => [
+    weekAt(startedAt),
+    weekAt(finishedAt - 1),
+  ]);
+  return everyWeekAcross([...byWeek.keys(), ...ran]).map((week) => {
+    const ofWeek = byWeek.get(week) ?? [];
     const isMeasured = ofWeek.length > 0 && ofWeek.every(({ runSpans }) => runSpans !== null);
-    return {
-      monday: new Date(from).toISOString().slice(0, 10),
-      ...totalsOf(ofWeek),
-      runsInFlight: peakIn(spans, from, isMeasured),
-    };
+    return { monday: mondayOf(week), runsInFlight: peakIn(spans, startOf(week), isMeasured) };
   });
 }
 
 function highestInFlightOf(tickets: Ticket[]): Figure {
-  const peaks = weeksOf(tickets)
+  const peaks = runsInFlightOf(tickets)
     .map(({ runsInFlight }) => runsInFlight)
     .filter((peak) => peak !== null);
   return { figure: peaks.length > 0 ? Math.max(...peaks) : null, isAtLeast: false };
@@ -179,6 +197,7 @@ export const showRange: ShowRange = ({ tickets: all }, { repo: picked, last }) =
   return {
     totals: totalsOf(tickets),
     weeks: weeksOf(tickets),
+    runsInFlight: runsInFlightOf(tickets),
     highestInFlight: compared(highestInFlightOf),
     numbers: shown.map((name) => ({
       name,
