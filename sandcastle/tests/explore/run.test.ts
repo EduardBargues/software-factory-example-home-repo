@@ -133,6 +133,15 @@ test("the agent gets the ticket, explore's settings, the report schema and the h
   );
 });
 
+test("a ticket with no body is staged with an empty body", async (t) => {
+  const { staged } = await explore(t, {
+    change: ({ ticket }) => {
+      ticket.body = "";
+    },
+  });
+  assert.equal(staged?.ticket, "# Ticket #12\n\n## Title\nPoll each repo once\n\n## Body\n\n");
+});
+
 test("a request without a repo is about the checkout's own", async (t) => {
   const { run, summary } = await explore(t, {
     request: { ...DRY_RUN, repo: null },
