@@ -24,6 +24,16 @@ def test_a_rename_is_found_when_git_is_set_not_to_look_for_renames(scenario: Sce
     assert scenario.outcome == Outcome(1, LOWERED + "  moved a.py -> y.py (2)\n")
 
 
+def test_a_rename_keeps_its_count_when_git_is_set_to_find_copies(scenario: Scenario) -> None:
+    given.an_adopted_repo_with(scenario, files={**COMMENTED, "c.py": "value = 2\n"})
+    scenario.git("config", "diff.renames", "copies")
+    given.a_staged_edit(scenario, path="b_copy.py", text="value = 2\n")
+    given.a_staged_edit(scenario, path="c.py", text="value = 4\n")
+    given.a_staged_rename(scenario, source="a.py", target="y.py")
+    when.the_check_runs(scenario)
+    assert scenario.outcome == Outcome(1, LOWERED + "  moved a.py -> y.py (2)\n")
+
+
 def test_a_rename_counts_as_staged_whatever_the_working_tree_holds(scenario: Scenario) -> None:
     given.an_adopted_repo_with(scenario, files=COMMENTED)
     given.a_staged_rename(scenario, source="a.py", target="y.py")
