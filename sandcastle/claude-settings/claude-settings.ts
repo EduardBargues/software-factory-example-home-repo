@@ -7,7 +7,8 @@ const WHOLE_SETTINGS = "(report)";
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 const issuePath = (path: readonly PropertyKey[]): string =>
-  path.map((k) => (typeof k === "number" ? `[${k}]` : String(k))).join("") || WHOLE_SETTINGS;
+  path.map((k, i) => (typeof k === "number" ? `[${k}]` : `${i ? "." : ""}${String(k)}`)).join("") ||
+  WHOLE_SETTINGS;
 
 const zodErrors = (error: z.ZodError): string[] =>
   error.issues.map((i) => `${issuePath(i.path)}: ${i.message}`);
@@ -44,7 +45,8 @@ const taskSettings = z.strictObject({
 
 function tasksIn(file: string): Map<string, unknown> {
   try {
-    const tasks = z.record(z.string(), z.unknown()).parse(JSON.parse(String(readFileSync(file))));
+    // Stryker disable next-line StringLiteral: JSON.parse reads the Buffer the same
+    const tasks = z.record(z.string(), z.unknown()).parse(JSON.parse(readFileSync(file, "utf8")));
     return new Map(Object.entries(tasks));
   } catch (error) {
     throw new Error(`can't read the Claude settings in ${file}: ${messageOf(error)}`);

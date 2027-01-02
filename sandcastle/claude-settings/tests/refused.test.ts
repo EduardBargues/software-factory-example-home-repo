@@ -44,6 +44,17 @@ test("the refusal says where each broken setting is and why", (t) => {
   );
 });
 
+test("the refusal names the run whose model is broken", (t) => {
+  const scenario = given.the_file_will_hold_explore_with(t, {
+    model: { local: "two words", cloud: "opus" },
+  });
+  when.a_local_run_starts(scenario, "explore");
+  then.it_was_refused_with(
+    scenario,
+    (file) => `invalid Claude settings for explore in ${file}: model.local: must be a model id`,
+  );
+});
+
 test("when only one of the two runs has a model", (t) => {
   const scenario = given.the_file_will_hold_explore_with(t, { model: { local: "opus" } });
   when.a_local_run_starts(scenario, "explore");
