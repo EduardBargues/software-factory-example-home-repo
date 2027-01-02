@@ -18,5 +18,5 @@ def run_module(
         stderr=subprocess.STDOUT,
         encoding="utf-8",  # pragma: no mutate
         check=False,  # pragma: no mutate
-        timeout=seconds,  # pragma: no mutate
+        timeout=seconds,
     )
