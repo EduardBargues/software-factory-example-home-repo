@@ -1,3 +1,4 @@
+import { z } from "zod";
 import {
   GithubError,
   octokitThrowingGithubErrors,
@@ -9,6 +10,8 @@ export type FileRef = { repo: string; branch: string; path: string };
 
 export type StoredFile = { text: string; sha: string };
 
+const sentFile = z.object({ encoding: z.literal("base64"), content: z.string(), sha: z.string() });
+
 export async function readFileOn(
   { repo, branch, path }: FileRef,
   fetch: typeof globalThis.fetch,
@@ -18,11 +21,11 @@ export async function readFileOn(
     .getContent({ ...ownerAndName(repo), path, ref: branch })
     .catch(undefinedWhenNotFound);
   if (!found) return undefined;
-  const { data } = found;
-  if (Array.isArray(data) || data.type !== "file" || data.encoding !== "base64") {
+  const file = sentFile.safeParse(found.data).data;
+  if (!file) {
     throw new GithubError(undefined, `GitHub did not send the contents of ${path} on ${branch}`);
   }
-  return { text: Buffer.from(data.content, "base64").toString("utf8"), sha: data.sha };
+  return { text: Buffer.from(file.content, "base64").toString("utf8"), sha: file.sha };
 }
 
 export async function replaceFileOn(
