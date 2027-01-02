@@ -7,7 +7,7 @@ export type Owner = "sf:local" | "sf:github";
 
 export type NextStep = { note: string; startsImplement: boolean; closesTicket: boolean };
 
-function easyCallNextStep({ where }: ExploreReport): NextStep {
+export function easyCallNextStep({ where }: ExploreReport): NextStep {
   const touched = protectedOf(where.map(({ path }) => path));
   if (touched.length) {
     return {

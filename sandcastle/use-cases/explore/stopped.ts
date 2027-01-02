@@ -1,4 +1,4 @@
-import { GithubError } from "../../adapters/github/client.ts";
+import { failureOf } from "../../adapters/github/client.ts";
 
 export class ExploreStopped extends Error {
   readonly result: "refused" | "failed";
@@ -15,7 +15,6 @@ export async function reading<T>(what: string, answer: Promise<T>): Promise<T> {
   try {
     return await answer;
   } catch (error) {
-    if (!(error instanceof GithubError)) throw error;
-    throw new ExploreStopped("failed", `can't read ${what}: ${error.failure.reason}`);
+    throw new ExploreStopped("failed", `can't read ${what}: ${failureOf(error).reason}`);
   }
 }

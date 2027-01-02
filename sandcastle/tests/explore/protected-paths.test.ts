@@ -17,6 +17,7 @@ const PROTECTED = [
   ...guarded("at_any_depth").map((name) => `src/pkg/${name}`),
   ...guarded("below_root").map((name) => `src/${name}`),
   ".github/workflows/ci.yml:3-9",
+  "tox.ini:10",
   "./.github",
   ".//.github/x.yml",
   ".config/",

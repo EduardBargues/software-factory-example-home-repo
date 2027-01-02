@@ -40,7 +40,7 @@ function trimLine(line: string): string {
   } catch {
     return line;
   }
-  return isObj(entry) ? JSON.stringify(trimEntry(entry)) : line;
+  return JSON.stringify(isObj(entry) ? trimEntry(entry) : entry);
 }
 
 function redactLine(line: string): string {

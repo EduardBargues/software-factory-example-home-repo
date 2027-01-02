@@ -7,9 +7,7 @@ export type ExploreCredential =
   | { kind: "subscription-token"; token: string }
   | { kind: "api-key"; key: string };
 
-type LocalSetup =
-  | { kind: "ready"; settings: ClaudeSettings; credential: ExploreCredential }
-  | { kind: "refused"; reason: string };
+type LocalSetup = { settings: ClaudeSettings; credential: ExploreCredential } | { reason: string };
 
 const NO_CREDENTIAL = [
   "no Claude credential is set, and the sandbox can't use your Keychain login. Set one of these in your shell or in .sandcastle/.env:",
@@ -37,13 +35,12 @@ export function readLocalSetup(settingsFile: string): LocalSetup {
     const { CLAUDE_CODE_OAUTH_TOKEN: token, ANTHROPIC_API_KEY: key } = process.env;
     if (token && key) {
       const reason = "both CLAUDE_CODE_OAUTH_TOKEN and ANTHROPIC_API_KEY are set: keep only one";
-      return { kind: "refused", reason };
+      return { reason };
     }
-    if (token)
-      return { kind: "ready", settings, credential: { kind: "subscription-token", token } };
-    if (key) return { kind: "ready", settings, credential: { kind: "api-key", key } };
-    return { kind: "refused", reason: NO_CREDENTIAL };
+    if (token) return { settings, credential: { kind: "subscription-token", token } };
+    if (key) return { settings, credential: { kind: "api-key", key } };
+    return { reason: NO_CREDENTIAL };
   } catch (error) {
-    return { kind: "refused", reason: messageOf(error) };
+    return { reason: messageOf(error) };
   }
 }

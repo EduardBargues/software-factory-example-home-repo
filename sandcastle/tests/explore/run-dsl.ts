@@ -104,7 +104,8 @@ export function cloneOf(workspace: Workspace, repo: string): void {
 export type Setup = {
   request?: AcceptedExploreRequest;
   shell?: Record<string, string>;
-  now?: string;
+  clock?: () => Date;
+  print?: (text: string) => void;
   agentAnswers?: (workspace: Workspace, say: (line: string) => void) => ExploreAgentAnswer;
 };
 
@@ -125,7 +126,8 @@ export async function exploreIn(
   {
     request = POST,
     shell = TOKEN_IN_SHELL,
-    now = NOW,
+    clock = () => new Date(NOW),
+    print,
     agentAnswers = ({ sessionFile }) => ({ output: reporting(), sessionFile }),
   }: Setup = {},
 ): Promise<Ran> {
@@ -150,8 +152,8 @@ export async function exploreIn(
       staged = { ticket: read("ticket.md"), others: read("tickets.md") };
       return agentAnswers(workspace, onOutputLine);
     },
-    now: () => new Date(now),
-    print: (text) => printed.push(text),
+    now: clock,
+    print: print ?? ((text) => printed.push(text)),
     checkout: root,
     hubFolder: join(root, "hub"),
     home: HOME,

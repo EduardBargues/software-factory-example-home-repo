@@ -3,19 +3,21 @@ import type { Tokens } from "./run-summary.ts";
 const isObj = (v: unknown): v is Record<string, unknown> =>
   v !== null && typeof v === "object" && !Array.isArray(v);
 
+function entryOf(line: string): Record<string, unknown> {
+  try {
+    const entry: unknown = JSON.parse(line);
+    return isObj(entry) ? entry : {};
+  } catch {
+    return {};
+  }
+}
+
 export function usageFromSession(jsonl: string): { tokens?: Tokens; cost_usd?: number } {
   const byMessage = new Map<string, Record<string, unknown>>();
   let cost: number | undefined;
   let total: number | undefined;
   let final: Record<string, unknown> | undefined;
-  for (const line of jsonl.split("\n")) {
-    let entry: unknown;
-    try {
-      entry = JSON.parse(line);
-    } catch {
-      continue;
-    }
-    if (!isObj(entry)) continue;
+  for (const entry of jsonl.split("\n").map(entryOf)) {
     if (typeof entry.costUSD === "number") cost = (cost ?? 0) + entry.costUSD;
     if (entry.type === "result" && typeof entry.total_cost_usd === "number") {
       total = entry.total_cost_usd;
@@ -28,18 +30,13 @@ export function usageFromSession(jsonl: string): { tokens?: Tokens; cost_usd?: n
   }
   const n = (u: Record<string, unknown>, k: string): number =>
     typeof u[k] === "number" ? (u[k] as number) : 0;
-  const out: { tokens?: Tokens; cost_usd?: number } = {};
-  if (final || byMessage.size) {
-    const all = final ? [final] : [...byMessage.values()];
-    const sum = (k: string) => all.reduce((acc, u) => acc + n(u, k), 0);
-    out.tokens = {
-      input: sum("input_tokens"),
-      output: sum("output_tokens"),
-      cache_read: sum("cache_read_input_tokens"),
-      cache_creation: sum("cache_creation_input_tokens"),
-    };
-  }
-  const usd = total ?? cost;
-  if (usd !== undefined) out.cost_usd = usd;
-  return out;
+  const all = final ? [final] : [...byMessage.values()];
+  const sum = (k: string) => all.reduce((acc, u) => acc + n(u, k), 0);
+  const tokens = {
+    input: sum("input_tokens"),
+    output: sum("output_tokens"),
+    cache_read: sum("cache_read_input_tokens"),
+    cache_creation: sum("cache_creation_input_tokens"),
+  };
+  return { ...(all.length ? { tokens } : {}), cost_usd: total ?? cost };
 }
