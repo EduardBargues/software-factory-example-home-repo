@@ -117,7 +117,7 @@ def test_when_the_report_has_no_total_line(workdir: Workdir) -> None:
     then.the_file_was(workdir, "pyproject.toml", PYPROJECT)
 
 
-def test_a_report_with_no_total_line_stops_before_reading_settings(workdir: Workdir) -> None:
+def test_a_report_with_no_total_line_counts_as_no_statements(workdir: Workdir) -> None:
     given.a_coverage_report_with_no_total_line(workdir)
     when.the_check_runs(workdir, "--min-statements", "1")
     then.it_passed(workdir)
