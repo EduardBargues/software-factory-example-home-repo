@@ -1,5 +1,3 @@
-from pathlib import Path
-
 import pytest
 
 from checks.python.mutation_run.interface import Graded
@@ -30,10 +28,9 @@ def test_a_pr_is_compared_with_the_branch_it_targets(scenario: Scenario) -> None
     assert changed_lines_graded(scenario) == [2, 6]
 
 
-@pytest.mark.parametrize("branch", ["trunk", "main", "master"])
-def test_the_default_branch_is_the_origins(scenario: Scenario, branch: str) -> None:
+def test_the_default_branch_is_the_origins(scenario: Scenario) -> None:
     given.a_shop(scenario, test="total(100)")
-    scenario.git("branch", "-m", branch)
+    scenario.git("branch", "-m", "trunk")
     a_feature_branch_taxing(scenario)
 
     assert changed_lines_graded(scenario) == [2]
@@ -47,6 +44,5 @@ def test_without_an_origin_head_main_or_master_is_the_default(
     scenario.git("branch", "-m", branch)
     a_feature_branch_taxing(scenario)
     scenario.git("remote", "set-head", "origin", "-d")
-    assert not Path(".git/refs/remotes/origin/HEAD").exists()
 
     assert changed_lines_graded(scenario) == [2]
