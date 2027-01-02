@@ -350,6 +350,10 @@ td.text {
   text-align: left;
 }
 
+body:has(> main.map) {
+  max-width: 104rem;
+}
+
 #diagram {
   overflow-x: auto;
   padding: 0.5rem;
