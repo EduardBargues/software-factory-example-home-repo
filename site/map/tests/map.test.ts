@@ -9,6 +9,8 @@ const adrFiles = readdirSync(adrFolder)
   .filter((file) => /^\d{4}-.*\.md$/.test(file))
   .sort();
 
+const PANELS = [...CLOUD_NODES, RELEASE];
+
 const onDisk = adrFiles.map((file) => {
   const text = readFileSync(new URL(file, adrFolder), "utf8");
   const title = (text.match(/^# (.*)$/m)?.[1] ?? "")
@@ -29,8 +31,8 @@ test("the ADR index lists every ADR in docs/adr, with its title and successor", 
   assert.deepEqual(ADRS, onDisk);
 });
 
-test("every ADR that isn't superseded is linked from a node of the factory map", () => {
-  const linked = new Set([...CLOUD_NODES, RELEASE].flatMap((panel) => panel.adrs));
+test("every ADR that isn't superseded is linked from a node or the release panel", () => {
+  const linked = new Set(PANELS.flatMap((panel) => panel.adrs));
   const unlinked = onDisk
     .filter((adr) => adr.supersededBy === undefined && !linked.has(adr.number))
     .map((adr) => adr.file);
@@ -41,7 +43,7 @@ test("every node links only ADRs that exist and aren't superseded", () => {
   const live = new Set(
     onDisk.filter((adr) => adr.supersededBy === undefined).map((adr) => adr.number),
   );
-  const broken = [...CLOUD_NODES, RELEASE].flatMap((panel) =>
+  const broken = PANELS.flatMap((panel) =>
     panel.adrs.filter((number) => !live.has(number)).map((number) => `${panel.id}: ${number}`),
   );
   assert.deepEqual(broken, []);
@@ -101,8 +103,6 @@ test("every term a panel names is a glossary entry", () => {
   const entries = new Set(
     [...glossary.matchAll(/^- \*\*(.+?)\*\*/gm)].map((entry) => entry[1]?.replaceAll("`", "")),
   );
-  const unknown = [...CLOUD_NODES, RELEASE]
-    .flatMap((panel) => panel.terms)
-    .filter((term) => !entries.has(term));
+  const unknown = PANELS.flatMap((panel) => panel.terms).filter((term) => !entries.has(term));
   assert.deepEqual(unknown, []);
 });
