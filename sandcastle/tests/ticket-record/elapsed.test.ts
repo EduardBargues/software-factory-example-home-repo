@@ -151,3 +151,13 @@ test("when a run's artifact has expired, the record keeps no run times", async (
   await when.the_ticket_is_recorded(scenario);
   then.the_runs_spanned(scenario, null);
 });
+
+test("a closed earlier PR's stop is no run, so the record keeps no run time for it", async (t) => {
+  const scenario = given.a_merged_pr(t, CYCLE);
+  given.an_earlier_pr(scenario, { pr: 8, merged: false, at: "2026-12-27T09:30:00Z" });
+  given.a_kept_run(scenario, "review", { minutes: 5, at: "2026-12-27T10:00:00Z" });
+  await when.the_ticket_is_recorded(scenario);
+  then.the_runs_spanned(scenario, [
+    { started_at: "2026-12-27T10:00:00.000Z", finished_at: "2026-12-27T10:05:00.000Z" },
+  ]);
+});

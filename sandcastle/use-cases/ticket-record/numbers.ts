@@ -78,6 +78,7 @@ export function recordOf({
   }));
   const beforeTheEnd = keptBeforeTheEnd.length === 0 ? [] : [...keptBeforeTheEnd, ...closedPrStops];
 
+  const isKept = expired.length === 0;
   const record: TicketRecord = {
     ticket,
     pr: pr.number,
@@ -88,10 +89,11 @@ export function recordOf({
     agent_minutes: minutesOf(runs),
     cost_usd: dollarsOf(runs),
     ...scoresOf((merged && pr.scores) || {}),
-    cost_complete: runs.length > 0 && expired.length === 0 && allCosted,
-    elapsed_minutes:
-      expired.length === 0 ? elapsedOf(beforeTheEnd, from.getTime(), Date.parse(finishedAt)) : null,
-    run_spans: expired.length === 0 ? spansOf(runs) : null,
+    cost_complete: runs.length > 0 && isKept && allCosted,
+    elapsed_minutes: isKept
+      ? elapsedOf(beforeTheEnd, from.getTime(), Date.parse(finishedAt))
+      : null,
+    run_spans: isKept ? spansOf(runs) : null,
     tasks,
   };
   return record;
