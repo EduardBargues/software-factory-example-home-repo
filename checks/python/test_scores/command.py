@@ -11,11 +11,12 @@ def main(argv: list[str] | None = None) -> int:
         description="Score the tests of a merged change, one name=percentage line per score.",
     )
     parser.parse_args(argv)
-    failed = False  # pragma: no mutate
+    code = 0
     for name, score in score_tests(Path.cwd()):
         if isinstance(score, Blank):
             print(f"{name} is blank: {score.reason}\n{score.output}".rstrip(), file=sys.stderr)
-            failed = failed or score.failed
+            if score.failed:
+                code = 1
         else:
-            print(f"{name}={score}", flush=True)  # pragma: no mutate
-    return 1 if failed else 0
+            print(f"{name}={score}", flush=True)
+    return code
