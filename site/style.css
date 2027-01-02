@@ -391,7 +391,7 @@ body:has(> main.map) {
 .node .name {
   fill: var(--ink);
   font-weight: 600;
-  font-size: 19px;
+  font-size: 16px;
 }
 
 .node .chip {
