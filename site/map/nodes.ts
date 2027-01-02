@@ -10,18 +10,46 @@ export type MapNode = {
   exits: string[];
   terms: string[];
   adrs: number[];
+  cloudSkips?: string;
 };
 
 export type Panel = Omit<MapNode, "column" | "row">;
 
 export type Edge = { from: string; to: string; label?: string };
 
+export const HUMAN_REVIEW = "Human review";
+export const READ_ONLY = "Read-only: explore reads the code to trace a bug and never runs it";
+export const ALREADY_BUILT = "already-built: the run closes the ticket as completed";
+export const GRILL_IN_SLACK = "A human applies agent:grill-with-docs to grill it in Slack";
+export const HUMAN_IMPLEMENTS = "A human who judges it safe applies agent:implement by hand";
+export const PROTECTED_PATH =
+  "Protected path: a change naming one under Where doesn't advance; a human builds it";
+export const AUTOMATED_REVIEW =
+  "Automated review: standards (CODING_STANDARDS.md), spec, security and impact";
+export const STAYS_DRAFT = "changes-required: the PR stays a draft";
+export const GRILLING_SKILL = "grilling, then to-spec and to-tickets (run by the grill-bot)";
+export const MUTATION_REASON =
+  "A file scored below its mutation baseline needs a reason in the PR body";
+export const GRILL_BOT_POLLS =
+  "The grill-bot polls for agent:grill-with-docs and swaps it for grilling:active when the session opens";
+export const THREAD_QUIZ =
+  "The user confirms the spec's seams and answers the ticket breakdown quiz, in the thread";
+export const FRONTIER_EMPTY =
+  "The frontier is empty: the spec lands on the issue and the tickets become its sub-issues";
+export const CI_CHECKS_TESTS =
+  "Automated check: tests / gaps fails on an unanswered test gap or a PR over 1.8 times the grading budget";
+export const CI_CHECKS_LINKS = "Automated check: ticket links refuses a PR without a ticket label";
+export const CI_CHECKS_BRAKES = "Automated check: the brakes CI job";
+export const TICKET_WRITERS =
+  "none: a person, a retro or the grill-bot's to-tickets writes the ticket";
+export const A_HUMAN = "none: a human";
+export const TICKET_WAITS = "A stop: the ticket waits for a human";
+export const PR_WAITS = "A stop: the PR waits for a human";
 const TASK_RUN_ADRS = [2, 3, 7, 14, 15];
 const LABELER_GATE =
   "Authorize the labeler: only a triage-role-or-above collaborator starts the run";
 const PUSH_CHECK = "Automated check: protected-paths and brake-settings before the push";
 const EXPLORE_RETRO = "The explore workflow's retro job reviews the ticket writing";
-const HUMAN_REVIEW = "Human review";
 
 export const CLOUD_NODES: MapNode[] = [
   {
@@ -30,7 +58,7 @@ export const CLOUD_NODES: MapNode[] = [
     column: 0,
     row: 0,
     labels: [],
-    skill: "none: a person, a retro or the grill-bot's to-tickets writes the ticket",
+    skill: TICKET_WRITERS,
     brakes: [],
     gates: ["Only a human applies agent:explore; no triage labels come first"],
     exits: ["A human applies agent:explore, which starts the cycle"],
@@ -49,13 +77,10 @@ export const CLOUD_NODES: MapNode[] = [
       LABELER_GATE,
       "Open blockers: the run skips the ticket and comments; re-apply agent:explore once they close",
       "sf:local: the ticket belongs to the local factory, so the cloud run skips it silently",
-      "Read-only: explore reads the code to trace a bug and never runs it",
+      READ_ONLY,
       "Readiness: explore judges the ticket against the ticket-quality bar",
     ],
-    exits: [
-      "A verdict comment: easy-call, needs-a-human or blocked",
-      "already-built: the run closes the ticket as completed",
-    ],
+    exits: ["A verdict comment: easy-call, needs-a-human or blocked", ALREADY_BUILT],
     terms: ["Task", "Run", "Verdict", "Task skill", "Task prompt", "Two-way door / one-way door"],
     adrs: [...TASK_RUN_ADRS, 6, 20, 28, 29],
   },
@@ -68,7 +93,7 @@ export const CLOUD_NODES: MapNode[] = [
     skill: "explore",
     brakes: [],
     gates: [
-      "Protected path: a change naming one under Where doesn't advance; a human builds it",
+      PROTECTED_PATH,
       "A one-way door the explore report gives easy-call counts as approved, unless the PR body says not approved",
     ],
     exits: ["The factory applies agent:implement"],
@@ -84,12 +109,7 @@ export const CLOUD_NODES: MapNode[] = [
     skill: "explore",
     brakes: [],
     gates: [],
-    exits: [
-      "A stop: the ticket waits for a human",
-      "A human applies agent:grill-with-docs to grill it in Slack",
-      "A human who judges it safe applies agent:implement by hand",
-      EXPLORE_RETRO,
-    ],
+    exits: [TICKET_WAITS, GRILL_IN_SLACK, HUMAN_IMPLEMENTS, EXPLORE_RETRO],
     terms: ["Verdict", "Stop", "Retro (/retro)"],
     adrs: [5, 16],
   },
@@ -115,16 +135,10 @@ export const CLOUD_NODES: MapNode[] = [
     column: 2,
     row: 3,
     labels: ["agent:grill-with-docs", "grilling:active"],
-    skill: "grilling, then to-spec and to-tickets (run by the grill-bot)",
+    skill: GRILLING_SKILL,
     brakes: [],
-    gates: [
-      "The grill-bot polls for agent:grill-with-docs and swaps it for grilling:active when the session opens",
-      "The user confirms the spec's seams and answers the ticket breakdown quiz, in the thread",
-    ],
-    exits: [
-      "The frontier is empty: the spec lands on the issue and the tickets become its sub-issues",
-      "The new tickets start drafted; the bot applies no agent:* label",
-    ],
+    gates: [GRILL_BOT_POLLS, THREAD_QUIZ],
+    exits: [FRONTIER_EMPTY, "The new tickets start drafted; the bot applies no agent:* label"],
     terms: ["Grilling session", "Grill-bot", "Frontier (grilling)"],
     adrs: [4, 5, 13, 14, 20],
   },
@@ -155,12 +169,8 @@ export const CLOUD_NODES: MapNode[] = [
     row: 0,
     labels: [],
     skill: "none: plain CI",
-    brakes: [
-      "Automated check: the brakes CI job",
-      "Automated check: tests / gaps fails on an unanswered test gap or a PR over 1.8 times the grading budget",
-      "Automated check: ticket links refuses a PR without a ticket label",
-    ],
-    gates: ["A file scored below its mutation baseline needs a reason in the PR body"],
+    brakes: [CI_CHECKS_BRAKES, CI_CHECKS_TESTS, CI_CHECKS_LINKS],
+    gates: [MUTATION_REASON],
     exits: ["agent:review starts the review run"],
     terms: [
       "Draft PR",
@@ -179,15 +189,12 @@ export const CLOUD_NODES: MapNode[] = [
     row: 0,
     labels: ["agent:review"],
     skill: "review",
-    brakes: [
-      "Automated review: standards (CODING_STANDARDS.md), spec, security and impact",
-      PUSH_CHECK,
-    ],
+    brakes: [AUTOMATED_REVIEW, PUSH_CHECK],
     gates: [LABELER_GATE, "sf:local: the cloud run skips the local factory's PR"],
     exits: [
       "good-as-is or fixed on a two-way or approved door: the merge job",
       "good-as-is or fixed on a one-way door no human approved: ready for human review",
-      "changes-required: the PR stays a draft",
+      STAYS_DRAFT,
     ],
     terms: [
       "In review",
@@ -203,11 +210,11 @@ export const CLOUD_NODES: MapNode[] = [
     column: 6,
     row: 1,
     labels: [],
-    skill: "none: a human",
+    skill: A_HUMAN,
     brakes: [HUMAN_REVIEW],
     gates: [],
     exits: ["A human merges or closes the PR"],
-    terms: ["Ready for human review", "Human review", "Two-way door / one-way door"],
+    terms: ["Ready for human review", HUMAN_REVIEW, "Two-way door / one-way door"],
     adrs: [17, 25],
   },
   {
@@ -216,13 +223,10 @@ export const CLOUD_NODES: MapNode[] = [
     column: 6,
     row: 2,
     labels: ["review:changes-required"],
-    skill: "none: a human",
+    skill: A_HUMAN,
     brakes: [HUMAN_REVIEW],
     gates: [],
-    exits: [
-      "A stop: the PR waits for a human",
-      "A human pushes a fix or re-applies agent:review, or closes it",
-    ],
+    exits: [PR_WAITS, "A human pushes a fix or re-applies agent:review, or closes it"],
     terms: ["Changes required", "Review verdict", "Stop"],
     adrs: [17],
   },
@@ -303,5 +307,5 @@ export const RELEASE: Panel = {
     "The local factory pulls the engine into its per-ref cache",
   ],
   terms: ["Release", "Home repo", "Shared skill", "Shared check", "Local factory engine"],
-  adrs: [1, 2, 3, 7, 8, 9, 10, 12, 19, 23, 25],
+  adrs: [1, 2, 3, 7, 19, 25],
 };

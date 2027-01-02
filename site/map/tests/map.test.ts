@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
-import { ADRS, CLOUD_EDGES, CLOUD_NODES, RELEASE } from "../interface.ts";
+import { ADRS, CLOUD_EDGES, CLOUD_NODES, LOCAL_EDGES, LOCAL_NODES, RELEASE } from "../interface.ts";
 
 const adrFolder = new URL("../../../docs/adr/", import.meta.url);
 
@@ -9,7 +9,7 @@ const adrFiles = readdirSync(adrFolder)
   .filter((file) => /^\d{4}-.*\.md$/.test(file))
   .sort();
 
-const PANELS = [...CLOUD_NODES, RELEASE];
+const PANELS = [...CLOUD_NODES, ...LOCAL_NODES, RELEASE];
 
 const onDisk = adrFiles.map((file) => {
   const text = readFileSync(new URL(file, adrFolder), "utf8");
@@ -49,14 +49,27 @@ test("every node links only ADRs that exist and aren't superseded", () => {
   assert.deepEqual(broken, []);
 });
 
-test("every arrow joins two nodes, and no two nodes share a place", () => {
-  const ids = CLOUD_NODES.map((node) => node.id);
-  assert.equal(new Set(ids).size, ids.length);
-  const places = CLOUD_NODES.map((node) => `${node.column},${node.row}`);
-  assert.equal(new Set(places).size, places.length);
-  const loose = CLOUD_EDGES.filter((edge) => !ids.includes(edge.from) || !ids.includes(edge.to));
-  assert.deepEqual(loose, []);
-});
+const DIAGRAMS = { cloud: [CLOUD_NODES, CLOUD_EDGES], local: [LOCAL_NODES, LOCAL_EDGES] } as const;
+
+for (const [diagram, [nodes, edges]] of Object.entries(DIAGRAMS)) {
+  test(`in the ${diagram} diagram, every arrow joins two nodes, and no two nodes share a place`, () => {
+    const ids = nodes.map((node) => node.id);
+    assert.equal(new Set(ids).size, ids.length);
+    const places = nodes.map((node) => `${node.column},${node.row}`);
+    assert.equal(new Set(places).size, places.length);
+    const loose = edges.filter((edge) => !ids.includes(edge.from) || !ids.includes(edge.to));
+    assert.deepEqual(loose, []);
+  });
+
+  test(`in the ${diagram} diagram, arrows lead from drafted to every other node`, () => {
+    const reached = new Set(["drafted"]);
+    for (const id of reached) {
+      for (const edge of edges) if (edge.from === id) reached.add(edge.to);
+    }
+    const unreached = nodes.map((node) => node.id).filter((id) => !reached.has(id));
+    assert.deepEqual(unreached, []);
+  });
+}
 
 test("the diagram shows every node of a ticket's cycle, with the labels that move each", () => {
   assert.deepEqual(Object.fromEntries(CLOUD_NODES.map((node) => [node.name, node.labels])), {
@@ -74,15 +87,6 @@ test("the diagram shows every node of a ticket's cycle, with the labels that mov
     Merge: [],
     Retro: [],
   });
-});
-
-test("arrows lead from drafted to every other node", () => {
-  const reached = new Set(["drafted"]);
-  for (const id of reached) {
-    for (const edge of CLOUD_EDGES) if (edge.from === id) reached.add(edge.to);
-  }
-  const unreached = CLOUD_NODES.map((node) => node.id).filter((id) => !reached.has(id));
-  assert.deepEqual(unreached, []);
 });
 
 test("a waiting ticket or PR has an arrow back, and an approved PR one to the merge", () => {
@@ -114,4 +118,63 @@ test("every term a panel names is a glossary entry", () => {
   );
   const unknown = PANELS.flatMap((panel) => panel.terms).filter((term) => !entries.has(term));
   assert.deepEqual(unknown, []);
+});
+
+test("every node sits in the same place in the cloud and the local diagram", () => {
+  const placeOf = (nodes: typeof CLOUD_NODES) =>
+    Object.fromEntries(nodes.map(({ id, column, row }) => [id, `${column},${row}`]));
+  assert.deepEqual(placeOf(LOCAL_NODES), placeOf(CLOUD_NODES));
+});
+
+test("the local diagram shows each node's labels, with sf:local on those the poller runs", () => {
+  assert.deepEqual(Object.fromEntries(LOCAL_NODES.map((node) => [node.name, node.labels])), {
+    Drafted: [],
+    Explore: ["sf:local", "agent:explore", "verdict:already-built"],
+    "Easy call": ["verdict:easy-call"],
+    "Needs a human": ["verdict:needs-a-human"],
+    Blocked: ["verdict:blocked"],
+    Grilling: ["agent:grill-with-docs", "grilling:active"],
+    Implement: ["sf:local", "agent:implement"],
+    "Draft PR": [],
+    "In review": ["sf:local", "agent:review"],
+    "Ready for human review": [],
+    "Changes required": ["review:changes-required"],
+    Merge: [],
+    Retro: [],
+  });
+});
+
+test("the local diagram marks every step the cloud factory skips for an sf:local ticket or PR", () => {
+  const skipped = (nodes: typeof LOCAL_NODES) =>
+    nodes.filter((node) => node.cloudSkips !== undefined).map((node) => node.id);
+  assert.deepEqual(skipped(LOCAL_NODES), ["explore", "implement", "in-review", "merge", "retro"]);
+  assert.deepEqual(skipped(CLOUD_NODES), []);
+  const ownerless = LOCAL_NODES.filter((node) => node.cloudSkips?.includes("sf:local") === false);
+  assert.deepEqual(ownerless, []);
+});
+
+test("in the local diagram, a human sends a ticket or PR back, merges a reviewed PR and starts the retro", () => {
+  const arrows = LOCAL_EDGES.map((edge) => `${edge.from} > ${edge.to}: ${edge.label}`);
+  assert.deepEqual(
+    arrows.filter((arrow) => /> (merge|retro|explore|in-review):/.test(arrow)),
+    [
+      "drafted > explore: undefined",
+      "blocked > explore: explore again",
+      "draft-pr > in-review: undefined",
+      "changes-required > in-review: review again",
+      "ready-for-human-review > merge: human",
+      "merge > retro: human",
+    ],
+  );
+});
+
+test("the local factory's ADRs hang off local nodes, not the release panel", () => {
+  const localAdrs = [6, 8, 9, 10, 12, 23];
+  const local = new Set(LOCAL_NODES.flatMap((node) => node.adrs));
+  const missing = localAdrs.filter((number) => !local.has(number));
+  assert.deepEqual(missing, []);
+  assert.deepEqual(
+    RELEASE.adrs.filter((number) => localAdrs.includes(number)),
+    [],
+  );
 });

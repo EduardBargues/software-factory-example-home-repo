@@ -1,9 +1,16 @@
 import { byId, html, svg } from "./elements.ts";
-import { ADRS, CLOUD_EDGES, CLOUD_NODES, RELEASE } from "./map/interface.ts";
+import {
+  ADRS,
+  CLOUD_EDGES,
+  CLOUD_NODES,
+  LOCAL_EDGES,
+  LOCAL_NODES,
+  RELEASE,
+} from "./map/interface.ts";
 import type { Edge, MapNode, Panel } from "./map/interface.ts";
 
 const NODE_WIDTH = 236;
-const NODE_HEIGHT = 108;
+const NODE_HEIGHT = 136;
 const COLUMN_GAP = 52;
 const ROW_GAP = 44;
 const MARGIN = 16;
@@ -37,6 +44,9 @@ const panel = byId("panel", HTMLElement);
 function openPanel(content: Panel): void {
   const sections: [string, (Node | string)[]][] = [
     ["Labels that move it", content.labels.map((label) => html("code", "", label))],
+    ...(content.cloudSkips
+      ? [["Where the cloud skips it", [content.cloudSkips]] as [string, string[]]]
+      : []),
     ["Task skill", [content.skill]],
     ["Brakes", content.brakes],
     ["Gates", content.gates],
@@ -131,7 +141,22 @@ function nodeShape(node: MapNode): SVGElement {
       node.name,
     ),
     ...chips,
+    ...(node.cloudSkips
+      ? [
+          svg(
+            "text",
+            {
+              class: "skip",
+              x: x + NODE_WIDTH / 2,
+              y: y + NODE_HEIGHT - 12,
+              "text-anchor": "middle",
+            },
+            "cloud skips it",
+          ),
+        ]
+      : []),
   );
+  if (node.cloudSkips) group.classList.add("skipped");
   const open = (): void => {
     for (const each of document.querySelectorAll(".node.selected"))
       each.classList.remove("selected");
@@ -148,7 +173,7 @@ function nodeShape(node: MapNode): SVGElement {
   return group;
 }
 
-function diagram(nodes: MapNode[], edges: Edge[]): SVGElement {
+function diagram(nodes: MapNode[], edges: Edge[], label: string): SVGElement {
   const columns = Math.max(...nodes.map((node) => node.column)) + 1;
   const rows = Math.max(...nodes.map((node) => node.row)) + 1;
   const width = 2 * MARGIN + columns * NODE_WIDTH + (columns - 1) * COLUMN_GAP;
@@ -171,7 +196,7 @@ function diagram(nodes: MapNode[], edges: Edge[]): SVGElement {
     {
       viewBox: `0 0 ${width} ${height}`,
       role: "group",
-      "aria-label": "A ticket's cycle through the cloud factory",
+      "aria-label": label,
     },
     svg("defs", {}, arrowhead),
     ...edges.map((edge) => arrow(edge, nodes)),
@@ -194,6 +219,35 @@ function adrIndex(): HTMLElement {
   );
 }
 
-byId("diagram", HTMLDivElement).append(diagram(CLOUD_NODES, CLOUD_EDGES));
+const VIEWS = {
+  cloud: {
+    nodes: CLOUD_NODES,
+    edges: CLOUD_EDGES,
+    label: "A ticket's cycle through the cloud factory",
+  },
+  local: {
+    nodes: LOCAL_NODES,
+    edges: LOCAL_EDGES,
+    label: "A ticket's cycle through the local factory",
+  },
+};
+
+type View = keyof typeof VIEWS;
+const VIEW_NAMES = Object.keys(VIEWS) as View[];
+
+function show(view: View): void {
+  const { nodes, edges, label } = VIEWS[view];
+  byId("diagram", HTMLDivElement).replaceChildren(diagram(nodes, edges, label));
+  panel.hidden = true;
+  for (const each of VIEW_NAMES) {
+    byId(`view-${each}`, HTMLButtonElement).setAttribute("aria-pressed", String(each === view));
+    byId(`intro-${each}`, HTMLParagraphElement).hidden = each !== view;
+  }
+}
+
+for (const view of VIEW_NAMES) {
+  byId(`view-${view}`, HTMLButtonElement).addEventListener("click", () => show(view));
+}
+show("cloud");
 byId("release", HTMLButtonElement).addEventListener("click", () => openPanel(RELEASE));
 byId("adrs", HTMLElement).append(adrIndex());

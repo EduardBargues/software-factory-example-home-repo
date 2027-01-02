@@ -17,7 +17,12 @@
       <nav><a href="index.html">Ticket records</a></nav>
     </header>
     <main class="map">
-      <p>A ticket's whole cycle through the cloud factory, as a child repo sees it. Each node shows the labels that move a ticket or PR there. Click a node for its task skill, brakes, gates, exit conditions, glossary terms and ADRs.</p>
+      <div id="views" role="group" aria-label="Factory">
+        <button id="view-cloud" type="button" aria-pressed="true">Cloud</button>
+        <button id="view-local" type="button" aria-pressed="false">Local</button>
+      </div>
+      <p id="intro-cloud">A ticket's whole cycle through the cloud factory, as a child repo sees it. Each node shows the labels that move a ticket or PR there. Click a node for its task skill, brakes, gates, exit conditions, glossary terms and ADRs.</p>
+      <p id="intro-local" hidden>The same cycle through the local factory: a poller on a developer's machine runs one unit of work a tick, its agent works in a Seatbelt sandbox, and the host writes back to GitHub. A ticket or PR labelled <code>sf:local</code> belongs to it; a dashed border marks each step the cloud factory skips for it. Click a node for its details.</p>
       <div id="diagram"></div>
       <aside id="panel" hidden></aside>
       <p><button id="release" type="button">Hub release to v0</button></p>
