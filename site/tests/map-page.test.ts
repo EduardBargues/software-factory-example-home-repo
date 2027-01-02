@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { byId, linkTo } from "../elements.ts";
 import {
@@ -152,6 +153,8 @@ test("the release button opens the release panel, and the page lists every ADR",
 });
 
 test("below the diagrams, a table explains each label that moves no state: what and who", () => {
+  const page = readFileSync(new URL("../map.html", import.meta.url), "utf8");
+  assert.ok(page.indexOf(`id="diagram"`) < page.indexOf(`id="labels"`));
   const table = element("labels");
   const heads = table.all((each) => each.tag === "th").map((each) => each.text);
   assert.deepEqual(heads, ["Label", "What it means", "Who applies it"]);
