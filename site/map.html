@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'"
+    >
+    <title>Factory map</title>
+    <link rel="stylesheet" href="style.css">
+    <script type="module" src="map-page.js"></script>
+  </head>
+  <body>
+    <header>
+      <h1>Factory map</h1>
+      <nav><a href="index.html">Ticket records</a></nav>
+    </header>
+    <main class="map">
+      <p>A ticket's whole cycle through the cloud factory, as a child repo sees it. Each node shows the labels that move a ticket or PR there. Click a node for its task skill, brakes, gates, exit conditions, glossary terms and ADRs.</p>
+      <div id="diagram"></div>
+      <aside id="panel" hidden></aside>
+      <p><button id="release" type="button">Hub release to v0</button></p>
+      <section id="adrs">
+        <h2>ADRs</h2>
+      </section>
+    </main>
+    <noscript>This page needs JavaScript to draw the factory map.</noscript>
+  </body>
+</html>

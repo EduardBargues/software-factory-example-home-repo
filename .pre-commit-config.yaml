@@ -105,17 +105,17 @@ repos:
         files: ^(sandcastle/.*\.(ts|json)|prompts/.*\.md|\.claude/skills/[^/]+/SKILL\.md)$
         pass_filenames: false
       - id: tsc-site
-        name: tsc (strict, ticket records page)
+        name: tsc (strict, ticket records page and factory map)
         entry: sandcastle/node_modules/.bin/tsc -p site
         language: system
         files: ^(site/.*\.(ts|json)|sandcastle/tsconfig\.json)$
         pass_filenames: false
       - id: site-tests
-        name: node --test (ticket records page)
+        name: node --test (ticket records page and factory map)
         entry: npm --prefix site test
         language: system
         stages: [manual]
-        files: ^site/.*\.(ts|json)$
+        files: ^(site/.*\.(ts|json)|docs/adr/.*\.md)$
         pass_filenames: false
       - id: check-engine-coverage
         name: coverage floor (sandcastle engine, plus 90% of changed lines)

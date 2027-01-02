@@ -1,0 +1,32 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+
+const read = (file: string): string => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+
+const records = read("index.html");
+const map = read("map.html");
+
+const policyOf = (page: string): string =>
+  page.match(/http-equiv="Content-Security-Policy"\s+content="([^"]*)"/)?.[1] ?? "";
+
+test("the ticket records page and the factory map link to each other, and both are built", () => {
+  assert.match(records, /<a href="map\.html">/);
+  assert.match(map, /<a href="index\.html">/);
+  assert.match(read("package.json"), /cp index\.html map\.html style\.css dist\//);
+});
+
+test("the factory map keeps the ticket records page's security policy, and connects nowhere", () => {
+  assert.equal(policyOf(map), policyOf(records).replace(/connect-src [^;]*/, "connect-src 'none'"));
+  assert.match(policyOf(map), /^default-src 'none'; script-src 'self'; style-src 'self';/);
+  assert.doesNotMatch(map, /<style|\sstyle=|\son[a-z]+=|<script(?![^>]*\ssrc=)/);
+  assert.doesNotMatch(map, /\s(?:src|href)="(?:[a-z]+:|\/\/)/i);
+});
+
+test("each page's script is built", () => {
+  const { include } = JSON.parse(read("tsconfig.build.json")) as { include: string[] };
+  const missing = [records, map]
+    .map((page) => page.match(/<script[^>]*\ssrc="([^"]+)\.js"/)?.[1])
+    .filter((script) => !include.includes(`${script}.ts`));
+  assert.deepEqual(missing, []);
+});
