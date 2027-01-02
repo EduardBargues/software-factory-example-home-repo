@@ -72,6 +72,13 @@ test("several locations and a range share one reason", async (t) => {
   assert.deepEqual(await pr.check(at(15, 19, 32, 41)), blockedBy(19, 32, 41));
 });
 
+test("locations share one reason however loosely they are spaced", async (t) => {
+  const locations = "`src/poll.py:40` ,`src/poll.py:41`  `src/poll.py:42` and  `src/poll.py:43`";
+  const pr = anOpenPr(t, `${LEFT}\n- ${locations} equivalent values`);
+  const at = (...lines: number[]) => gradedWith(lines.map((line) => gap("src/poll.py", line)));
+  assert.deepEqual(await pr.check(at(40, 41, 42, 43)), PASSED);
+});
+
 test("one reason answers both gaps on a line", async (t) => {
   const pr = anOpenPr(t, `${LEFT}\`src/poll.py:42\` only rewords a log message`);
   const grading = gradedWith([gap("src/poll.py", 42), gap("src/poll.py", 42, "-a\n+b")]);

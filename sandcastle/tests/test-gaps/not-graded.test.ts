@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { COMMIT, anOpenPr, gap, gradedWith } from "./dsl.ts";
+import { checkTestGaps } from "../../interface.ts";
+import { COMMIT, anOpenPr, gap, gradedWhole, gradedWith, scored } from "./dsl.ts";
 
 const SKIPPED = { result: "passed", because: "skipped" };
 
@@ -61,4 +62,35 @@ test("a PR over the grading budget is blocked, and the comment says to split it"
     reason,
   });
   assert.match(pr.comments[0] ?? "", /\*\*Too big to grade:\*\* 80 Python lines, limit 72: split/);
+});
+
+const answering = (
+  fetch: typeof globalThis.fetch,
+  path: RegExp,
+  answer: unknown,
+): typeof globalThis.fetch =>
+  (async (input, init) => {
+    if (!path.test(new URL(String(input)).pathname)) return fetch(input, init);
+    return Object.defineProperty(Response.json(answer), "url", { value: String(input) });
+  }) as typeof globalThis.fetch;
+
+const checkThrough = (fetch: typeof globalThis.fetch, grading: object) =>
+  checkTestGaps(
+    { repo: "acme/shop", number: 7, commit: COMMIT, grading: JSON.stringify(grading) },
+    { github: fetch },
+  );
+
+test("a bug that isn't GitHub's isn't reported as a failed check", async (t) => {
+  const pr = anOpenPr(t);
+  const misread = answering(pr.github.fetch, /\/contents\//, { type: "file", encoding: "base64" });
+  await assert.rejects(
+    checkThrough(misread, gradedWhole([scored("src/poll.py", 1, 1)])),
+    TypeError,
+  );
+});
+
+test("a bug while commenting isn't swallowed", async (t) => {
+  const pr = anOpenPr(t);
+  const misread = answering(pr.github.fetch, /\/comments$/, [null]);
+  await assert.rejects(checkThrough(misread, gradedWith([])), TypeError);
 });
