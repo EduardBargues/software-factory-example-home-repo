@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
+import timers from "node:timers/promises";
 import { cutOff, pageOf, timedOut } from "./answers.ts";
 import { brokenAnswerOr, cycleAnswer } from "./github-cycle.ts";
 import type { FakeCycle } from "./github-cycle.ts";
@@ -15,10 +16,13 @@ type Failure =
   | "connection-refused"
   | "dropped"
   | "route-lost"
+  | "connect-timeout-fired"
+  | "one-address-resets"
   | "answer-cut-off"
   | "timeout"
   | "timeout-page"
-  | "refused";
+  | "refused"
+  | "server-error";
 
 export type FakeIssue = {
   repo: string;
@@ -65,7 +69,7 @@ export type FakeGithub = {
   parentAnswers: Map<number, () => Response>;
   replacesTokenOnFailure: boolean;
   replaceToken: () => void;
-  keepTokenInGh: () => void;
+  keepTokenInGh: (loggedIn?: boolean) => void;
 };
 
 const FIRST_NUMBER = 100;
@@ -149,6 +153,19 @@ const answerTo = (failure: Failure, method: string | undefined): Response => {
       throw fetchFailed(Object.assign(new Error("other side closed"), { code: "UND_ERR_SOCKET" }));
     case "route-lost":
       throw fetchFailed(systemError("EHOSTUNREACH", "read", "read EHOSTUNREACH"));
+    case "connect-timeout-fired":
+      throw fetchFailed(
+        Object.assign(new Error("Connect Timeout Error (attempted address: api.github.com:443)"), {
+          code: "UND_ERR_CONNECT_TIMEOUT",
+        }),
+      );
+    case "one-address-resets":
+      throw fetchFailed(
+        new AggregateError([
+          refusedAt("::1:443"),
+          systemError("ECONNRESET", "read", "read ECONNRESET"),
+        ]),
+      );
     case "answer-cut-off":
       return cutOff(method === "POST" ? 201 : 200);
     case "timeout":
@@ -163,6 +180,8 @@ const answerTo = (failure: Failure, method: string | undefined): Response => {
         { message: "Resource not accessible by personal access token" },
         { status: 403 },
       );
+    case "server-error":
+      return Response.json({ message: "Server Error" }, { status: 500 });
   }
 };
 
@@ -178,6 +197,7 @@ export function fakeGithub(
     Object.assign(process.env, saved);
   });
   t.mock.method(globalThis, "setTimeout", (resume: () => void) => setImmediate(resume));
+  t.mock.method(timers, "setTimeout", () => new Promise(setImmediate));
 
   let tokens = 0;
   const github: FakeGithub = {
@@ -191,10 +211,12 @@ export function fakeGithub(
     replaceToken() {
       process.env.GH_TOKEN = `fake-token-${++tokens}`;
     },
-    keepTokenInGh() {
+    keepTokenInGh(loggedIn = true) {
       const bin = mkdtempSync(join(tmpdir(), "fake-gh-"));
       t.after(() => rmSync(bin, { recursive: true }));
-      const script = `#!/bin/sh\n[ "$*" = "auth token" ] && echo fake-token-${tokens}\n`;
+      const script = loggedIn
+        ? `#!/bin/sh\n[ "$*" = "auth token" ] && echo fake-token-${tokens}\n`
+        : "#!/bin/sh\necho 'You are not logged into any GitHub hosts.' >&2\nexit 1\n";
       writeFileSync(join(bin, "gh"), script, { mode: 0o755 });
       process.env.PATH = `${bin}${delimiter}${process.env.PATH}`;
       delete process.env.GH_TOKEN;

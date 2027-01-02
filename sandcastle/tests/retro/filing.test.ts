@@ -86,6 +86,38 @@ test("when connecting to GitHub times out, the create is sent again", async (t) 
   then.github_was_sent_the_create(scenario, { times: 2 });
 });
 
+test("when fetch's own connect timeout fires, the create is sent again", async (t) => {
+  const scenario = given.a_report_without_proposals(t, "Clean cycle.");
+  given.connecting_to_github_times_out_in_fetch(scenario);
+  await when.the_report_is_filed(scenario);
+  then.the_retro_ticket_was_filed(scenario, 100);
+  then.github_was_sent_the_create(scenario, { times: 2 });
+});
+
+test("when one GitHub address refuses and the other resets, it is not sent twice", async (t) => {
+  const scenario = given.a_report_without_proposals(t, "Clean cycle.");
+  given.one_github_address_refuses_and_the_other_resets(scenario);
+  await when.the_report_is_filed(scenario);
+  then.it_may_have_been_filed(scenario, TITLE, "connect ECONNREFUSED ::1:443");
+  then.github_was_sent_the_create(scenario, { times: 1 });
+});
+
+test("when GitHub fails on its side during the create, it is not sent twice", async (t) => {
+  const scenario = given.a_report_without_proposals(t, "Clean cycle.");
+  given.github_fails_on_its_side(scenario);
+  await when.the_report_is_filed(scenario);
+  then.it_may_have_been_filed(scenario, TITLE, "500 Server Error");
+  then.github_was_sent_the_create(scenario, { times: 1 });
+});
+
+test("when no token is held anywhere, nothing is filed and gh's failure is given", async (t) => {
+  const scenario = given.a_report_without_proposals(t, "Clean cycle.");
+  given.no_token_is_held(scenario);
+  await when.the_report_is_filed(scenario);
+  then.nothing_was_filed(scenario, "Command failed: gh auth token");
+  then.github_was_sent_the_create(scenario, { times: 0 });
+});
+
 test("when the network is lost after the create leaves, it is not sent twice", async (t) => {
   const scenario = given.a_report_without_proposals(t, "Clean cycle.");
   given.the_network_is_lost_after_the_create_leaves(scenario);

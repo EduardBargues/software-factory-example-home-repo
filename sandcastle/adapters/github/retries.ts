@@ -1,3 +1,4 @@
+import timers from "node:timers/promises";
 import { failureOf } from "./errors.ts";
 import type { Failure } from "./errors.ts";
 
@@ -6,15 +7,7 @@ const TRANSIENT_RE =
 
 const DEFAULT_DELAYS_MS = [2000, 5000, 10000];
 
-const field = (e: unknown, key: "stderr" | "message"): string => {
-  if (e === null || typeof e !== "object" || !(key in e)) return "";
-  const v: unknown = (e as Record<string, unknown>)[key];
-  return v === null || v === undefined ? "" : String(v);
-};
-
-const errText = (e: unknown): string => `${field(e, "stderr")}\n${field(e, "message")}`;
-
-export const isRetryable = (err: unknown): boolean => TRANSIENT_RE.test(errText(err));
+export const isRetryable = ({ stderr }: { stderr: string }): boolean => TRANSIENT_RE.test(stderr);
 
 async function sendAgainAfter<T>(
   outcomes: readonly Failure["outcome"][],
@@ -26,7 +19,7 @@ async function sendAgainAfter<T>(
     } catch (error) {
       if (!outcomes.includes(failureOf(error).outcome)) throw error;
     }
-    await new Promise<void>((resume) => setTimeout(resume, delay));
+    await timers.setTimeout(delay);
   }
   return request();
 }
