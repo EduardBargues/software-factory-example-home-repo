@@ -45,7 +45,7 @@ tickets — not as prose a human then has to re-file.
   (skills, ADR-0002) + the **originating repo** (context) and runs the `grilling` skill.
   Conversation is **stateful**: the bot opens a **resumable `claude -p` session per owned
   thread** and **speaks first** — the opener names the issue, then the bot posts the opening
-  **frontier** questions in the thread. Each `@mention` **resumes** that session (`--resume`)
+  **frontier (grilling)** questions in the thread. Each `@mention` **resumes** that session (`--resume`)
   with only the new answer, so Claude keeps the whole conversation — and the files it read —
   without rebuilding context every turn. *(This revises the original stateless-per-turn choice:
   statelessness forced a fresh `claude -p` to rebuild context — re-reading the issue, thread,
