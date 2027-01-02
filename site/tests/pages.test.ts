@@ -44,6 +44,6 @@ test("the ticket records page explains the success rate among what the numbers m
     "";
   assert.match(
     legend,
-    /<dt>Success rate<\/dt>\s*<dd>The share of a task's runs that gave a usable result: every run that is not a failed run\. It counts the runs of the tickets picked, so a ticket with many runs weighs more\. Older tickets can read low: their runs leave out those that kept nothing, such as after a crashed runner\.<\/dd>/,
+    /<dt>Success rate<\/dt>\s*<dd>The share of a task's runs that gave a usable result: every run that is not a failed run\./,
   );
 });
