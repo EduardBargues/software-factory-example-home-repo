@@ -11,8 +11,8 @@ def changed_lines_graded(scenario: Scenario) -> list[int]:
     return sorted({survivor.line for survivor in result.survivors})
 
 
-def a_refund_added_leaving_behind(scenario: Scenario, stale: str) -> None:
-    scenario.git("branch", stale)
+def a_refund_added_leaving_behind(scenario: Scenario, branch_left_behind: str) -> None:
+    scenario.git("branch", branch_left_behind)
     PRICE.write_text(f"{TOTAL}\n\n{REFUND}", encoding="utf-8")
     scenario.commit()
 
