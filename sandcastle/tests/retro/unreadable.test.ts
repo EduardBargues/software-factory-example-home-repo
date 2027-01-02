@@ -53,3 +53,18 @@ test("staging stops when the token can't see the repo, giving GitHub's reason", 
   const reason = "can't read PR #9: Could not resolve to a Repository with the name 'acme/shop'.";
   assert.deepEqual(staged, unreadable(reason));
 });
+
+test("staging stops when GitHub refuses a query, without asking again", async (t) => {
+  const staged = await stage(t, (cycle) => {
+    const message = "Resource not accessible by integration";
+    cycle.refusesNextQuery = { type: "FORBIDDEN", path: ["repository", "pullRequest"], message };
+  });
+  assert.deepEqual(staged, unreadable("can't read PR #9: Resource not accessible by integration"));
+});
+
+test("staging stops when GitHub finds nothing without saying where, giving its reason", async (t) => {
+  const staged = await stage(t, (cycle) => {
+    cycle.refusesNextQuery = { type: "NOT_FOUND", message: "Could not resolve to a node" };
+  });
+  assert.deepEqual(staged, unreadable("can't read PR #9: Could not resolve to a node"));
+});

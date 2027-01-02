@@ -579,3 +579,15 @@ test("a PR whose ticket doesn't exist is refused, saying so", async (t) => {
 test("staging fails with the file system's error when the staged files can't be written", async (t) => {
   await assert.rejects(stage(t, undefined, { stagedFolderUnwritable: true }), { code: "ENOTDIR" });
 });
+
+test("a commit with no named author and an event with no one behind it are staged as they are", async (t) => {
+  const { files } = await stage(t, ({ pull }) => {
+    pull.commits = [{ by: null, at: at("14:30"), headline: "Rename the setting" }];
+    pull.timeline = [{ event: "locked" }];
+  });
+  assertHolds(
+    files?.["pr.md"],
+    "## Commits\n- cccccccc 2026-12-23T14:30:00Z : Rename the setting\n",
+    "## Timeline\n- ? locked\n",
+  );
+});

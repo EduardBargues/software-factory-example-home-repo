@@ -79,8 +79,8 @@ async function queryIn<T>(
     if (!error) return parsed(z.object({ repository: shape }), data).repository;
     const { type, path, message } = error;
     if (type === "NOT_FOUND" && path?.length === 2) return undefined;
-    const outcome = type === undefined ? "unknown" : "rejected";
-    throw new GithubError(undefined, message, { outcome, reason: message });
+    if (type !== undefined) throw new GithubError(undefined, message);
+    throw new GithubError(undefined, message, { outcome: "unknown", reason: message });
   });
 }
 
