@@ -17,6 +17,7 @@ function afterFactoryMerges(t: TestContext, count: number, humanMerges = 0) {
     });
   for (let i = 0; i < count; i++) world.github.issues.push(merged(20 + i, ["factory-merged"]));
   for (let i = 0; i < humanMerges; i++) world.github.issues.push(merged(40 + i, []));
+  world.prIssue.state = "closed";
   return world;
 }
 
@@ -42,6 +43,14 @@ test("the twentieth factory merge carries sample-me too", async (t) => {
 
 test("a human merge doesn't count toward the sample", async (t) => {
   const world = afterFactoryMerges(t, 8, 3);
+  await world.merge();
+  assert.deepEqual(world.prIssue.labels, ["factory-merged"]);
+});
+
+test("a closed issue labelled factory-merged isn't a factory merge", async (t) => {
+  const world = afterFactoryMerges(t, 8);
+  const issue = newIssue({ repo: REPO, number: 60, title: "Stray", state: "closed" });
+  world.github.issues.push({ ...issue, labels: ["factory-merged"] });
   await world.merge();
   assert.deepEqual(world.prIssue.labels, ["factory-merged"]);
 });

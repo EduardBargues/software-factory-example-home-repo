@@ -1,4 +1,4 @@
-import { GithubError } from "../../adapters/github/client.ts";
+import { failureOf } from "../../adapters/github/client.ts";
 import { addLabels, closedPullsLabelled } from "../../adapters/github/issues.ts";
 import type { PrRef } from "./merge-request.ts";
 
@@ -23,7 +23,6 @@ export async function markFactoryMerge(
   try {
     await labelFactoryMerge(pr, github);
   } catch (error) {
-    if (!(error instanceof GithubError)) throw error;
-    print(`couldn't label the merge: ${error.failure.reason}`);
+    print(`couldn't label the merge: ${failureOf(error).reason}`);
   }
 }
