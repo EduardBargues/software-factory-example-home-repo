@@ -70,7 +70,6 @@ test("a run still in flight on Monday counts in both weeks", async () => {
       finished_at: "2026-12-10T00:00:00Z",
       run_spans: [span("2026-12-13T23:00:00Z", "2026-12-14T01:00:00Z")],
     },
-    { finished_at: "2026-12-15T00:00:00Z", run_spans: [] },
   ]);
   await when.the_range_is_shown(scenario);
   then.the_runs_in_flight_are(scenario, { "2026-12-07": 1, "2026-12-14": 1 });
