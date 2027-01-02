@@ -73,3 +73,13 @@ def test_a_file_whose_name_starts_with_a_dash_is_marked_too(scenario: Scenario) 
     given.a_staged_edit(scenario, path="-b.py", text="value = 4  # new\n")
     when.the_check_runs(scenario)
     then.the_new_comments_were_marked(scenario, marked=["-b.py:1  # new"], unmarked=[])
+
+
+def test_a_deleted_line_does_not_mark_the_comment_above_it(scenario: Scenario) -> None:
+    files = {**COMMENTED, "c.py": "# kept\nold = 1\nvalue = 2\n"}
+    given.an_adopted_repo_with(scenario, files=files)
+    given.a_staged_edit(scenario, path="c.py", text="# kept\nvalue = 2\n# added\n")
+    when.the_check_runs(scenario)
+    then.the_new_comments_were_marked(
+        scenario, marked=["c.py:3  # added"], unmarked=["c.py:1  # kept"]
+    )
