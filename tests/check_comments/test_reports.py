@@ -39,6 +39,20 @@ def test_the_report_of_a_missing_baseline_says_how_to_adopt_the_ban(scenario: Sc
     )
 
 
+def test_a_baseline_written_in_raw_utf_8_still_allows_a_non_ascii_path(
+    scenario: Scenario,
+) -> None:
+    given.a_repo_with_bytes(
+        scenario,
+        files={
+            "é.py": b"# one\nvalue = 1\n",
+            ".comment-baseline.json": '{"files": {"é.py": 1}}'.encode(),
+        },
+    )
+    when.the_check_runs(scenario)
+    assert scenario.outcome == Outcome(0, "")
+
+
 def test_the_report_of_a_raised_baseline_lists_each_raise_against_the_base(
     scenario: Scenario,
 ) -> None:
