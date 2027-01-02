@@ -81,7 +81,7 @@ export const LABELS_THAT_MOVE_NO_STATE: LabelRow[] = [
   {
     labels: ["agent:rebase"],
     meaning:
-      "Rebase this PR onto its base now, without waiting for the morning rebase; the PR stays where it is",
+      "Rebase this PR onto its base now, without waiting for the morning rebase; the push starts a new review run on a PR carrying agent:review",
     appliedBy: "A human",
   },
   {
