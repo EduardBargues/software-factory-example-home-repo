@@ -20,7 +20,9 @@ Replace `<name>` with the new repo and `<owner>` with the GitHub owner throughou
 
 ## Before you start: install the brakes on every clone
 
-Once per machine, make every `git clone` and `git init` install the pre-commit hook, so no local commit skips the **brakes** (their **brake settings** are the `pyproject.toml` ones for coverage, pytest, ruff, mypy, import-linter and vulture):
+The **brake settings** (coverage, pytest, ruff, mypy, import-linter and vulture) are in `pyproject.toml`.
+
+Once per machine, make every `git clone` and `git init` install the pre-commit hook, so no local commit skips the **brakes**:
 
 ```bash
 pre-commit init-templatedir ~/.git-template
@@ -92,7 +94,7 @@ Each repo ships a `scripts/mint-factory-pat.sh` wizard that automates this. The 
 
 ## 4. The Claude credential — REQUIRED
 
-Pick the repo's **Claude credential** (ADR-0014), what every cloud agent run uses to reach Claude, chosen by the repo's `CLAUDE_AUTH` variable. Local runs use their own, a subscription token (the default) or an Anthropic API key, chosen at onboarding and stored alone in the developer's `.sandcastle/.env` ([`sandcastle/README.md`](../../sandcastle/README.md)).
+Pick the repo's **Claude credential** (ADR-0014): what every cloud agent run uses to reach Claude. The repo's `CLAUDE_AUTH` variable chooses it. Local runs use their own, a subscription token (the default) or an Anthropic API key, chosen at onboarding and stored alone in the developer's `.sandcastle/.env` ([`sandcastle/README.md`](../../sandcastle/README.md)).
 
 - **Subscription token** (the default; your Claude plan pays; one owner's token, never shared): run `claude setup-token`, then store the token. `gh secret set` prompts for the value, so it stays out of your shell history. Setting `CLAUDE_AUTH` is optional: unset means `oauth-token`. Skip the federation setup below.
 
