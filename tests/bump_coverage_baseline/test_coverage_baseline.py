@@ -65,8 +65,9 @@ def test_when_there_is_no_coverage_data(workdir: Workdir) -> None:
 def test_when_the_report_has_no_total_line(workdir: Workdir) -> None:
     given.files(workdir, {"pyproject.toml": PYPROJECT})
     given.a_coverage_report_reading(workdir, "Name Stmts Miss Cover\\na.py 50 0 100%%\\n")
-    when.the_check_runs(workdir)
+    when.the_check_runs(workdir, "--min-statements", "0")
     then.it_passed(workdir)
+    then.the_file_was(workdir, "pyproject.toml", PYPROJECT)
 
 
 def test_the_cap_is_90_by_default(workdir: Workdir) -> None:
@@ -104,16 +105,6 @@ def test_when_the_coverage_report_fails(workdir: Workdir) -> None:
     given.a_coverage_report_that_fails(workdir)
     when.the_check_breaks(workdir)
     then.it_failed(workdir, saying=["returned non-zero exit status 1"])
-
-
-def test_a_report_with_no_total_line_keeps_the_baseline_whatever_the_floor(
-    workdir: Workdir,
-) -> None:
-    given.files(workdir, {"pyproject.toml": PYPROJECT})
-    given.a_coverage_report_reading(workdir, "Name Stmts Miss Cover\\na.py 50 0 100%%\\n")
-    when.the_check_runs(workdir, "--min-statements", "0")
-    then.it_passed(workdir)
-    then.the_file_was(workdir, "pyproject.toml", PYPROJECT)
 
 
 def test_a_statements_floor_that_is_not_a_number_is_refused(workdir: Workdir) -> None:
