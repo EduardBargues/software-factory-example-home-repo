@@ -17,16 +17,16 @@ def new_mutants(engine: Path, packages: Path, lines: Lines) -> list[ListedMutant
         cwd=engine,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
-        encoding="utf-8",  # pragma: no mutate
         check=False,  # pragma: no mutate
     )
+    out = listing.stdout.decode()
     if listing.returncode != 0:
         return Stopped(
             "StrykerJS",
-            listing.stdout,
+            out,
             by_the_tests=False,  # pragma: no mutate
         )
-    listed: list[ListedMutant] = json.loads(listing.stdout)
+    listed: list[ListedMutant] = json.loads(out)
     return [
         mutant
         for mutant in listed

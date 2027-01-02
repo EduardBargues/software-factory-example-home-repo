@@ -2,7 +2,7 @@ from difflib import unified_diff
 
 from checks.python.mutation_run.stryker_types import Position, StrykerMutant
 
-JS_UNITS = "utf-16-le"  # pragma: no mutate
+JS_UNITS = "utf-16-le"
 
 
 def mutant_diff(file: str, source: str, mutant: StrykerMutant) -> str:
