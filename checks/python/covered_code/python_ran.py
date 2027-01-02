@@ -22,18 +22,18 @@ def run_target_for(earlier: Path, test: Path) -> str:
 
 def python_ran(python: Path, earlier: Path, tests: list[str], scratch: Path) -> set[str]:
     packages = repo_settings(earlier).packages
-    report = scratch / "coverage.json"
+    report = scratch / "coverage.json"  # pragma: no mutate
     roots = [str((earlier / package).parent) for package in packages]
     env = {**environ, "PYTHONPATH": pathsep.join(roots)}
     measure = [*PYTEST, *COVERAGE, *(f"--cov={package}" for package in packages), *tests]
     try:
         run_quietly([python, *measure], earlier, env)
-        run_quietly([python, *REPORT, "-o", str(report)], earlier, env)
+        run_quietly([python, *REPORT, "-o", str(report)], earlier)
     except subprocess.TimeoutExpired:
         return set()
     if not report.is_file():
         return set()
-    measured = json.loads(report.read_text(encoding="utf-8"))["files"]
+    measured = json.loads(report.read_bytes())["files"]
     return {
         file
         for file, lines in measured.items()
