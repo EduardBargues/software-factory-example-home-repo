@@ -43,6 +43,9 @@ class _Given:
         scenario.write({path: text})
         scenario.git("add", "-A")
 
+    def an_unstaged_edit(self, scenario: Scenario, *, path: str, text: str) -> None:
+        scenario.write({path: text})
+
     def a_committed_edit(self, scenario: Scenario, *, path: str, text: str) -> None:
         scenario.write({path: text})
         scenario.commit()

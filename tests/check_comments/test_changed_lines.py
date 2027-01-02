@@ -1,5 +1,3 @@
-from pathlib import Path
-
 from tests.check_comments.dsl import given, then, when
 from tests.workdir import Outcome, Scenario
 
@@ -29,7 +27,8 @@ def test_a_rename_is_found_when_git_is_set_not_to_look_for_renames(scenario: Sce
 def test_a_rename_counts_as_staged_whatever_the_working_tree_holds(scenario: Scenario) -> None:
     given.an_adopted_repo_with(scenario, files=COMMENTED)
     given.a_staged_rename(scenario, source="a.py", target="y.py")
-    Path("y.py").write_text("# one\n# two\n" + "".join(f"v{i} = {i}\n" for i in range(20)))
+    rewritten = "# one\n# two\n" + "".join(f"v{i} = {i}\n" for i in range(20))
+    given.an_unstaged_edit(scenario, path="y.py", text=rewritten)
     when.the_check_runs(scenario)
     assert scenario.outcome == Outcome(1, LOWERED + "  moved a.py -> y.py (2)\n")
 
@@ -54,7 +53,7 @@ def test_ci_marks_the_comments_a_branch_added_since_its_base(scenario: Scenario)
 def test_only_staged_comments_are_marked_new(scenario: Scenario) -> None:
     given.an_adopted_repo_with(scenario, files=COMMENTED)
     given.a_staged_edit(scenario, path="b.py", text="# x\n# staged\nvalue = 3\n")
-    Path("b.py").write_text("# x\n# staged\nvalue = 3\n# unstaged\n")
+    given.an_unstaged_edit(scenario, path="b.py", text="# x\n# staged\nvalue = 3\n# unstaged\n")
     when.the_check_runs(scenario)
     then.the_new_comments_were_marked(
         scenario, marked=["b.py:2  # staged"], unmarked=["b.py:4  # unstaged"]
