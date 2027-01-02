@@ -2,7 +2,6 @@ import type { Edge, MapNode } from "./nodes.ts";
 
 const NO_RETRO = "No retro: the local factory runs one only on a closed PR";
 const HUMAN_REVIEW = "Human review";
-const REFUSED = "A closed ticket, a PR or another repo's ticket is refused before the agent runs";
 
 export const LOCAL_NODES: MapNode[] = [
   {
@@ -14,7 +13,7 @@ export const LOCAL_NODES: MapNode[] = [
     skill: "none: a person, a retro or the grill-bot's to-tickets writes the ticket",
     brakes: [],
     gates: [
-      "Only a human hands a ticket to the local factory: they apply sf:local and agent:explore",
+      "Only a human hands a ticket to the local factory: they apply sf:local first, then agent:explore, so the cloud explore run skips it",
       "The developer runs ./.sandcastle/start.sh, which pulls the engine at v0 into its per-ref cache and starts the poller",
     ],
     exits: ["The poller on the developer's machine picks the ticket up on a later tick"],
@@ -43,7 +42,7 @@ export const LOCAL_NODES: MapNode[] = [
       "Open blockers: the poller skips the ticket, saying so, and picks it up once they close",
       "Sandbox: the agent runs in a macOS Seatbelt sandbox, with the hub clone mounted read-only",
       "Read-only: explore reads the code to trace a bug and never runs it",
-      REFUSED,
+      "A missing or closed ticket, a PR or one with open blockers is refused before the agent runs",
     ],
     exits: [
       "A verdict comment, with sf:local and the verdict:* label, swapped rather than stacked",
@@ -117,7 +116,7 @@ export const LOCAL_NODES: MapNode[] = [
     ],
     exits: [
       "The frontier is empty: the spec lands on the issue and the tickets become its sub-issues",
-      "The new tickets start drafted, without sf:local: a human hands each to the local factory again",
+      "The new tickets start drafted, without sf:local: a human hands each to the local factory again, sf:local first",
     ],
     terms: ["Grilling session", "Grill-bot", "Frontier (grilling)"],
     adrs: [4, 5, 13, 20],
@@ -137,7 +136,7 @@ export const LOCAL_NODES: MapNode[] = [
       "The poller implements an open ticket with sf:local and agent:implement and no open PR on sandcastle-implement/issue-N",
       "Open blockers: the poller skips the ticket",
       "The sandbox is provisioned before the agent: the toolchain, the brakes and the caches under ~/.factory",
-      REFUSED,
+      "A closed ticket, a PR or another repo's ticket is refused before the agent runs",
     ],
     exits: [
       "Host write-back: the host pushes sandcastle-implement/issue-N and opens a draft PR with the developer's own gh auth",
@@ -217,6 +216,7 @@ export const LOCAL_NODES: MapNode[] = [
     exits: [
       "A stop: the PR waits for a human",
       "A human pushes a fix and runs ./.sandcastle/start.sh review N --post, or closes the PR",
+      "The PR keeps sf:local and agent:review, so a restarted poller reviews it again, fixed or not",
     ],
     terms: ["Changes required", "Review verdict", "Stop"],
     adrs: [17],
@@ -232,10 +232,11 @@ export const LOCAL_NODES: MapNode[] = [
     gates: ["A human merges: the local factory has no merge job"],
     exits: [
       "The ticket links check closes every ticket a closes-ticket:N label names",
+      "The mutation baseline of every file its grading scored whole is set from it",
       "The next local implement run of the ticket ticks the PR's item in its plan",
     ],
-    terms: ["Ticket label", "Plan"],
-    adrs: [8, 17, 30],
+    terms: ["Ticket label", "Plan", "Mutation baseline"],
+    adrs: [8, 17, 21, 30],
     cloudSkips: "The cloud merge job runs in the review run, so it skips a PR labelled sf:local",
   },
   {
