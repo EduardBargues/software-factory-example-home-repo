@@ -15,7 +15,7 @@ export async function tagOn(
 ): Promise<string | null> {
   const wanted = `refs/tags/${tag}`;
   for (const line of (await git(checkoutFolder, ["ls-remote", remote, wanted])).split("\n")) {
-    const [commit, name] = line.trim().split("\t");
+    const [commit, name] = line.split("\t");
     if (name === wanted && commit) return commit;
   }
   return null;

@@ -23,9 +23,9 @@ const withGithubLoginOnly = (): NodeJS.ProcessEnv =>
 export class GitError extends Error {
   readonly exitCode: unknown;
 
-  constructor(message: string, cause: Error & { code?: unknown }) {
-    super(message, { cause });
-    this.exitCode = cause.code;
+  constructor(message: string, failed: Error & { code?: unknown }) {
+    super(message);
+    this.exitCode = failed.code;
   }
 }
 
