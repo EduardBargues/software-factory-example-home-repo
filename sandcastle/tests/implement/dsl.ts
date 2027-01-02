@@ -101,9 +101,11 @@ export function aShopWithATicket(t: TestContext): Shop {
   const buildRepos = (): string => {
     mkdirSync(origin, { recursive: true });
     gitIn(origin, "init", "--quiet", "--bare", "--template=", "--initial-branch", "main");
+    gitIn(origin, "config", "receive.autoGc", "false");
     gitIn(root, "clone", "--quiet", "--template=", "git@github.com:acme/shop.git", checkout);
     git("config", "user.name", "t");
     git("config", "user.email", "t@example.invalid");
+    git("config", "maintenance.auto", "false");
     git("config", "url.git@github.com:.insteadOf", "https://github.com/");
     git("checkout", "--quiet", "-B", "main");
     const made = commitIn(checkout, {
@@ -149,6 +151,7 @@ export function aShopWithATicket(t: TestContext): Shop {
       gitIn(root, "clone", "--quiet", "--branch", branch, origin, theirs);
       gitIn(theirs, "config", "user.name", "someone");
       gitIn(theirs, "config", "user.email", "someone@example.invalid");
+      gitIn(theirs, "config", "maintenance.auto", "false");
       const made = commitIn(theirs, { "src/theirs.py": "theirs()\n" });
       gitIn(theirs, "push", "--quiet");
       return made;
