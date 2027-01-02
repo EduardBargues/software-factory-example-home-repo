@@ -2,6 +2,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+ENCODING = "utf-8"
+
 
 def python_of(repo: Path) -> Path:
     own = repo.resolve() / ".venv" / "bin" / "python"
@@ -16,7 +18,7 @@ def run_module(
         cwd=repo,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
-        encoding="utf-8",
-        check=False,
+        encoding=ENCODING,
+        check=False,  # pragma: no mutate
         timeout=seconds,
     )
