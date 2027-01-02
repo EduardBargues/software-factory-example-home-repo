@@ -1,5 +1,4 @@
 import subprocess
-from os import environ
 from pathlib import Path
 
 from checks.python.covered_code.quiet_run import run_quietly
@@ -7,6 +6,8 @@ from checks.typescript.engine_files import ENGINE, TEST_FILE
 
 NO_TEST_RUNS = "--test-skip-pattern=."
 NODE_TEST = ("node", "--test", "--experimental-test-coverage", "--test-reporter=lcov")
+TESTED_REPORT = "tested.lcov"
+IMPORTED_REPORT = "imported.lcov"
 
 
 def engine_ran(repo: Path, engine: Path, tests: list[Path], scratch: Path) -> set[str]:
@@ -17,8 +18,8 @@ def engine_ran(repo: Path, engine: Path, tests: list[Path], scratch: Path) -> se
     if not named:
         return set()
     try:
-        tested = _engine_calls(engine, named, scratch / "tested.lcov", [])
-        imported = _engine_calls(engine, named, scratch / "imported.lcov", [NO_TEST_RUNS])
+        tested = _engine_calls(engine, named, scratch / TESTED_REPORT, [])
+        imported = _engine_calls(engine, named, scratch / IMPORTED_REPORT, [NO_TEST_RUNS])
     except subprocess.TimeoutExpired:
         return set()
     return {
@@ -31,12 +32,12 @@ def engine_ran(repo: Path, engine: Path, tests: list[Path], scratch: Path) -> se
 def _engine_calls(
     engine: Path, tests: list[str], report: Path, only: list[str]
 ) -> dict[tuple[str, str], int]:
-    run_quietly(
-        [*NODE_TEST, f"--test-reporter-destination={report}", *only, *tests], engine, dict(environ)
-    )
+    run_quietly([*NODE_TEST, f"--test-reporter-destination={report}", *only, *tests], engine)
+    if not report.is_file():
+        return {}
     calls: dict[tuple[str, str], int] = {}
-    source = ""
-    for line in report.read_text(encoding="utf-8").splitlines() if report.is_file() else []:
+    source = ""  # pragma: no mutate
+    for line in report.read_bytes().decode().splitlines():
         key, _, value = line.partition(":")
         if key == "SF":
             source = str(ENGINE / value)
