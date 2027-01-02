@@ -2,22 +2,17 @@ import subprocess
 import sys
 from pathlib import Path
 
-from checks.python.mutation_run.interface import Graded, mutation_run
-from tests.mutation_run.dsl import PYPROJECT, given, when
+from checks.python.mutation_run.interface import mutation_run
+from tests.mutation_run.dsl import PYPROJECT, given, then, when
 from tests.workdir import Scenario
-
-
-def caught_all(scenario: Scenario) -> None:
-    result = when.the_whole_repo_is_graded(scenario)
-    assert isinstance(result, Graded), result
-    assert (result.caught, result.survivors) == (2, ())
 
 
 def test_the_named_packages_are_mutated_whatever_else_the_repo_holds(scenario: Scenario) -> None:
     given.a_shop(scenario, test="assert total(100) == 105")
     scenario.write({"lib/notes.txt": "kept apart\n"})
     scenario.commit()
-    caught_all(scenario)
+    result = when.the_whole_repo_is_graded(scenario)
+    then.it_caught(result, mutants=2)
 
 
 def test_the_whole_repo_is_copied_for_the_tests(scenario: Scenario) -> None:
@@ -33,18 +28,19 @@ def test_the_whole_repo_is_copied_for_the_tests(scenario: Scenario) -> None:
         }
     )
     scenario.commit()
-    caught_all(scenario)
+    result = when.the_whole_repo_is_graded(scenario)
+    then.it_caught(result, mutants=2)
 
 
 def test_a_repo_without_the_coverage_plugin_is_graded(scenario: Scenario) -> None:
     settings = PYPROJECT.replace('"--cov=shop"', '"-p no:pytest_cov"')
     given.a_shop(scenario, test="assert total(100) == 105", settings=settings)
-    caught_all(scenario)
+    result = when.the_whole_repo_is_graded(scenario)
+    then.it_caught(result, mutants=2)
 
 
 def test_a_repo_with_its_own_python_is_graded(scenario: Scenario) -> None:
     given.a_shop(scenario, test="assert total(100) == 105")
     subprocess.run([sys.executable, "-m", "venv", "--without-pip", ".venv"], check=True)
     result = mutation_run(Path.cwd(), "all")
-    assert isinstance(result, Graded), result
-    assert (result.caught, result.survivors) == (2, ())
+    then.it_caught(result, mutants=2)
