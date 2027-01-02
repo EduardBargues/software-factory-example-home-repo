@@ -1,11 +1,12 @@
 import type { TestContext } from "node:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 
 export type FakeGh = {
   keep: (run: { id: number; artifact: string; files: Record<string, string> }) => void;
   failNext: (message: string, halfWrittenFile?: string) => void;
+  downloadedInto: () => string[];
 };
 
 const SCRIPT = `#!/bin/sh
@@ -18,6 +19,7 @@ if [ "$1 $2 $4 $6 $8" != "run download -R -n -D" ]; then
   exit 2
 fi
 here="$(dirname "$0")"
+echo "$9" >> "$here/downloads"
 kept="$here/runs/$5/$3/$7"
 for failure in "$here"/failures/*; do
   [ -d "$failure" ] || break
@@ -58,6 +60,10 @@ export function fakeGh(t: TestContext, repo: string): FakeGh {
       if (halfWrittenFile) {
         writeFileSync(join(folder, "partial", halfWrittenFile), "half a file");
       }
+    },
+    downloadedInto() {
+      const log = join(bin, "downloads");
+      return existsSync(log) ? readFileSync(log, "utf8").split("\n").filter(Boolean) : [];
     },
     keep({ id, artifact, files }) {
       const folder = join(bin, "runs", repo, String(id), artifact);

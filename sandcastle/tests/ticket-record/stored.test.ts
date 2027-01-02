@@ -1,3 +1,7 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, sep } from "node:path";
 import { test } from "node:test";
 import { given, when, outcome as then } from "./dsl.ts";
 
@@ -50,4 +54,26 @@ test("when another record lands at the same moment, recording fails and loses no
   await when.the_ticket_is_recorded(scenario);
   then.github_failed(scenario, "409 ticket-records.jsonl does not match");
   then.the_records_are_for(scenario, [170, 181]);
+});
+
+test("kept runs are downloaded into the temp folder and leave nothing behind", async (t) => {
+  const scenario = given.a_merged_pr(t);
+  given.a_kept_run(scenario, "implement", { dollars: 0.7 });
+  const scratch = mkdtempSync(join(tmpdir(), "record-"));
+  const saved = process.env.TMPDIR;
+  t.after(() => {
+    if (saved === undefined) delete process.env.TMPDIR;
+    else process.env.TMPDIR = saved;
+    rmSync(scratch, { recursive: true });
+  });
+  process.env.TMPDIR = scratch;
+  await when.the_ticket_is_recorded(scenario);
+  then.the_stored_record_cost(scenario, 9, 0.7);
+  const folders = scenario.gh.downloadedInto();
+  assert.equal(folders.length, 1);
+  assert.ok(
+    folders.every((folder) => folder.startsWith(`${scratch}${sep}`)),
+    folders.join(),
+  );
+  assert.deepEqual(readdirSync(scratch), []);
 });

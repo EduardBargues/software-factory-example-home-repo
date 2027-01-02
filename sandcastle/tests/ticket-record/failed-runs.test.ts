@@ -42,6 +42,7 @@ test("when runs ended before their agent started, they don't count", async (t) =
   given.a_skipped_run(scenario, "explore");
   given.a_run_cancelled_in_the_queue(scenario, "explore");
   given.a_run_cancelled_during_setup(scenario, "implement");
+  given.a_run_cancelled_before_its_first_step(scenario, "review");
   await when.the_ticket_is_recorded(scenario);
   then.the_record_said(scenario, { failed_runs: 0 });
 });
@@ -128,4 +129,27 @@ test("when a run failed and kept nothing, it counts as one of its task's runs", 
   given.a_failed_run(scenario, "review", { kept: true });
   await when.the_ticket_is_recorded(scenario);
   then.the_tasks_ran(scenario, { explore: 0, implement: 2, review: 1, retro: 0 });
+});
+
+test("when a run failed before the ticket was opened, it doesn't count", async (t) => {
+  const scenario = given.a_merged_pr(t, { opened: "2026-12-27T10:30:00Z" });
+  given.a_failed_run(scenario, "review", { at: "2026-12-27T10:00:00Z" });
+  await when.the_ticket_is_recorded(scenario);
+  then.the_record_said(scenario, { failed_runs: 0 });
+});
+
+test("when a run failed in the second the ticket was opened, it counts", async (t) => {
+  const scenario = given.a_merged_pr(t, { opened: "2026-12-27T10:00:00Z" });
+  given.a_failed_run(scenario, "explore", { at: "2026-12-27T10:00:00Z" });
+  await when.the_ticket_is_recorded(scenario);
+  then.the_record_said(scenario, { failed_runs: 1 });
+});
+
+test("the record stops reading runs at the first one from before the ticket", async (t) => {
+  const scenario = given.a_merged_pr(t, { opened: "2026-12-27T10:30:00Z" });
+  given.many_skipped_runs(scenario, "explore", 250, "2026-12-27T10:00:00Z");
+  given.a_failed_run(scenario, "explore", { at: "2026-12-27T11:00:00Z" });
+  await when.the_ticket_is_recorded(scenario);
+  then.the_record_said(scenario, { failed_runs: 1 });
+  then.the_runs_were_read_in_pages(scenario, "explore", 1);
 });

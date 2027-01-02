@@ -56,6 +56,7 @@ type Scenario = {
   runs: number;
   scores?: MeasuredScores;
   recording?: TicketRecording;
+  asked: string[];
 };
 
 const REPO = "acme/shop";
@@ -205,7 +206,7 @@ export const given = {
       branches: { main: { ...MAIN } },
     };
     const github = fakeGithub(t, ["GET issue"], { repository: repo });
-    const scenario = { ticket: 0, pr: 0, repo, github, gh: fakeGh(t, REPO), runs: 0 };
+    const scenario = { ticket: 0, pr: 0, repo, github, gh: fakeGh(t, REPO), runs: 0, asked: [] };
     given.another_merged_pr(scenario, cycle);
     return scenario;
   },
@@ -319,14 +320,23 @@ export const given = {
     for (const job of run.jobs) job.steps = [];
   },
 
-  many_skipped_runs(scenario: Scenario, task: Task, count: number): void {
-    for (let each = 0; each < count; each++) {
-      given.a_skipped_run(scenario, task, { at: "2026-12-27T11:00:00Z" });
-    }
+  many_skipped_runs(
+    scenario: Scenario,
+    task: Task,
+    count: number,
+    at = "2026-12-27T11:00:00Z",
+  ): void {
+    for (let each = 0; each < count; each++) given.a_skipped_run(scenario, task, { at });
   },
 
   a_run_cancelled_in_the_queue(scenario: Scenario, task: Task): void {
     actionsRun(scenario, task, { ended: "cancelled", agent: "skipped" }).jobs = [];
+  },
+
+  a_run_cancelled_before_its_first_step(scenario: Scenario, task: Task): void {
+    for (const job of actionsRun(scenario, task, { ended: "cancelled", agent: "skipped" }).jobs) {
+      delete job.steps;
+    }
   },
 
   a_run_cancelled_during_setup(scenario: Scenario, task: Task): void {
@@ -371,9 +381,13 @@ export const given = {
 
 export const when = {
   async the_ticket_is_recorded(scenario: Scenario, { pr }: { pr?: number } = {}): Promise<void> {
+    const github: typeof fetch = (input, init) => {
+      scenario.asked.push(new URL(String(input)).pathname);
+      return scenario.github.fetch(input, init);
+    };
     scenario.recording = await recordTicket(
       { repo: REPO, number: pr ?? scenario.pr, scores: scenario.scores },
-      { github: scenario.github.fetch },
+      { github },
     );
   },
 };
@@ -432,6 +446,11 @@ export const outcome = {
     const { tasks } = recording.record;
     const stopped = Object.entries(tasks).map(([task, { stops }]) => [task, stops]);
     assert.deepEqual(Object.fromEntries(stopped), expected);
+  },
+
+  the_runs_were_read_in_pages(scenario: Scenario, task: Task, pages: number): void {
+    const runs = `/repos/${REPO}/actions/workflows/agent-${task}.yml/runs`;
+    assert.equal(scenario.asked.filter((path) => path === runs).length, pages);
   },
 
   the_record_said({ recording }: Scenario, expected: Partial<TicketRecord>): void {
