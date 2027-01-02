@@ -63,7 +63,7 @@ class PrSize:
 
 
 def pr_size(repo: Path, base: str) -> PrSize | Failed:
-    return _size_of(repo, count_mutants(repo, base))  # pragma: no mutate
+    return _size_of(repo, count_mutants(repo, base))
 
 
 def whole_file_size(repo: Path, base: str, also: list[str]) -> PrSize | Failed:

@@ -34,6 +34,10 @@ from tests.workdir import Scenario
         ("\\=~ (a #b)", 1),
         ("[[ $x =~", 0),
         ("[[ $x =~   ", 0),
+        ('[[ $x =~ "a #b ]]', 0),
+        ("[[ $x =~ 'a'b' #c ]]", 0),
+        ("[[ $x =~ '' #a ]]", 1),
+        ("[[ $x =~ '#a' ]]", 0),
     ],
 )
 def test_a_hash_inside_a_regex_operand_is_no_comment(

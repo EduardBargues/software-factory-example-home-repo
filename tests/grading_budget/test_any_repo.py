@@ -2,7 +2,13 @@ from pathlib import Path
 
 import pytest
 
-from checks.python.grading_budget.interface import PrSize, budget_of, main, whole_file_size
+from checks.python.grading_budget.interface import (
+    PrSize,
+    budget_of,
+    main,
+    pr_size,
+    whole_file_size,
+)
 from tests.shop_mutants import a_shop_on_a_branch, python_mutants
 from tests.workdir import Scenario
 
@@ -28,6 +34,16 @@ def test_the_budget_is_the_named_repos(scenario: Scenario) -> None:
 def test_the_whole_file_size_uses_the_named_repos_budget(scenario: Scenario) -> None:
     repo = a_grill_bot_change_seen_from_elsewhere(scenario)
     size = whole_file_size(repo, "HEAD^", [])
+
+    assert isinstance(size, PrSize)
+    assert size.message.startswith(
+        "0 engine mutants and 10 Python mutants, budget 135 engine or 5000"
+    )
+
+
+def test_the_pr_size_uses_the_named_repos_budget(scenario: Scenario) -> None:
+    repo = a_grill_bot_change_seen_from_elsewhere(scenario)
+    size = pr_size(repo, "HEAD^")
 
     assert isinstance(size, PrSize)
     assert size.message.startswith(

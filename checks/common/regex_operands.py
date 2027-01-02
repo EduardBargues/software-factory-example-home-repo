@@ -5,16 +5,14 @@ from checks.common.lexed_tokens import tokens
 
 def regex_operand_end(line: str, start: int) -> int:
     depth = 0
-    quote = ""  # pragma: no mutate
     index = start
     while index < len(line):
         char = line[index]
-        if quote:
-            quote = "" if char == quote else quote
-        elif char == "\\":
+        if char == "\\":
             index += 1
         elif char in "'\"":
-            quote = char
+            closing = line.find(char, index + 1)
+            index = len(line) if closing == -1 else closing
         elif char == "(":
             depth += 1
         elif char == ")" and depth:
