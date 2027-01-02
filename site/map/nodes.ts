@@ -40,6 +40,11 @@ export const CI_CHECKS_TESTS =
   "Automated check: tests / gaps fails on an unanswered test gap or a PR over 1.8 times the grading budget";
 export const CI_CHECKS_LINKS = "Automated check: ticket links refuses a PR without a ticket label";
 export const CI_CHECKS_BRAKES = "Automated check: the brakes CI job";
+export const TICKET_WRITERS =
+  "none: a person, a retro or the grill-bot's to-tickets writes the ticket";
+export const A_HUMAN = "none: a human";
+export const TICKET_WAITS = "A stop: the ticket waits for a human";
+export const PR_WAITS = "A stop: the PR waits for a human";
 const TASK_RUN_ADRS = [2, 3, 7, 14, 15];
 const LABELER_GATE =
   "Authorize the labeler: only a triage-role-or-above collaborator starts the run";
@@ -53,7 +58,7 @@ export const CLOUD_NODES: MapNode[] = [
     column: 0,
     row: 0,
     labels: [],
-    skill: "none: a person, a retro or the grill-bot's to-tickets writes the ticket",
+    skill: TICKET_WRITERS,
     brakes: [],
     gates: ["Only a human applies agent:explore; no triage labels come first"],
     exits: ["A human applies agent:explore, which starts the cycle"],
@@ -104,12 +109,7 @@ export const CLOUD_NODES: MapNode[] = [
     skill: "explore",
     brakes: [],
     gates: [],
-    exits: [
-      "A stop: the ticket waits for a human",
-      GRILL_IN_SLACK,
-      HUMAN_IMPLEMENTS,
-      EXPLORE_RETRO,
-    ],
+    exits: [TICKET_WAITS, GRILL_IN_SLACK, HUMAN_IMPLEMENTS, EXPLORE_RETRO],
     terms: ["Verdict", "Stop", "Retro (/retro)"],
     adrs: [5, 16],
   },
@@ -210,7 +210,7 @@ export const CLOUD_NODES: MapNode[] = [
     column: 6,
     row: 1,
     labels: [],
-    skill: "none: a human",
+    skill: A_HUMAN,
     brakes: [HUMAN_REVIEW],
     gates: [],
     exits: ["A human merges or closes the PR"],
@@ -223,13 +223,10 @@ export const CLOUD_NODES: MapNode[] = [
     column: 6,
     row: 2,
     labels: ["review:changes-required"],
-    skill: "none: a human",
+    skill: A_HUMAN,
     brakes: [HUMAN_REVIEW],
     gates: [],
-    exits: [
-      "A stop: the PR waits for a human",
-      "A human pushes a fix or re-applies agent:review, or closes it",
-    ],
+    exits: [PR_WAITS, "A human pushes a fix or re-applies agent:review, or closes it"],
     terms: ["Changes required", "Review verdict", "Stop"],
     adrs: [17],
   },

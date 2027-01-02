@@ -16,6 +16,10 @@ import {
   CI_CHECKS_TESTS,
   CI_CHECKS_LINKS,
   CI_CHECKS_BRAKES,
+  PR_WAITS,
+  TICKET_WAITS,
+  A_HUMAN,
+  TICKET_WRITERS,
 } from "./nodes.ts";
 
 const NO_RETRO = "No retro: the local factory runs one only on a closed PR";
@@ -27,7 +31,7 @@ export const LOCAL_NODES: MapNode[] = [
     column: 0,
     row: 0,
     labels: [],
-    skill: "none: a person, a retro or the grill-bot's to-tickets writes the ticket",
+    skill: TICKET_WRITERS,
     brakes: [],
     gates: [
       "Only a human hands a ticket to the local factory: they apply sf:local first, then agent:explore, so the cloud explore run skips it",
@@ -94,7 +98,7 @@ export const LOCAL_NODES: MapNode[] = [
     skill: "explore",
     brakes: [],
     gates: [],
-    exits: ["A stop: the ticket waits for a human", GRILL_IN_SLACK, HUMAN_IMPLEMENTS, NO_RETRO],
+    exits: [TICKET_WAITS, GRILL_IN_SLACK, HUMAN_IMPLEMENTS, NO_RETRO],
     terms: ["Verdict", "Stop"],
     adrs: [5, 16],
   },
@@ -204,7 +208,7 @@ export const LOCAL_NODES: MapNode[] = [
     column: 6,
     row: 1,
     labels: [],
-    skill: "none: a human",
+    skill: A_HUMAN,
     brakes: [HUMAN_REVIEW],
     gates: [
       "The required review / verdict check comes only from the cloud review: to get it, remove sf:local and re-apply agent:review; the cloud merge job may then merge the PR",
@@ -219,11 +223,11 @@ export const LOCAL_NODES: MapNode[] = [
     column: 6,
     row: 2,
     labels: ["review:changes-required"],
-    skill: "none: a human",
+    skill: A_HUMAN,
     brakes: [HUMAN_REVIEW],
     gates: [],
     exits: [
-      "A stop: the PR waits for a human",
+      PR_WAITS,
       "A human pushes a fix and runs ./.sandcastle/start.sh review N --post, or closes the PR",
       "The PR keeps sf:local and agent:review, so a restarted poller reviews it again, fixed or not",
     ],
@@ -236,7 +240,7 @@ export const LOCAL_NODES: MapNode[] = [
     column: 7,
     row: 0,
     labels: [],
-    skill: "none: a human",
+    skill: A_HUMAN,
     brakes: [HUMAN_REVIEW],
     gates: ["A human merges: the local factory has no merge job"],
     exits: [
