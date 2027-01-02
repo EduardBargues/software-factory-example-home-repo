@@ -101,6 +101,7 @@ export function aShopWithATicket(t: TestContext): Shop {
   const buildRepos = (): string => {
     mkdirSync(origin, { recursive: true });
     gitIn(origin, "init", "--quiet", "--bare", "--template=", "--initial-branch", "main");
+    gitIn(origin, "config", "receive.autoGc", "false");
     gitIn(root, "clone", "--quiet", "--template=", "git@github.com:acme/shop.git", checkout);
     git("config", "user.name", "t");
     git("config", "user.email", "t@example.invalid");
