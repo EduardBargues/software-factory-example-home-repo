@@ -17,6 +17,7 @@ def test_unreadable_earlier_settings_name_the_error(scenario: Scenario) -> None:
 
     assert isinstance(file.before, NoEarlierScore)
     assert file.before.output.startswith("TOMLDecodeError: ")
+    assert "(at line 1" in file.before.output
 
 
 def test_the_earlier_grading_breaks_only_the_graded_files(scenario: Scenario) -> None:
