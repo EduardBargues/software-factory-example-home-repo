@@ -126,7 +126,7 @@ test("every node sits in the same place in the cloud and the local diagram", () 
   assert.deepEqual(placeOf(LOCAL_NODES), placeOf(CLOUD_NODES));
 });
 
-test("the local diagram shows the owner label on every node the poller runs", () => {
+test("the local diagram shows each node's labels, with sf:local on those the poller runs", () => {
   assert.deepEqual(Object.fromEntries(LOCAL_NODES.map((node) => [node.name, node.labels])), {
     Drafted: [],
     Explore: ["sf:local", "agent:explore", "verdict:already-built"],
@@ -149,6 +149,8 @@ test("the local diagram marks every step the cloud factory skips for an sf:local
     nodes.filter((node) => node.cloudSkips !== undefined).map((node) => node.id);
   assert.deepEqual(skipped(LOCAL_NODES), ["explore", "implement", "in-review", "merge", "retro"]);
   assert.deepEqual(skipped(CLOUD_NODES), []);
+  const ownerless = LOCAL_NODES.filter((node) => node.cloudSkips?.includes("sf:local") === false);
+  assert.deepEqual(ownerless, []);
 });
 
 test("in the local diagram, a human sends a ticket or PR back, merges a reviewed PR and starts the retro", () => {
