@@ -56,7 +56,7 @@ test("every arrow joins two nodes, and no two nodes share a place", () => {
   assert.deepEqual(loose, []);
 });
 
-test("the diagram shows every step of a ticket's cycle, with the labels that move each", () => {
+test("the diagram shows every node of a ticket's cycle, with the labels that move each", () => {
   assert.deepEqual(Object.fromEntries(CLOUD_NODES.map((node) => [node.name, node.labels])), {
     Drafted: [],
     Explore: ["agent:explore", "verdict:already-built"],
