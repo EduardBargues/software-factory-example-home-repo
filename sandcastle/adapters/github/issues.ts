@@ -250,3 +250,20 @@ export async function removeLabel(
     undefinedWhenNotFound,
   );
 }
+
+export async function closedPullsLabelled(
+  repo: string,
+  label: string,
+  fetch: typeof globalThis.fetch,
+): Promise<number[]> {
+  const octokit = octokitReading(fetch);
+  const listed = await readUntilAnswered(() =>
+    octokit.paginate(octokit.rest.issues.listForRepo, {
+      ...ownerAndName(repo),
+      state: "closed",
+      labels: label,
+      per_page: 100,
+    }),
+  );
+  return listed.filter((issue) => issue.pull_request).map(({ number }) => number);
+}

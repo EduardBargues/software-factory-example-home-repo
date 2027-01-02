@@ -1,5 +1,5 @@
 name: merge-reviewed-pr
-description: The factory merge after a review run (runMergeStep in sandcastle/interface.ts). Squash-merges the PR at the commit review left when no human is needed, waiting up to 30 minutes for its required checks, and comments its reason on the PR whether it merged or not.
+description: The factory merge after a review run (runMergeStep in sandcastle/interface.ts). Squash-merges the PR at the commit review left when no human is needed, waiting up to 30 minutes for its required checks, comments its reason on the PR whether it merged or not, and labels each merge factory-merged, every tenth one sample-me too.
 
 inputs:
   pr:
@@ -12,7 +12,7 @@ inputs:
     description: The review verdict (good-as-is, fixed or changes-required).
     required: true
   github-token:
-    description: The token that reads the PR, its ticket and CI, merges the PR and comments on it. A merge with it fires the retro.
+    description: The token that reads the PR, its ticket and CI, merges the PR, comments on it and labels it. A merge with it fires the retro.
     required: true
 
 outputs:

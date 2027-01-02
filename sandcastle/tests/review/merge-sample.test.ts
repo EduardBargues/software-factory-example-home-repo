@@ -1,0 +1,62 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { TestContext } from "node:test";
+import { newIssue } from "../fakes/github.ts";
+import { REPO, aMergeablePr } from "./merge-dsl.ts";
+
+function afterFactoryMerges(t: TestContext, count: number, humanMerges = 0) {
+  const world = aMergeablePr(t);
+  const merged = (number: number, labels: string[]) =>
+    newIssue({
+      repo: REPO,
+      number,
+      title: "Earlier",
+      isPullRequest: true,
+      state: "closed",
+      labels,
+    });
+  for (let i = 0; i < count; i++) world.github.issues.push(merged(20 + i, ["factory-merged"]));
+  for (let i = 0; i < humanMerges; i++) world.github.issues.push(merged(40 + i, []));
+  return world;
+}
+
+test("the tenth factory merge in a repo carries sample-me", async (t) => {
+  const world = afterFactoryMerges(t, 9);
+  assert.equal((await world.merge()).outcome, "merged");
+  assert.deepEqual(world.prIssue.labels, ["factory-merged", "sample-me"]);
+});
+
+test("the nine factory merges before the tenth don't carry sample-me", async (t) => {
+  for (let count = 0; count < 9; count++) {
+    const world = afterFactoryMerges(t, count);
+    await world.merge();
+    assert.deepEqual(world.prIssue.labels, ["factory-merged"], `merge ${count + 1}`);
+  }
+});
+
+test("the twentieth factory merge carries sample-me too", async (t) => {
+  const world = afterFactoryMerges(t, 19);
+  await world.merge();
+  assert.deepEqual(world.prIssue.labels, ["factory-merged", "sample-me"]);
+});
+
+test("a human merge doesn't count toward the sample", async (t) => {
+  const world = afterFactoryMerges(t, 8, 3);
+  await world.merge();
+  assert.deepEqual(world.prIssue.labels, ["factory-merged"]);
+});
+
+test("a PR the factory leaves for a human gets no label", async (t) => {
+  const world = afterFactoryMerges(t, 9);
+  assert.equal((await world.merge("changes-required")).outcome, "left");
+  assert.deepEqual(world.prIssue.labels, []);
+});
+
+test("a merge GitHub won't label stays merged and says the label is missing", async (t) => {
+  const world = afterFactoryMerges(t, 9);
+  world.github.refusedLabel = "factory-merged";
+  const end = await world.merge();
+  assert.equal(end.outcome, "merged");
+  assert.equal(world.pull.merged, true);
+  assert.match(world.printed.join("\n"), /couldn't label the merge: .*Resource not accessible/);
+});

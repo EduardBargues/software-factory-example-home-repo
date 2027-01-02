@@ -7,6 +7,7 @@ import { CHECK_FAILED, blockBeforeCi, decideMerge } from "./merge-decision.ts";
 import type { MergeDecision } from "./merge-decision.ts";
 import type { MergeStepRequest } from "./merge-request.ts";
 import { settledChecks } from "./required-checks.ts";
+import { markFactoryMerge } from "./sample.ts";
 import { explorationOf } from "./ticket-exploration.ts";
 
 export type MergeStepDependencies = {
@@ -79,6 +80,7 @@ export async function runMergeStep(
     await commentOn(request.pr, commentFor(merged, reason), github);
     posted = true;
     print(reason);
+    if (merged) await markFactoryMerge(request.pr, github, print);
     return { outcome: merged ? "merged" : "left", detail: reason, posted };
   } catch (error) {
     if (!(error instanceof GithubError)) throw error;
