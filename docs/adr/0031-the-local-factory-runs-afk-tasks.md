@@ -2,7 +2,7 @@
 
 The **local factory** runs explore, implement and review as **AFK** steps, where Matt Pocock's *Software Factories for Real Engineers* course keeps local runs for **HITL** work. Three reasons:
 
-- **Billing.** Each developer's local runs go through their own subscription, while every cloud run of a repo goes through its one owner's subscription token or API billing (ADR-0014).
+- **Billing.** Each developer's local runs are billed to their own Claude credential, a subscription token by default, while every cloud run of a repo goes through its one owner's subscription token or API billing (ADR-0014).
 - **Teammates.** A developer can run the local factory on a repo without its cloud factory's workflows and required checks, so a teammate who doesn't want the factory isn't made to use it.
 - **Overnight batches.** The owner queues dozens of home-repo tickets overnight, then corrects the decisions in the morning and consolidates them in ADRs. The home repo has no ticket pipeline, so these run the task skills in local agent sessions. This way of working is for the home repo, not grill-bot.
 
