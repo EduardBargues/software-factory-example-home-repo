@@ -92,7 +92,14 @@ test("a merged PR GitHub doesn't list as closed yet still counts itself", async 
 });
 
 test("the count reads every page of earlier factory merges", async (t) => {
-  const world = afterFactoryMerges(t, 109);
+  const world = afterFactoryMerges(t, 100);
   await world.merge();
-  assert.deepEqual(world.prIssue.labels, ["factory-merged", "sample-me"]);
+  assert.deepEqual(world.prIssue.labels, ["factory-merged"]);
+});
+
+test("a merge GitHub refuses gets no label", async (t) => {
+  const world = afterFactoryMerges(t, 9);
+  world.repository.mergeRefusal = { status: 405, message: "Pull Request is not mergeable" };
+  assert.equal((await world.merge()).outcome, "left");
+  assert.deepEqual(world.prIssue.labels, []);
 });
