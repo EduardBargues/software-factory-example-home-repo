@@ -3,6 +3,7 @@ import pytest
 from tests.check_comments.dsl import given, then, when
 from tests.workdir import Scenario
 
+COMMENTED = {"a.py": "# one\n# two\nvalue = 1\n", "clean.py": "value = 2\n"}
 SHA = "11d5960a326750d5838078e36cf38b85af677262"
 
 CASES = [
@@ -163,3 +164,23 @@ def test_when_every_language_is_adopted(scenario: Scenario) -> None:
     then.the_baseline_counted(
         scenario, counts={"a.py": 1, "b.sh": 2, "c.yml": 1, "d.ts": 2, "e.tf": 1}
     )
+
+
+def test_a_comment_outside_python_is_listed_by_its_first_line(scenario: Scenario) -> None:
+    given.an_adopted_repo_with(scenario, files=COMMENTED)
+    given.a_staged_edit(scenario, path="b.ts", text="/*\n  first\n  second\n*/\nlet x = 1;\n")
+    when.the_check_runs(scenario)
+    then.it_failed(scenario, saying=["    NEW b.ts:1  /*\n\nHow to fix"])
+
+
+def test_a_file_with_no_suffix_and_no_shebang_has_no_comments(scenario: Scenario) -> None:
+    given.a_repo_with_an_empty_baseline(scenario, files={"LICENSE": "# not a comment\n"})
+    when.the_check_runs(scenario)
+    then.it_passed(scenario)
+
+
+def test_a_comment_the_lexer_leaves_blank_is_still_listed(scenario: Scenario) -> None:
+    given.an_adopted_repo_with(scenario, files=COMMENTED)
+    given.a_staged_edit(scenario, path="a.tf", text="/* see /* */\n")
+    when.the_check_runs(scenario)
+    then.it_failed(scenario, saying=["    NEW a.tf:1  \n    NEW a.tf:1  /* see /* */\n"])
