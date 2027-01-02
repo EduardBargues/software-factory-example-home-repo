@@ -21,7 +21,9 @@ def embedded_blocks(source: str) -> Iterator[tuple[int, str, str]]:
             continue
         start = index
         content = [line for line in lines[start:] if line.strip()]
-        indent = len(content[0]) - len(content[0].lstrip()) if content else 0
+        if not content:
+            return
+        indent = len(content[0]) - len(content[0].lstrip())
         if indent <= len(opener[1]):
             continue
         while index < len(lines) and (
