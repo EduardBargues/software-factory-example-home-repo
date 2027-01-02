@@ -50,9 +50,9 @@ def test_a_file_deleted_but_not_staged_is_reported(scenario: Scenario) -> None:
 
 
 def test_a_baseline_without_files_counts_nothing(scenario: Scenario) -> None:
-    given.a_repo_with(scenario, files={"a.py": "value = 1\n", BASELINE: "{}\n"})
+    given.a_repo_with(scenario, files={"a.py": "# one\nvalue = 1\n", BASELINE: "{}\n"})
     when.the_check_runs(scenario)
-    then.it_passed(scenario)
+    assert "\n  a.py: 1 comments, baseline allows 0\n" in scenario.outcome.output
 
 
 def test_a_baseline_the_base_lacks_is_adopted(scenario: Scenario) -> None:
