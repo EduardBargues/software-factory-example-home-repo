@@ -78,6 +78,12 @@ const byTaskIn = (
   viewOf(scenario).taskNumbers.find((number) => number.name === name)?.byTask ??
   assert.fail(`${name} is left out`);
 
+const successRatesBy = (
+  scenario: Scenario,
+  pick: (rate: RangeView["successRates"][0]) => number | null,
+): Record<string, number | null> =>
+  Object.fromEntries(viewOf(scenario).successRates.map((rate) => [rate.task, pick(rate)]));
+
 export const given = {
   no_child_repos(): Scenario {
     return { repos: [], answers: new Map() };
@@ -204,6 +210,30 @@ export const outcome = {
     assert.deepEqual(
       byTaskIn(scenario, name).map(({ isAtLeast }) => isAtLeast),
       TASKS.map(() => expected),
+    );
+  },
+
+  the_success_rates_are(scenario: Scenario, expected: Record<TaskName, number | null>): void {
+    assert.deepEqual(
+      successRatesBy(scenario, ({ figure }) => figure),
+      expected,
+    );
+  },
+
+  no_success_rate_is_at_least(scenario: Scenario): void {
+    assert.deepEqual(
+      viewOf(scenario).successRates.map(({ isAtLeast }) => isAtLeast),
+      TASKS.map(() => false),
+    );
+  },
+
+  the_success_rates_before_are(
+    scenario: Scenario,
+    expected: Record<TaskName, number | null>,
+  ): void {
+    assert.deepEqual(
+      successRatesBy(scenario, ({ before }) => before?.figure ?? null),
+      expected,
     );
   },
 

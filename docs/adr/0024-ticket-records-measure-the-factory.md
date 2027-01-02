@@ -4,7 +4,7 @@ To see whether work on the factory pays off, every ticket whose PR merged or clo
 
 Agent minutes and dollars are also kept per **task** (explore, implement, review, retro), with its stops, runs, models and tokens: once the run artifacts expire, a total can't be split again.
 
-Failed runs are counted from GitHub Actions as well as from kept runs, because a **runner** that dies keeps nothing. A run counts when its job failed, or was cancelled after its agent started, which is how GitHub reports a timeout. The job's name says which ticket or PR it ran for, as in `explore #12`.
+Failed runs are counted from GitHub Actions as well as from kept runs, because a **runner** that dies keeps nothing. A run counts when its job failed, or was cancelled after its agent started, which is how GitHub reports a timeout. The job's name says which ticket or PR it ran for, as in `explore #12`. A failed run that kept nothing still counts among its task's runs, so a task's success rate stays honest.
 
 Coverage is measured on the merge commit, never copied from the PR body, which an agent wrote. That runs the child repo's code, so it happens in a job that can only read the repo and passes on a percentage. It is blank when the PR closed unmerged or the measurement failed. The record keeps no **mutation score**: each PR is checked against the mutation baseline instead (ADR-0027).
 
@@ -24,6 +24,7 @@ The page is built around the questions someone would act on, not around one char
 |---|---|
 | Is the factory getting better? | Every number for the last N tickets against the N before |
 | Which task uses or wastes the most? | Cost, agent minutes, runs, failed runs and stops per task |
+| How often does each task give a usable result? | Each task's success rate, its runs that didn't fail, against the N tickets before |
 | How many tickets go through without me? | Share of tickets merged without a stop, per week |
 | What do I get for the money? | Merged tickets and dollars, per week |
 | How long from asking to merged? | The time split above, on average |
@@ -43,6 +44,7 @@ The page is built around the questions someone would act on, not around one char
 
 - A record missing because its job failed can be rewritten only while the ticket's run artifacts exist, 30 days (ADR-0015).
 - Records written before #586 "A PR can't lower the mutation score of a file it touches" also hold a mutation score of the whole repo and of the changed lines; later ones don't.
+- Records written before #647 "The ticket records page shows each task's success rate" leave failed runs that kept nothing out of a task's runs, so their success rate can read low. A stored record can't be corrected: only recording the ticket again, while its run artifacts exist, does.
 - Records start when this ships; earlier tickets have none. Local runs have none either, because their summaries never leave the developer's machine.
 - Few tickets finish each week, so only large effects show, and overlapping changes can't be told apart.
 - Security and legibility have no number, and escaped bugs aren't counted: we found no honest measure to start with.

@@ -1,5 +1,5 @@
 import { html, linkTo } from "./elements.ts";
-import { MISSING, TASKS, dateOf, decimal, dollars, nameOf } from "./labels.ts";
+import { MISSING, TASKS, decimal, dollars, nameOf } from "./labels.ts";
 import type { TaskName, Ticket } from "./records/interface.ts";
 
 type Row = { ticket: Ticket; task: TaskName };
@@ -14,6 +14,13 @@ type Column = {
 };
 
 type Test = (values: Value[]) => boolean;
+
+const dateOf = (finishedAt: string): string =>
+  new Date(finishedAt).toLocaleDateString("en", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 
 const COMPARISON = /^(<=|>=|<|>|=)?\s*#?\$?(\d+(?:\.\d+)?)$/;
 const COMPARE: Record<string, (value: number, limit: number) => boolean> = {

@@ -13,7 +13,9 @@ export type Range = { repo: ChildRepo | "all"; last: number | "all" };
 
 export type Figure = { figure: number | null; isAtLeast: boolean };
 
-export type NumberView = Figure & { name: NumberName; before: Figure | null };
+export type Compared = Figure & { before: Figure | null };
+
+export type NumberView = Compared & { name: NumberName };
 
 export type TaskNumberView = {
   name: TaskNumberName;
@@ -36,6 +38,7 @@ export type RangeView = {
   numbers: NumberView[];
   ticketsBefore: number;
   taskNumbers: TaskNumberView[];
+  successRates: (Compared & { task: TaskName })[];
   taskModels: { task: TaskName; models: string[] }[];
   timeToMerge: { tickets: number; averageMinutes: TimeSpent } | null;
   tickets: Ticket[];
@@ -75,6 +78,20 @@ function taskNumbersOf(tickets: Ticket[]): TaskNumberView[] {
       ...figureOf(name, tickets, ({ tasks }) => tasks[task].numbers[name]),
     })),
   }));
+}
+
+function successRateOf(tickets: Ticket[], task: TaskName): Figure {
+  const known = tickets.flatMap(({ tasks }) => {
+    const { runs, failed_runs } = tasks[task].numbers;
+    if (runs === null || failed_runs === null) return [];
+    const total = Math.max(runs, failed_runs);
+    return [{ total, usable: total - failed_runs }];
+  });
+  const runs = sum(known.map((each) => each.total));
+  if (runs === 0) return { figure: null, isAtLeast: false };
+  const usable = sum(known.map((each) => each.usable));
+  const figure = usable < runs ? Math.min((usable / runs) * 100, 99.9) : 100;
+  return { figure, isAtLeast: false };
 }
 
 function totalsOf(tickets: Ticket[]): Totals {
@@ -125,6 +142,10 @@ export const showRange: ShowRange = ({ tickets: all }, { repo: picked, last }) =
   const start = last === "all" ? 0 : Math.max(0, ofRepo.length - last);
   const tickets = ofRepo.slice(start);
   const before = last === "all" ? [] : ofRepo.slice(Math.max(0, start - last), start);
+  const compared = (figureIn: (some: Ticket[]) => Figure): Compared => ({
+    ...figureIn(tickets),
+    before: before.length > 0 ? figureIn(before) : null,
+  });
   const shown = NUMBER_NAMES.filter((name) =>
     tickets.some(({ numbers }) => numbers[name] !== null),
   );
@@ -133,11 +154,14 @@ export const showRange: ShowRange = ({ tickets: all }, { repo: picked, last }) =
     weeks: weeksOf(tickets),
     numbers: shown.map((name) => ({
       name,
-      ...figureOf(name, tickets, ({ numbers }) => numbers[name]),
-      before: before.length > 0 ? figureOf(name, before, ({ numbers }) => numbers[name]) : null,
+      ...compared((some) => figureOf(name, some, ({ numbers }) => numbers[name])),
     })),
     ticketsBefore: before.length,
     taskNumbers: taskNumbersOf(tickets),
+    successRates: TASK_NAMES.map((task) => ({
+      task,
+      ...compared((some) => successRateOf(some, task)),
+    })),
     taskModels: TASK_NAMES.map((task) => ({
       task,
       models: [...new Set(tickets.flatMap(({ tasks }) => tasks[task].models))].toSorted(),

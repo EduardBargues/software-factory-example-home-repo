@@ -49,6 +49,8 @@ export const TASK_LABELS: Record<TaskNumberName, Label> = {
   stops: count("Stops per ticket"),
 };
 
+export const SUCCESS_RATE = score("Success rate");
+
 export const TIME_LABELS: Record<TimePart, string> = {
   before_start: "Before the first run",
   working: "Agents working",
@@ -69,12 +71,5 @@ export function duration(minutes: number): string {
   if (hours > 0) return `${hours} h ${rest} min`;
   return whole === 0 && minutes > 0 ? "< 1 min" : `${rest} min`;
 }
-
-export const dateOf = (finishedAt: string): string =>
-  new Date(finishedAt).toLocaleDateString("en", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
 
 export const nameOf = (repo: string): string => repo.split("/")[1] ?? repo;

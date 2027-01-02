@@ -15,6 +15,7 @@ export type {
   TimeSpent,
 } from "./load.ts";
 export type {
+  Compared,
   Figure,
   NumberView,
   Range,

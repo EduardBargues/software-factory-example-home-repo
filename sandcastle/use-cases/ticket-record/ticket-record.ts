@@ -92,11 +92,11 @@ const run: RecordTicket = async (pr, { github }) => {
     .filter(isOfThisPr);
 
   const from = new Date(Math.max(since, Date.parse(issue.createdAt)));
-  const failuresOf = async (task: Task, target: number, kept: KeptRun[]): Promise<number> => {
+  const failuresOf = async (task: Task, target: number, kept: KeptRun[]): Promise<Set<string>> => {
     const jobs = await failedJobsOf(repo, task, target, from, github);
     const ours = target === ticket ? jobs.filter(isOfThisPr) : jobs;
     const keptFailures = kept.filter(({ outcome }) => outcome === "failure");
-    return new Set([...ours, ...keptFailures].map(({ id }) => id)).size;
+    return new Set([...ours, ...keptFailures].map(({ id }) => id));
   };
   const tasks = {
     explore: numbersOf(explore, await failuresOf("explore", ticket, explore)),

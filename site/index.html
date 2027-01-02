@@ -62,6 +62,10 @@
             <dd>One execution of a task that crashed or ran out of time, so it gave no usable result.</dd>
           </div>
           <div>
+            <dt>Success rate</dt>
+            <dd>The share of a task's runs that gave a usable result: every run that is not a failed run. It counts the runs of the tickets picked, so a ticket with many runs weighs more. Older tickets can read low: their runs leave out those that kept nothing, such as after a crashed runner.</dd>
+          </div>
+          <div>
             <dt>Agent minutes</dt>
             <dd>How long agents worked on the ticket, over all its tasks. Waiting time is not included.</dd>
           </div>

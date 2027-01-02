@@ -37,3 +37,13 @@ test("the factory map has a toggle between the cloud and the local diagram, clou
     /<div id="views" role="group" aria-label="Factory">\s*<button id="view-cloud" type="button" aria-pressed="true">Cloud<\/button>\s*<button id="view-local" type="button" aria-pressed="false">Local<\/button>/,
   );
 });
+
+test("the ticket records page explains the success rate among what the numbers mean", () => {
+  const legend =
+    records.match(/<summary>What do these numbers mean\?<\/summary>([\s\S]*?)<\/details>/)?.[1] ??
+    "";
+  assert.match(
+    legend,
+    /<dt>Success rate<\/dt>\s*<dd>The share of a task's runs that gave a usable result: every run that is not a failed run\./,
+  );
+});
