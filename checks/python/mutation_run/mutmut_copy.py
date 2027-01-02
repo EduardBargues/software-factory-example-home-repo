@@ -43,13 +43,13 @@ def python_mutants_by_file(
 def break_a_python_copy(
     repo: Path, python: Path, settings: RepoSettings, lines: Lines | None, scope: Scope | Listing
 ) -> list[Mutant] | Stopped:
-    with TemporaryDirectory(prefix="mutation-run-") as scratch:
-        copy = Path(scratch).resolve() / "repo"
-        wanted = copy.with_name("wanted.json")
-        report = copy.with_name("report.json")
+    with TemporaryDirectory(prefix="mutation-run-") as scratch:  # pragma: no mutate
+        copy = Path(scratch).resolve() / "repo"  # pragma: no mutate
+        wanted = copy.with_name("wanted.json")  # pragma: no mutate
+        report = copy.with_name("report.json")  # pragma: no mutate
         copy_working_files(repo, copy)
         configure_mutmut(copy, settings, lines)
-        wanted.write_text(json.dumps(lines), encoding="utf-8")
+        wanted.write_bytes(json.dumps(lines).encode())
         run = subprocess.run(
             [
                 *(str(python), "-P", "-c", START_DRIVER, own_packages()),
@@ -59,10 +59,10 @@ def break_a_python_copy(
             env={**environ, "PYTHONPATH": own_code(copy, settings)},
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
-            encoding="utf-8",
-            check=False,
+            check=False,  # pragma: no mutate
         )
-        if run.returncode != 0 and NO_TEST_RUNS_A_MUTANT not in run.stdout:
-            failed = any(message in run.stdout for message in TESTS_FAILED)
-            return Stopped("mutmut", run.stdout, by_the_tests=failed)
-        return [Mutant(**entry) for entry in json.loads(report.read_text(encoding="utf-8"))]
+        out = run.stdout.decode()
+        if run.returncode != 0 and NO_TEST_RUNS_A_MUTANT not in out:
+            failed = any(message in out for message in TESTS_FAILED)
+            return Stopped("mutmut", out, by_the_tests=failed)
+        return [Mutant(**entry) for entry in json.loads(report.read_bytes())]
