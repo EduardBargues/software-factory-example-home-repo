@@ -16,9 +16,7 @@ def default_branch(cwd: Path | None = None) -> str | None:
     candidates = []
     if pr_base := os.environ.get("GITHUB_BASE_REF"):
         candidates.append(f"origin/{pr_base}")
-    if origin_head := git(
-        "symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD", cwd=cwd
-    ).stdout.strip():
+    if origin_head := git("symbolic-ref", "refs/remotes/origin/HEAD", cwd=cwd).stdout.strip():
         candidates.append(origin_head)
     candidates += ["origin/main", "origin/master"]
     return next((ref for ref in candidates if known_commit(ref, cwd)), None)
