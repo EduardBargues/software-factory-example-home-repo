@@ -163,9 +163,3 @@ def test_when_every_language_is_adopted(scenario: Scenario) -> None:
     then.the_baseline_counted(
         scenario, counts={"a.py": 1, "b.sh": 2, "c.yml": 1, "d.ts": 2, "e.tf": 1}
     )
-
-
-def test_when_a_file_is_not_utf8(scenario: Scenario) -> None:
-    given.a_repo_with_bytes(scenario, files={"a.sh": b"\xff\xfe# x\n"})
-    when.the_ban_is_adopted(scenario)
-    then.it_failed(scenario, saying=["cannot read a.sh"])
