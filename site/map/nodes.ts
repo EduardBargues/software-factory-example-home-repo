@@ -261,7 +261,7 @@ export const CLOUD_NODES: MapNode[] = [
     ],
     exits: [
       "A retro ticket with a sub-issue for each proposal worth building",
-      "The merged code's coverage is scored and the ticket record is written",
+      "After a PR: the merged code's coverage is scored and the ticket record is written",
     ],
     terms: ["Retro (/retro)", "Ticket record", "Stop", "Out-of-scope record"],
     adrs: [15, 16, 24],
