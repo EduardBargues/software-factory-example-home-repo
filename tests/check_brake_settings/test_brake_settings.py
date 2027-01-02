@@ -23,7 +23,14 @@ def test_when_the_coverage_floor_is_removed(scenario: Scenario) -> None:
     then.it_refused_naming(scenario, FLOOR)
 
 
-@pytest.mark.parametrize("floor", ["81", "80.5"])
+def test_when_the_coverage_floor_is_rewritten_without_raising_it(scenario: Scenario) -> None:
+    given.a_repo_with_every_brake_setting(scenario)
+    given.the_agent_will_replace(scenario, "fail_under = 80", "fail_under = 80.0")
+    when.the_check_runs(scenario)
+    then.it_refused_naming(scenario, FLOOR)
+
+
+@pytest.mark.parametrize("floor", ["81", "80.5", "100"])
 def test_when_the_coverage_floor_is_raised(scenario: Scenario, floor: str) -> None:
     given.a_repo_with_every_brake_setting(scenario)
     given.the_agent_will_replace(scenario, "fail_under = 80", f"fail_under = {floor}")
@@ -31,9 +38,10 @@ def test_when_the_coverage_floor_is_raised(scenario: Scenario, floor: str) -> No
     then.it_passed(scenario)
 
 
-def test_when_a_first_coverage_floor_is_added(scenario: Scenario) -> None:
+@pytest.mark.parametrize("floor", ["10", "0.5"])
+def test_when_a_first_coverage_floor_is_added(scenario: Scenario, floor: str) -> None:
     given.a_repo_with(scenario, "[tool.coverage.report]\n")
-    given.the_agent_will_write(scenario, "[tool.coverage.report]\nfail_under = 10\n")
+    given.the_agent_will_write(scenario, f"[tool.coverage.report]\nfail_under = {floor}\n")
     when.the_check_runs(scenario)
     then.it_passed(scenario)
 
