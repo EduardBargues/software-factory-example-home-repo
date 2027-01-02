@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { answersOf } from "../answers.ts";
-import { loadRecords, showRange } from "../records/interface.ts";
 import type { Range, TaskName } from "../records/interface.ts";
+import { given, when } from "./dsl.ts";
 import { installPage } from "./fake-dom.ts";
 import type { FakeElement } from "./fake-dom.ts";
 
@@ -26,9 +26,11 @@ async function answersFor(records: object[], last: Range["last"] = "all"): Promi
       ...fields,
     }),
   );
-  const github = async (): Promise<Response> => new Response(lines.join("\n"));
-  const loaded = await loadRecords(["acme/shop"], { github });
-  return answersOf(showRange(loaded, { repo: "all", last })) as unknown as FakeElement[];
+  const scenario = given.no_child_repos();
+  given.a_repo_whose_file_is(scenario, "acme/shop", lines.join("\n"));
+  await when.the_range_is_shown(scenario, { last });
+  const view = scenario.view ?? assert.fail("no range was shown");
+  return answersOf(view) as unknown as FakeElement[];
 }
 
 function answerTo(answers: FakeElement[], question: string) {
