@@ -7,7 +7,7 @@ import { CHECK_FAILED, blockBeforeCi, decideMerge } from "./merge-decision.ts";
 import type { MergeDecision } from "./merge-decision.ts";
 import type { MergeStepRequest } from "./merge-request.ts";
 import { settledChecks } from "./required-checks.ts";
-import { markFactoryMerge } from "./sample.ts";
+import { markFactoryMerge } from "./merge-labels.ts";
 import { explorationOf } from "./ticket-exploration.ts";
 
 export type MergeStepDependencies = {

@@ -60,3 +60,11 @@ test("a merge GitHub won't label stays merged and says the label is missing", as
   assert.equal(world.pull.merged, true);
   assert.match(world.printed.join("\n"), /couldn't label the merge: .*Resource not accessible/);
 });
+
+test("a sample GitHub won't label still counts as a factory merge", async (t) => {
+  const world = afterFactoryMerges(t, 9);
+  world.github.refusedLabel = "sample-me";
+  assert.equal((await world.merge()).outcome, "merged");
+  assert.deepEqual(world.prIssue.labels, ["factory-merged"]);
+  assert.match(world.printed.join("\n"), /couldn't label the merge/);
+});
