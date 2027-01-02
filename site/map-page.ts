@@ -44,6 +44,9 @@ const panel = byId("panel", HTMLElement);
 function openPanel(content: Panel): void {
   const sections: [string, (Node | string)[]][] = [
     ["Labels that move it", content.labels.map((label) => html("code", "", label))],
+    ...(content.cloudSkips
+      ? [["Where the cloud skips it", [content.cloudSkips]] as [string, string[]]]
+      : []),
     ["Task skill", [content.skill]],
     ["Brakes", content.brakes],
     ["Gates", content.gates],
@@ -51,7 +54,6 @@ function openPanel(content: Panel): void {
     ["Glossary terms", content.terms],
     ["ADRs", content.adrs.map(adrLink)],
   ];
-  if (content.cloudSkips) sections.splice(1, 0, ["Where the cloud skips it", [content.cloudSkips]]);
   const close = html("button", "close", "Close");
   close.type = "button";
   close.addEventListener("click", () => {
@@ -230,17 +232,20 @@ const VIEWS = {
   },
 };
 
-function show(view: keyof typeof VIEWS): void {
+type View = keyof typeof VIEWS;
+const VIEW_NAMES = Object.keys(VIEWS) as View[];
+
+function show(view: View): void {
   const { nodes, edges, label } = VIEWS[view];
   byId("diagram", HTMLDivElement).replaceChildren(diagram(nodes, edges, label));
   panel.hidden = true;
-  for (const each of Object.keys(VIEWS)) {
+  for (const each of VIEW_NAMES) {
     byId(`view-${each}`, HTMLButtonElement).setAttribute("aria-pressed", String(each === view));
     byId(`intro-${each}`, HTMLParagraphElement).hidden = each !== view;
   }
 }
 
-for (const view of ["cloud", "local"] as const) {
+for (const view of VIEW_NAMES) {
   byId(`view-${view}`, HTMLButtonElement).addEventListener("click", () => show(view));
 }
 show("cloud");
