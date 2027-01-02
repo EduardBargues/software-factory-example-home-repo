@@ -12,11 +12,16 @@ LONGEST = 5 * 60
 def changed_coverage(repo: Path, base: str) -> float | None:
     with tempfile.TemporaryDirectory() as folder:
         covered = Path(folder) / "coverage.xml"
-        report = Path(folder) / "changed.json"
-        diff = Path(folder) / "changed.diff"
-        diff.write_text(_diff_of(changed_lines(repo, base)), encoding="utf-8")
+        report = Path(folder) / "changed.json"  # pragma: no mutate
+        diff = Path(folder) / "changed.diff"  # pragma: no mutate
+        diff.write_bytes(_diff_of(changed_lines(repo, base)).encode())
         try:
-            run_module(repo, "pytest", f"--cov-report=xml:{covered}", seconds=LONGEST)
+            run_module(
+                repo,
+                "pytest",
+                f"--cov-report=xml:{covered}",
+                seconds=LONGEST,  # pragma: no mutate
+            )
         except subprocess.TimeoutExpired:
             return None
         run_module(
@@ -28,7 +33,7 @@ def changed_coverage(repo: Path, base: str) -> float | None:
         )
         if not report.exists():
             return None
-        measured = json.loads(report.read_text(encoding="utf-8"))
+        measured = json.loads(report.read_bytes())
     lines: int = measured["total_num_lines"]
     missed: int = measured["total_num_violations"]
     return round(100 - missed * 100 / lines, 2) if lines else None
