@@ -409,6 +409,13 @@ export const outcome = {
     assert.deepEqual(Object.fromEntries(failed), expected);
   },
 
+  the_tasks_ran({ recording }: Scenario, expected: Record<Task, number>): void {
+    assert.ok(recording?.result === "recorded", JSON.stringify(recording));
+    const { tasks } = recording.record;
+    const ran = Object.entries(tasks).map(([task, { runs }]) => [task, runs]);
+    assert.deepEqual(Object.fromEntries(ran), expected);
+  },
+
   the_time_was_spent({ recording }: Scenario, expected: TicketRecord["elapsed_minutes"]): void {
     assert.ok(recording?.result === "recorded", JSON.stringify(recording));
     assert.deepEqual(recording.record.elapsed_minutes, expected);

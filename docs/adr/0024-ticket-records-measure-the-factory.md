@@ -4,7 +4,7 @@ To see whether work on the factory pays off, every ticket whose PR merged or clo
 
 Agent minutes and dollars are also kept per **task** (explore, implement, review, retro), with its stops, runs, models and tokens: once the run artifacts expire, a total can't be split again.
 
-Failed runs are counted from GitHub Actions as well as from kept runs, because a **runner** that dies keeps nothing. A run counts when its job failed, or was cancelled after its agent started, which is how GitHub reports a timeout. The job's name says which ticket or PR it ran for, as in `explore #12`.
+Failed runs are counted from GitHub Actions as well as from kept runs, because a **runner** that dies keeps nothing. A run counts when its job failed, or was cancelled after its agent started, which is how GitHub reports a timeout. The job's name says which ticket or PR it ran for, as in `explore #12`. A failed run that kept nothing still counts among its task's runs, so a task's success rate stays honest.
 
 Coverage is measured on the merge commit, never copied from the PR body, which an agent wrote. That runs the child repo's code, so it happens in a job that can only read the repo and passes on a percentage. It is blank when the PR closed unmerged or the measurement failed. The record keeps no **mutation score**: each PR is checked against the mutation baseline instead (ADR-0027).
 

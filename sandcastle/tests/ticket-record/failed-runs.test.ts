@@ -120,3 +120,12 @@ test("when a ticket needed a second PR, each record counts only its own failed r
   await when.the_ticket_is_recorded(scenario, { pr: 8 });
   then.the_record_said(scenario, { pr: 8, failed_runs: 2 });
 });
+
+test("when a run failed and kept nothing, it counts as one of its task's runs", async (t) => {
+  const scenario = given.a_merged_pr(t);
+  given.a_failed_run(scenario, "implement");
+  given.a_kept_run(scenario, "implement", {});
+  given.a_failed_run(scenario, "review", { kept: true });
+  await when.the_ticket_is_recorded(scenario);
+  then.the_tasks_ran(scenario, { explore: 0, implement: 2, review: 1, retro: 0 });
+});
