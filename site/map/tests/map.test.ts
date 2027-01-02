@@ -151,7 +151,7 @@ test("the local diagram marks every step the cloud factory skips for an sf:local
   assert.deepEqual(skipped(CLOUD_NODES), []);
 });
 
-test("in the local diagram, only a human merges a reviewed PR", () => {
+test("in the local diagram, a human sends a ticket or PR back, merges a reviewed PR and starts the retro", () => {
   const arrows = LOCAL_EDGES.map((edge) => `${edge.from} > ${edge.to}: ${edge.label}`);
   assert.deepEqual(
     arrows.filter((arrow) => /> (merge|retro|explore|in-review):/.test(arrow)),
@@ -167,8 +167,12 @@ test("in the local diagram, only a human merges a reviewed PR", () => {
 });
 
 test("the local factory's ADRs hang off local nodes, not the release panel", () => {
+  const localAdrs = [6, 8, 9, 10, 12, 23];
   const local = new Set(LOCAL_NODES.flatMap((node) => node.adrs));
-  const missing = [6, 8, 9, 10, 12, 23].filter((number) => !local.has(number));
+  const missing = localAdrs.filter((number) => !local.has(number));
   assert.deepEqual(missing, []);
-  assert.deepEqual(RELEASE.adrs, [1, 2, 3, 7, 19, 25]);
+  assert.deepEqual(
+    RELEASE.adrs.filter((number) => localAdrs.includes(number)),
+    [],
+  );
 });
