@@ -18,19 +18,17 @@ const REPORTS = [
 ];
 
 type JsonSchema = {
-  type?: string;
   properties?: Record<string, JsonSchema>;
   required?: string[];
   items?: JsonSchema;
 };
 
 function requiredFields(schema: JsonSchema, prefix = ""): string[] {
-  if (schema.type === "array" && schema.items) return requiredFields(schema.items);
-  if (schema.type !== "object" || !schema.properties) return [];
-  return (schema.required ?? []).flatMap((name) => {
+  if (schema.items) return requiredFields(schema.items);
+  const { properties = {}, required = [] } = schema;
+  return required.flatMap((name) => {
     const path = prefix ? `${prefix}.${name}` : name;
-    const child = schema.properties?.[name] ?? {};
-    return [path, ...requiredFields(child, path)];
+    return [path, ...requiredFields(properties[name] ?? {}, path)];
   });
 }
 
