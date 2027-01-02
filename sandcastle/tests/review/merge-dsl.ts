@@ -36,6 +36,7 @@ export type MergeWorld = {
   repository: FakeRepo;
   pull: FakePull;
   ticket: FakeIssue;
+  prIssue: FakeIssue;
   prComments: string[];
   waits: number[];
   printed: string[];
@@ -68,7 +69,11 @@ export function aReviewedPr(t: TestContext, change: Partial<FakePull> = {}): Mer
     branches: {},
     checkRuns: [],
   };
-  const github = fakeGithub(t, ["GET issue/comments", "POST issue/comments"], { repository });
+  const github = fakeGithub(
+    t,
+    ["GET issue/comments", "POST issue/comments", "GET issues", "POST issue/labels"],
+    { repository },
+  );
   const gh = fakeGh(t, REPO);
   const ticket = newIssue({ repo: REPO, number: 7, title: "Poll once" });
   ticket.actionsSay.push(exploreReport("two-way"));
@@ -82,6 +87,7 @@ export function aReviewedPr(t: TestContext, change: Partial<FakePull> = {}): Mer
     repository,
     pull,
     ticket,
+    prIssue,
     prComments: prIssue.comments,
     waits,
     printed,

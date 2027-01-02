@@ -10,6 +10,8 @@ verdict:needs-a-human	fbca04	Explore verdict: judgment / ambiguity / not ready (
 verdict:blocked	b60205	Explore verdict: missing info or a hard blocker (inert — no trigger)
 verdict:already-built	6f42c1	Explore verdict: the behaviour already exists; the ticket is closed (inert — no trigger)
 review:changes-required	d93f0b	Review verdict: blocking, security or impact finding, or unmet criterion; stays draft (inert)
+factory-merged	0e8a16	The factory merged this PR; counts toward the every-tenth human sample (inert)
+sample-me	fbca04	Every tenth factory merge: a human reads it after the merge, then removes the label (inert)
 EOF
 )"
 
@@ -19,7 +21,7 @@ usage() {
 Usage:
   scripts/provision-local-factory-labels.sh <owner/repo> [--dry-run]
 
-Creates the factory's owner, verdict and review-outcome labels, updating drifted ones. Auth is the
+Creates the factory's owner, verdict, review-outcome and merge labels, updating drifted ones. Auth is the
 caller's own `gh` login (needs write access to the repo's labels).
 USAGE
   exit "${1:-0}"

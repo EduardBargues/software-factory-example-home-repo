@@ -76,6 +76,7 @@ A PR moves **draft → in review → merged by the factory**, **ready for human 
 - **HITL** (human in the loop) — a step a human takes part in before the factory goes on. _Counterpart of: AFK._
 - **AFK** (away from keyboard) — a step the factory runs with no human. Removing a step's human gate is *flipping it to AFK*, done once `/retro` shows agents handle it.
 - **Blast radius** — how far a change reaches, if it is wrong: `small`, `medium` or `large`. Explore classes it from the ticket, before the build, and the factory merges a PR only when explore classed it `small`; the PR body's Blast Radius line doesn't count.
+- **Human sample** — every tenth PR the factory merges in a repo, labelled `sample-me` for a human to read after the merge; human merges don't count.
 - **Two-way door / one-way door** — a reversible vs hard-to-reverse change; drives auto-merge eligibility. Creating or changing a **deep module**'s **interface** is a one-way door. A human approves a one-way door before it is built, from its design, not from the PR.
 
 ## Feedback loop

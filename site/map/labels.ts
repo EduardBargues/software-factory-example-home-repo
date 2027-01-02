@@ -81,6 +81,18 @@ export const LABELS_THAT_MOVE_NO_STATE: LabelRow[] = [
     appliedBy: TICKET_LABEL_WRITERS,
   },
   {
+    labels: ["factory-merged"],
+    meaning:
+      "The factory merged the PR, not a human; the merge step counts these PRs to pick its sample",
+    appliedBy: "The merge step, on every PR it merges",
+  },
+  {
+    labels: ["sample-me"],
+    meaning:
+      "A human sample: every tenth PR the factory merges in a repo, for a human to read after the merge; it never blocks or reverts anything",
+    appliedBy: "The merge step, on every tenth factory merge; a human removes it once read",
+  },
+  {
     labels: ["agent:rebase"],
     meaning:
       "Rebase this PR onto its base now, without waiting for the morning rebase; the push starts a new review run on a PR carrying agent:review",

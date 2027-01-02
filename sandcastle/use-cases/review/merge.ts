@@ -7,6 +7,7 @@ import { CHECK_FAILED, blockBeforeCi, decideMerge } from "./merge-decision.ts";
 import type { MergeDecision } from "./merge-decision.ts";
 import type { MergeStepRequest } from "./merge-request.ts";
 import { settledChecks } from "./required-checks.ts";
+import { labelFactoryMerge } from "./merge-labels.ts";
 import { explorationOf } from "./ticket-exploration.ts";
 
 export type MergeStepDependencies = {
@@ -76,6 +77,7 @@ export async function runMergeStep(
     const merged = refusal === null;
     posted = merged;
     const reason = refusal ?? settled.reason;
+    if (merged) await labelFactoryMerge(request.pr, github, print);
     await commentOn(request.pr, commentFor(merged, reason), github);
     posted = true;
     print(reason);

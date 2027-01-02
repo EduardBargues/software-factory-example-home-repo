@@ -94,6 +94,12 @@ class _Then:
         assert hub.code == 0, hub.output
         assert hub.required_checks() == list(checks)
 
+    def the_new_repo_has_the_labels(self, hub: Hub, repo: str, *labels: str) -> None:
+        assert hub.code == 0, hub.output
+        created = [call.split() for call in hub.gh_calls if call.startswith("label create ")]
+        names = [call[2] for call in created if call[3:5] == ["--repo", repo]]
+        assert set(labels) <= set(names), hub.gh_calls
+
     def nothing_on_github_was_changed(self, hub: Hub) -> None:
         assert hub.gh_calls == ["repo view acme/new-child"]
 

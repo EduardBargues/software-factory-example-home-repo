@@ -48,16 +48,17 @@ export type ListedIssue = {
   body: string;
 };
 
-async function listIssues(
-  octokit: Octokit,
-  repo: string,
-  query: { state: "open" | "closed"; since?: string; labels?: string },
-) {
-  const listed = await octokit.paginate(octokit.rest.issues.listForRepo, {
+type IssueQuery = { state: "open" | "closed"; since?: string; labels?: string };
+
+const listIssuesAndPulls = (octokit: Octokit, repo: string, query: IssueQuery) =>
+  octokit.paginate(octokit.rest.issues.listForRepo, {
     ...ownerAndName(repo),
     ...query,
     per_page: 100,
   });
+
+async function listIssues(octokit: Octokit, repo: string, query: IssueQuery) {
+  const listed = await listIssuesAndPulls(octokit, repo, query);
   return listed.filter((issue) => !issue.pull_request);
 }
 
@@ -249,4 +250,16 @@ export async function removeLabel(
   await readUntilAnswered(() => rest.issues.removeLabel({ ...at(issue), name })).catch(
     undefinedWhenNotFound,
   );
+}
+
+export async function closedPullsLabelled(
+  repo: string,
+  label: string,
+  fetch: typeof globalThis.fetch,
+): Promise<number[]> {
+  const octokit = octokitReading(fetch);
+  const listed = await readUntilAnswered(() =>
+    listIssuesAndPulls(octokit, repo, { state: "closed", labels: label }),
+  );
+  return listed.filter((issue) => issue.pull_request).map(({ number }) => number);
 }
