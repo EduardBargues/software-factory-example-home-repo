@@ -1,4 +1,3 @@
-import subprocess
 from pathlib import Path
 
 import pytest
@@ -80,7 +79,7 @@ def test_the_named_repo_is_graded_against_its_own_merge_base(scenario: Scenario)
     commit = change(scenario, {str(PRICE): TAXED})
     repo = Path.cwd()
     scenario.monkeypatch.chdir(scenario.tmp_path)
-    subprocess.run(["git", "init", "-q"], check=True)
+    scenario.git("init", "-q")
 
     grading = grade_tests(repo)
 
