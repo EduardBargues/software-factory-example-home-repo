@@ -60,6 +60,7 @@ export type FakeGithub = {
   failures: (Failure | null)[];
   outage?: { status: number; message: string };
   refusedLabel?: string;
+  refusesComments?: boolean;
   blockersAnswers: Map<number, () => Response>;
   parentAnswers: Map<number, () => Response>;
   replacesTokenOnFailure: boolean;
@@ -342,6 +343,9 @@ export function fakeGithub(
           return Response.json(shown, { headers });
         }
         case "POST issue/comments": {
+          if (github.refusesComments) {
+            return Response.json({ message: "Resource not accessible" }, { status: 403 });
+          }
           target.comments.push(sent.body);
           github.writes.push({ did: `commented on ${repo}#${target.number}`, body: sent.body });
           const id = commentIdOf(target, target.comments.length - 1);

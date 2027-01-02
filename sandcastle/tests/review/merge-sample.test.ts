@@ -103,3 +103,17 @@ test("a merge GitHub refuses gets no label", async (t) => {
   assert.equal((await world.merge()).outcome, "left");
   assert.deepEqual(world.prIssue.labels, []);
 });
+
+test("a merge whose review fixed the PR is labelled too", async (t) => {
+  const world = afterFactoryMerges(t, 9);
+  assert.equal((await world.merge("fixed")).outcome, "merged");
+  assert.deepEqual(world.prIssue.labels, ["factory-merged", "sample-me"]);
+});
+
+test("a merge GitHub won't comment on is still labelled", async (t) => {
+  const world = afterFactoryMerges(t, 9);
+  world.github.refusesComments = true;
+  assert.equal((await world.merge()).outcome, "failure");
+  assert.equal(world.pull.merged, true);
+  assert.deepEqual(world.prIssue.labels, ["factory-merged", "sample-me"]);
+});
