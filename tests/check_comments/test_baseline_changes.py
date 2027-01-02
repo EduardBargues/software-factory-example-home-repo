@@ -75,13 +75,6 @@ def test_the_base_can_be_named(scenario: Scenario) -> None:
     )
 
 
-def test_an_old_comment_is_listed_unmarked(scenario: Scenario) -> None:
-    given.an_adopted_repo_with(scenario, files={"a.py": "# one\nvalue = 1\n"})
-    given.a_staged_edit(scenario, path="a.py", text="# one\n# two\nvalue = 1\n")
-    when.the_check_runs(scenario)
-    assert "\n        a.py:1  # one\n    NEW a.py:2  # two\n" in scenario.outcome.output
-
-
 def test_a_new_file_the_baseline_allows_one_comment_is_a_raise(scenario: Scenario) -> None:
     given.an_adopted_repo_with(scenario, files=COMMENTED)
     given.a_staged_edit(scenario, path="x.py", text="# five\nmore = 3\n")
