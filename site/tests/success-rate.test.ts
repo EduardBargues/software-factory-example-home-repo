@@ -11,6 +11,7 @@ test("when a task ran, its success rate is the share of its runs that didn't fai
   ]);
   await when.the_range_is_shown(scenario);
   then.the_success_rates_are(scenario, { ...NO_RUNS, implement: 75 });
+  then.no_success_rate_is_at_least(scenario);
   then.the_success_rates_before_are(scenario, NO_RUNS);
 });
 

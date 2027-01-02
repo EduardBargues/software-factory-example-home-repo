@@ -220,6 +220,13 @@ export const outcome = {
     );
   },
 
+  no_success_rate_is_at_least(scenario: Scenario): void {
+    assert.deepEqual(
+      viewOf(scenario).successRates.map(({ isAtLeast }) => isAtLeast),
+      TASKS.map(() => false),
+    );
+  },
+
   the_success_rates_before_are(
     scenario: Scenario,
     expected: Record<TaskName, number | null>,
