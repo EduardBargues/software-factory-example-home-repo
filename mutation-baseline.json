@@ -64,6 +64,10 @@
       "caught": 113,
       "total": 113
     },
+    "checks/python/mutation_run/line_diff.py": {
+      "caught": 85,
+      "total": 85
+    },
     "checks/python/mutation_run/lines_to_break.py": {
       "caught": 69,
       "total": 69
