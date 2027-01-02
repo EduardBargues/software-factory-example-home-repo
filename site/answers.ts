@@ -1,6 +1,7 @@
 import { shareBar, splitBar, trendOf, weeklyBars } from "./chart.ts";
 import { html } from "./elements.ts";
 import {
+  DEFECT_RATE,
   LABELS,
   MISSING,
   TASKS,
@@ -158,6 +159,18 @@ function howOftenItWorks({ successRates }: RangeView): HTMLElement {
   );
 }
 
+function howOftenItBreaks({ defectRate }: RangeView): HTMLElement {
+  return card(
+    "How often does a merged ticket cause a bug?",
+    written(DEFECT_RATE, defectRate.figure),
+    "of the merged tickets are named as the cause of a bug ticket",
+    tableOf(
+      ["Number", "Before", "Now", "Change"],
+      [html("tr", "", ...comparedCells(DEFECT_RATE.name, DEFECT_RATE, defectRate))],
+    ),
+  );
+}
+
 const aloneShare = ({ withoutHuman, stopsKnown }: Totals): number | null =>
   stopsKnown > 0 ? (withoutHuman / stopsKnown) * 100 : null;
 
@@ -238,6 +251,7 @@ export const answersOf = (view: RangeView): HTMLElement[] => [
   isItBetter(view),
   whereItGoes(view),
   howOftenItWorks(view),
+  howOftenItBreaks(view),
   withoutMe(view),
   forTheMoney(view),
   howLong(view),

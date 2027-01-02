@@ -39,6 +39,7 @@ export type RangeView = {
   ticketsBefore: number;
   taskNumbers: TaskNumberView[];
   successRates: (Compared & { task: TaskName })[];
+  defectRate: Compared;
   taskModels: { task: TaskName; models: string[] }[];
   timeToMerge: { tickets: number; averageMinutes: TimeSpent } | null;
   tickets: Ticket[];
@@ -91,6 +92,14 @@ function successRateOf(tickets: Ticket[], task: TaskName): Figure {
   if (runs === 0) return { figure: null, isAtLeast: false };
   const usable = sum(known.map((each) => each.usable));
   const figure = usable < runs ? Math.min((usable / runs) * 100, 99.9) : 100;
+  return { figure, isAtLeast: false };
+}
+
+function defectRateOf(tickets: Ticket[]): Figure {
+  const merged = tickets.filter(isMerged);
+  const known = merged.every(({ causedBug }) => causedBug !== null);
+  const defects = merged.filter(({ causedBug }) => causedBug).length;
+  const figure = known && merged.length > 0 ? (defects / merged.length) * 100 : null;
   return { figure, isAtLeast: false };
 }
 
@@ -162,6 +171,7 @@ export const showRange: ShowRange = ({ tickets: all }, { repo: picked, last }) =
       task,
       ...compared((some) => successRateOf(some, task)),
     })),
+    defectRate: compared(defectRateOf),
     taskModels: TASK_NAMES.map((task) => ({
       task,
       models: [...new Set(tickets.flatMap(({ tasks }) => tasks[task].models))].toSorted(),

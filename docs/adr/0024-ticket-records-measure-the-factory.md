@@ -25,9 +25,12 @@ The page is built around the questions someone would act on, not around one char
 | Is the factory getting better? | Every number for the last N tickets against the N before |
 | Which task uses or wastes the most? | Cost, agent minutes, runs, failed runs and stops per task |
 | How often does each task give a usable result? | Each task's success rate, its runs that didn't fail, against the N tickets before |
+| How often does a merged ticket cause a bug? | The defect rate, the share of merged tickets a bug ticket names as its cause, against the N tickets before |
 | How many tickets go through without me? | Share of tickets merged without a stop, per week |
 | What do I get for the money? | Merged tickets and dollars, per week |
 | How long from asking to merged? | The time split above, on average |
+
+A bug ticket names the ticket that caused it with a line in its body, `Caused by #12`, or `Caused by owner/repo#12` for a ticket in another repo. The page finds them with one GitHub search over every child repo, for issues the repos' owners opened, so a bug counts as soon as it is filed, whoever fixes it, and the record stays as it was written.
 
 ## Considered options
 
@@ -39,6 +42,8 @@ The page is built around the questions someone would act on, not around one char
 - **Records on `main`.** Rejected: `main` is protected, so each record would need a second PR.
 - **A daily job.** Rejected: running after each retro is as complete, and needs no access across repos.
 - **SQLite, a CLI or Grafana.** Not now: all can be built from the same file.
+- **A label naming the cause, such as `caused-by:12`.** Rejected: each repo would need a label per ticket, and a label can't name a ticket in another repo.
+- **The bug ticket's record keeps its cause.** Rejected: the bug would count only once the factory finished it, and never when a person fixed it.
 
 ## Consequences
 
@@ -47,4 +52,6 @@ The page is built around the questions someone would act on, not around one char
 - Records written before #647 "The ticket records page shows each task's success rate" leave failed runs that kept nothing out of a task's runs, so their success rate can read low. A stored record can't be corrected: only recording the ticket again, while its run artifacts exist, does.
 - Records start when this ships; earlier tickets have none. Local runs have none either, because their summaries never leave the developer's machine.
 - Few tickets finish each week, so only large effects show, and overlapping changes can't be told apart.
-- Security and legibility have no number, and escaped bugs aren't counted: we found no honest measure to start with.
+- Security and legibility have no number: we found no honest measure to start with.
+- Anyone can open an issue on a public repo, so the search takes only bug tickets the child repos' owners opened: otherwise a stranger could set or blank the defect rate. A collaborator's or a bot's bug ticket doesn't count, and a repo owned by an organization would need its authors named.
+- The defect rate counts only bugs someone traced to a ticket. Recent tickets had less time to show their bugs, so now reads lower than before. It reads missing when GitHub's search fails or times out partway, for instance past its limit of requests without a token, or finds more than the 100 tickets one search returns.
