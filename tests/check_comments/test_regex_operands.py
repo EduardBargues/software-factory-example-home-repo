@@ -38,6 +38,7 @@ from tests.workdir import Scenario
         ("[[ $x =~ 'a'b' #c ]]", 0),
         ("[[ $x =~ '' #a ]]", 1),
         ("[[ $x =~ '#a' ]]", 0),
+        ("[[ $x =~ a#b ]] && [[ $y =~ (c #d) ]]", 0),
     ],
 )
 def test_a_hash_is_a_comment_only_outside_a_regex_operand(
@@ -46,6 +47,12 @@ def test_a_hash_is_a_comment_only_outside_a_regex_operand(
     given.a_repo_with(scenario, files={"a.sh": f"{line}\n"})
     when.the_ban_is_adopted(scenario)
     then.the_baseline_counted(scenario, counts={"a.sh": comments} if comments else {})
+
+
+def test_a_regex_operand_ends_with_its_line(scenario: Scenario) -> None:
+    given.a_repo_with(scenario, files={"a.sh": "[[ $x =~ $'\\'' ]]\n# it's real\n"})
+    when.the_ban_is_adopted(scenario)
+    then.the_baseline_counted(scenario, counts={"a.sh": 1})
 
 
 def test_a_crlf_line_ending_in_the_match_operator_keeps_later_comments_on_their_lines(
