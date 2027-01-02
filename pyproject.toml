@@ -80,7 +80,7 @@ addopts = "--cov=checks --cov-report=term-missing --cov-report=xml"
 
 [tool.coverage.run]
 branch = true
-omit = ["checks/**/__main__.py"]
+omit = ["checks/**/__main__.py", "checks/python/mutation_run/mutmut_driver.py"]
 
 [tool.coverage.report]
 show_missing = true
