@@ -53,6 +53,12 @@ function tableOf(headings: string[], rows: HTMLElement[]): HTMLElement {
   return html("div", "scroll", html("table", "", head, html("tbody", "", ...rows)));
 }
 
+function rowHeading(text: string): HTMLElement {
+  const heading = html("th", "text", text);
+  heading.scope = "row";
+  return heading;
+}
+
 function changeOf(label: Label, { figure, before }: Compared): "better" | "worse" | "same" | null {
   const then = before?.figure ?? null;
   if (figure === null || then === null) return null;
@@ -72,10 +78,8 @@ function changeText(label: Label, number: Compared): string {
 
 function comparedCells(heading: string, label: Label, number: Compared): HTMLElement[] {
   const { figure, isAtLeast, before } = number;
-  const header = html("th", "text", heading);
-  header.scope = "row";
   return [
-    header,
+    rowHeading(heading),
     html("td", "", written(label, before?.figure ?? null, before?.isAtLeast)),
     html("td", "now", written(label, figure, isAtLeast)),
     html("td", changeOf(label, number) ?? "", changeText(label, number)),
@@ -119,15 +123,19 @@ function whereItGoes({ taskNumbers, taskModels }: RangeView): HTMLElement {
   );
   const share = shareOf("cost_usd", costliest);
   const rows = TASKS.map((task, index) => {
-    const heading = html("th", "text", task);
-    heading.scope = "row";
     const cells = TASK_NUMBERS.map((name) => {
       const { figure, isAtLeast } = figureOf(name, task);
       const value = written(TASK_LABELS[name], figure, isAtLeast);
       return html("td", "", value, shareBar(shareOf(name, task), `series-${index + 2}`));
     });
     const models = taskModels.find((each) => each.task === task)?.models ?? [];
-    return html("tr", "", heading, ...cells, html("td", "wraps", models.join(", ") || MISSING));
+    return html(
+      "tr",
+      "",
+      rowHeading(task),
+      ...cells,
+      html("td", "wraps", models.join(", ") || MISSING),
+    );
   });
   const headings = ["Task", ...TASK_NUMBERS.map((name) => TASK_LABELS[name].name), "Models"];
   return card(
