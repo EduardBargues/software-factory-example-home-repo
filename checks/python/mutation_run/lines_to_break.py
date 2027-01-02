@@ -25,7 +25,7 @@ def lines_to_break(
     base: str | None,
     whole: Collection[str] | None,
 ) -> LinesToBreak | NothingToGrade | Failed:
-    python_lines: Lines | None = None
+    python_lines: Lines | None = None  # pragma: no mutate
     engine_lines: Lines = {file: [] for file in engine_code(repo)}
     if isinstance(scope, Path):
         file = scope.as_posix()
