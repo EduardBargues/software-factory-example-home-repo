@@ -2,6 +2,7 @@ import locale
 import os
 import stat
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -47,6 +48,8 @@ class _When:
         workdir.run(main, list(args))
 
     def the_check_runs_in_an_ascii_locale(self, workdir: Workdir) -> None:
+        if sys.flags.utf8_mode:
+            pytest.skip("Python is in UTF-8 mode, which ignores the locale")
         before = locale.setlocale(locale.LC_CTYPE)
         locale.setlocale(locale.LC_CTYPE, "C")
         try:
