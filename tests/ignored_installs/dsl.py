@@ -41,6 +41,10 @@ class _Given:
             shutil.copy2(REPO / name, copy / name)
         return self._checkout(copy, tmp_path)
 
+    def every_npm_install_is_a_link(self, checkout: Checkout, tmp_path: Path) -> None:
+        for install in checkout.installs:
+            (checkout.root / install).symlink_to(tmp_path / "packages_elsewhere")
+
     def _checkout(self, root: Path, tmp_path: Path) -> Checkout:
         git_dir = tmp_path / "git_dir"
         subprocess.run(["git", "init", "--quiet", "--bare", str(git_dir)], check=True)
@@ -50,15 +54,20 @@ class _Given:
         return checkout
 
 
+def _unignored(checkout: Checkout, inside: str = "") -> list[str]:
+    return [
+        install
+        for install in checkout.installs
+        if checkout.git("check-ignore", "--quiet", "--no-index", f"{install}{inside}").returncode
+    ]
+
+
 class _When:
     def git_is_asked_about_every_npm_install(self, checkout: Checkout) -> None:
-        checkout.unignored = [
-            folder
-            for folder in checkout.installs
-            if checkout.git(
-                "check-ignore", "--quiet", "--no-index", f"{folder}/installed"
-            ).returncode
-        ]
+        checkout.unignored = _unignored(checkout, inside="/installed")
+
+    def git_is_asked_about_every_npm_install_link(self, checkout: Checkout) -> None:
+        checkout.unignored = _unignored(checkout)
 
 
 class _Then:

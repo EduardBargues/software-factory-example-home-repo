@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { newIssue } from "../fakes/github.ts";
 import { PR_URL, SUMMARY } from "./dsl.ts";
 import { BRANCH, DRY_RUN, POST, SESSION, TOKEN_IN_SHELL, build, implement } from "./run-dsl.ts";
@@ -336,6 +336,24 @@ test("a run whose brake settings can't be compared fails, and nothing is pushed"
   });
   assert.ok(run.result === "failed", JSON.stringify(run));
   assert.match(run.reason, /^the brake-settings check could not run, so nothing was pushed: ./);
+  assert.equal(shop.pushed(BRANCH), undefined);
+});
+
+test("a run whose brake-settings check names paths and then dies fails, and nothing is pushed", async (t) => {
+  const bin = mkdtempSync(join(tmpdir(), "dying-uv-"));
+  const path = process.env.PATH;
+  t.after(() => {
+    process.env.PATH = path;
+    rmSync(bin, { recursive: true });
+  });
+  const uv = "#!/bin/sh\necho ruff.toml\necho 'uv died' >&2\nexit 2\n";
+  writeFileSync(join(bin, "uv"), uv, { mode: 0o755 });
+  process.env.PATH = `${bin}${delimiter}${path}`;
+  const { shop, run } = await implement(t, { request: POST });
+  assert.deepEqual(run, {
+    result: "failed",
+    reason: "the brake-settings check could not run, so nothing was pushed: uv died",
+  });
   assert.equal(shop.pushed(BRANCH), undefined);
 });
 
