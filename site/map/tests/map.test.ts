@@ -83,6 +83,18 @@ test("arrows lead from drafted to every other node", () => {
   assert.deepEqual(unreached, []);
 });
 
+test("a waiting ticket or PR has an arrow back, and an approved PR one to the merge", () => {
+  const arrows = new Set(CLOUD_EDGES.map((edge) => `${edge.from} > ${edge.to}`));
+  const missing = [
+    "blocked > explore",
+    "grilling > drafted",
+    "changes-required > in-review",
+    "ready-for-human-review > merge",
+    "in-review > merge",
+  ].filter((arrow) => !arrows.has(arrow));
+  assert.deepEqual(missing, []);
+});
+
 test("every term a panel names is a glossary entry", () => {
   const glossary = readFileSync(new URL("../../../GLOSSARY.md", import.meta.url), "utf8");
   const entries = new Set(
