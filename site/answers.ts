@@ -14,6 +14,7 @@ import {
   written,
 } from "./labels.ts";
 import type { Label } from "./labels.ts";
+import { successHeadline } from "./success-headline.ts";
 import type {
   Compared,
   Figure,
@@ -138,18 +139,13 @@ function whereItGoes({ taskNumbers, taskModels }: RangeView): HTMLElement {
 }
 
 function howOftenItWorks({ successRates }: RangeView): HTMLElement {
-  const known = successRates.flatMap(({ task, figure }) =>
-    figure === null ? [] : [{ task, figure }],
-  );
-  const [weakest] = known.toSorted((one, other) => one.figure - other.figure);
   const rows = successRates.map((rate) =>
     html("tr", "", ...comparedCells(rate.task, SUCCESS_RATE, rate)),
   );
-  const [answer, note] = !weakest
-    ? [MISSING, "no runs recorded yet"]
-    : weakest.figure === 100
-      ? ["Every task", "gives a usable result in every run"]
-      : [weakest.task, `succeeds least, in ${SUCCESS_RATE.format(weakest.figure)} of its runs`];
+  const [answer, note] = successHeadline(successRates, SUCCESS_RATE.format) ?? [
+    MISSING,
+    "no runs recorded yet",
+  ];
   return card(
     "How often does each task give a usable result?",
     answer,
