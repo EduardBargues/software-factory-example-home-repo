@@ -196,12 +196,7 @@ export const CLOUD_NODES: MapNode[] = [
       "good-as-is or fixed on a one-way door no human approved, or a blast radius that isn't small: ready for human review",
       STAYS_DRAFT,
     ],
-    terms: [
-      "In review",
-      "Review verdict",
-      "Automated review",
-      "Coding standard (CODING_STANDARDS.md)",
-    ],
+    terms: ["In review", "Review verdict", "Automated review", "Coding standard"],
     adrs: [...TASK_RUN_ADRS, 11, 17, 18],
   },
   {
