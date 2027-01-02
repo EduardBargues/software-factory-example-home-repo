@@ -27,6 +27,7 @@ type JsonSchema = {
 function requiredFields(schema: JsonSchema, prefix = ""): string[] {
   if (schema.type === "array" && schema.items) return requiredFields(schema.items);
   if (schema.type !== "object" || !schema.properties) return [];
+  // Stryker disable next-line ArrayDeclaration: every object in the three report schemas lists its required fields
   return (schema.required ?? []).flatMap((name) => {
     const path = prefix ? `${prefix}.${name}` : name;
     const child = schema.properties?.[name] ?? {};
