@@ -15,8 +15,7 @@ export async function tagOn(
 ): Promise<string | null> {
   const wanted = `refs/tags/${tag}`;
   for (const line of (await git(checkoutFolder, ["ls-remote", remote, wanted])).split("\n")) {
-    // Stryker disable next-line Regex: ls-remote parts each line with one tab
-    const [commit, name] = line.trim().split(/\s+/);
+    const [commit, name] = line.trim().split("\t");
     if (name === wanted && commit) return commit;
   }
   return null;

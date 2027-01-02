@@ -20,7 +20,14 @@ const withoutCredentials = (): NodeJS.ProcessEnv => environmentWith(() => false)
 const withGithubLoginOnly = (): NodeJS.ProcessEnv =>
   environmentWith((name) => GITHUB_LOGIN.test(name));
 
-export class GitError extends Error {}
+export class GitError extends Error {
+  readonly exitCode: unknown;
+
+  constructor(message: string, cause: Error & { code?: unknown }) {
+    super(message, { cause });
+    this.exitCode = cause.code;
+  }
+}
 
 const run = promisify(execFile);
 
@@ -40,7 +47,7 @@ export async function git(
     if (!(error instanceof Error)) throw error;
     // Stryker disable next-line StringLiteral: execFile's errors always carry stderr, so "" is never used
     const stderr = "stderr" in error ? String(error.stderr).trim() : "";
-    throw new GitError(stderr || error.message, { cause: error });
+    throw new GitError(stderr || error.message, error);
   }
 }
 
@@ -48,9 +55,7 @@ export async function gitOrNo(checkoutFolder: string, args: string[]): Promise<s
   try {
     return await git(checkoutFolder, args);
   } catch (error) {
-    const cause = error instanceof GitError ? error.cause : undefined;
-    // Stryker disable next-line ConditionalExpression,LogicalOperator: git's errors always wrap an Error
-    if (cause instanceof Error && "code" in cause && cause.code === NO) return null;
+    if ((error as GitError).exitCode === NO) return null;
     throw error;
   }
 }
