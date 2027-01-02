@@ -1,12 +1,16 @@
 # The local factory runs AFK tasks
 
-The **local factory** runs the same **AFK** tasks as the cloud (explore, implement, review), not only **HITL** work as Matt Pocock's *Software Factories for Real Engineers* course keeps local runs for. Three reasons: local runs use the owner's subscription billing; a teammate who doesn't want the factory isn't made to use it, since only a developer who starts the local factory runs it; and the owner queues dozens of home-repo tickets overnight, then corrects the decisions in the morning and consolidates them in ADRs. That overnight way of working is for the home repo, not grill-bot.
+The **local factory** runs explore, implement and review as **AFK** steps, where Matt Pocock's *Software Factories for Real Engineers* course keeps local runs for **HITL** work. Three reasons:
+
+- **Billing.** Each developer's local runs go through their own subscription, while every cloud run of a repo goes through its one owner's subscription token or API billing (ADR-0014).
+- **Teammates.** A developer can run the local factory on a repo without its cloud factory's workflows, labels and required checks, so a teammate who doesn't want the factory isn't made to use it.
+- **Overnight batches.** The owner queues dozens of home-repo tickets overnight, then corrects the decisions in the morning and consolidates them in ADRs. The home repo has no ticket pipeline, so these run the task skills in local agent sessions. This way of working is for the home repo, not grill-bot.
 
 ## Considered options
 
-- **Keep local runs for HITL work, as the course does; every AFK task runs on the cloud runner.** Rejected: the cloud factory runs on every ticket of a repo that has it, which imposes it on the whole team, and an overnight batch of dozens of tickets would spend the cloud's usage limits and minutes that a developer's own machine and subscription already cover.
+- **Keep local runs for HITL work, as the course does, and run every AFK step on the cloud runner.** Rejected for the three reasons above.
 
 ## Consequences
 
-- The local factory never merges, whatever the door: an AFK local run ends at a PR ready for human review, and the morning correction is that human review.
-- A ticket chooses its runner by the `sf:local` owner label (ADR-0006), so local and cloud AFK runs never handle the same ticket.
+- The local factory never merges, whatever the door: its implement run stops at a draft PR, and a human decides what happens next. Relabelling the PR for a cloud review hands the merge to the cloud factory (ADR-0025).
+- ADR-0006's `sf:local` owner label now routes implement and review as well as explore, so a local and a cloud run never handle the same ticket.
