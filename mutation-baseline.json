@@ -28,6 +28,10 @@
       "caught": 33,
       "total": 33
     },
+    "checks/python/mutation_run/mutmut_copy.py": {
+      "caught": 81,
+      "total": 81
+    },
     "checks/python/test_gaps/next_file.py": {
       "caught": 34,
       "total": 34
