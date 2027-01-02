@@ -117,7 +117,7 @@ export async function runExplore(
   dependencies: ExploreRunDependencies,
 ): Promise<ExploreRun> {
   const setup = readLocalSetup(dependencies.settingsFile);
-  if (setup.kind !== "ready") return { result: "refused", reason: setup.reason };
+  if ("reason" in setup) return { result: "refused", reason: setup.reason };
   const { settings, credential } = setup;
   const { checkout, localRunsFolder } = dependencies;
   const repo = request.repo ?? (await originRepoOf(checkout));

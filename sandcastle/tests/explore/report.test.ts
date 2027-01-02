@@ -156,7 +156,7 @@ test("a Slack link over http or without a label passes", async (t) => {
   await reportOf(t, reporting({ request: "see <http://a.com|t> and <https://b.com>" }));
 });
 
-for (const request of ["/home/x", "see /private/x"]) {
+for (const request of ["/home/x", "see /private/x", "see /srv/dev/notes"]) {
   test(`a local path at the start or after a space fails: ${request}`, async (t) => {
     assert.deepEqual(await errorsOf(t, reporting({ request })), [
       "request: contains a local/absolute path",
