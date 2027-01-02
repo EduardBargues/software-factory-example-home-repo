@@ -78,7 +78,4 @@ def comments_in(path: Path) -> list[Comment]:
 
 
 def first_line(comment: str) -> str:
-    return next(
-        (line.strip() for line in comment.splitlines() if line.strip()),
-        comment,  # pragma: no mutate
-    )
+    return next((line.strip() for line in comment.splitlines() if line.strip()), comment)

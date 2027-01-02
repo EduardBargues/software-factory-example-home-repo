@@ -66,3 +66,10 @@ def test_a_file_with_no_suffix_and_no_shebang_has_no_comments(scenario: Scenario
     given.a_repo_with_an_empty_baseline(scenario, files={"LICENSE": "# not a comment\n"})
     when.the_check_runs(scenario)
     then.it_passed(scenario)
+
+
+def test_a_comment_the_lexer_leaves_blank_is_still_listed(scenario: Scenario) -> None:
+    given.an_adopted_repo_with(scenario, files=COMMENTED)
+    given.a_staged_edit(scenario, path="a.tf", text="/* see /* */\n")
+    when.the_check_runs(scenario)
+    then.it_failed(scenario, saying=["    NEW a.tf:1  \n    NEW a.tf:1  /* see /* */\n"])
