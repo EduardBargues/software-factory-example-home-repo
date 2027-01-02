@@ -104,6 +104,34 @@ test("a ticket with a run time that is not a date has no run times measured", as
   then.the_runs_in_flight_are(scenario, { "2026-12-07": null, "2026-12-14": null });
 });
 
+test("a ticket with a run time far from the day it finished has no run times measured", async () => {
+  const scenario = given.no_child_repos();
+  given.a_repo_with_records(scenario, "acme/shop", [
+    {
+      finished_at: "2026-12-10T00:00:00Z",
+      run_spans: [span("0001-01-01T00:00:00Z", "2026-12-08T10:00:00Z")],
+    },
+    {
+      finished_at: "2026-12-15T00:00:00Z",
+      run_spans: [span("2026-12-15T09:00:00Z", "+200000-01-01T00:00:00Z")],
+    },
+  ]);
+  await when.the_range_is_shown(scenario);
+  then.the_runs_in_flight_are(scenario, { "2026-12-07": null, "2026-12-14": null });
+});
+
+test("a run a month before its ticket finished is still counted", async () => {
+  const scenario = given.no_child_repos();
+  given.a_repo_with_records(scenario, "acme/shop", [
+    {
+      finished_at: "2026-12-10T00:00:00Z",
+      run_spans: [span("2026-11-10T09:00:00Z", "2026-11-10T10:00:00Z")],
+    },
+  ]);
+  await when.the_range_is_shown(scenario);
+  then.the_highest_peak_is(scenario, 1);
+});
+
 test("when no ticket shown kept its run times, the peak is not measured", async () => {
   const scenario = given.no_child_repos();
   given.a_repo_with_records(scenario, "acme/shop", [

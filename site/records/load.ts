@@ -103,17 +103,20 @@ function timeIn(elapsed: unknown): TimeSpent | null {
   return TIME_PARTS.every((part) => spent[part] !== null) ? (spent as TimeSpent) : null;
 }
 
+const FARTHEST_RUN = 90 * 24 * 60 * 60 * 1000;
+
 const momentIn = (moment: unknown): number =>
   typeof moment === "string" ? Date.parse(moment) : Number.NaN;
 
-function spansIn(spans: unknown): RunSpan[] | null {
+function spansIn(spans: unknown, ticketFinished: number): RunSpan[] | null {
   if (!Array.isArray(spans)) return null;
   const read = spans.map((span) => ({
     startedAt: momentIn(span?.started_at),
     finishedAt: momentIn(span?.finished_at),
   }));
   const moments = read.flatMap(({ startedAt, finishedAt }) => [startedAt, finishedAt]);
-  return moments.some(Number.isNaN) ? null : read;
+  const isNear = (moment: number): boolean => Math.abs(moment - ticketFinished) <= FARTHEST_RUN;
+  return moments.every(isNear) ? read : null;
 }
 
 function parseTicket(repo: ChildRepo, line: string): RecordedTicket {
@@ -145,7 +148,7 @@ function parseTicket(repo: ChildRepo, line: string): RecordedTicket {
       retro: taskIn(record.tasks, "retro"),
     },
     minutesSpent: timeIn(record.elapsed_minutes),
-    runSpans: spansIn(record.run_spans),
+    runSpans: spansIn(record.run_spans, Date.parse(finishedAt)),
   };
 }
 
