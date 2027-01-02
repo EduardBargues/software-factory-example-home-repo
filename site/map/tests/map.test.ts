@@ -86,16 +86,25 @@ test("arrows lead from drafted to every other node", () => {
 });
 
 test("a waiting ticket or PR has an arrow back, and an approved PR one to the merge", () => {
-  const arrows = new Set(CLOUD_EDGES.map((edge) => `${edge.from} > ${edge.to}`));
+  const arrows = new Set(CLOUD_EDGES.map((edge) => `${edge.from} > ${edge.to}: ${edge.label}`));
   const missing = [
-    "blocked > explore",
-    "grilling > drafted",
-    "needs-a-human > implement",
-    "changes-required > in-review",
-    "ready-for-human-review > merge",
-    "in-review > merge",
+    "blocked > explore: blockers clear",
+    "grilling > drafted: new tickets",
+    "needs-a-human > implement: human",
+    "changes-required > in-review: agent:review",
+    "ready-for-human-review > merge: human",
+    "in-review > merge: two-way or approved door",
   ].filter((arrow) => !arrows.has(arrow));
   assert.deepEqual(missing, []);
+});
+
+test("every panel has a task skill, exit conditions, glossary terms and ADRs to show", () => {
+  const bare = PANELS.flatMap(({ id, skill, exits, terms, adrs }) =>
+    Object.entries({ skill, exits, terms, adrs })
+      .filter(([, value]) => value.length === 0)
+      .map(([part]) => `${id}: ${part}`),
+  );
+  assert.deepEqual(bare, []);
 });
 
 test("every term a panel names is a glossary entry", () => {
