@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from checks.python.mutation_run.interface import Graded, NoEarlierScore, mutation_run
+from checks.python.mutation_run.interface import Graded, NoEarlierScore, Score, mutation_run
 from tests.mutation_run.dsl import PRICE, PYPROJECT, STOCK, TOTAL, given, then, traced
 from tests.workdir import Scenario
 
@@ -42,5 +42,9 @@ def test_the_earlier_grading_breaks_only_the_graded_files(scenario: Scenario) ->
     repo = Path.cwd()
     scenario.monkeypatch.chdir(scenario.tmp_path)
 
-    assert isinstance(mutation_run(repo, "files"), Graded)
+    result = mutation_run(repo, "files")
+
+    assert isinstance(result, Graded), result
+    [file] = result.files
+    assert file.before == Score(0, 2)
     then.no_mutant_of_an_unchanged_line_ran(scenario)
