@@ -1,0 +1,91 @@
+from tests.check_comments.dsl import given, when
+from tests.workdir import Outcome, Scenario
+
+COMMENTED = {
+    "a.py": "# one\n# two\nvalue = 1\n",
+    "b.py": "# x\nvalue = 3\n",
+    "clean.py": "value = 2\n",
+}
+HOW_TO_FIX = "\n\nHow to fix: code comments are banned, docstrings included (home repo ADR-0011).\n"
+
+
+def a_repo_with_two_new_comments(scenario: Scenario) -> None:
+    given.an_adopted_repo_with(scenario, files=COMMENTED)
+    given.a_staged_edit(scenario, path="clean.py", text="value = 2  # added\n")
+    given.a_staged_edit(scenario, path="b.py", text="# x\n# y\nvalue = 3\n")
+
+
+def test_the_report_of_a_missing_baseline_says_how_to_adopt_the_ban(scenario: Scenario) -> None:
+    given.a_repo_with(scenario, files=COMMENTED)
+    when.the_check_runs(scenario)
+    assert scenario.outcome == Outcome(
+        1,
+        "comment-check: no .comment-baseline.json. Adopt the ban with `/delete-comment adopt`,"
+        " which runs this check with --init.\n",
+    )
+
+
+def test_the_report_of_a_raised_baseline_lists_each_raise_against_the_base(
+    scenario: Scenario,
+) -> None:
+    a_repo_with_two_new_comments(scenario)
+    given.a_baseline_edited_by_hand(scenario, counts={"a.py": 2, "b.py": 2, "clean.py": 1})
+    when.the_check_runs(scenario)
+    assert scenario.outcome.code == 1
+    assert scenario.outcome.output.startswith(
+        "comment-check: the baseline was raised. Counts may only go down.\n"
+        "  b.py: baseline 2, but HEAD allows 1\n"
+        "  clean.py: baseline 1, but HEAD allows 0" + HOW_TO_FIX
+    )
+
+
+def test_the_report_of_new_comments_lists_each_file_and_its_comments(scenario: Scenario) -> None:
+    a_repo_with_two_new_comments(scenario)
+    when.the_check_runs(scenario)
+    assert scenario.outcome.code == 1
+    assert scenario.outcome.output.startswith(
+        "comment-check: new code comments.\n"
+        "  b.py: 2 comments, baseline allows 1\n"
+        "        b.py:1  # x\n"
+        "    NEW b.py:2  # y\n"
+        "  clean.py: 1 comments, baseline allows 0\n"
+        "    NEW clean.py:1  # added" + HOW_TO_FIX
+    )
+
+
+def a_repo_whose_comments_were_all_deleted(scenario: Scenario) -> None:
+    given.an_adopted_repo_with(scenario, files=COMMENTED)
+    given.a_committed_edit(scenario, path="a.py", text="value = 1\n")
+    given.a_committed_edit(scenario, path="b.py", text="value = 3\n")
+
+
+def test_the_report_of_a_loose_baseline_in_ci_lists_each_change(scenario: Scenario) -> None:
+    a_repo_whose_comments_were_all_deleted(scenario)
+    when.the_check_runs_in_ci(scenario)
+    assert scenario.outcome == Outcome(
+        1,
+        "comment-check: the baseline is not tight. Commit locally so the hook lowers it:\n"
+        "  a.py: 2 -> 0\n"
+        "  b.py: 1 -> 0\n",
+    )
+
+
+def test_the_report_of_a_lowered_baseline_lists_each_change(scenario: Scenario) -> None:
+    a_repo_whose_comments_were_all_deleted(scenario)
+    when.the_check_runs(scenario)
+    assert scenario.outcome == Outcome(
+        1,
+        "comment-check: lowered .comment-baseline.json. Stage it and commit again:\n"
+        "  a.py: 2 -> 0\n"
+        "  b.py: 1 -> 0\n",
+    )
+
+
+def test_a_branch_that_adopts_the_ban_has_no_baseline_at_its_base_to_compare(
+    scenario: Scenario,
+) -> None:
+    given.a_repo_with(scenario, files=COMMENTED)
+    scenario.start_feature_branch_in_a_clone()
+    given.an_adopted_repo_with(scenario, files={})
+    when.the_check_runs_in_ci(scenario)
+    assert scenario.outcome == Outcome(0, "")

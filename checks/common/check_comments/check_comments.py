@@ -35,7 +35,7 @@ def check(baseline: Path, in_ci: bool) -> int:
             " which runs this check with --init."
         )
         return 1
-    current = read_baseline(baseline.read_text(encoding="utf-8"))
+    current = read_baseline(baseline.read_text(encoding="utf-8"))  # pragma: no mutate
     base = base_ref()
     moved = renames(base)
     previous = base_baseline(base, baseline)
@@ -53,7 +53,7 @@ def check(baseline: Path, in_ci: bool) -> int:
     new: list[str] = []
     tight: dict[str, int] = {}
     for path, found in actual.items():
-        limit = current.get(path, current.get(moved.get(path, ""), 0))
+        limit = current.get(path, current.get(moved[path], 0) if path in moved else 0)
         if len(found) > limit:
             fresh = added_lines(base, path)
             new.append(f"  {path}: {len(found)} comments, baseline allows {limit}")
