@@ -122,10 +122,9 @@ def test_a_branch_that_adopts_the_ban_has_no_baseline_at_its_base_to_compare(
 
 
 def test_a_comment_in_a_renamed_file_that_had_none_is_new(scenario: Scenario) -> None:
-    given.an_adopted_repo_with(
-        scenario, files={"a.py": "# one\nvalue = 1\n", "d.py": "x = 1\ny = 2\n"}
-    )
+    code = "first = 1\nsecond = 2\nthird = 3\nfourth = 4\nfifth = 5\n"
+    given.an_adopted_repo_with(scenario, files={"a.py": "# one\nvalue = 1\n", "d.py": code})
     given.a_staged_rename(scenario, source="d.py", target="e.py")
-    given.a_staged_edit(scenario, path="e.py", text="# two\nx = 1\ny = 2\n")
+    given.a_staged_edit(scenario, path="e.py", text="# two\n" + code)
     when.the_check_runs(scenario)
     assert "\n  e.py: 1 comments, baseline allows 0\n" in scenario.outcome.output
