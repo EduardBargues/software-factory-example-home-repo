@@ -9,8 +9,8 @@ def is_private(name: str) -> bool:
 
 
 def check_import(node: ast.ImportFrom, path: str) -> list[str]:
-    module = node.module or ""  # pragma: no mutate
-    if node.level or module.split(".")[0] == "tests":
+    module = node.module
+    if node.level or module is None or module.split(".")[0] == "tests":
         return []
     return [
         f"{path}:{node.lineno}: import only public names from the package, not '{alias.name}'"

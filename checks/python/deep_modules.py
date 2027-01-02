@@ -14,7 +14,7 @@ def imported_names(
     if isinstance(node, ast.Import):
         return [(alias.name, f"'{alias.name}'") for alias in node.names]
     module = node.module or ""
-    source = [part for part in module.split(".") if part]  # pragma: no mutate
+    source = [module] if module else []
     if node.level:
         source = [*package[: len(package) + 1 - node.level], *source]
     shown = "." * node.level + module
