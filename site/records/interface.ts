@@ -21,6 +21,8 @@ export type {
   RangeView,
   ShowRange,
   TaskNumberView,
+  TaskRateName,
+  TaskRateView,
   Totals,
   Week,
 } from "./range.ts";

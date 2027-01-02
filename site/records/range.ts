@@ -5,6 +5,7 @@ import type {
   NumberName,
   TaskName,
   TaskNumberName,
+  TaskNumbers,
   Ticket,
   TimeSpent,
 } from "./load.ts";
@@ -18,6 +19,13 @@ export type NumberView = Figure & { name: NumberName; before: Figure | null };
 export type TaskNumberView = {
   name: TaskNumberName;
   byTask: (Figure & { task: TaskName })[];
+};
+
+export type TaskRateName = "success_rate";
+
+export type TaskRateView = {
+  name: TaskRateName;
+  byTask: (Figure & { task: TaskName; before: Figure | null })[];
 };
 
 export type Totals = {
@@ -36,6 +44,7 @@ export type RangeView = {
   numbers: NumberView[];
   ticketsBefore: number;
   taskNumbers: TaskNumberView[];
+  taskRates: TaskRateView[];
   taskModels: { task: TaskName; models: string[] }[];
   timeToMerge: { tickets: number; averageMinutes: TimeSpent } | null;
   tickets: Ticket[];
@@ -75,6 +84,36 @@ function taskNumbersOf(tickets: Ticket[]): TaskNumberView[] {
       ...figureOf(name, tickets, ({ tasks }) => tasks[task].numbers[name]),
     })),
   }));
+}
+
+type Share = { part: number; whole: number };
+
+const TASK_RATES: Record<TaskRateName, (numbers: TaskNumbers["numbers"]) => Share | null> = {
+  success_rate: ({ runs, failed_runs }) =>
+    runs === null || failed_runs === null ? null : { part: runs - failed_runs, whole: runs },
+};
+
+const TASK_RATE_NAMES = Object.keys(TASK_RATES) as TaskRateName[];
+
+function rateOf(name: TaskRateName, tickets: Ticket[], task: TaskName): Figure {
+  const shares = tickets
+    .map(({ tasks }) => TASK_RATES[name](tasks[task].numbers))
+    .filter((share) => share !== null);
+  const whole = sum(shares.map((share) => share.whole));
+  const part = sum(shares.map((share) => share.part));
+  return { figure: whole > 0 ? (part / whole) * 100 : null, isAtLeast: false };
+}
+
+function taskRatesOf(tickets: Ticket[], before: Ticket[]): TaskRateView[] {
+  const views = TASK_RATE_NAMES.map((name) => ({
+    name,
+    byTask: TASK_NAMES.map((task) => ({
+      task,
+      ...rateOf(name, tickets, task),
+      before: before.length > 0 ? rateOf(name, before, task) : null,
+    })),
+  }));
+  return views.filter(({ byTask }) => byTask.some(({ figure }) => figure !== null));
 }
 
 function totalsOf(tickets: Ticket[]): Totals {
@@ -138,6 +177,7 @@ export const showRange: ShowRange = ({ tickets: all }, { repo: picked, last }) =
     })),
     ticketsBefore: before.length,
     taskNumbers: taskNumbersOf(tickets),
+    taskRates: taskRatesOf(tickets, before),
     taskModels: TASK_NAMES.map((task) => ({
       task,
       models: [...new Set(tickets.flatMap(({ tasks }) => tasks[task].models))].toSorted(),

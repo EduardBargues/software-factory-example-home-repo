@@ -5,6 +5,7 @@ import {
   MISSING,
   TASKS,
   TASK_LABELS,
+  TASK_RATE_LABELS,
   TIME_LABELS,
   counted,
   decimal,
@@ -15,7 +16,6 @@ import {
 import type { Label } from "./labels.ts";
 import type {
   Figure,
-  NumberView,
   RangeView,
   TaskName,
   TaskNumberName,
@@ -51,17 +51,16 @@ function tableOf(headings: string[], rows: HTMLElement[]): HTMLElement {
   return html("div", "scroll", html("table", "", head, html("tbody", "", ...rows)));
 }
 
-function changeOf(
-  label: Label,
-  { figure, before }: NumberView,
-): "better" | "worse" | "same" | null {
+type Compared = Figure & { before: Figure | null };
+
+function changeOf(label: Label, { figure, before }: Compared): "better" | "worse" | "same" | null {
   const then = before?.figure ?? null;
   if (figure === null || then === null) return null;
   if (label.format(figure) === label.format(then)) return "same";
   return figure > then === label.isHigherBetter ? "better" : "worse";
 }
 
-function changeText(label: Label, number: NumberView): string {
+function changeText(label: Label, number: Compared): string {
   const change = changeOf(label, number);
   if (!change) return MISSING;
   if (change === "same") return "same";
@@ -69,6 +68,18 @@ function changeText(label: Label, number: NumberView): string {
   const size = Math.abs(difference);
   const amount = label.isPercentage ? `${decimal(size)} points` : label.format(size);
   return `${difference > 0 ? "↑" : "↓"} ${amount}, ${change}`;
+}
+
+function comparedCells(heading: string, label: Label, number: Compared): HTMLElement[] {
+  const { figure, isAtLeast, before } = number;
+  const header = html("th", "text", heading);
+  header.scope = "row";
+  return [
+    header,
+    html("td", "", written(label, before?.figure ?? null, before?.isAtLeast)),
+    html("td", "now", written(label, figure, isAtLeast)),
+    html("td", changeOf(label, number) ?? "", changeText(label, number)),
+  ];
 }
 
 function isItBetter({ numbers, ticketsBefore, tickets }: RangeView): HTMLElement {
@@ -83,23 +94,12 @@ function isItBetter({ numbers, ticketsBefore, tickets }: RangeView): HTMLElement
       ? `last ${counted(tickets.length, "ticket")} against the ${ticketsBefore} before`
       : "there are no earlier tickets to compare with";
   const rows = numbers.map((number) => {
-    const { name, figure, isAtLeast, before } = number;
-    const label = LABELS[name];
+    const label = LABELS[number.name];
     const trend = trendOf(
-      tickets.map((ticket) => ticket.numbers[name]),
+      tickets.map((ticket) => ticket.numbers[number.name]),
       `${label.name}, ticket by ticket`,
     );
-    const heading = html("th", "text", label.name);
-    heading.scope = "row";
-    return html(
-      "tr",
-      "",
-      heading,
-      html("td", "", written(label, before?.figure ?? null, before?.isAtLeast)),
-      html("td", "now", written(label, figure, isAtLeast)),
-      html("td", changeOf(label, number) ?? "", changeText(label, number)),
-      html("td", "", trend),
-    );
+    return html("tr", "", ...comparedCells(label.name, label, number), html("td", "", trend));
   });
   const table = tableOf(["Number", "Before", "Now", "Change", "Ticket by ticket"], rows);
   return card("Is the factory getting better?", answer, note, table);
@@ -135,6 +135,23 @@ function whereItGoes({ taskNumbers, taskModels }: RangeView): HTMLElement {
     share > 0 ? costliest : MISSING,
     share > 0 ? `takes ${Math.round(share * 100)}% of the dollars` : "no costs yet",
     tableOf(headings, rows),
+  );
+}
+
+function howOftenItWorks({ taskRates }: RangeView): HTMLElement {
+  const label = TASK_RATE_LABELS.success_rate;
+  const byTask = taskRates.find(({ name }) => name === "success_rate")?.byTask ?? [];
+  const [weakest] = byTask
+    .filter(({ figure }) => figure !== null)
+    .toSorted((one, other) => (one.figure ?? 0) - (other.figure ?? 0));
+  const rows = byTask.map((rate) => html("tr", "", ...comparedCells(rate.task, label, rate)));
+  return card(
+    "How often does each task give a usable result?",
+    weakest ? weakest.task : MISSING,
+    weakest
+      ? `succeeds least, in ${written(label, weakest.figure)} of its runs`
+      : "no runs recorded yet",
+    tableOf(["Task", "Before", "Now", "Change"], rows),
   );
 }
 
@@ -217,6 +234,7 @@ function howLong({ timeToMerge }: RangeView): HTMLElement {
 export const answersOf = (view: RangeView): HTMLElement[] => [
   isItBetter(view),
   whereItGoes(view),
+  howOftenItWorks(view),
   withoutMe(view),
   forTheMoney(view),
   howLong(view),

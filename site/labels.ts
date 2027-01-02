@@ -1,4 +1,10 @@
-import type { NumberName, TaskName, TaskNumberName, TimePart } from "./records/interface.ts";
+import type {
+  NumberName,
+  TaskName,
+  TaskNumberName,
+  TaskRateName,
+  TimePart,
+} from "./records/interface.ts";
 
 export type Label = {
   name: string;
@@ -47,6 +53,10 @@ export const TASK_LABELS: Record<TaskNumberName, Label> = {
   runs: count("Runs per ticket"),
   failed_runs: count("Failed runs per ticket"),
   stops: count("Stops per ticket"),
+};
+
+export const TASK_RATE_LABELS: Record<TaskRateName, Label> = {
+  success_rate: score("Success rate"),
 };
 
 export const TIME_LABELS: Record<TimePart, string> = {
