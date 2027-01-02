@@ -8,7 +8,7 @@ class _When:
     def the_check_runs(self, workdir: Workdir, *args: str) -> None:
         workdir.run(main, list(args))
 
-    def the_check_is_given(self, workdir: Workdir, *args: str) -> None:
+    def the_check_exits_on(self, workdir: Workdir, *args: str) -> None:
         with pytest.raises(SystemExit) as stopped:
             main(list(args))
         workdir.outcome = Outcome(int(str(stopped.value.code)), workdir.capsys.readouterr().err)

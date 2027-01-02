@@ -41,5 +41,5 @@ def test_the_report_names_the_cap_each_file_and_how_to_split(workdir: Workdir) -
 
 
 def test_when_the_budget_is_not_a_number(workdir: Workdir) -> None:
-    when.the_check_is_given(workdir, "--max-tokens", "many")
+    when.the_check_exits_on(workdir, "--max-tokens", "many")
     then.it_was_refused(workdir, "check-file-size: error: argument --max-tokens: invalid int")
