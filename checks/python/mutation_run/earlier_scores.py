@@ -44,13 +44,7 @@ def _grade(repo: Path, earlier_root: Path, paths: list[str]) -> Scores:
     engine: Lines = {path: [] for path in paths if path in engine_files}
     scores: Scores = dict.fromkeys(paths, UNGRADED)
     if python:
-        broken = break_a_python_copy(
-            earlier_root,
-            python_of(repo),
-            settings,
-            python,
-            "files",
-        )
+        broken = break_a_python_copy(earlier_root, python_of(repo), settings, python, "files")
         scores |= _scores(list(python), broken)
     if engine:
         broken = break_an_engine_copy(
