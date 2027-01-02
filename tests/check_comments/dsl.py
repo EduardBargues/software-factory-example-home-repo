@@ -14,8 +14,8 @@ def run_check(scenario: Scenario, *args: str) -> Outcome:
     return scenario.outcome
 
 
-def baseline_counts() -> dict[str, int]:
-    files: dict[str, int] = json.loads(Path(BASELINE).read_text(encoding="utf-8"))["files"]
+def baseline_counts(path: str = BASELINE) -> dict[str, int]:
+    files: dict[str, int] = json.loads(Path(path).read_text(encoding="utf-8"))["files"]
     return files
 
 

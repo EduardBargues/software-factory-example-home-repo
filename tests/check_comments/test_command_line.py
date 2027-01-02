@@ -1,10 +1,7 @@
-import json
-from pathlib import Path
-
 import pytest
 
 from checks.common.check_comments.interface import main
-from tests.check_comments.dsl import given, run_check, then, when
+from tests.check_comments.dsl import baseline_counts, given, run_check, then, when
 from tests.workdir import Outcome, Scenario
 
 COMMENTED = {"a.py": "# one\n# two\nvalue = 1\n", "clean.py": "value = 2\n"}
@@ -24,7 +21,7 @@ def test_the_baseline_can_live_elsewhere(scenario: Scenario) -> None:
     scenario.git("add", "-A")
     run_check(scenario, "--baseline", "comments.json")
     then.it_passed(scenario)
-    assert json.loads(Path("comments.json").read_text(encoding="utf-8")) == {"files": {"a.py": 2}}
+    assert baseline_counts("comments.json") == {"a.py": 2}
 
 
 def test_an_unknown_argument_is_refused_naming_the_check(
