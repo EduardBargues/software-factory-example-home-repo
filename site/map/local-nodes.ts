@@ -165,7 +165,9 @@ export const LOCAL_NODES: MapNode[] = [
     skill: "none: plain CI, started by the developer's push",
     brakes: [CI_CHECKS_BRAKES, CI_CHECKS_TESTS, CI_CHECKS_LINKS],
     gates: [MUTATION_REASON],
-    exits: ["agent:review, stamped by implement, puts the PR first in the poller's queue"],
+    exits: [
+      "agent:review, stamped by implement, puts the PR in the poller's review stage, which runs before any other work",
+    ],
     terms: ["Draft PR", "Ticket label", "Grading budget", "Test gap", "Mutation baseline"],
     adrs: [8, 21, 26, 27, 30],
   },
