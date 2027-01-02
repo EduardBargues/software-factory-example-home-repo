@@ -253,6 +253,17 @@ test("every label the grill-bot had on 2027-01-02 is a chip on a node or a row o
   );
 });
 
+test("every ticket label form the glossary names is a row of the label table", () => {
+  const glossary = readFileSync(new URL("../../../GLOSSARY.md", import.meta.url), "utf8");
+  const entry = /^- \*\*Ticket label\*\*.*$/m.exec(glossary)?.[0] ?? "";
+  const forms = [...entry.matchAll(/`([a-z-]+):<N>`/g)].map((match) => `${match[1]}:N`);
+  assert.ok(forms.includes("part-of-ticket:N"));
+  assert.deepEqual(
+    forms.filter((label) => !explained(label)),
+    [],
+  );
+});
+
 test("every label the hub provisions in a child repo is a chip or a row of the label table", () => {
   const labels = provisioned.flatMap(([file, pattern]) =>
     [...readFileSync(new URL(file, import.meta.url), "utf8").matchAll(pattern)].map(
