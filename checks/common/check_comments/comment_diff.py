@@ -6,16 +6,14 @@ HUNK = re.compile(r"@@ -\S+ \+(\d+)(?:,(\d+))? @@")
 
 
 def renames(base: str) -> dict[str, str]:
-    fields = git("diff", "--cached", "-M", "--name-status", "-z", base).stdout.split("\0")
+    fields = iter(git("diff", "--cached", "-M", "--name-status", "-z", base).stdout.split("\0"))
     moved: dict[str, str] = {}
-    index = 0
-    while fields[index]:
-        status = fields[index]
+    for status in fields:
         if status.startswith("R"):
-            moved[fields[index + 2]] = fields[index + 1]
-            index += 3
-        else:
-            index += 2
+            source = next(fields)
+            moved[next(fields)] = source
+        elif status:
+            next(fields)
     return moved
 
 
