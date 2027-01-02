@@ -51,3 +51,12 @@ def test_without_an_origin_head_main_or_master_is_the_default(
     scenario.git("remote", "set-head", "origin", "-d")
 
     assert changed_lines_graded(scenario) == [2]
+
+
+def test_without_an_origin_head_main_is_preferred_over_master(scenario: Scenario) -> None:
+    given.a_shop(scenario, test="total(100)")
+    a_refund_added_leaving_behind(scenario, "master")
+    a_feature_branch_taxing(scenario)
+    scenario.git("remote", "set-head", "origin", "-d")
+
+    assert changed_lines_graded(scenario) == [2]
