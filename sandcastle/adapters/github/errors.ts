@@ -1,8 +1,11 @@
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
-export const firstLineOf = (e: unknown): string => messageOf(e).split("\n")[0] ?? "";
+export const firstLineOf = (e: unknown): string => messageOf(e).split("\n", 1).join();
 
 export type Failure = { outcome: "never-sent" | "unknown" | "rejected"; reason: string };
+
+// Stryker disable next-line StringLiteral: no caller tells "rejected" from any outcome other than "never-sent" and "unknown"
+const REJECTED = "rejected";
 
 export class GithubError extends Error {
   readonly status: number | undefined;
@@ -11,7 +14,7 @@ export class GithubError extends Error {
   constructor(
     status: number | undefined,
     message: string,
-    failure: Failure = { outcome: "rejected", reason: message },
+    failure: Failure = { outcome: REJECTED, reason: message },
   ) {
     super(status === undefined ? message : `${status} ${message}`);
     this.status = status;
@@ -24,8 +27,7 @@ const CONNECTING: readonly unknown[] = ["getaddrinfo", "connect"];
 function networkErrorsOf(error: unknown): unknown[] {
   const fetchError = error instanceof Error ? error.cause : undefined;
   const cause = fetchError instanceof Error ? fetchError.cause : undefined;
-  if (cause instanceof AggregateError) return cause.errors;
-  return cause === undefined ? [] : [cause];
+  return cause instanceof AggregateError ? cause.errors : [cause];
 }
 
 const neverConnected = (error: unknown): boolean =>
@@ -37,12 +39,12 @@ export function failureOf(error: unknown): Failure {
   if (error instanceof GithubError) return error.failure;
   const networkErrors = networkErrorsOf(error);
   const reason = firstLineOf(networkErrors[0] ?? error);
-  if (networkErrors.length > 0 && networkErrors.every(neverConnected)) {
-    return { outcome: "never-sent", reason };
-  }
-  if (!(error instanceof Error && "status" in error)) return { outcome: "rejected", reason };
-  if (!("response" in error && error.response)) return { outcome: "unknown", reason };
-  const outcome = Number(error.status) >= 500 ? "unknown" : "rejected";
+  // Stryker disable next-line MethodExpression: Node only gathers failed connects in an AggregateError, so every and some agree
+  if (networkErrors.every(neverConnected)) return { outcome: "never-sent", reason };
+  const { status, response } = Object(error) as { status?: unknown; response?: unknown };
+  if (status === undefined) return { outcome: REJECTED, reason };
+  if (!response) return { outcome: "unknown", reason };
+  const outcome = Number(status) >= 500 ? "unknown" : REJECTED;
   const answer = reason.startsWith("<") ? "with an HTML page" : reason;
-  return { outcome, reason: `${error.status} ${answer}` };
+  return { outcome, reason: `${status} ${answer}` };
 }

@@ -138,6 +138,14 @@ export const given = {
     github.failures = ["connect-timeout"];
   },
 
+  connecting_to_github_times_out_in_fetch({ github }: FilingScenario): void {
+    github.failures = ["connect-timeout-fired"];
+  },
+
+  github_fails_on_its_side({ github }: FilingScenario): void {
+    github.failures = ["server-error"];
+  },
+
   github_refuses_every_connection({ github }: FilingScenario): void {
     github.failures = Array.from({ length: 4 }, () => "connection-refused");
   },
@@ -231,6 +239,10 @@ export const given = {
 
   only_gh_holds_the_token({ github }: FilingScenario): void {
     github.keepTokenInGh();
+  },
+
+  no_token_is_held({ github }: FilingScenario): void {
+    github.holdNoToken();
   },
 
   the_pr_is_in(scenario: Scenario, repo: string): void {
