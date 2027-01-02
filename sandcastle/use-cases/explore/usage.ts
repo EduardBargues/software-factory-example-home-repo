@@ -3,20 +3,21 @@ import type { Tokens } from "./run-summary.ts";
 const isObj = (v: unknown): v is Record<string, unknown> =>
   v !== null && typeof v === "object" && !Array.isArray(v);
 
+function entryOf(line: string): Record<string, unknown> {
+  try {
+    const entry: unknown = JSON.parse(line);
+    return isObj(entry) ? entry : {};
+  } catch {
+    return {};
+  }
+}
+
 export function usageFromSession(jsonl: string): { tokens?: Tokens; cost_usd?: number } {
   const byMessage = new Map<string, Record<string, unknown>>();
   let cost: number | undefined;
   let total: number | undefined;
   let final: Record<string, unknown> | undefined;
-  for (const line of jsonl.split("\n")) {
-    let entry: unknown;
-    try {
-      entry = JSON.parse(line);
-      // Stryker disable next-line BlockStatement: a line that isn't JSON leaves entry undefined, which the next check skips
-    } catch {
-      continue;
-    }
-    if (!isObj(entry)) continue;
+  for (const entry of jsonl.split("\n").map(entryOf)) {
     if (typeof entry.costUSD === "number") cost = (cost ?? 0) + entry.costUSD;
     if (entry.type === "result" && typeof entry.total_cost_usd === "number") {
       total = entry.total_cost_usd;

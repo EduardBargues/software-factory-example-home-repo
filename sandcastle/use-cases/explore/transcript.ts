@@ -34,14 +34,12 @@ function trimEntry(entry: Record<string, unknown>): Record<string, unknown> {
 }
 
 function trimLine(line: string): string {
-  let entry: unknown;
   try {
-    entry = JSON.parse(line);
-    // Stryker disable next-line BlockStatement: a line that isn't JSON leaves entry undefined, which isObj turns back into the line
+    const entry: unknown = JSON.parse(line);
+    return isObj(entry) ? JSON.stringify(trimEntry(entry)) : line;
   } catch {
     return line;
   }
-  return isObj(entry) ? JSON.stringify(trimEntry(entry)) : line;
 }
 
 function redactLine(line: string): string {
