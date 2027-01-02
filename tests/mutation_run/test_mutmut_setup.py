@@ -6,10 +6,6 @@ from checks.python.mutation_run.interface import Graded, mutation_run
 from tests.mutation_run.dsl import PYPROJECT, given, when
 from tests.workdir import Scenario
 
-CHECKED = (
-    "from shop.price import total\n\n\ndef test_price() -> None:\n    assert total(100) == 105\n"
-)
-
 
 def caught_all(scenario: Scenario) -> None:
     result = when.the_whole_repo_is_graded(scenario)
