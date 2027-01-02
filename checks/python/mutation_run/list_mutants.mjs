@@ -10,7 +10,7 @@ const { mutants } = await new Instrumenter(quiet).instrument(
   files.map((name) => ({ name, content: readFileSync(name, "utf-8"), mutate: true })),
   { ignorers: [], plugins: null, excludedMutations: [] },
 );
-const reported = ({ line, column }) => ({ line: line + 1, column: column + 1 });
+const reported = ({ line, column }) => ({ line: line + 1, column });
 const listed = mutants.map(({ fileName, mutatorName, location }) => ({
   fileName,
   mutatorName,

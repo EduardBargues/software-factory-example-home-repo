@@ -36,7 +36,4 @@ def new_mutants(engine: Path, packages: Path, lines: Lines) -> list[ListedMutant
 
 def mutate_range(mutant: ListedMutant) -> str:
     start, end = mutant["location"]["start"], mutant["location"]["end"]
-    return (
-        f"{mutant['fileName']}:{start['line']}:{start['column'] - 1}"  # pragma: no mutate
-        f"-{end['line']}:{end['column'] - 1}"  # pragma: no mutate
-    )
+    return f"{mutant['fileName']}:{start['line']}:{start['column']}-{end['line']}:{end['column']}"
