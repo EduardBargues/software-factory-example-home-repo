@@ -6,7 +6,7 @@ Canonical, repo-independent vocabulary for the factory. Shared across every repo
 
 - **Home repo** — the hub repository holding shared skills, shared docs/vocabulary, versioned agent config, and pointers to the child repos. Where humans launch *interactive* cross-repo agent sessions. Runs **automated checks** on its own code and a review run on each of its PRs, but no other factory task. _Avoid: meta-repo, root repo._
 - **Child repo** — a repository the home repo points at; keeps its own code, history, CI, and tickets. _Avoid: spoke, sub-repo._
-- **Pointer** — a one-line entry in the home repo's agent instructions to a child repo: name, purpose, local path, and a clone-from-remote fallback. Not a submodule. _Avoid: link, reference._
+- **Pointer** — a one-line entry for a child repo in the home repo's agent instructions: name, purpose, local path, and a clone-from-remote fallback. Not a submodule. _Avoid: link, reference._
 - **Shared check** — an automated check authored once in the home repo for a stack (or for every stack) and pulled by child repos at a pinned ref; never copied. _Avoid: lint script, hook script._
 - **Shared skill** — a first-party skill authored once in the home repo and consumed by every repo. _Avoid: global skill._
 - **Task skill** — the **shared skill** holding a **task**'s whole procedure (`explore`, `implement`, `review` and `retro`). A person runs it by hand and the factory runs the same skill, so a hand run and a factory run do the same thing. Stack-independent. _Avoid: task procedure, task rubric._
