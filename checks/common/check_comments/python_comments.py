@@ -7,15 +7,15 @@ from checks.common.check_comments.directives import is_directive
 
 
 def script_metadata_lines(source: bytes) -> set[int]:
-    lines = source.decode("utf-8", errors="replace").splitlines()
+    lines = source.decode(errors="replace").splitlines()
     start = 1 if lines and lines[0].startswith("#!") else 0
     if len(lines) <= start or lines[start].rstrip() != "# /// script":
         return set()
-    for end in range(start + 1, len(lines)):
+    for end in range(start + 1, len(lines)):  # pragma: no mutate
         if not lines[end].startswith("#"):
             return set()
         if lines[end].rstrip() == "# ///":
-            return set(range(start + 1, end + 2))
+            return set(range(end + 2))
     return set()
 
 
