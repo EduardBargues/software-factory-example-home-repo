@@ -29,6 +29,13 @@ test("when one task succeeds less than the others, the headline names it", () =>
   ]);
 });
 
+test("when several tasks succeed the least, the headline names them all", () => {
+  assert.deepEqual(headlineOf([50, 100, 50, null]), [
+    "explore, review",
+    "succeed least, in 50% of their runs",
+  ]);
+});
+
 test("when every run gave a usable result, the headline says every task does", () => {
   assert.deepEqual(headlineOf([100, 100, 100, 100]), [
     "Every task",
