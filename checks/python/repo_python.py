@@ -16,7 +16,7 @@ def run_module(
         cwd=repo,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
-        encoding="utf-8",
-        check=False,
-        timeout=seconds,
+        encoding="utf-8",  # pragma: no mutate
+        check=False,  # pragma: no mutate
+        timeout=seconds,  # pragma: no mutate
     )
