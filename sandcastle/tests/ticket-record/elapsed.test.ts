@@ -128,7 +128,11 @@ test("a record keeps when each of its kept runs started and finished, in order",
   const scenario = given.a_merged_pr(t, CYCLE);
   given.a_kept_run(scenario, "retro", { minutes: 30, at: "2026-12-27T12:01:00Z" });
   given.a_kept_run(scenario, "explore", { minutes: 10, at: "2026-12-27T09:00:00Z" });
-  given.a_kept_run(scenario, "review", { minutes: 5, at: "2026-12-27T12:40:00Z" });
+  given.a_kept_run(scenario, "review", {
+    minutes: 5,
+    at: "2026-12-27T12:40:00Z",
+    ending: "failure",
+  });
   given.a_kept_run(scenario, "implement", { minutes: 20, at: "2026-12-27T10:05:00Z" });
   given.a_failed_run(scenario, "implement", { at: "2026-12-27T10:00:00Z" });
   await when.the_ticket_is_recorded(scenario);
