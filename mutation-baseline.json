@@ -1,0 +1,16 @@
+{
+  "files": {
+    "checks/python/check_test_conventions/check_test_conventions.py": {
+      "caught": 52,
+      "total": 52
+    },
+    "checks/python/check_test_conventions/interface_imports.py": {
+      "caught": 27,
+      "total": 27
+    },
+    "checks/python/deep_modules.py": {
+      "caught": 33,
+      "total": 33
+    }
+  }
+}
