@@ -12,6 +12,7 @@ from tests.covered_code.dsl import (
 )
 from tests.workdir import Scenario
 
+AN_HOUR = 60 * 60
 PACKAGE = "sandcastle/node_modules/fee"
 TILL = 'export class Till {\n  "ring,up"(price: number): number {\n    return price + 5;\n  }\n}\n'
 
@@ -28,7 +29,8 @@ def node_never_ends(scenario: Scenario) -> None:
     run = cast("Run", subprocess.run)
 
     def hanging(command: list[str], **settings: object) -> object:
-        if command[0] == "node" and settings.get("timeout"):
+        timeout = settings.get("timeout")
+        if command[0] == "node" and isinstance(timeout, int) and timeout <= AN_HOUR:
             raise subprocess.TimeoutExpired(command, 0)
         return run(command, **settings)
 
