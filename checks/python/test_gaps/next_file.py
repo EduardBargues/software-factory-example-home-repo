@@ -6,11 +6,7 @@ from checks.python.mutation_run.interface import code_to_grade
 
 
 def next_file(repo: Path, graded: Path) -> str | None:
-    dates: dict[str, str] = (
-        json.loads(graded.read_text(encoding="utf-8"))  # pragma: no mutate
-        if graded.is_file()
-        else {}
-    )
+    dates: dict[str, str] = json.loads(graded.read_bytes()) if graded.is_file() else {}
     files = code_to_grade(repo)
     if not files:
         return None
