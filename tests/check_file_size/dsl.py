@@ -8,18 +8,19 @@ class _When:
     def the_check_runs(self, workdir: Workdir, *args: str) -> None:
         workdir.run(main, list(args))
 
-    def the_check_is_refused(self, workdir: Workdir, *args: str) -> None:
-        with pytest.raises(SystemExit) as refused:
+    def the_check_is_given(self, workdir: Workdir, *args: str) -> None:
+        with pytest.raises(SystemExit) as stopped:
             main(list(args))
-        assert refused.value.code == 2
+        workdir.outcome = Outcome(int(str(stopped.value.code)), workdir.capsys.readouterr().err)
 
 
 class _Then(ThenOutcome):
-    def it_printed(self, workdir: Workdir, output: str) -> None:
+    def it_failed_printing(self, workdir: Workdir, output: str) -> None:
         assert workdir.outcome == Outcome(1, output)
 
     def it_was_refused(self, workdir: Workdir, text: str) -> None:
-        assert text in workdir.capsys.readouterr().err
+        assert workdir.outcome.code == 2, workdir.outcome.output
+        assert text in workdir.outcome.output, workdir.outcome.output
 
     def the_output_omitted(self, workdir: Workdir, text: str) -> None:
         assert text not in workdir.outcome.output, workdir.outcome.output

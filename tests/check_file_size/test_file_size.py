@@ -30,7 +30,7 @@ def test_when_a_path_is_not_a_file(workdir: Workdir) -> None:
 def test_the_report_names_the_cap_each_file_and_how_to_split(workdir: Workdir) -> None:
     given.files(workdir, {"a.py": "x" * 24_004})
     when.the_check_runs(workdir, "a.py")
-    then.it_printed(
+    then.it_failed_printing(
         workdir,
         "File-size cap: these files are too large to navigate well:\n"
         "  - a.py: ~6001 tokens (budget 6000)\n"
@@ -41,6 +41,5 @@ def test_the_report_names_the_cap_each_file_and_how_to_split(workdir: Workdir) -
 
 
 def test_when_the_budget_is_not_a_number(workdir: Workdir) -> None:
-    given.files(workdir, {"a.ts": "x"})
-    when.the_check_is_refused(workdir, "--max-tokens", "many", "a.ts")
+    when.the_check_is_given(workdir, "--max-tokens", "many")
     then.it_was_refused(workdir, "check-file-size: error: argument --max-tokens: invalid int")
