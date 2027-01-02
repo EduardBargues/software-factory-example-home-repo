@@ -275,6 +275,7 @@ export const CLOUD_EDGES: Edge[] = [
   { from: "explore", to: "blocked" },
   { from: "blocked", to: "explore", label: "blockers clear" },
   { from: "needs-a-human", to: "grilling" },
+  { from: "needs-a-human", to: "implement", label: "human" },
   { from: "grilling", to: "drafted", label: "new tickets" },
   { from: "easy-call", to: "implement" },
   { from: "implement", to: "draft-pr" },

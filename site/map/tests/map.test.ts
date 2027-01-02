@@ -88,6 +88,7 @@ test("a waiting ticket or PR has an arrow back, and an approved PR one to the me
   const missing = [
     "blocked > explore",
     "grilling > drafted",
+    "needs-a-human > implement",
     "changes-required > in-review",
     "ready-for-human-review > merge",
     "in-review > merge",
