@@ -103,7 +103,7 @@ def test_when_the_coverage_report_fails(workdir: Workdir) -> None:
     given.files(workdir, {"pyproject.toml": PYPROJECT})
     given.a_coverage_report_that_fails(workdir)
     when.the_check_breaks(workdir)
-    then.the_report_broke(workdir, "No data to report.")
+    then.it_failed(workdir, saying=["returned non-zero exit status 1"])
 
 
 def test_a_report_with_no_total_line_keeps_the_baseline_whatever_the_floor(

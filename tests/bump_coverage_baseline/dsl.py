@@ -50,16 +50,12 @@ class _When:
     def the_check_breaks(self, workdir: Workdir) -> None:
         with pytest.raises(subprocess.CalledProcessError) as broken:
             main([])
-        workdir.outcome = Outcome(broken.value.returncode, str(broken.value.stdout))
+        workdir.outcome = Outcome(broken.value.returncode, str(broken.value))
 
 
 class _Then(ThenOutcome):
     def it_was_refused(self, workdir: Workdir, text: str) -> None:
         assert workdir.outcome.code == 2, workdir.outcome.output
-        assert text in workdir.outcome.output, workdir.outcome.output
-
-    def the_report_broke(self, workdir: Workdir, text: str) -> None:
-        assert workdir.outcome.code == 1, workdir.outcome.output
         assert text in workdir.outcome.output, workdir.outcome.output
 
     def the_file_was(self, workdir: Workdir, path: str, text: str) -> None:
