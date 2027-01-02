@@ -1,56 +1,16 @@
-import json
-import sys
-from pathlib import Path
-
 import pytest
 
 from checks.python.check_mutant_cap.interface import main
+from tests.shop_mutants import a_shop_on_a_branch, engine_mutants, python_mutants
 from tests.workdir import Outcome, Scenario
 
-PYPROJECT = """
-[tool.hatch.build.targets.wheel]
-packages = ["src/shop"]
-
-[tool.coverage.run]
-omit = ["src/shop/cli.py"]
-"""
-ENGINE_SETTINGS = {"floor": 90, "composition_roots": ["cli.ts"]}
-MUTANTS_PER_FUNCTION = 2
-ENGINE_PACKAGES = Path(sys.prefix).parent / "sandcastle/node_modules"
 GRILL_BOT = "https://github.com/EduardBargues/software-factory-example-grill-bot.git"
-
-
-def python_mutants(count: int) -> str:
-    pairs = "".join(
-        f"def price_{n}(p):\n    return p + {n}\n\n" for n in range(count // MUTANTS_PER_FUNCTION)
-    )
-    return pairs + ("def tax():\n    return 21\n\n" if count % MUTANTS_PER_FUNCTION else "")
-
-
-def engine_mutants(count: int) -> str:
-    pairs = "".join(
-        f"export function price{n}(p: number): number {{\n  return p + {n};\n}}\n"
-        for n in range(count // MUTANTS_PER_FUNCTION)
-    )
-    return pairs + ("export const taxed = true;\n" if count % 2 else "")
 
 
 def checked(
     scenario: Scenario, files: dict[str, str], origin: str | None = None, *, listable: bool = True
 ) -> Outcome:
-    scenario.write(
-        {
-            ".gitignore": "node_modules\n",
-            "pyproject.toml": PYPROJECT,
-            "sandcastle/package.json": '{"type": "module"}\n',
-            "sandcastle/coverage-floor.json": json.dumps(ENGINE_SETTINGS),
-            "src/shop/__init__.py": "",
-        }
-    )
-    scenario.commit()
-    scenario.start_feature_branch_in_a_clone()
-    if listable:
-        Path("sandcastle/node_modules").symlink_to(ENGINE_PACKAGES)
+    a_shop_on_a_branch(scenario, listable=listable)
     if origin:
         scenario.git("remote", "set-url", "origin", origin)
     scenario.write(files)
