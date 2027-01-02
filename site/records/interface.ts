@@ -7,6 +7,7 @@ export type {
   LoadedRepo,
   NumberName,
   RecordsDependencies,
+  RunSpan,
   TaskName,
   TaskNumberName,
   TaskNumbers,

@@ -21,6 +21,8 @@ export type TimePart = "before_start" | "working" | "waiting_for_human" | "betwe
 
 export type TimeSpent = Record<TimePart, number>;
 
+export type RunSpan = { startedAt: number; finishedAt: number };
+
 export type Ticket = {
   repo: ChildRepo;
   ticket: number;
@@ -33,6 +35,7 @@ export type Ticket = {
   numbers: Record<NumberName, number | null>;
   tasks: Record<TaskName, TaskNumbers>;
   minutesSpent: TimeSpent | null;
+  runSpans: RunSpan[] | null;
 };
 
 export type LoadedRepo =
@@ -96,6 +99,19 @@ function timeIn(elapsed: unknown): TimeSpent | null {
   return TIME_PARTS.every((part) => spent[part] !== null) ? (spent as TimeSpent) : null;
 }
 
+const momentIn = (moment: unknown): number =>
+  typeof moment === "string" ? Date.parse(moment) : Number.NaN;
+
+function spansIn(spans: unknown): RunSpan[] | null {
+  if (!Array.isArray(spans)) return null;
+  const read = spans.map((span) => ({
+    startedAt: momentIn(span?.started_at),
+    finishedAt: momentIn(span?.finished_at),
+  }));
+  const moments = read.flatMap(({ startedAt, finishedAt }) => [startedAt, finishedAt]);
+  return moments.some(Number.isNaN) ? null : read;
+}
+
 function parseTicket(repo: ChildRepo, line: string): Ticket {
   const record: Record<string, unknown> = JSON.parse(line);
   const { ticket, pr, outcome, finished_at: finishedAt } = record;
@@ -125,6 +141,7 @@ function parseTicket(repo: ChildRepo, line: string): Ticket {
       retro: taskIn(record.tasks, "retro"),
     },
     minutesSpent: timeIn(record.elapsed_minutes),
+    runSpans: spansIn(record.run_spans),
   };
 }
 

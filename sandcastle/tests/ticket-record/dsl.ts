@@ -178,6 +178,7 @@ const recordFor = (pr: number): Omit<TicketRecord, "tasks"> => ({
   cost_complete: true,
   coverage: null,
   elapsed_minutes: null,
+  run_spans: [],
 });
 
 const storedRecords = ({ repo }: Scenario): TicketRecord[] => {
@@ -380,10 +381,10 @@ export const when = {
 export const outcome = {
   the_recording_ended_with(
     { recording }: Scenario,
-    totals: Omit<TicketRecord, "tasks" | "elapsed_minutes">,
+    totals: Omit<TicketRecord, "tasks" | "elapsed_minutes" | "run_spans">,
   ): void {
     assert.ok(recording?.result === "recorded", JSON.stringify(recording));
-    const { tasks: _, elapsed_minutes: __, ...recorded } = recording.record;
+    const { tasks: _, elapsed_minutes: __, run_spans: ___, ...recorded } = recording.record;
     assert.deepEqual(recorded, totals);
   },
 
@@ -419,6 +420,11 @@ export const outcome = {
   the_time_was_spent({ recording }: Scenario, expected: TicketRecord["elapsed_minutes"]): void {
     assert.ok(recording?.result === "recorded", JSON.stringify(recording));
     assert.deepEqual(recording.record.elapsed_minutes, expected);
+  },
+
+  the_runs_spanned({ recording }: Scenario, expected: TicketRecord["run_spans"]): void {
+    assert.ok(recording?.result === "recorded", JSON.stringify(recording));
+    assert.deepEqual(recording.record.run_spans, expected);
   },
 
   the_tasks_stopped({ recording }: Scenario, expected: Record<Task, number>): void {

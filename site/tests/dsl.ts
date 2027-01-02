@@ -180,6 +180,19 @@ export const outcome = {
     assert.deepEqual(viewOf(scenario).weeks, expected);
   },
 
+  the_runs_in_flight_are(scenario: Scenario, expected: Record<string, number | null>): void {
+    const peaks = viewOf(scenario).weeks.map(({ monday, runsInFlight }) => [monday, runsInFlight]);
+    assert.deepEqual(Object.fromEntries(peaks), expected);
+  },
+
+  the_highest_peak_is(scenario: Scenario, expected: number | null): void {
+    assert.equal(viewOf(scenario).highestInFlight.figure, expected);
+  },
+
+  the_highest_peak_before_is(scenario: Scenario, expected: number | null): void {
+    assert.equal(viewOf(scenario).highestInFlight.before?.figure ?? null, expected);
+  },
+
   the_totals_are(scenario: Scenario, expected: Partial<Totals>): void {
     assert.partialDeepStrictEqual(viewOf(scenario).totals, expected);
   },

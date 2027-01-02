@@ -5,6 +5,7 @@ import {
   MISSING,
   TASKS,
   TASK_LABELS,
+  IN_FLIGHT,
   SUCCESS_RATE,
   TIME_LABELS,
   counted,
@@ -234,6 +235,24 @@ function howLong({ timeToMerge }: RangeView): HTMLElement {
   );
 }
 
+function inFlight({ weeks, highestInFlight }: RangeView): HTMLElement {
+  const question = "How many runs are in flight at once?";
+  const chart = weeklyBars(weeks, "series-5", question, ({ runsInFlight }) => ({
+    value: runsInFlight,
+    label: runsInFlight === null ? MISSING : `${runsInFlight}`,
+  }));
+  const { figure, before } = highestInFlight;
+  const against =
+    (before?.figure ?? null) === null
+      ? ""
+      : `, ${changeText(IN_FLIGHT, highestInFlight)} than before`;
+  const [answer, note] =
+    figure === null
+      ? [MISSING, "no week here has its run times yet"]
+      : [`${figure} at most`, `the highest weekly peak${against}`];
+  return card(question, answer, note, chart);
+}
+
 export const answersOf = (view: RangeView): HTMLElement[] => [
   isItBetter(view),
   whereItGoes(view),
@@ -241,4 +260,5 @@ export const answersOf = (view: RangeView): HTMLElement[] => [
   withoutMe(view),
   forTheMoney(view),
   howLong(view),
+  inFlight(view),
 ];

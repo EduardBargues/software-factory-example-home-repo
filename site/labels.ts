@@ -51,6 +51,8 @@ export const TASK_LABELS: Record<TaskNumberName, Label> = {
 
 export const SUCCESS_RATE = score("Success rate");
 
+export const IN_FLIGHT: Label = { ...count("Runs in flight at once"), isHigherBetter: true };
+
 export const TIME_LABELS: Record<TimePart, string> = {
   before_start: "Before the first run",
   working: "Agents working",

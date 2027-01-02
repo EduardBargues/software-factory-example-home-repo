@@ -1,5 +1,5 @@
 import type { Artifact } from "../../adapters/github/actions.ts";
-import { elapsedOf } from "./elapsed.ts";
+import { elapsedOf, spansOf } from "./elapsed.ts";
 import type { TimedRun } from "./elapsed.ts";
 import type { KeptRun, Task } from "./kept-runs.ts";
 import type {
@@ -91,6 +91,7 @@ export function recordOf({
     cost_complete: runs.length > 0 && expired.length === 0 && allCosted,
     elapsed_minutes:
       expired.length === 0 ? elapsedOf(beforeTheEnd, from.getTime(), Date.parse(finishedAt)) : null,
+    run_spans: expired.length === 0 ? spansOf(runs) : null,
     tasks,
   };
   return record;

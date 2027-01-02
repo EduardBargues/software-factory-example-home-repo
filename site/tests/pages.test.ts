@@ -47,3 +47,13 @@ test("the ticket records page explains the success rate among what the numbers m
     /<dt>Success rate<\/dt>\s*<dd>The share of a task's runs that gave a usable result: every run that is not a failed run\./,
   );
 });
+
+test("the ticket records page explains runs in flight among what the numbers mean", () => {
+  const legend =
+    records.match(/<summary>What do these numbers mean\?<\/summary>([\s\S]*?)<\/details>/)?.[1] ??
+    "";
+  assert.match(
+    legend,
+    /<dt>Runs in flight<\/dt>\s*<dd>The most runs of the tickets picked that ran at the same moment, in each week shown[^<]*trust ladder/,
+  );
+});

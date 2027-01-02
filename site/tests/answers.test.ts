@@ -115,6 +115,7 @@ test("the other answers sum up cost, coverage, stops and time", async () => {
     "100% 1 of 1 ticket merged without a stop",
     "1 ticket merged for $1.00, or $1.00 each",
     "30 min on average, over 1 merged ticket",
+    "– no week here has its run times yet",
   ]);
 });
 
@@ -127,6 +128,7 @@ test("with nothing measured, the other answers say so", async () => {
     "– 0 of 0 tickets merged without a stop",
     "0 tickets merged for –, or – each",
     "– no ticket here has its time recorded yet",
+    "– no week here has its run times yet",
   ]);
 });
 
@@ -141,7 +143,7 @@ test("a long history is charted week by week, across weeks without tickets or nu
   const titles = answers.map((card) => card.all(({ tag }) => tag === "title").map((t) => t.text));
   assert.deepEqual(
     titles.map(({ length }) => length),
-    [0, 0, 0, 13, 13, 4],
+    [0, 0, 0, 13, 13, 4, 13],
   );
   const [, , , alone = [], money = []] = titles;
   assert.deepEqual(alone.slice(0, 4), [
@@ -158,12 +160,35 @@ test("a long history is charted week by week, across weeks without tickets or nu
 
 test("the time from asking to merged is written in the units that fit it", async () => {
   const written = await Promise.all(
-    [0, 0.4, 1500].map(async (minutes) =>
-      (await headlinesOf([merged("2026-11-02", 1, 80, minutes)])).at(-1),
+    [0, 0.4, 1500].map(
+      async (minutes) => (await headlinesOf([merged("2026-11-02", 1, 80, minutes)]))[5],
     ),
   );
   assert.deepEqual(
     written.map((headline) => headline?.split(" on average")[0]),
     ["0 min", "< 1 min", "1 d 1 h"],
   );
+});
+
+const IN_FLIGHT = "How many runs are in flight at once?";
+
+const ranAt = (day: string, spans: number) => ({
+  finished_at: `${day}T12:00:00Z`,
+  run_spans: Array.from({ length: spans }, () => ({
+    started_at: `${day}T09:00:00Z`,
+    finished_at: `${day}T10:00:00Z`,
+  })),
+});
+
+test("the runs in flight answer gives the highest weekly peak against the tickets before", async () => {
+  const answers = await answersFor([ranAt("2026-11-02", 1), ranAt("2026-11-09", 3)], 1);
+  assert.equal(
+    answerTo(answers, IN_FLIGHT).headline,
+    "3 at most the highest weekly peak, ↑ 2, better than before",
+  );
+});
+
+test("without earlier tickets, the runs in flight answer gives the highest weekly peak alone", async () => {
+  const answers = await answersFor([ranAt("2026-11-02", 2)]);
+  assert.equal(answerTo(answers, IN_FLIGHT).headline, "2 at most the highest weekly peak");
 });

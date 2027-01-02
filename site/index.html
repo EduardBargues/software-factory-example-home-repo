@@ -66,6 +66,10 @@
             <dd>The share of a task's runs that gave a usable result: every run that is not a failed run. It counts the runs of the tickets picked, so a ticket with many runs weighs more. Older tickets can read low: their runs leave out those that kept nothing, such as after a crashed runner.</dd>
           </div>
           <div>
+            <dt>Runs in flight</dt>
+            <dd>The most runs of the tickets picked that ran at the same moment, in each week shown, over every task and every repo picked. A run counts in the week it ran. The higher it is, the further up the trust ladder the factory runs. Only kept runs count: a runner that died kept no times.</dd>
+          </div>
+          <div>
             <dt>Agent minutes</dt>
             <dd>How long agents worked on the ticket, over all its tasks. Waiting time is not included.</dd>
           </div>

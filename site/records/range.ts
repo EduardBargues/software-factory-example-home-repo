@@ -3,6 +3,7 @@ import type {
   ChildRepo,
   LoadedRecords,
   NumberName,
+  RunSpan,
   TaskName,
   TaskNumberName,
   Ticket,
@@ -30,11 +31,12 @@ export type Totals = {
   cost: Figure;
 };
 
-export type Week = Totals & { monday: string };
+export type Week = Totals & { monday: string; runsInFlight: number | null };
 
 export type RangeView = {
   totals: Totals;
   weeks: Week[];
+  highestInFlight: Compared;
   numbers: NumberView[];
   ticketsBefore: number;
   taskNumbers: TaskNumberView[];
@@ -113,15 +115,40 @@ function totalsOf(tickets: Ticket[]): Totals {
 const weekOf = ({ finishedAt }: Ticket): number =>
   Math.floor((Date.parse(finishedAt) - FIRST_MONDAY) / WEEK);
 
+function peakIn(spans: RunSpan[], from: number, isMeasured: boolean): number | null {
+  const to = from + WEEK;
+  const moments = [from, ...spans.map(({ startedAt }) => startedAt)].filter(
+    (moment) => moment >= from && moment < to,
+  );
+  const inFlightAt = (moment: number): number =>
+    spans.filter(({ startedAt, finishedAt }) => startedAt <= moment && moment < finishedAt).length;
+  const peak = Math.max(...moments.map(inFlightAt));
+  return peak > 0 || isMeasured ? peak : null;
+}
+
 function weeksOf(tickets: Ticket[]): Week[] {
   const byWeek = Map.groupBy(tickets, weekOf);
   const [first = 0, last = -1] = [tickets.at(0), tickets.at(-1)].map((ticket) =>
     ticket ? weekOf(ticket) : undefined,
   );
-  return Array.from({ length: last - first + 1 }, (_, index) => ({
-    monday: new Date((first + index) * WEEK + FIRST_MONDAY).toISOString().slice(0, 10),
-    ...totalsOf(byWeek.get(first + index) ?? []),
-  }));
+  const spans = tickets.flatMap(({ runSpans }) => runSpans ?? []);
+  return Array.from({ length: last - first + 1 }, (_, index) => {
+    const from = (first + index) * WEEK + FIRST_MONDAY;
+    const ofWeek = byWeek.get(first + index) ?? [];
+    const isMeasured = ofWeek.length > 0 && ofWeek.every(({ runSpans }) => runSpans !== null);
+    return {
+      monday: new Date(from).toISOString().slice(0, 10),
+      ...totalsOf(ofWeek),
+      runsInFlight: peakIn(spans, from, isMeasured),
+    };
+  });
+}
+
+function highestInFlightOf(tickets: Ticket[]): Figure {
+  const peaks = weeksOf(tickets)
+    .map(({ runsInFlight }) => runsInFlight)
+    .filter((peak) => peak !== null);
+  return { figure: peaks.length > 0 ? Math.max(...peaks) : null, isAtLeast: false };
 }
 
 function timeToMergeOf(tickets: Ticket[]): RangeView["timeToMerge"] {
@@ -152,6 +179,7 @@ export const showRange: ShowRange = ({ tickets: all }, { repo: picked, last }) =
   return {
     totals: totalsOf(tickets),
     weeks: weeksOf(tickets),
+    highestInFlight: compared(highestInFlightOf),
     numbers: shown.map((name) => ({
       name,
       ...compared((some) => figureOf(name, some, ({ numbers }) => numbers[name])),

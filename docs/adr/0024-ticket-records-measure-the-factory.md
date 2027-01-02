@@ -18,6 +18,8 @@ Coverage is measured on the merge commit, never copied from the PR body, which a
 
 A record also splits the time from opening the ticket to finishing its PR: before the first run, agents working, waiting for a human (after a **stop**, and from the last run to the merge) and between runs. It is blank when a run's artifact has expired. An hour of waiting costs no agent minutes, so without this split it would stay invisible.
 
+A record also keeps when each kept run started and finished. Runs in flight at once cross tickets and repos, so only the page, which holds every record, can count them.
+
 The page is built around the questions someone would act on, not around one chart per number:
 
 | Question | Answer |
@@ -28,6 +30,7 @@ The page is built around the questions someone would act on, not around one char
 | How many tickets go through without me? | Share of tickets merged without a stop, per week |
 | What do I get for the money? | Merged tickets and dollars, per week |
 | How long from asking to merged? | The time split above, on average |
+| How many runs are in flight at once? | The most runs at the same moment, per week, and the highest against the N tickets before: how far up the **trust ladder** the factory runs |
 
 ## Considered options
 
